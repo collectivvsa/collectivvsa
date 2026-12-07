@@ -1,0 +1,222 @@
+import { useEffect, useState } from 'react';
+import { PASSWORD_MIN } from '../auth/passwordRule';
+import { useTranslation } from 'react-i18next';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Button, Card, Field, TextInput } from '../components/ui';
+import { ApiError } from '../api/client';
+import { requestRecoveryLink } from '../api/participants';
+import { recoverWithCode, resetWithLink } from '../auth/memberRecovery';
+import { markAfterReset } from '../crypto/afterReset';
+import { RecoveryCodeCard } from '../components/RecoveryCodeCard';
+
+type Mode = 'code' | 'contact' | 'link';
+
+export default function ParticipantRecover() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const tokenFromLink = searchParams.get('token');
+  const via = searchParams.get('via');
+  const [mode] = useState<Mode>(tokenFromLink ? 'link' : via === 'contact' ? 'contact' : 'code');
+  const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
+  const [username, setUsername] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState(false);
+  const [done, setDone] = useState<{ initiativeId: string; username: string | null; recoveryCode: string } | null>(
+    null,
+  );
+
+  useEffect(() => {
+    if (!tokenFromLink) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('token');
+    setSearchParams(next, { replace: true });
+  }, []);
+  const [heldToken] = useState(tokenFromLink ?? '');
+
+  async function submitCode() {
+    setError('');
+    if (!code.trim() || !password) {
+      setError(t('recoveryCode.recoverErrorMissing'));
+      return;
+    }
+    if (password.length < PASSWORD_MIN) {
+      setError(t('recoveryCode.errorPasswordShort'));
+      return;
+    }
+    setBusy(true);
+    try {
+      setDone(await recoverWithCode(code.trim(), password));
+    } catch (err) {
+      setError(describe(err, t('recoveryCode.recoverError')));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitLink() {
+    setError('');
+    if (!password) {
+      setError(t('recoveryCode.recoverErrorMissing'));
+      return;
+    }
+    if (password.length < PASSWORD_MIN) {
+      setError(t('recoveryCode.errorPasswordShort'));
+      return;
+    }
+    setBusy(true);
+    try {
+      const reset = await resetWithLink(heldToken, password);
+      markAfterReset(reset.initiativeId);
+      setDone(reset);
+    } catch (err) {
+      setError(describe(err, t('recoveryCode.linkError')));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function requestLink() {
+    setError('');
+    if (!inviteCode.trim() || !username.trim()) {
+      setError(t('recoveryCode.contactErrorMissing'));
+      return;
+    }
+    setBusy(true);
+    try {
+      await requestRecoveryLink({
+        initiativeId: inviteCode.trim().toLowerCase(),
+        username: username.trim(),
+      });
+      setSent(true);
+    } catch (err) {
+      setError(describe(err, t('recoveryCode.recoverError')));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function describe(err: unknown, refused: string): string {
+    if (!(err instanceof ApiError)) return String(err);
+    return err.code === 'invalid_code' || err.code === 'invalid_token'
+      ? refused
+      : t('recoveryCode.recoverErrorGeneric', { code: err.code });
+  }
+
+  if (done) {
+    return (
+      <Card>
+        <div className="font-display text-xl font-semibold mb-1">{t('recoveryCode.recoverHeading')}</div>
+        <p className="text-muted text-[13px] mb-4">{t('recoveryCode.recoverDone')}</p>
+        <RecoveryCodeCard code={done.recoveryCode} />
+        <Button
+          onClick={() =>
+            navigate('/participant/login', {
+              state: { initiativeId: done.initiativeId, ...(done.username ? { username: done.username } : {}) },
+            })
+          }
+        >
+          {t('participantLogin.submitCta')}
+        </Button>
+      </Card>
+    );
+  }
+
+  if (sent) {
+    return (
+      <Card>
+        <div className="font-display text-xl font-semibold mb-1">{t('recoveryCode.contactHeading')}</div>
+        <p className="text-[13px] leading-relaxed mb-4">{t('recoveryCode.contactSent')}</p>
+        <p className="text-[12px] leading-relaxed text-danger-fg mb-5">{t('recoveryCode.contactWorkWarning')}</p>
+        <Button variant="ghost" onClick={() => navigate('/participant/login')}>
+          {t('participantLogin.backCta')}
+        </Button>
+      </Card>
+    );
+  }
+
+  const heading =
+    mode === 'link' ? t('recoveryCode.linkHeading')
+    : mode === 'contact' ? t('recoveryCode.contactHeading')
+    : t('recoveryCode.recoverHeading');
+  const body =
+    mode === 'link' ? t('recoveryCode.linkBody')
+    : mode === 'contact' ? t('recoveryCode.contactBody')
+    : t('recoveryCode.recoverBody');
+
+  return (
+    <Card>
+      <div className="font-display text-xl font-semibold mb-1">{heading}</div>
+      <p className="text-muted text-[13px] mb-4">{body}</p>
+      {mode === 'link' && <p className="text-[12px] leading-relaxed text-danger-fg mb-4">{t('inviteWords.resetWarning')}</p>}
+      {error && (
+        <div role="alert" className="bg-danger-bg border border-red/40 text-danger-fg rounded-md px-4 py-3 mb-5 text-sm">
+          {error}
+        </div>
+      )}
+
+      {mode === 'code' && (
+        <Field label={t('recoveryCode.recoverCodeLabel')} htmlFor="recover-code">
+          <TextInput
+            id="recover-code"
+            className="font-mono"
+            autoComplete="off"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+          />
+        </Field>
+      )}
+
+      {mode === 'contact' && (
+        <>
+          <Field label={t('recoveryCode.contactInviteLabel')} htmlFor="recover-invite">
+            <TextInput
+              id="recover-invite"
+              className="font-mono"
+              value={inviteCode}
+              onChange={(e) => setInviteCode(e.target.value)}
+            />
+          </Field>
+          <Field label={t('recoveryCode.contactUsernameLabel')} htmlFor="recover-username">
+            <TextInput id="recover-username" value={username} onChange={(e) => setUsername(e.target.value)} />
+          </Field>
+        </>
+      )}
+
+      {mode !== 'contact' && (
+        <Field label={t('recoveryCode.recoverPasswordLabel')} htmlFor="recover-password">
+          <TextInput
+            id="recover-password"
+            type="password"
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </Field>
+      )}
+
+      <div className="flex flex-wrap gap-3">
+        <Button
+          onClick={() => void (mode === 'contact' ? requestLink() : mode === 'link' ? submitLink() : submitCode())}
+          disabled={busy}
+        >
+          {busy
+            ? mode === 'contact'
+              ? t('recoveryCode.contactSending')
+              : t('recoveryCode.recoverBusy')
+            : mode === 'contact'
+              ? t('recoveryCode.contactSend')
+              : t('recoveryCode.recoverCta')}
+        </Button>
+        <Button variant="ghost" onClick={() => navigate('/participant/login')}>
+          {t('participantLogin.backCta')}
+        </Button>
+      </div>
+
+    </Card>
+  );
+}

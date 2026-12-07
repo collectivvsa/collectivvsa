@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.scripts.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "dist-cli",
+    "declaration": false,
+    "sourceMap": false
+  }
+}
+

@@ -1,0 +1,155 @@
+import { createHash, randomBytes } from 'node:crypto';
+import type { Pool, PoolClient } from 'pg';
+import type { AdminConfig } from '../config.js';
+import { signAdminAccessToken } from './jwt.js';
+import { isAdminRevoked } from './repository.js';
+
+type Db = Pool | PoolClient;
+
+const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+const ADMIN_REFRESH_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
+
+const REFRESH_ROTATION_LOCK_NS = 991_002;
+
+export interface IssuedAdminSession {
+  accessToken: string;
+  refreshToken: string;
+  refreshExpiresAt: Date;
+}
+
+export interface RotatedAdminSession extends IssuedAdminSession {
+  adminId: string;
+}
+
+function hashToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+function generateRefreshToken(): string {
+  return randomBytes(32).toString('base64url');
+}
+
+export async function issueAdminSession(db: Db, admin: AdminConfig, adminId: string): Promise<IssuedAdminSession> {
+  const refreshToken = generateRefreshToken();
+  const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
+  const [accessToken] = await Promise.all([
+    signAdminAccessToken(admin.jwtSigningSecret, adminId),
+    db.query(
+      `insert into admin_refresh_tokens (admin_id, token_hash, expires_at) values ($1, $2, $3)`,
+      [adminId, hashToken(refreshToken), expiresAt],
+    ),
+  ]);
+  return { accessToken, refreshToken, refreshExpiresAt: expiresAt };
+}
+
+export async function rotateAdminRefreshToken(
+  pool: Pool,
+  admin: AdminConfig,
+  presentedToken: string,
+): Promise<RotatedAdminSession> {
+  const tokenHash = hashToken(presentedToken);
+
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    const pre = await client.query<{ admin_id: string }>(
+      'select admin_id from admin_refresh_tokens where token_hash = $1',
+      [tokenHash],
+    );
+    if (!pre.rows[0]) {
+      await client.query('rollback');
+      throw new Error('Unknown admin refresh token');
+    }
+    await client.query(`select pg_advisory_xact_lock(${REFRESH_ROTATION_LOCK_NS}, hashtext($1))`, [
+      `admin:${pre.rows[0].admin_id}`,
+    ]);
+    const { rows } = await client.query<{
+      id: string;
+      admin_id: string;
+      expires_at: Date;
+      revoked_at: Date | null;
+      created_at: Date;
+    }>(
+      `select id, admin_id, expires_at, revoked_at, created_at from admin_refresh_tokens where token_hash = $1
+       for update`,
+      [tokenHash],
+    );
+    const row = rows[0];
+
+    if (!row) {
+      await client.query('rollback');
+      throw new Error('Unknown admin refresh token');
+    }
+    if (row.revoked_at) {
+      await revokeAllForAdmin(client, row.admin_id);
+      await client.query('commit');
+      throw new Error('Admin refresh token reuse detected -- all sessions revoked');
+    }
+    if (row.expires_at.getTime() <= Date.now()) {
+      await client.query('rollback');
+      throw new Error('Admin refresh token expired');
+    }
+
+    const idleMs = Date.now() - row.created_at.getTime();
+    if (idleMs > ADMIN_REFRESH_IDLE_TIMEOUT_MS) {
+      await revokeAdminSession(client, row.id);
+      await client.query('commit');
+      throw new Error('Admin refresh token idle-expired');
+    }
+
+    if (await isAdminRevoked(client, row.admin_id)) {
+      await revokeAllForAdmin(client, row.admin_id);
+      await client.query('commit');
+      throw new Error('Admin account revoked');
+    }
+
+    await client.query('update admin_refresh_tokens set revoked_at = now() where id = $1', [row.id]);
+    const issued = await issueAdminSession(client, admin, row.admin_id);
+    await client.query('commit');
+    return { ...issued, adminId: row.admin_id };
+  } catch (err) {
+    await client.query('rollback').catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function revokeAdminSession(db: Db, tokenId: string): Promise<void> {
+  await db.query(
+    'update admin_refresh_tokens set revoked_at = now() where id = $1 and revoked_at is null',
+    [tokenId],
+  );
+}
+
+export async function revokeAllForAdmin(db: Db, adminId: string): Promise<void> {
+  await db.query(
+    'update admin_refresh_tokens set revoked_at = now() where admin_id = $1 and revoked_at is null',
+    [adminId],
+  );
+}
+
+export async function revokeAdminRefreshToken(pool: Pool, presentedToken: string): Promise<void> {
+  const tokenHash = hashToken(presentedToken);
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    const pre = await client.query<{ admin_id: string }>(
+      'select admin_id from admin_refresh_tokens where token_hash = $1',
+      [tokenHash],
+    );
+    if (!pre.rows[0]) {
+      await client.query('rollback');
+      return;
+    }
+    await client.query(`select pg_advisory_xact_lock(${REFRESH_ROTATION_LOCK_NS}, hashtext($1))`, [`admin:${pre.rows[0].admin_id}`]);
+    await revokeAllForAdmin(client, pre.rows[0].admin_id);
+    await client.query('commit');
+  } catch (err) {
+    await client.query('rollback').catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+}

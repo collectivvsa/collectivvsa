@@ -1,0 +1,2379 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { policyAssentIncomplete, policyAssentMismatch } from '../lib/policyAssent.js';
+import { POLICY_LANGUAGE_DEFAULT, isPolicyInEffect } from '../config.js';
+import type { Config } from '../config.js';
+import { optionalAuth, requireAuth } from '../auth/authenticate.js';
+import { memberParticipantId } from '../auth/memberSeat.js';
+import { verifyOrganizerKey } from '../auth/organizerCredentials.js';
+import { SIGN_IN_PATTERN } from '../auth/e2eeCredential.js';
+import { USERNAME_HASH_PATTERN, type NameKey } from '../participants/username.js';
+import { SELF_SEALED_USERNAME } from '../posts/sealedText.js';
+import { PLAIN_FORM_REFUSED, plainFormRefused } from '../history/plainRefusal.js';
+import { sessionStillCurrentLocked } from '../auth/session.js';
+import { forgetRecoveryRequestsForSubject } from '../auth/recoveryRequests.js';
+import { isLead, isMainOrganizer, leadWriteRefusal } from '../auth/lead.js';
+import { canReadVerified, verifiedChatStanding } from '../auth/verified.js';
+import { byIp, rateLimit } from '../lib/rateLimitHook.js';
+import { LOCALES, type Locale } from '../i18n/locale.js';
+import { DRAFT_LIMITS, ORGANIZER_BROADCAST_LIMITS, PUBLIC_SUMMARY_LIMITS, WRITE_LIMITS } from '../lib/rateLimits.js';
+import { SMALL_GROUP_THRESHOLD } from '../lib/smallGroup.js';
+import { clearCheckins, countCheckedIn, countParticipants, leadModerationContext } from '../participants/repository.js';
+import { listParticipation, recordParticipation } from '../participation/repository.js';
+import { countShiftsOutside, endStrikeShifts, strikeWindowOf, withdrawFromAllShifts } from '../strike/shifts.js';
+import { broadcastStrikeCommitmentCount } from '../strike/commitmentBroadcast.js';
+import { countTest, finalTestTotals, MAX_TEST_ACTION, MAX_TEST_HORIZON_MS, publicTest, readMajorityTest, type MajorityTestState } from '../noShortcuts/majorityTest.js';
+import { contentDekRef, countsFrom } from '../noShortcuts/common.js';
+import { policyDescribesNoShortcuts } from '../noShortcuts/policy.js';
+import { currentEpoch } from '../vouch/epoch.js';
+import { enqueueCloseInitiative } from '../deletion/queue.js';
+import { PAST_EVENT_GRACE_DAYS } from '../deletion/inactivityClock.js';
+import { organizerCredentialStillLive } from '../auth/organizerCredentials.js';
+import { findLiveHandoverOffer } from '../auth/organizerHandover.js';
+import { isCheckinOpen } from '../checkin/window.js';
+import { enqueueNotificationDigest } from '../notifications/queue.js';
+import { publishCommitted, publishRealtimeEvent } from '../realtime/publish.js';
+import { createInitiativeDraft } from './draft.js';
+import { codeJoinsLastHour, isBurst } from '../vouch/puzzle.js';
+import { countSnapshot, countsAreSplit } from '../vouch/counts.js';
+import { DOMAIN_PATTERN } from './validation.js';
+import {
+  addBlockedEmail,
+  clearMeetingCommitments,
+  clearStrikeCommitments,
+  commitToMeeting,
+  commitToStrike,
+  countMeetingCommitments,
+  countPledges,
+  countStrikeCommitments,
+  endMeeting,
+  endStrike,
+  findInitiativeById,
+  isInitiativeFrozen,
+  listBlockedEmails,
+  mutateUnlessInitiativeFrozen,
+  pledgeSupport,
+  recordCloseIntent,
+  removeBlockedEmail,
+  scheduleMeeting,
+  scheduleStrike,
+  SEALED_TEXT_REQUIRED,
+  startUnionDrive,
+  touchOrganizerActivity,
+  updateEstimatedUnitSize,
+  updateIndustry,
+  updateInitiativeDescription,
+  updateOrganizerAvatar,
+  updateOrganizerEmblem,
+  updateOrganizerUsername,
+  withdrawFromMeeting,
+  withdrawFromStrike,
+  withdrawPledge,
+  type VerificationMethod,
+} from './repository.js';
+import { getOrganizerNotifyPrefs, setOrganizerContact } from './organizerContacts.js';
+import { findOrganizerSealedName, readJoiningSettings } from './repository.js';
+import { isIndustry } from './industries.js';
+import { isValidEmblem } from './emblems.js';
+import { normalizeEmail } from '../auth/normalizeEmail.js';
+import { computeIdentityDigest } from '../secrets/identityDigest.js';
+import { insertPost, collapseClosedPollsForInitiative, type MeetingEvent, type StrikeEvent } from '../posts/repository.js';
+import {
+  FRANKING_VALUE,
+  PLAIN_LIMITS,
+  SEALED_DESCRIPTION_MAX,
+  SEALED_DETAILS_MAX,
+  SEALED_BLOCKLIST_LABEL_MAX,
+  SEALED_REASON_MAX,
+  SEALED_TEST_ACTION_MAX,
+  SEALED_TEXT,
+  KEY_NOT_NEWEST,
+  sealedUnderOldKey,
+} from '../posts/sealedText.js';
+import { MAX_SENT_MENTIONS, SENT_MENTION_PATTERN, sentMentionHandles } from '../posts/mentions.js';
+import { AVATAR_KEYS } from '../avatars.js';
+import { recordAppearancePick } from '../admin/appearancePicks.js';
+import { generateQrPngBase64 } from '../lib/qr.js';
+import { buildDataInventory, buildKeyViewPage, getCategoryPage, DATA_PAGE_SIZE, DATA_MAX_PAGE_SIZE } from './dataInventory.js';
+
+const UNION_DRIVE_ANNOUNCEMENT =
+  "Pledges for a union are open here. If you'd support forming a union, add your anonymous pledge in the Union tab. Only the total is ever shown, never who pledged.";
+
+export const STRIKE_SCHEDULED_ANNOUNCEMENT =
+  'A strike is scheduled. See the date and details on the strike card above, and commit to join if you can.';
+export const MEETING_SCHEDULED_ANNOUNCEMENT =
+  'A meeting is scheduled. See the date and details on the meeting card above, and RSVP if you can make it.';
+export const MAJORITY_TEST_STARTED_ANNOUNCEMENT =
+  "A structure test has started. See it above, and say privately whether you're in.";
+
+const startTestSchema = {
+  body: {
+    type: 'object',
+    required: ['date', 'targetPct'],
+    additionalProperties: false,
+    properties: {
+      action: { type: 'string', minLength: 1, maxLength: MAX_TEST_ACTION },
+      actionSealed: { type: 'string', pattern: SEALED_TEXT, maxLength: SEALED_TEST_ACTION_MAX },
+      date: { type: 'string', format: 'date-time' },
+      targetPct: { type: 'integer', minimum: 1, maximum: 100 },
+    },
+  },
+} as const;
+const tookPartSchema = {
+  body: { type: 'object', required: ['tookPart'], additionalProperties: false, properties: { tookPart: { type: 'boolean' } } },
+} as const;
+
+const draftSchema = {
+  body: {
+    type: 'object',
+    required: ['title', 'domain', 'verificationMethod', 'ageAttested', 'usAttested', 'acceptTerms'],
+    additionalProperties: false,
+    properties: {
+      title: { type: 'string', minLength: 1, maxLength: 200 },
+      domain: { type: 'string', pattern: DOMAIN_PATTERN, maxLength: 253 },
+      verificationMethod: { type: 'string', enum: ['sso_google', 'sso_microsoft', 'email_code'] },
+      hasExistingUnion: { type: 'boolean' },
+      codeIsEnough: { type: 'boolean' },
+      ageAttested: { type: 'boolean' },
+      usAttested: { type: 'boolean' },
+      acceptTerms: { type: 'boolean' },
+      acceptedPolicyVersion: { type: 'string', minLength: 1, maxLength: 100 },
+      acceptedPolicyTextSha256: { type: 'string', minLength: 64, maxLength: 64 },
+      acceptedPolicyLanguage: { type: 'string', minLength: 2, maxLength: 16 },
+    },
+  },
+} as const;
+
+interface DraftBody {
+  title: string;
+  domain: string;
+  verificationMethod: VerificationMethod;
+  hasExistingUnion?: boolean;
+  codeIsEnough?: boolean;
+  ageAttested: boolean;
+  usAttested: boolean;
+  acceptTerms: boolean;
+  acceptedPolicyVersion?: string;
+  acceptedPolicyTextSha256?: string;
+  acceptedPolicyLanguage?: string;
+}
+
+const closeSchema = {
+  body: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      reason: { type: 'string', enum: ['completed_strike', 'cancelled'] },
+    },
+  },
+  params: {
+    type: 'object',
+    required: ['id'],
+    properties: { id: { type: 'string' } },
+  },
+} as const;
+
+interface CloseBody {
+  reason?: 'completed_strike' | 'cancelled';
+}
+
+const SEALED_EVENT_DETAILS = { type: 'string', pattern: SEALED_TEXT, maxLength: SEALED_DETAILS_MAX } as const;
+
+type EventDetails = { text: string | null; sealed: boolean };
+
+function eventDetailsFrom(plain: string | undefined, sealed: string | undefined): EventDetails | { refusal: string } {
+  if (sealed === undefined) return { text: plain?.trim() || null, sealed: false };
+  if (plain !== undefined) return { refusal: 'sealed_text_not_allowed' };
+  return { text: sealed, sealed: true };
+}
+
+const scheduleSchema = {
+  body: {
+    type: 'object',
+    required: ['strikeDate'],
+    additionalProperties: false,
+    properties: {
+      strikeDate: { type: 'string', format: 'date-time' },
+      strikeEnd: { type: 'string', format: 'date-time' },
+      checkinEnabled: { type: 'boolean' },
+      strikeDetails: { type: 'string', maxLength: PLAIN_LIMITS.details },
+      strikeDetailsSealed: SEALED_EVENT_DETAILS,
+    },
+  },
+  params: {
+    type: 'object',
+    required: ['id'],
+    properties: { id: { type: 'string' } },
+  },
+} as const;
+
+interface ScheduleBody {
+  strikeDate: string;
+  strikeEnd?: string;
+  checkinEnabled?: boolean;
+  strikeDetails?: string;
+  strikeDetailsSealed?: string;
+}
+
+interface LeadWordsBody {
+  reason?: string;
+  reasonSealed?: string;
+  summary?: string;
+  summarySealed?: string;
+  mentions?: string[];
+  frankingTag?: string;
+}
+interface LeadWords {
+  text: string;
+  sealed?: { mentionHandles: string[]; frankingTag: string };
+}
+function leadWordsKind(words: LeadWords): { textSealed?: true; mentionHandles?: string[]; frankingTag?: string } {
+  return words.sealed ? { textSealed: true, mentionHandles: words.sealed.mentionHandles, frankingTag: words.sealed.frankingTag } : {};
+}
+
+const SEALED_LEAD_WORDS = { type: 'string', pattern: SEALED_TEXT, maxLength: SEALED_REASON_MAX } as const;
+const SENT_MENTIONS = { type: 'array', items: { type: 'string', pattern: SENT_MENTION_PATTERN }, maxItems: MAX_SENT_MENTIONS } as const;
+
+const cancelStrikeSchema = {
+  body: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      reason: { type: 'string', minLength: 1, maxLength: 2000 },
+      reasonSealed: SEALED_LEAD_WORDS,
+      mentions: SENT_MENTIONS,
+      frankingTag: { type: 'string', pattern: FRANKING_VALUE },
+    },
+  },
+  params: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
+} as const;
+
+const completeStrikeSchema = {
+  body: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      summary: { type: 'string', minLength: 1, maxLength: 2000 },
+      summarySealed: SEALED_LEAD_WORDS,
+      mentions: SENT_MENTIONS,
+      frankingTag: { type: 'string', pattern: FRANKING_VALUE },
+    },
+  },
+  params: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
+} as const;
+
+const scheduleMeetingSchema = {
+  body: {
+    type: 'object',
+    required: ['meetingDate'],
+    additionalProperties: false,
+    properties: {
+      meetingDate: { type: 'string', format: 'date-time' },
+      meetingEnd: { type: 'string', format: 'date-time' },
+      meetingDetails: { type: 'string', maxLength: PLAIN_LIMITS.details },
+      meetingDetailsSealed: SEALED_EVENT_DETAILS,
+    },
+  },
+  params: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
+} as const;
+
+interface ScheduleMeetingBody {
+  meetingDate: string;
+  meetingEnd?: string;
+  meetingDetails?: string;
+  meetingDetailsSealed?: string;
+}
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+const MAX_EVENT_HORIZON_MS = 90 * MS_PER_DAY;
+
+function computeAutoDeleteAt(
+  initiative: { lastOrganizerActivityAt: Date; strikeDate: Date | null; meetingDate: Date | null },
+  days: number,
+): string | null {
+  const now = Date.now();
+  const strikeMs = initiative.strikeDate?.getTime() ?? null;
+  const meetingMs = initiative.meetingDate?.getTime() ?? null;
+  const hasFutureEvent = (strikeMs != null && strikeMs > now) || (meetingMs != null && meetingMs > now);
+  if (hasFutureEvent) {
+    return null;
+  }
+  const grace = PAST_EVENT_GRACE_DAYS * MS_PER_DAY;
+  let erasableAtMs = initiative.lastOrganizerActivityAt.getTime() + days * MS_PER_DAY;
+  if (strikeMs != null) erasableAtMs = Math.max(erasableAtMs, strikeMs + grace);
+  if (meetingMs != null) erasableAtMs = Math.max(erasableAtMs, meetingMs + grace);
+  return new Date(erasableAtMs).toISOString();
+}
+
+export async function registerInitiativeRoutes(app: FastifyInstance, config: Config): Promise<void> {
+  const publicSummaryRateLimit = rateLimit(app.redis, [
+    { keyPrefix: 'public-summary:ip', limits: PUBLIC_SUMMARY_LIMITS, identify: byIp },
+  ]);
+  const draftRateLimit = rateLimit(app.redis, [{ keyPrefix: 'draft:ip', limits: DRAFT_LIMITS, identify: byIp }]);
+  const writeRateLimit = rateLimit(app.redis, [
+    { keyPrefix: 'initiative-write', limits: WRITE_LIMITS, identify: (request) => request.auth?.subjectId ?? null },
+  ]);
+  const organizerBroadcastRateLimit = rateLimit(app.redis, [
+    { keyPrefix: 'org-broadcast', limits: ORGANIZER_BROADCAST_LIMITS, identify: (request) => request.auth?.subjectId ?? null },
+  ]);
+  const dataRateLimit = rateLimit(app.redis, [
+    { keyPrefix: 'initiative-data', limits: WRITE_LIMITS, identify: (request) => request.auth?.subjectId ?? null },
+  ]);
+
+  app.get<{ Params: { id: string } }>(
+    '/initiatives/:id',
+    { preHandler: [publicSummaryRateLimit, optionalAuth(config)] },
+    async (request, reply) => {
+    const initiative = await findInitiativeById(app.db, request.params.id, app.keyManager);
+    if (!initiative) {
+      reply.code(404);
+      return { error: 'initiative_not_found' };
+    }
+    const isMember = request.auth?.initiativeId === initiative.id;
+    if (!isMember) {
+      return {
+        id: initiative.id,
+        title: initiative.title,
+        domain: initiative.domain,
+        verificationMethod: initiative.verificationMethod,
+        codeIsEnough: initiative.codeIsEnough,
+        codeJoinPaused: initiative.codeJoinPaused,
+      };
+    }
+
+    const snapshot = (await countsAreSplit(app.db, app.redis, initiative.id, initiative.codeIsEnough))
+      ? await countSnapshot(app.db, app.redis, initiative.id)
+      : null;
+    const [participantCount, strikeCommitmentCount, meetingCommitmentCount, pledgeCount] = snapshot
+      ? [snapshot.members.all, snapshot.strike.all, snapshot.meeting.all, snapshot.pledges.all]
+      : await Promise.all([
+          countParticipants(app.db, initiative.id),
+          countStrikeCommitments(app.db, initiative.id),
+          countMeetingCommitments(app.db, initiative.id),
+          countPledges(app.db, initiative.id),
+        ]);
+    const majorityTest = await readMajorityTest(app.db, app.keyManager, initiative.id);
+    const testTotals = majorityTest ? await countTest(app.db, initiative.id, config.rosterVisibilityWindowMs) : { committed: 0, tookPart: 0 };
+    return {
+      id: initiative.id,
+      title: initiative.title,
+      domain: initiative.domain,
+      description: initiative.description,
+      ...(initiative.descriptionSealed ? { descriptionSealed: true as const } : {}),
+      verificationMethod: initiative.verificationMethod,
+      codeIsEnough: initiative.codeIsEnough,
+      codeJoinPaused: initiative.codeJoinPaused,
+      postingConfirmedOnly: initiative.postingConfirmedOnly,
+      split: snapshot
+        ? {
+            members: snapshot.members,
+            pledges: snapshot.pledges,
+            strike: snapshot.strike,
+            meeting: snapshot.meeting,
+            ...(snapshot.test ? { test: snapshot.test } : {}),
+            ...(snapshot.testTookPart ? { testTookPart: snapshot.testTookPart } : {}),
+          }
+        : null,
+      codeJoinBurst: isMainOrganizer(request.auth, initiative.id) && initiative.codeIsEnough
+        ? isBurst(await codeJoinsLastHour(app.redis, initiative.id))
+        : false,
+      status: initiative.status,
+      estimatedUnitSize: initiative.estimatedUnitSize,
+      pledgeCount,
+      industry: initiative.industry,
+      hasExistingUnion: initiative.hasExistingUnion,
+      unionDriveStartedAt: initiative.unionDriveStartedAt,
+      strikeDate: initiative.strikeDate,
+      strikeEnd: initiative.strikeEnd,
+      strikeDetails: initiative.strikeDetailsEnc
+        ? await app.keyManager.unwrapDek(initiative.contentDekRef, initiative.strikeDetailsEnc).catch(() => '[unavailable]')
+        : null,
+      strikeDetailsSealed: initiative.strikeDetailsSealed,
+      meetingDate: initiative.meetingDate,
+      meetingEnd: initiative.meetingEnd,
+      meetingDetails: initiative.meetingDetailsEnc
+        ? await app.keyManager.unwrapDek(initiative.contentDekRef, initiative.meetingDetailsEnc).catch(() => '[unavailable]')
+        : null,
+      meetingDetailsSealed: initiative.meetingDetailsSealed,
+      meetingCommitmentCount,
+      majorityTest: publicTest(majorityTest),
+      testCommittedCount: snapshot?.test?.all ?? testTotals.committed,
+      testTookPartCount: snapshot?.testTookPart?.all ?? testTotals.tookPart,
+      checkinEnabled: initiative.checkinEnabled,
+      checkinActive: isCheckinOpen(initiative),
+      checkinStartedAt: initiative.checkinStartedAt,
+      participantCount,
+      strikeCommitmentCount,
+      organizerAvatar: initiative.organizerAvatar,
+      organizerEmblem: initiative.organizerEmblem,
+      organizerUsername: initiative.organizerUsername,
+      organizerName: await findOrganizerSealedName(app.db, initiative.id, initiative.contentDekRef, app.keyManager),
+      autoDeleteAt: computeAutoDeleteAt(initiative, config.inactivityAutoDeleteDays),
+      autoDeleteDays: config.inactivityAutoDeleteDays,
+      frozen: initiative.frozen || initiative.legalHold,
+      pauseReference: initiative.pauseReference,
+      createdAt: initiative.createdAt,
+    };
+  });
+
+  app.get<{ Params: { id: string } }>(
+    '/initiatives/:id/data',
+    { preHandler: [requireAuth(config), dataRateLimit] },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      const auth = request.auth;
+      if (!auth || auth.initiativeId !== initiativeId || (auth.role !== 'organizer' && auth.role !== 'participant')) {
+        reply.code(403);
+        return { error: 'members_only' };
+      }
+      const initiative = await findInitiativeById(app.db, initiativeId, app.keyManager);
+      if (!initiative) {
+        reply.code(404);
+        return { error: 'initiative_not_found' };
+      }
+      await collapseClosedPollsForInitiative(app.db, initiativeId, app.keyManager).catch((err) =>
+        app.log.warn({ err }, 'poll collapse-on-data-tab failed'),
+      );
+      reply.header('Cache-Control', 'private, no-store');
+      return buildDataInventory(app.db, initiative, { role: auth.role, subjectId: auth.subjectId, participantId: await memberParticipantId(app.db, auth, initiative.id), isLead: await isLead(app.db, auth, initiative.id), verifiedChat: await verifiedChatStanding(app.db, app.keyManager, auth, initiative.id), totalsWindowMs: config.rosterVisibilityWindowMs }, config.mediaUploadsEnabled, app.keyManager);
+    },
+  );
+
+  app.get<{ Params: { id: string; keyNum: string }; Querystring: { cursor?: string; limit?: number } }>(
+    '/initiatives/:id/data/key/:keyNum',
+    {
+      preHandler: [requireAuth(config), dataRateLimit],
+      schema: {
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            limit: { type: 'integer', minimum: 1, maximum: DATA_MAX_PAGE_SIZE },
+            cursor: { type: 'string', maxLength: 256 },
+          },
+        },
+        params: {
+          type: 'object',
+          required: ['id', 'keyNum'],
+          properties: { id: { type: 'string' }, keyNum: { type: 'string', enum: ['1', '2', 'e2ee'] } },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id: initiativeId, keyNum } = request.params;
+      const auth = request.auth;
+      if (!auth || auth.initiativeId !== initiativeId || (auth.role !== 'organizer' && auth.role !== 'participant')) {
+        reply.code(403);
+        return { error: 'members_only' };
+      }
+      const initiative = await findInitiativeById(app.db, initiativeId, app.keyManager);
+      if (!initiative) {
+        reply.code(404);
+        return { error: 'initiative_not_found' };
+      }
+      const page = await buildKeyViewPage(
+        app.db,
+        initiative,
+        { role: auth.role, subjectId: auth.subjectId, participantId: await memberParticipantId(app.db, auth, initiative.id), isLead: await isLead(app.db, auth, initiative.id), verifiedChat: await verifiedChatStanding(app.db, app.keyManager, auth, initiative.id), totalsWindowMs: config.rosterVisibilityWindowMs },
+        keyNum === '1' ? 1 : keyNum === '2' ? 2 : 'e2ee',
+        { limit: request.query.limit ?? DATA_PAGE_SIZE, cursor: request.query.cursor ?? null },
+        config.mediaUploadsEnabled,
+        app.keyManager,
+      );
+      return page;
+    },
+  );
+
+  app.get<{
+    Params: { id: string; key: string };
+    Querystring: { cursor?: string; limit?: number };
+  }>(
+    '/initiatives/:id/data/category/:key',
+    {
+      preHandler: [requireAuth(config), dataRateLimit],
+      schema: {
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            limit: { type: 'integer', minimum: 1, maximum: DATA_MAX_PAGE_SIZE },
+            cursor: { type: 'string', maxLength: 128 },
+          },
+        },
+        params: {
+          type: 'object',
+          required: ['id', 'key'],
+          properties: { id: { type: 'string' }, key: { type: 'string', maxLength: 64 } },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id: initiativeId, key } = request.params;
+      const auth = request.auth;
+      if (!auth || auth.initiativeId !== initiativeId || (auth.role !== 'organizer' && auth.role !== 'participant')) {
+        reply.code(403);
+        return { error: 'members_only' };
+      }
+      const initiative = await findInitiativeById(app.db, initiativeId, app.keyManager);
+      if (!initiative) {
+        reply.code(404);
+        return { error: 'initiative_not_found' };
+      }
+      const page = await getCategoryPage(
+        app.db,
+        initiative,
+        { role: auth.role, subjectId: auth.subjectId, participantId: await memberParticipantId(app.db, auth, initiative.id), isLead: await isLead(app.db, auth, initiative.id), verifiedChat: await verifiedChatStanding(app.db, app.keyManager, auth, initiative.id), totalsWindowMs: config.rosterVisibilityWindowMs },
+        key,
+        { limit: request.query.limit ?? DATA_PAGE_SIZE, cursor: request.query.cursor ?? null },
+        config.mediaUploadsEnabled,
+        app.keyManager,
+      );
+      if (!page) {
+        reply.code(404);
+        return { error: 'unknown_category' };
+      }
+      return { records: page.records, pagination: { hasMore: page.hasMore, cursor: page.cursor } };
+    },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    '/initiatives/:id/lead-context',
+    { preHandler: requireAuth(config) },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      if (!(await isLead(app.db, request.auth, initiativeId))) {
+        reply.code(403);
+        return { error: 'organizer_only' };
+      }
+      const context = await leadModerationContext(app.db, initiativeId);
+      const joining = await readJoiningSettings(app.db, initiativeId, app.keyManager);
+      if (joining && (await countsAreSplit(app.db, app.redis, initiativeId, joining.codeIsEnough))) {
+        const snap = await countSnapshot(app.db, app.redis, initiativeId);
+        return { ...context, checkedInCount: snap.checkins.all, checkinSplit: snap.checkins };
+      }
+      return context;
+    },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    '/initiatives/:id/participation',
+    { preHandler: requireAuth(config) },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      if (!request.auth || request.auth.initiativeId !== initiativeId) {
+        reply.code(403);
+        return { error: 'members_only' };
+      }
+      const { rows } = await app.db.query<{ count: number }>(
+        'select count from organizing_conversations_weekly where initiative_id = $1 and week = $2',
+        [initiativeId, currentEpoch()],
+      );
+      const includeVerified = await canReadVerified(app.db, app.keyManager, request.auth, initiativeId);
+      return { entries: await listParticipation(app.db, app.keyManager, initiativeId, includeVerified), conversationsThisWeek: rows[0]?.count ?? 0 };
+    },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    '/initiatives/:id/join-qr',
+    { preHandler: requireAuth(config) },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      if (!(await isLead(app.db, request.auth, initiativeId))) {
+        reply.code(403);
+        return { error: 'organizer_only' };
+      }
+      const initiative = await findInitiativeById(app.db, initiativeId, app.keyManager);
+      if (!initiative) {
+        reply.code(404);
+        return { error: 'initiative_not_found' };
+      }
+      const joinUrl = `${config.frontendOrigin}/join/${initiativeId}`;
+      return { joinUrl, qrCodePngBase64: await generateQrPngBase64(joinUrl) };
+    },
+  );
+
+  app.patch<{ Body: { description?: string; descriptionSealed?: string }; Params: { id: string } }>(
+    '/initiatives/:id',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            description: { type: 'string', maxLength: PLAIN_LIMITS.description },
+            descriptionSealed: { type: 'string', pattern: SEALED_TEXT, maxLength: SEALED_DESCRIPTION_MAX },
+          },
+        },
+        params: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
+      },
+      preHandler: [requireAuth(config), writeRateLimit],
+    },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      const refusal = await leadWriteRefusal(app.db, request.auth, initiativeId);
+      if (refusal) {
+        reply.code(403);
+        return { error: refusal };
+      }
+      const { description, descriptionSealed } = request.body;
+      if ((description === undefined) === (descriptionSealed === undefined)) {
+        reply.code(400);
+        return { error: description === undefined ? 'description_required' : 'sealed_text_not_allowed' };
+      }
+      const sealed = descriptionSealed !== undefined;
+      if (sealed && (await sealedUnderOldKey(app.db, initiativeId, 'all', [descriptionSealed]))) {
+        reply.code(409);
+        return { error: KEY_NOT_NEWEST };
+      }
+      if (!sealed && description!.trim() !== '' && (await plainFormRefused(app.db, initiativeId))) {
+        reply.code(409);
+        return { error: PLAIN_FORM_REFUSED };
+      }
+      const text = sealed ? descriptionSealed! : description!.trim();
+      const outcome = await mutateUnlessInitiativeFrozen(app.db, initiativeId, async (client) => {
+        const stillAllowed = await leadWriteRefusal(client, request.auth, initiativeId);
+        if (stillAllowed) return { refused: stillAllowed } as const;
+        return updateInitiativeDescription(client, initiativeId, text || null, app.keyManager, { sealed });
+      }, { plain: !sealed && description!.trim() !== '' });
+      if (outcome === 'plain_refused') {
+        reply.code(409);
+        return { error: PLAIN_FORM_REFUSED };
+      }
+      if (outcome === 'sealed_text_required') {
+        reply.code(400);
+        return { error: outcome };
+      }
+      if (outcome === 'frozen') {
+        reply.code(403);
+        return { error: 'initiative_frozen' };
+      }
+      if (outcome && 'refused' in outcome) {
+        reply.code(403);
+        return { error: outcome.refused };
+      }
+      if (!outcome) {
+        reply.code(404);
+        return { error: 'initiative_not_found' };
+      }
+      return { description: outcome.description, ...(outcome.descriptionSealed ? { descriptionSealed: true as const } : {}) };
+    },
+  );
+
+  app.patch<{ Body: { avatar: string }; Params: { id: string } }>(
+    '/initiatives/:id/avatar',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['avatar'],
+          additionalProperties: false,
+          properties: { avatar: { type: 'string', enum: [...AVATAR_KEYS] } },
+        },
+        params: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
+      },
+      preHandler: [requireAuth(config), writeRateLimit],
+    },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      if (!(isMainOrganizer(request.auth, initiativeId))) {
+        reply.code(403);
+        return { error: 'organizer_only' };
+      }
+      const outcome = await mutateUnlessInitiativeFrozen(app.db, initiativeId, (client) =>
+        updateOrganizerAvatar(client, initiativeId, request.body.avatar, app.keyManager));
+      if (outcome === 'frozen') {
+        reply.code(403);
+        return { error: 'initiative_frozen' };
+      }
+      await recordAppearancePick(app.db, 'avatar', request.body.avatar).catch(() => undefined);
+      return { avatar: request.body.avatar };
+    },
+  );
+
+  app.patch<{ Body: { emblem: string }; Params: { id: string } }>(
+    '/initiatives/:id/organizer-emblem',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['emblem'],
+          additionalProperties: false,
+          properties: { emblem: { type: 'string', maxLength: 32 } },
+        },
+        params: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
+      },
+      preHandler: [requireAuth(config), writeRateLimit],
+    },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      if (!(isMainOrganizer(request.auth, initiativeId))) {
+        reply.code(403);
+        return { error: 'organizer_only' };
+      }
+      const { emblem } = request.body;
+      if (!isValidEmblem(emblem)) {
+        reply.code(400);
+        return { error: 'invalid_emblem' };
+      }
+      const outcome = await mutateUnlessInitiativeFrozen(app.db, initiativeId, (client) =>
+        updateOrganizerEmblem(client, initiativeId, emblem, app.keyManager));
+      if (outcome === 'frozen') {
+        reply.code(403);
+        return { error: 'initiative_frozen' };
+      }
+      await recordAppearancePick(app.db, 'emblem', emblem).catch(() => undefined);
+      return { organizerEmblem: emblem };
+    },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    '/initiatives/:id/email-blocklist',
+    { preHandler: requireAuth(config) },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      if (!(await isLead(app.db, request.auth, initiativeId))) {
+        reply.code(403);
+        return { error: 'organizer_only' };
+      }
+      const entries = await listBlockedEmails(app.db, initiativeId, app.keyManager);
+      return { entries };
+    },
+  );
+
+  const blocklistAddSchema = {
+    body: {
+      type: 'object',
+      required: ['email'],
+      additionalProperties: false,
+      properties: {
+        email: { type: 'string', format: 'email', maxLength: 320 },
+        label: { type: 'string', maxLength: 80 },
+        labelSealed: { type: 'string', pattern: SEALED_TEXT, maxLength: SEALED_BLOCKLIST_LABEL_MAX },
+      },
+    },
+    params: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
+  } as const;
+
+  app.post<{ Body: { email: string; label?: string; labelSealed?: string }; Params: { id: string } }>(
+    '/initiatives/:id/email-blocklist',
+    { schema: blocklistAddSchema, preHandler: [requireAuth(config), writeRateLimit] },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      if (!(await isLead(app.db, request.auth, initiativeId))) {
+        reply.code(403);
+        return { error: 'organizer_only' };
+      }
+      const initiative = await findInitiativeById(app.db, initiativeId, app.keyManager);
+      if (!initiative) {
+        reply.code(404);
+        return { error: 'initiative_not_found' };
+      }
+      if (initiative.verificationMethod !== 'email_code') {
+        reply.code(400);
+        return { error: 'blocklist_email_code_only' };
+      }
+      const normalized = normalizeEmail(request.body.email);
+      if (normalized.split('@')[1] !== initiative.domain) {
+        reply.code(400);
+        return { error: 'domain_mismatch' };
+      }
+      const initiativeKey = await app.keyManager.deriveIdentityKey(initiative.contentDekRef, initiativeId);
+      const digest = computeIdentityDigest(initiativeKey, normalized);
+      const plainLabel = request.body.label?.trim() || null;
+      const sealedLabel = request.body.labelSealed ?? null;
+      if (plainLabel !== null && sealedLabel !== null) {
+        reply.code(400);
+        return { error: 'sealed_text_not_allowed' };
+      }
+      if (plainLabel !== null) {
+        reply.code(400);
+        return { error: 'sealed_text_required' };
+      }
+      if (sealedLabel !== null && (await sealedUnderOldKey(app.db, initiativeId, 'leads', [sealedLabel]))) {
+        reply.code(409);
+        return { error: KEY_NOT_NEWEST };
+      }
+      const label = sealedLabel ?? plainLabel;
+      const outcome = await mutateUnlessInitiativeFrozen(app.db, initiativeId, async (client) => {
+        if (!(await isLead(client, request.auth, initiativeId))) return 'revoked' as const;
+        return addBlockedEmail(client, initiativeId, digest, label, app.keyManager);
+      });
+      if (outcome === 'frozen') {
+        reply.code(403);
+        return { error: 'initiative_frozen' };
+      }
+      if (outcome === 'revoked') {
+        reply.code(403);
+        return { error: 'organizer_only' };
+      }
+      reply.code(201);
+      return { added: true };
+    },
+  );
+
+  app.delete<{ Params: { id: string; entryId: string } }>(
+    '/initiatives/:id/email-blocklist/:entryId',
+    {
+      schema: {
+        params: {
+          type: 'object',
+          required: ['id', 'entryId'],
+          properties: { id: { type: 'string' }, entryId: { type: 'string' } },
+        },
+      },
+      preHandler: [requireAuth(config), writeRateLimit],
+    },
+    async (request, reply) => {
+      const { id: initiativeId, entryId } = request.params;
+      if (!(await isLead(app.db, request.auth, initiativeId))) {
+        reply.code(403);
+        return { error: 'organizer_only' };
+      }
+      const outcome = await mutateUnlessInitiativeFrozen(app.db, initiativeId, async (client) => {
+        if (!(await isLead(client, request.auth, initiativeId))) return 'revoked' as const;
+        return removeBlockedEmail(client, initiativeId, entryId);
+      });
+      if (outcome === 'frozen') {
+        reply.code(403);
+        return { error: 'initiative_frozen' };
+      }
+      if (outcome === 'revoked') {
+        reply.code(403);
+        return { error: 'organizer_only' };
+      }
+      if (!outcome) {
+        reply.code(404);
+        return { error: 'blocklist_entry_not_found' };
+      }
+      return { removed: true };
+    },
+  );
+
+  app.patch<{ Body: { username: string }; Params: { id: string } }>(
+    '/initiatives/:id/organizer-username',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            username: { type: 'string', maxLength: 64 },
+            usernameHash: { type: 'string', pattern: USERNAME_HASH_PATTERN },
+            usernameSelf: { type: 'string', pattern: SELF_SEALED_USERNAME },
+          },
+        },
+        params: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
+      },
+      preHandler: [requireAuth(config), writeRateLimit],
+    },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      if (!(isMainOrganizer(request.auth, initiativeId))) {
+        reply.code(403);
+        return { error: 'organizer_only' };
+      }
+      const refusal = await leadWriteRefusal(app.db, request.auth, initiativeId);
+      if (refusal) {
+        reply.code(403);
+        return { error: refusal };
+      }
+      const body = request.body as { username?: string; usernameHash?: string; usernameSelf?: string };
+      if ((body.username === undefined) === (body.usernameHash === undefined) || (body.usernameHash !== undefined) !== (body.usernameSelf !== undefined)) {
+        reply.code(400);
+        return { error: 'invalid_request' };
+      }
+      if (body.username?.trim()) {
+        reply.code(400);
+        return { error: 'invalid_request' };
+      }
+      const newName: NameKey | null = body.usernameHash !== undefined ? { usernameHash: body.usernameHash } : null;
+      const outcome = await mutateUnlessInitiativeFrozen(app.db, initiativeId, async (client) => {
+        const stillAllowed = await leadWriteRefusal(client, request.auth, initiativeId);
+        if (stillAllowed) return { refused: stillAllowed } as const;
+        if (newName === null && (await findLiveHandoverOffer(client, initiativeId))) {
+          return 'handover_offered' as const;
+        }
+        return updateOrganizerUsername(client, initiativeId, newName, app.keyManager, body.usernameSelf ?? null);
+      });
+      if (outcome === 'frozen') {
+        reply.code(403);
+        return { error: 'initiative_frozen' };
+      }
+      if (outcome === 'handover_offered') {
+        reply.code(409);
+        return { error: 'handover_offered' };
+      }
+      if (outcome && typeof outcome === 'object' && 'refused' in outcome) {
+        reply.code(403);
+        return { error: outcome.refused };
+      }
+      return { organizerUsername: null };
+    },
+  );
+
+  app.patch<{ Body: { estimatedUnitSize: number | null }; Params: { id: string } }>(
+    '/initiatives/:id/estimated-unit-size',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['estimatedUnitSize'],
+          additionalProperties: false,
+          properties: { estimatedUnitSize: { type: ['integer', 'null'], minimum: 1, maximum: 100000 } },
+        },
+        params: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
+      },
+      preHandler: [requireAuth(config), writeRateLimit],
+    },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      if (!(await isLead(app.db, request.auth, initiativeId))) {
+        reply.code(403);
+        return { error: 'organizer_only' };
+      }
+      const outcome = await mutateUnlessInitiativeFrozen(app.db, initiativeId, async (client) => {
+        if (!(await isLead(client, request.auth, initiativeId))) return 'revoked' as const;
+        await updateEstimatedUnitSize(client, initiativeId, request.body.estimatedUnitSize, app.keyManager);
+        await touchOrganizerActivity(client, initiativeId);
+        return 'ok' as const;
+      });
+      if (outcome === 'frozen') {
+        reply.code(403);
+        return { error: 'initiative_frozen' };
+      }
+      if (outcome === 'revoked') {
+        reply.code(403);
+        return { error: 'organizer_only' };
+      }
+      return { estimatedUnitSize: request.body.estimatedUnitSize };
+    },
+  );
+
+  app.patch<{ Body: { industry: string | null }; Params: { id: string } }>(
+    '/initiatives/:id/industry',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['industry'],
+          additionalProperties: false,
+          properties: { industry: { type: ['string', 'null'], maxLength: 64 } },
+        },
+        params: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
+      },
+      preHandler: [requireAuth(config), writeRateLimit],
+    },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      if (!(await isLead(app.db, request.auth, initiativeId))) {
+        reply.code(403);
+        return { error: 'organizer_only' };
+      }
+      const { industry } = request.body;
+      if (industry !== null && !isIndustry(industry)) {
+        reply.code(400);
+        return { error: 'invalid_industry' };
+      }
+      const outcome = await mutateUnlessInitiativeFrozen(app.db, initiativeId, async (client) => {
+        if (!(await isLead(client, request.auth, initiativeId))) return 'revoked' as const;
+        await updateIndustry(client, initiativeId, industry, app.keyManager);
+        await touchOrganizerActivity(client, initiativeId);
+        return 'ok' as const;
+      });
+      if (outcome === 'frozen') {
+        reply.code(403);
+        return { error: 'initiative_frozen' };
+      }
+      if (outcome === 'revoked') {
+        reply.code(403);
+        return { error: 'organizer_only' };
+      }
+      return { industry };
+    },
+  );
+
+  app.post<{ Params: { id: string } }>(
+    '/initiatives/:id/union-drive/start',
+    { preHandler: requireAuth(config) },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      const refusal = await leadWriteRefusal(app.db, request.auth, initiativeId);
+      if (refusal) {
+        reply.code(403);
+        return { error: refusal };
+      }
+      const initiative = await findInitiativeById(app.db, initiativeId, app.keyManager);
+      if (!initiative) {
+        reply.code(404);
+        return { error: 'initiative_not_found' };
+      }
+      if (initiative.frozen || initiative.legalHold) {
+        reply.code(403);
+        return { error: 'initiative_frozen' };
+      }
+      if (initiative.hasExistingUnion) {
+        reply.code(400);
+        return { error: 'union_already_exists' };
+      }
+      if (initiative.unionDriveStartedAt) {
+        reply.code(400);
+        return { error: 'union_drive_already_started' };
+      }
+      if (initiative.estimatedUnitSize == null) {
+        reply.code(400);
+        return { error: 'estimated_unit_size_required' };
+      }
+
+      const client = await app.db.connect();
+      let post;
+      let updated;
+      try {
+        await client.query('begin');
+        const guard = await client.query<{ frozen: boolean; legal_hold: boolean; close_requested_at: Date | null; status: string }>(
+          'select frozen, legal_hold, close_requested_at, status from initiatives where id = $1 for update',
+          [initiativeId],
+        );
+        const g = guard.rows[0];
+        if (!g || g.frozen || g.legal_hold || g.close_requested_at !== null || g.status === 'closing') {
+          await client.query('rollback');
+          reply.code(403);
+          return { error: 'initiative_frozen' };
+        }
+        const stillAllowed = await leadWriteRefusal(client, request.auth, initiativeId);
+        if (stillAllowed) {
+          await client.query('rollback');
+          reply.code(403);
+          return { error: stillAllowed };
+        }
+        updated = await startUnionDrive(client, initiativeId, app.keyManager);
+        if (!updated) {
+          await client.query('rollback');
+          reply.code(400);
+          return { error: 'union_drive_already_started' };
+        }
+        await touchOrganizerActivity(client, initiativeId);
+        post = await insertPost(client, {
+          initiativeId,
+          type: 'update',
+          content: UNION_DRIVE_ANNOUNCEMENT,
+          question: null,
+          options: null,
+          closesAt: null,
+          authorType: 'organizer',
+          authorParticipantId: null,
+          notify: true,
+          automated: true,
+        }, app.keyManager);
+        await client.query('commit');
+      } catch (err) {
+        await client.query('rollback');
+        throw err;
+      } finally {
+        client.release();
+      }
+
+      await publishAnnouncement(initiativeId, post);
+      try {
+        await enqueueNotificationDigest(app.notificationQueue, { initiativeId, kind: 'union_drive_started' });
+      } catch (err) {
+        app.log.warn({ err }, 'union drive started but the notification enqueue failed');
+      }
+
+      return { unionDriveStartedAt: updated.unionDriveStartedAt };
+    },
+  );
+
+  const organizerNotifySchema = {
+    body: {
+      type: 'object',
+      required: [],
+      additionalProperties: false,
+      properties: {
+        notifyEmail: { type: ['string', 'null'], minLength: 1, maxLength: 256 },
+        notifyEmailDigests: { type: 'boolean' },
+        notifyPhone: { type: ['string', 'null'], minLength: 1, maxLength: 256 },
+      signIn: { type: 'string', pattern: SIGN_IN_PATTERN },
+      notifyLang: { type: ['string', 'null'], enum: [...LOCALES, null] },
+      },
+    },
+    params: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
+  } as const;
+
+  app.get<{ Params: { id: string } }>(
+    '/initiatives/:id/organizer-notify-preference',
+    { preHandler: requireAuth(config) },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      if (!(isMainOrganizer(request.auth, initiativeId))) {
+        reply.code(403);
+        return { error: 'organizer_only' };
+      }
+      const prefs = await getOrganizerNotifyPrefs(app.db, initiativeId);
+      return {
+        notifyEmail: prefs.email,
+        notifyEmailDigests: prefs.emailDigests,
+        notifyPhone: prefs.phone,
+        notifyLang: prefs.lang,
+      };
+    },
+  );
+
+  app.patch<{
+    Body: {
+      notifyEmail?: string | null;
+      notifyEmailDigests?: boolean;
+      notifyPhone?: string | null;
+      notifyLang?: Locale | null;
+      signIn?: string;
+    };
+    Params: { id: string };
+  }>(
+    '/initiatives/:id/organizer-notify-preference',
+    { schema: organizerNotifySchema, preHandler: [requireAuth(config), organizerBroadcastRateLimit] },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      if (!(isMainOrganizer(request.auth, initiativeId))) {
+        reply.code(403);
+        return { error: 'organizer_only' };
+      }
+      const { notifyEmail, notifyEmailDigests, notifyPhone, notifyLang, signIn } = request.body;
+      if (typeof notifyPhone === 'string' && !config.smsNotificationsEnabled) {
+        reply.code(400);
+        return { error: 'sms_unavailable' };
+      }
+
+      const changingContact = notifyEmail !== undefined || notifyPhone !== undefined;
+      if (changingContact) {
+        if (!signIn) {
+          reply.code(400);
+          return { error: 'organizer_key_required' };
+        }
+        const proved = await verifyOrganizerKey(app.db, initiativeId, signIn);
+        if (!proved || proved.credentialId !== request.auth?.subjectId) {
+          reply.code(403);
+          return { error: 'organizer_key_incorrect' };
+        }
+        if (proved.authGeneration !== request.auth!.gen) {
+          reply.code(401);
+          return { error: 'invalid_access_token' };
+        }
+      }
+
+      const initiative = await findInitiativeById(app.db, initiativeId, app.keyManager);
+      if (!initiative) {
+        reply.code(404);
+        return { error: 'initiative_not_found' };
+      }
+      const wrapContact = async (value: string | null | undefined): Promise<Buffer | null | undefined> =>
+        value === undefined ? undefined : value ? app.keyManager.wrapDek(initiative.contactDekRef, value) : null;
+      const [emailEnc, phoneEnc] = await Promise.all([wrapContact(notifyEmail), wrapContact(notifyPhone)]);
+      const outcome = await mutateUnlessInitiativeFrozen(app.db, initiativeId, async (client) => {
+        if (changingContact
+          && !(await sessionStillCurrentLocked(
+            client,
+            'organizer',
+            request.auth!.subjectId!,
+            request.auth!.gen,
+          ))) {
+          return null;
+        }
+        const storedLang = await setOrganizerContact(client, initiativeId, {
+          emailEnc,
+          emailDigests: notifyEmailDigests,
+          phoneEnc,
+          lang: notifyLang,
+        });
+        if (changingContact && request.auth?.subjectId) {
+          await forgetRecoveryRequestsForSubject(client, { organizerCredentialId: request.auth.subjectId });
+        }
+        await touchOrganizerActivity(client, initiativeId);
+        return storedLang;
+      });
+      if (outcome === 'frozen') {
+        reply.code(403);
+        return { error: 'initiative_frozen' };
+      }
+      if (outcome === null) {
+        reply.code(401);
+        return { error: 'invalid_access_token' };
+      }
+      return outcome;
+    },
+  );
+
+  app.get('/policy', async () => ({
+    version: config.policyVersion,
+    textSha256: config.policyTexts[POLICY_LANGUAGE_DEFAULT] ?? '',
+    texts: config.policyTexts,
+    effectiveDate: config.policyEffectiveDate,
+    inEffect: isPolicyInEffect(config.policyEffectiveDate, config.policyEffectiveTimeZone),
+  }));
+
+  app.post<{ Body: DraftBody }>('/initiatives/draft', { schema: draftSchema, preHandler: draftRateLimit }, async (request, reply) => {
+    const { title, domain, verificationMethod, hasExistingUnion, codeIsEnough, ageAttested, usAttested, acceptTerms,
+      acceptedPolicyVersion, acceptedPolicyTextSha256, acceptedPolicyLanguage } = request.body;
+    if (ageAttested !== true || usAttested !== true || acceptTerms !== true) {
+      reply.code(400);
+      return { error: 'attestations_required' };
+    }
+    const assentClaim = { acceptedPolicyVersion, acceptedPolicyTextSha256, acceptedPolicyLanguage };
+    const incomplete = policyAssentIncomplete(config, assentClaim);
+    if (incomplete) {
+      reply.code(400);
+      return incomplete;
+    }
+    const mismatch = policyAssentMismatch(config, assentClaim);
+    if (mismatch) {
+      reply.code(409);
+      return mismatch;
+    }
+    const draftToken = await createInitiativeDraft(app.redis, {
+      title,
+      domain: domain.toLowerCase(),
+      verificationMethod,
+      hasExistingUnion: hasExistingUnion ?? false,
+      codeIsEnough: codeIsEnough === true,
+      policyVersion: acceptedPolicyVersion,
+      policyTextSha256: acceptedPolicyTextSha256,
+      policyTextLanguage: acceptedPolicyLanguage,
+    });
+    reply.code(201);
+    return { draftToken };
+  });
+
+  app.post<{ Body: CloseBody; Params: { id: string } }>(
+    '/initiatives/:id/close',
+    { schema: closeSchema, preHandler: [requireAuth(config), organizerBroadcastRateLimit] },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      if (!isMainOrganizer(request.auth, initiativeId)) {
+        reply.code(403);
+        return { error: 'organizer_only' };
+      }
+
+      if (await isInitiativeFrozen(app.db, initiativeId)) {
+        reply.code(403);
+        return { error: 'initiative_frozen' };
+      }
+
+      const client = await app.db.connect();
+      let blocked = false;
+      let superseded = false;
+      try {
+        await client.query('begin');
+        const { rows } = await client.query<{ frozen: boolean; legal_hold: boolean; status: string }>(
+          'select frozen, legal_hold, status from initiatives where id = $1 for update',
+          [initiativeId],
+        );
+        const row = rows[0];
+        if (!row || row.frozen || row.legal_hold || row.status === 'closing') {
+          await client.query('rollback');
+          blocked = true;
+        } else {
+          if (!(await organizerCredentialStillLive(client, request.auth, initiativeId))) {
+            await client.query('rollback');
+            superseded = true;
+          } else {
+            await recordCloseIntent(client, initiativeId);
+            await client.query('commit');
+          }
+        }
+      } catch (err) {
+        await client.query('rollback').catch(() => undefined);
+        throw err;
+      } finally {
+        client.release();
+      }
+      if (blocked) {
+        reply.code(403);
+        return { error: 'initiative_frozen' };
+      }
+      if (superseded) {
+        reply.code(403);
+        return { error: 'session_superseded' };
+      }
+      try {
+        await enqueueCloseInitiative(app.closeInitiativeQueue, { initiativeId, reason: request.body.reason }, config.closeGracePeriodMs);
+      } catch (err) {
+        app.log.warn({ err }, 'close intent committed but the deletion enqueue failed; the sweep reconciler will retry');
+      }
+      try {
+        const firstNotice = await app.redis.set(`closure-notice:${initiativeId}`, '1', 'EX', 300, 'NX');
+        if (firstNotice) {
+          await enqueueNotificationDigest(app.notificationQueue, { initiativeId, kind: 'closure' });
+        }
+      } catch (err) {
+        await app.redis.del(`closure-notice:${initiativeId}`).catch(() => undefined);
+        app.log.warn({ err }, 'close intent committed but the closure-notice enqueue failed');
+      }
+
+      reply.code(202);
+      return { status: 'closing' };
+    },
+  );
+
+  async function publishAnnouncement(initiativeId: string, post: Awaited<ReturnType<typeof insertPost>>): Promise<void> {
+    const { authorParticipantId: _omit, ...rest } = post;
+    void _omit;
+    const wirePost = { ...rest, agreeCount: 0, iAgreed: false, hasImage: false };
+    try {
+      await publishRealtimeEvent(app.redis, initiativeId, { type: 'post_created', post: wirePost }, 'all');
+    } catch (err) {
+      app.log.warn({ err }, 'announcement committed but the realtime post_created publish failed');
+    }
+  }
+
+  async function announcementActorId(auth: FastifyRequest['auth'], initiativeId: string): Promise<string | null> {
+    if (isMainOrganizer(auth, initiativeId)) return null;
+    return memberParticipantId(app.db, auth, initiativeId);
+  }
+
+  const insertScheduleAnnouncement = (
+    client: Parameters<typeof insertPost>[0],
+    initiativeId: string,
+    content: string,
+    actorParticipantId: string | null,
+  ) =>
+    insertPost(
+      client,
+      {
+        initiativeId,
+        type: 'update',
+        content,
+        question: null,
+        options: null,
+        closesAt: null,
+        authorType: 'organizer',
+        authorParticipantId: null,
+        actorParticipantId,
+        notify: true,
+        automated: true,
+      },
+      app.keyManager,
+    );
+
+  app.post<{ Body: ScheduleBody; Params: { id: string } }>(
+    '/initiatives/:id/schedule',
+    { schema: scheduleSchema, preHandler: [requireAuth(config), organizerBroadcastRateLimit] },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      const refusal = await leadWriteRefusal(app.db, request.auth, initiativeId);
+      if (refusal) {
+        reply.code(403);
+        return { error: refusal };
+      }
+
+      if (await isInitiativeFrozen(app.db, initiativeId)) {
+        reply.code(403);
+        return { error: 'initiative_frozen' };
+      }
+
+      const strikeDate = new Date(request.body.strikeDate);
+      if (strikeDate.getTime() <= Date.now()) {
+        reply.code(400);
+        return { error: 'strike_date_must_be_in_the_future' };
+      }
+      if (strikeDate.getTime() > Date.now() + MAX_EVENT_HORIZON_MS) {
+        reply.code(400);
+        return { error: 'strike_date_too_far_in_future' };
+      }
+
+      const strikeEnd = request.body.strikeEnd ? new Date(request.body.strikeEnd) : null;
+      if (strikeEnd && strikeEnd.getTime() <= strikeDate.getTime()) {
+        reply.code(400);
+        return { error: 'strike_end_must_be_after_start' };
+      }
+
+      const details = eventDetailsFrom(request.body.strikeDetails, request.body.strikeDetailsSealed);
+      if ('refusal' in details) {
+        reply.code(400);
+        return { error: details.refusal };
+      }
+      if (await sealedUnderOldKey(app.db, request.params.id, 'all', [request.body.strikeDetailsSealed])) {
+        reply.code(409);
+        return { error: KEY_NOT_NEWEST };
+      }
+      if (!details.sealed && details.text !== null && (await plainFormRefused(app.db, request.params.id))) {
+        reply.code(409);
+        return { error: PLAIN_FORM_REFUSED };
+      }
+      const actorParticipantId = await announcementActorId(request.auth, initiativeId);
+      const outcome = await mutateUnlessInitiativeFrozen(app.db, initiativeId, async (client) => {
+        const stillAllowed = await leadWriteRefusal(client, request.auth, initiativeId);
+        if (stillAllowed) return { refused: stillAllowed } as const;
+        const dekRef = await contentDekRef(client, initiativeId);
+        if (dekRef && (await countShiftsOutside(client, app.keyManager, initiativeId, 'group', dekRef, strikeWindowOf(strikeDate, strikeEnd))) > 0) {
+          return { conflict: 'shifts_outside_strike' } as const;
+        }
+        const scheduled = await scheduleStrike(
+          client,
+          initiativeId,
+          strikeDate,
+          request.body.checkinEnabled,
+          details.text,
+          strikeEnd,
+          app.keyManager,
+          details.sealed,
+        );
+        if (scheduled === SEALED_TEXT_REQUIRED) return { conflict: SEALED_TEXT_REQUIRED } as const;
+        if (!scheduled) return null;
+        await clearCheckins(client, initiativeId);
+        await touchOrganizerActivity(client, initiativeId);
+        const post = await insertScheduleAnnouncement(client, initiativeId, STRIKE_SCHEDULED_ANNOUNCEMENT, actorParticipantId);
+        return { scheduled, post };
+      }, { plain: !details.sealed && details.text !== null });
+      if (outcome === 'plain_refused') {
+        reply.code(409);
+        return { error: PLAIN_FORM_REFUSED };
+      }
+      if (outcome === 'frozen') {
+        reply.code(403);
+        return { error: 'initiative_frozen' };
+      }
+      if (outcome && 'refused' in outcome) {
+        reply.code(403);
+        return { error: outcome.refused };
+      }
+      if (outcome && 'conflict' in outcome) {
+        reply.code(409);
+        return { error: outcome.conflict };
+      }
+      if (!outcome) {
+        reply.code(404);
+        return { error: 'initiative_not_found' };
+      }
+      const { scheduled: initiative, post } = outcome;
+
+      try {
+        await publishRealtimeEvent(app.redis, initiativeId, { type: 'checkin_count_updated', checkedInCount: 0 }, 'organizer');
+      } catch (err) {
+        app.log.warn({ err }, 'strike scheduled but the checkin-count publish failed');
+      }
+      await publishAnnouncement(initiativeId, post);
+      try {
+        await enqueueNotificationDigest(app.notificationQueue, { initiativeId, kind: 'strike_scheduled' });
+      } catch (err) {
+        app.log.warn({ err }, 'strike scheduled but the notification enqueue failed');
+      }
+
+      return {
+        initiativeId: initiative.id,
+        status: initiative.status,
+        strikeDate: initiative.strikeDate,
+        strikeEnd: initiative.strikeEnd,
+        checkinEnabled: initiative.checkinEnabled,
+        strikeDetails: initiative.strikeDetailsEnc
+          ? await app.keyManager.unwrapDek(initiative.contentDekRef, initiative.strikeDetailsEnc)
+          : null,
+        strikeDetailsSealed: initiative.strikeDetailsSealed,
+      };
+    },
+  );
+
+  async function leadWordsFrom(initiativeId: string, body: LeadWordsBody, field: 'reason' | 'summary'): Promise<LeadWords | { refusal: string }> {
+    const plain = body[field];
+    const sealed = field === 'reason' ? body.reasonSealed : body.summarySealed;
+    if ((plain === undefined) === (sealed === undefined)) return { refusal: `${field}_required` };
+    if (sealed !== undefined) {
+      if (body.frankingTag === undefined) return { refusal: 'update_required' };
+      if (await sealedUnderOldKey(app.db, initiativeId, 'all', [sealed])) return { refusal: KEY_NOT_NEWEST };
+      return { text: sealed, sealed: { mentionHandles: sentMentionHandles(body.mentions), frankingTag: body.frankingTag } };
+    }
+    if (body.mentions !== undefined || body.frankingTag !== undefined) return { refusal: 'sealed_text_required' };
+    if (await plainFormRefused(app.db, initiativeId)) return { refusal: PLAIN_FORM_REFUSED };
+    const text = plain!.trim();
+    return text ? { text } : { refusal: `${field}_required` };
+  }
+
+  async function endScheduledStrike(
+    reply: FastifyReply,
+    auth: FastifyRequest['auth'],
+    initiativeId: string,
+    words: LeadWords,
+    event: StrikeEvent,
+    kind: 'strike_cancelled' | 'strike_completed',
+  ) {
+    const initiative = await findInitiativeById(app.db, initiativeId, app.keyManager);
+    if (!initiative) {
+      reply.code(404);
+      return { error: 'initiative_not_found' };
+    }
+    if (initiative.status !== 'strike_scheduled' || !initiative.strikeDate) {
+      reply.code(400);
+      return { error: 'no_strike_scheduled' };
+    }
+    if (initiative.frozen || initiative.legalHold) {
+      reply.code(403);
+      return { error: 'initiative_frozen' };
+    }
+
+    const client = await app.db.connect();
+    let post;
+    try {
+      await client.query('begin');
+      const held = await client.query<{ frozen: boolean; legal_hold: boolean; close_requested_at: Date | null; status: string; history_sealed_at: Date | null }>(
+        'select frozen, legal_hold, close_requested_at, status, history_sealed_at from initiatives where id = $1 for update',
+        [initiativeId],
+      );
+      const gS = held.rows[0];
+      if (!gS || gS.frozen || gS.legal_hold || gS.close_requested_at !== null || gS.status === 'closing') {
+        await client.query('rollback');
+        reply.code(403);
+        return { error: 'initiative_frozen' };
+      }
+      if (!words.sealed && gS.history_sealed_at !== null) {
+        await client.query('rollback');
+        reply.code(409);
+        return { error: PLAIN_FORM_REFUSED };
+      }
+      const stillAllowed = await leadWriteRefusal(client, auth, initiativeId);
+      if (stillAllowed) {
+        await client.query('rollback');
+        reply.code(403);
+        return { error: stillAllowed };
+      }
+      await endStrike(client, initiativeId, app.keyManager);
+      await touchOrganizerActivity(client, initiativeId);
+      const shifts = await endStrikeShifts(client, app.keyManager, initiativeId, 'group', initiative.contentDekRef);
+      const finalTotals = {
+        committed: await countStrikeCommitments(client, initiativeId),
+        checkedIn: initiative.checkinEnabled ? await countCheckedIn(client, initiativeId) : null,
+        tookPart: null,
+        ...(shifts.length > 0 ? { shifts } : {}),
+      };
+      await recordParticipation(client, app.keyManager, initiativeId, {
+        kind: 'strike',
+        outcome: event,
+        endedAt: new Date().toISOString(),
+        count: finalTotals.committed,
+        secondCount: finalTotals.checkedIn,
+      });
+      await clearStrikeCommitments(client, initiativeId);
+      await clearCheckins(client, initiativeId);
+      post = await insertPost(client, {
+        initiativeId,
+        type: 'update',
+        content: words.text,
+        ...leadWordsKind(words),
+        question: null,
+        options: null,
+        closesAt: null,
+        authorType: 'organizer',
+        authorParticipantId: null,
+        actorParticipantId: await announcementActorId(auth, initiativeId),
+        strikeEvent: event,
+        finalTotals,
+      }, app.keyManager);
+      await client.query('commit');
+    } catch (err) {
+      await client.query('rollback');
+      throw err;
+    } finally {
+      client.release();
+    }
+
+    const { authorParticipantId: _omit, ...rest } = post;
+    void _omit;
+    const wirePost = { ...rest, agreeCount: 0, iAgreed: false, hasImage: false };
+    try {
+      await publishRealtimeEvent(app.redis, initiativeId, { type: 'post_created', post: wirePost }, 'all');
+      await publishRealtimeEvent(app.redis, initiativeId, { type: 'strike_commitment_updated', count: 0 }, 'all');
+      await publishRealtimeEvent(app.redis, initiativeId, { type: 'checkin_count_updated', checkedInCount: 0 }, 'organizer');
+    } catch (err) {
+      app.log.warn({ err }, 'strike completion committed but a realtime publish failed');
+    }
+    try {
+      await enqueueNotificationDigest(app.notificationQueue, { initiativeId, kind });
+    } catch (err) {
+      app.log.warn({ err }, 'strike completion committed but the notification enqueue failed');
+    }
+
+    return { status: 'gathering', post: wirePost };
+  }
+
+  app.post<{ Body: LeadWordsBody; Params: { id: string } }>(
+    '/initiatives/:id/strike/cancel',
+    { schema: cancelStrikeSchema, preHandler: [requireAuth(config), organizerBroadcastRateLimit] },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      const refusal = await leadWriteRefusal(app.db, request.auth, initiativeId);
+      if (refusal) {
+        reply.code(403);
+        return { error: refusal };
+      }
+      const words = await leadWordsFrom(request.params.id, request.body, 'reason');
+      if ('refusal' in words) {
+        reply.code(words.refusal === 'update_required' || words.refusal === KEY_NOT_NEWEST ? 409 : 400);
+        return { error: words.refusal };
+      }
+      return endScheduledStrike(reply, request.auth, initiativeId, words, 'cancelled', 'strike_cancelled');
+    },
+  );
+
+  app.post<{ Body: LeadWordsBody; Params: { id: string } }>(
+    '/initiatives/:id/strike/complete',
+    { schema: completeStrikeSchema, preHandler: [requireAuth(config), organizerBroadcastRateLimit] },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      const refusal = await leadWriteRefusal(app.db, request.auth, initiativeId);
+      if (refusal) {
+        reply.code(403);
+        return { error: refusal };
+      }
+      const words = await leadWordsFrom(request.params.id, request.body, 'summary');
+      if ('refusal' in words) {
+        reply.code(words.refusal === 'update_required' || words.refusal === KEY_NOT_NEWEST ? 409 : 400);
+        return { error: words.refusal };
+      }
+      return endScheduledStrike(reply, request.auth, initiativeId, words, 'completed', 'strike_completed');
+    },
+  );
+
+  async function guardStrikeCommitment(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    initiativeId: string,
+  ): Promise<'ok' | 'handled'> {
+    if ((await memberParticipantId(app.db, request.auth, initiativeId)) === null) {
+      reply.code(403);
+      reply.send({ error: 'participant_only' });
+      return 'handled';
+    }
+    const initiative = await findInitiativeById(app.db, initiativeId, app.keyManager);
+    if (!initiative) {
+      reply.code(404);
+      reply.send({ error: 'initiative_not_found' });
+      return 'handled';
+    }
+    if (initiative.status !== 'strike_scheduled' || !initiative.strikeDate) {
+      reply.code(400);
+      reply.send({ error: 'no_strike_scheduled' });
+      return 'handled';
+    }
+    if (initiative.strikeDate.getTime() <= Date.now()) {
+      reply.code(400);
+      reply.send({ error: 'strike_already_started' });
+      return 'handled';
+    }
+    return 'ok';
+  }
+
+  const broadcastCommitmentCount = (initiativeId: string): Promise<number> => broadcastStrikeCommitmentCount(app, initiativeId);
+
+  app.post<{ Params: { id: string } }>(
+    '/initiatives/:id/strike/commit',
+    { preHandler: [requireAuth(config), writeRateLimit] },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      if ((await guardStrikeCommitment(request, reply, initiativeId)) === 'handled') return;
+
+      const subjectId = (await memberParticipantId(app.db, request.auth, initiativeId))!;
+      const outcome = await mutateUnlessInitiativeFrozen(app.db, initiativeId, async (client) => {
+        const { rows } = await client.query<{ status: string; strike_date: Date | null }>(
+          'select status, strike_date from initiatives where id = $1',
+          [initiativeId],
+        );
+        const s = rows[0];
+        if (!s || s.status !== 'strike_scheduled' || !s.strike_date) return 'no_strike';
+        if (s.strike_date.getTime() <= Date.now()) return 'started';
+        await commitToStrike(client, initiativeId, subjectId);
+        return 'ok';
+      });
+      if (outcome === 'frozen') {
+        reply.code(403);
+        return { error: 'initiative_frozen' };
+      }
+      if (outcome === 'no_strike') {
+        reply.code(400);
+        return { error: 'no_strike_scheduled' };
+      }
+      if (outcome === 'started') {
+        reply.code(400);
+        return { error: 'strike_already_started' };
+      }
+      const count = await broadcastCommitmentCount(initiativeId);
+      return { committed: true, count };
+    },
+  );
+
+  app.post<{ Params: { id: string } }>(
+    '/initiatives/:id/strike/withdraw',
+    { preHandler: [requireAuth(config), writeRateLimit] },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      if ((await guardStrikeCommitment(request, reply, initiativeId)) === 'handled') return;
+
+      const subjectId = (await memberParticipantId(app.db, request.auth, initiativeId))!;
+      const outcome = await mutateUnlessInitiativeFrozen(app.db, initiativeId, async (client) => {
+        await withdrawFromStrike(client, subjectId);
+        await withdrawFromAllShifts(client, initiativeId, 'group', subjectId);
+      });
+      if (outcome === 'frozen') {
+        reply.code(403);
+        return { error: 'initiative_frozen' };
+      }
+      const count = await broadcastCommitmentCount(initiativeId);
+      return { committed: false, count };
+    },
+  );
+
+  async function guardPledge(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    initiativeId: string,
+  ): Promise<'ok' | 'handled'> {
+    if ((await memberParticipantId(app.db, request.auth, initiativeId)) === null) {
+      reply.code(403);
+      reply.send({ error: 'participant_only' });
+      return 'handled';
+    }
+    const initiative = await findInitiativeById(app.db, initiativeId, app.keyManager);
+    if (!initiative) {
+      reply.code(404);
+      reply.send({ error: 'initiative_not_found' });
+      return 'handled';
+    }
+    if (initiative.hasExistingUnion) {
+      reply.code(400);
+      reply.send({ error: 'union_already_exists' });
+      return 'handled';
+    }
+    if (!initiative.unionDriveStartedAt) {
+      reply.code(400);
+      reply.send({ error: 'union_drive_not_started' });
+      return 'handled';
+    }
+    return 'ok';
+  }
+
+  async function broadcastPledgeCount(initiativeId: string): Promise<number> {
+    const [count, participants] = await Promise.all([
+      countPledges(app.db, initiativeId),
+      countParticipants(app.db, initiativeId),
+    ]);
+    if (participants >= SMALL_GROUP_THRESHOLD) {
+      await publishCommitted(app.redis, app.log, initiativeId, { type: 'pledge_commitment_updated', count }, 'all', 'union pledge');
+    } else {
+      app.realtimeCountThrottle.schedule(`${initiativeId}:pledge-commit`, async () => {
+        const latest = await countPledges(app.db, initiativeId);
+        await publishRealtimeEvent(app.redis, initiativeId, { type: 'pledge_commitment_updated', count: latest }, 'all');
+      });
+    }
+    return count;
+  }
+
+  app.post<{ Params: { id: string } }>(
+    '/initiatives/:id/pledge/commit',
+    { preHandler: [requireAuth(config), writeRateLimit] },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      if ((await guardPledge(request, reply, initiativeId)) === 'handled') return;
+
+      const subjectId = (await memberParticipantId(app.db, request.auth, initiativeId))!;
+      const outcome = await mutateUnlessInitiativeFrozen(app.db, initiativeId, (client) =>
+        pledgeSupport(client, initiativeId, subjectId, app.keyManager));
+      if (outcome === 'frozen') {
+        reply.code(403);
+        return { error: 'initiative_frozen' };
+      }
+      const count = await broadcastPledgeCount(initiativeId);
+      return { pledged: true, count };
+    },
+  );
+
+  app.post<{ Params: { id: string } }>(
+    '/initiatives/:id/pledge/withdraw',
+    { preHandler: [requireAuth(config), writeRateLimit] },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      if ((await guardPledge(request, reply, initiativeId)) === 'handled') return;
+
+      const subjectId = (await memberParticipantId(app.db, request.auth, initiativeId))!;
+      const outcome = await mutateUnlessInitiativeFrozen(app.db, initiativeId, (client) =>
+        withdrawPledge(client, subjectId));
+      if (outcome === 'frozen') {
+        reply.code(403);
+        return { error: 'initiative_frozen' };
+      }
+      const count = await broadcastPledgeCount(initiativeId);
+      return { pledged: false, count };
+    },
+  );
+
+  app.post<{ Body: ScheduleMeetingBody; Params: { id: string } }>(
+    '/initiatives/:id/meeting/schedule',
+    { schema: scheduleMeetingSchema, preHandler: [requireAuth(config), organizerBroadcastRateLimit] },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      const refusal = await leadWriteRefusal(app.db, request.auth, initiativeId);
+      if (refusal) {
+        reply.code(403);
+        return { error: refusal };
+      }
+      if (await isInitiativeFrozen(app.db, initiativeId)) {
+        reply.code(403);
+        return { error: 'initiative_frozen' };
+      }
+      const meetingDate = new Date(request.body.meetingDate);
+      if (meetingDate.getTime() <= Date.now()) {
+        reply.code(400);
+        return { error: 'meeting_date_must_be_in_the_future' };
+      }
+      if (meetingDate.getTime() > Date.now() + MAX_EVENT_HORIZON_MS) {
+        reply.code(400);
+        return { error: 'meeting_date_too_far_in_future' };
+      }
+      const meetingEnd = request.body.meetingEnd ? new Date(request.body.meetingEnd) : null;
+      if (meetingEnd && meetingEnd.getTime() <= meetingDate.getTime()) {
+        reply.code(400);
+        return { error: 'meeting_end_must_be_after_start' };
+      }
+      const details = eventDetailsFrom(request.body.meetingDetails, request.body.meetingDetailsSealed);
+      if ('refusal' in details) {
+        reply.code(400);
+        return { error: details.refusal };
+      }
+      if (await sealedUnderOldKey(app.db, request.params.id, 'all', [request.body.meetingDetailsSealed])) {
+        reply.code(409);
+        return { error: KEY_NOT_NEWEST };
+      }
+      if (!details.sealed && details.text !== null && (await plainFormRefused(app.db, request.params.id))) {
+        reply.code(409);
+        return { error: PLAIN_FORM_REFUSED };
+      }
+      const actorParticipantId = await announcementActorId(request.auth, initiativeId);
+      const outcome = await mutateUnlessInitiativeFrozen(app.db, initiativeId, async (client) => {
+        const stillAllowed = await leadWriteRefusal(client, request.auth, initiativeId);
+        if (stillAllowed) return { refused: stillAllowed } as const;
+        const scheduled = await scheduleMeeting(client, initiativeId, meetingDate, details.text, meetingEnd, app.keyManager, details.sealed);
+        if (scheduled === SEALED_TEXT_REQUIRED) return { conflict: SEALED_TEXT_REQUIRED } as const;
+        if (!scheduled) return null;
+        await touchOrganizerActivity(client, initiativeId);
+        const post = await insertScheduleAnnouncement(client, initiativeId, MEETING_SCHEDULED_ANNOUNCEMENT, actorParticipantId);
+        return { scheduled, post };
+      }, { plain: !details.sealed && details.text !== null });
+      if (outcome === 'plain_refused') {
+        reply.code(409);
+        return { error: PLAIN_FORM_REFUSED };
+      }
+      if (outcome === 'frozen') {
+        reply.code(403);
+        return { error: 'initiative_frozen' };
+      }
+      if (outcome && 'refused' in outcome) {
+        reply.code(403);
+        return { error: outcome.refused };
+      }
+      if (outcome && 'conflict' in outcome) {
+        reply.code(409);
+        return { error: outcome.conflict };
+      }
+      if (!outcome) {
+        reply.code(404);
+        return { error: 'initiative_not_found' };
+      }
+      const { scheduled: initiative, post } = outcome;
+      await publishAnnouncement(initiativeId, post);
+      try {
+        await enqueueNotificationDigest(app.notificationQueue, { initiativeId, kind: 'meeting_scheduled' });
+      } catch (err) {
+        app.log.warn({ err }, 'meeting scheduled but the notification enqueue failed');
+      }
+      return {
+        initiativeId: initiative.id,
+        meetingDate: initiative.meetingDate,
+        meetingEnd: initiative.meetingEnd,
+        meetingDetails: initiative.meetingDetailsEnc
+          ? await app.keyManager.unwrapDek(initiative.contentDekRef, initiative.meetingDetailsEnc)
+          : null,
+        meetingDetailsSealed: initiative.meetingDetailsSealed,
+      };
+    },
+  );
+
+  async function endScheduledMeeting(
+    reply: FastifyReply,
+    auth: FastifyRequest['auth'],
+    initiativeId: string,
+    words: LeadWords,
+    event: MeetingEvent,
+    kind: 'meeting_cancelled' | 'meeting_completed',
+  ) {
+    const initiative = await findInitiativeById(app.db, initiativeId, app.keyManager);
+    if (!initiative) {
+      reply.code(404);
+      return { error: 'initiative_not_found' };
+    }
+    if (!initiative.meetingDate) {
+      reply.code(400);
+      return { error: 'no_meeting_scheduled' };
+    }
+    if (initiative.frozen || initiative.legalHold) {
+      reply.code(403);
+      return { error: 'initiative_frozen' };
+    }
+
+    const client = await app.db.connect();
+    let post;
+    try {
+      await client.query('begin');
+      const held = await client.query<{ frozen: boolean; legal_hold: boolean; close_requested_at: Date | null; status: string; history_sealed_at: Date | null }>(
+        'select frozen, legal_hold, close_requested_at, status, history_sealed_at from initiatives where id = $1 for update',
+        [initiativeId],
+      );
+      const gM = held.rows[0];
+      if (!gM || gM.frozen || gM.legal_hold || gM.close_requested_at !== null || gM.status === 'closing') {
+        await client.query('rollback');
+        reply.code(403);
+        return { error: 'initiative_frozen' };
+      }
+      if (!words.sealed && gM.history_sealed_at !== null) {
+        await client.query('rollback');
+        reply.code(409);
+        return { error: PLAIN_FORM_REFUSED };
+      }
+      const stillAllowed = await leadWriteRefusal(client, auth, initiativeId);
+      if (stillAllowed) {
+        await client.query('rollback');
+        reply.code(403);
+        return { error: stillAllowed };
+      }
+      await endMeeting(client, initiativeId, app.keyManager);
+      await touchOrganizerActivity(client, initiativeId);
+      const finalTotals = { committed: await countMeetingCommitments(client, initiativeId), checkedIn: null, tookPart: null };
+      await recordParticipation(client, app.keyManager, initiativeId, {
+        kind: 'meeting',
+        outcome: event,
+        endedAt: new Date().toISOString(),
+        count: finalTotals.committed,
+        secondCount: null,
+      });
+      await clearMeetingCommitments(client, initiativeId);
+      post = await insertPost(client, {
+        initiativeId,
+        type: 'update',
+        content: words.text,
+        ...leadWordsKind(words),
+        question: null,
+        options: null,
+        closesAt: null,
+        authorType: 'organizer',
+        authorParticipantId: null,
+        actorParticipantId: await announcementActorId(auth, initiativeId),
+        meetingEvent: event,
+        finalTotals,
+      }, app.keyManager);
+      await client.query('commit');
+    } catch (err) {
+      await client.query('rollback');
+      throw err;
+    } finally {
+      client.release();
+    }
+
+    const { authorParticipantId: _omit, ...rest } = post;
+    void _omit;
+    const wirePost = { ...rest, agreeCount: 0, iAgreed: false, hasImage: false };
+    try {
+      await publishRealtimeEvent(app.redis, initiativeId, { type: 'post_created', post: wirePost }, 'all');
+      await publishRealtimeEvent(app.redis, initiativeId, { type: 'meeting_commitment_updated', count: 0 }, 'all');
+    } catch (err) {
+      app.log.warn({ err }, 'meeting completion committed but a realtime publish failed');
+    }
+    try {
+      await enqueueNotificationDigest(app.notificationQueue, { initiativeId, kind });
+    } catch (err) {
+      app.log.warn({ err }, 'meeting completion committed but the notification enqueue failed');
+    }
+
+    return { post: wirePost };
+  }
+
+  app.post<{ Body: LeadWordsBody; Params: { id: string } }>(
+    '/initiatives/:id/meeting/cancel',
+    { schema: cancelStrikeSchema, preHandler: [requireAuth(config), organizerBroadcastRateLimit] },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      const refusal = await leadWriteRefusal(app.db, request.auth, initiativeId);
+      if (refusal) {
+        reply.code(403);
+        return { error: refusal };
+      }
+      const words = await leadWordsFrom(request.params.id, request.body, 'reason');
+      if ('refusal' in words) {
+        reply.code(words.refusal === 'update_required' || words.refusal === KEY_NOT_NEWEST ? 409 : 400);
+        return { error: words.refusal };
+      }
+      return endScheduledMeeting(reply, request.auth, initiativeId, words, 'cancelled', 'meeting_cancelled');
+    },
+  );
+
+  app.post<{ Body: LeadWordsBody; Params: { id: string } }>(
+    '/initiatives/:id/meeting/complete',
+    { schema: completeStrikeSchema, preHandler: [requireAuth(config), organizerBroadcastRateLimit] },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      const refusal = await leadWriteRefusal(app.db, request.auth, initiativeId);
+      if (refusal) {
+        reply.code(403);
+        return { error: refusal };
+      }
+      const words = await leadWordsFrom(request.params.id, request.body, 'summary');
+      if ('refusal' in words) {
+        reply.code(words.refusal === 'update_required' || words.refusal === KEY_NOT_NEWEST ? 409 : 400);
+        return { error: words.refusal };
+      }
+      return endScheduledMeeting(reply, request.auth, initiativeId, words, 'completed', 'meeting_completed');
+    },
+  );
+
+  async function guardMeetingCommitment(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    initiativeId: string,
+  ): Promise<'ok' | 'handled'> {
+    if ((await memberParticipantId(app.db, request.auth, initiativeId)) === null) {
+      reply.code(403);
+      reply.send({ error: 'participant_only' });
+      return 'handled';
+    }
+    const initiative = await findInitiativeById(app.db, initiativeId, app.keyManager);
+    if (!initiative) {
+      reply.code(404);
+      reply.send({ error: 'initiative_not_found' });
+      return 'handled';
+    }
+    if (!initiative.meetingDate) {
+      reply.code(400);
+      reply.send({ error: 'no_meeting_scheduled' });
+      return 'handled';
+    }
+    if (initiative.meetingDate.getTime() <= Date.now()) {
+      reply.code(400);
+      reply.send({ error: 'meeting_already_started' });
+      return 'handled';
+    }
+    return 'ok';
+  }
+
+  async function broadcastMeetingCommitmentCount(initiativeId: string): Promise<number> {
+    const [count, participants] = await Promise.all([
+      countMeetingCommitments(app.db, initiativeId),
+      countParticipants(app.db, initiativeId),
+    ]);
+    if (participants >= SMALL_GROUP_THRESHOLD) {
+      await publishCommitted(app.redis, app.log, initiativeId, { type: 'meeting_commitment_updated', count }, 'all', 'meeting commitment');
+    } else {
+      app.realtimeCountThrottle.schedule(`${initiativeId}:meeting-commit`, async () => {
+        const latest = await countMeetingCommitments(app.db, initiativeId);
+        await publishRealtimeEvent(app.redis, initiativeId, { type: 'meeting_commitment_updated', count: latest }, 'all');
+      });
+    }
+    return count;
+  }
+
+  app.post<{ Params: { id: string } }>(
+    '/initiatives/:id/meeting/commit',
+    { preHandler: [requireAuth(config), writeRateLimit] },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      if ((await guardMeetingCommitment(request, reply, initiativeId)) === 'handled') return;
+
+      const subjectId = (await memberParticipantId(app.db, request.auth, initiativeId))!;
+      const outcome = await mutateUnlessInitiativeFrozen(app.db, initiativeId, async (client) => {
+        const { rows } = await client.query<{ meeting_date: Date | null }>(
+          'select meeting_date from initiatives where id = $1',
+          [initiativeId],
+        );
+        const m = rows[0];
+        if (!m || !m.meeting_date) return 'no_meeting';
+        if (m.meeting_date.getTime() <= Date.now()) return 'started';
+        await commitToMeeting(client, initiativeId, subjectId, app.keyManager);
+        return 'ok';
+      });
+      if (outcome === 'frozen') {
+        reply.code(403);
+        return { error: 'initiative_frozen' };
+      }
+      if (outcome === 'no_meeting') {
+        reply.code(400);
+        return { error: 'no_meeting_scheduled' };
+      }
+      if (outcome === 'started') {
+        reply.code(400);
+        return { error: 'meeting_already_started' };
+      }
+      const count = await broadcastMeetingCommitmentCount(initiativeId);
+      return { committed: true, count };
+    },
+  );
+
+  app.post<{ Params: { id: string } }>(
+    '/initiatives/:id/meeting/withdraw',
+    { preHandler: [requireAuth(config), writeRateLimit] },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      if ((await guardMeetingCommitment(request, reply, initiativeId)) === 'handled') return;
+
+      const subjectId = (await memberParticipantId(app.db, request.auth, initiativeId))!;
+      const outcome = await mutateUnlessInitiativeFrozen(app.db, initiativeId, (client) =>
+        withdrawFromMeeting(client, subjectId));
+      if (outcome === 'frozen') {
+        reply.code(403);
+        return { error: 'initiative_frozen' };
+      }
+      const count = await broadcastMeetingCommitmentCount(initiativeId);
+      return { committed: false, count };
+    },
+  );
+
+  app.post<{ Params: { id: string }; Body: { action?: string; actionSealed?: string; date: string; targetPct: number } }>(
+    '/initiatives/:id/test/start',
+    { schema: startTestSchema, preHandler: [requireAuth(config), organizerBroadcastRateLimit] },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      const refusal = await leadWriteRefusal(app.db, request.auth, initiativeId);
+      if (refusal) {
+        reply.code(403);
+        return { error: refusal };
+      }
+      if (!policyDescribesNoShortcuts(config.policyVersion)) {
+        reply.code(403);
+        return { error: 'feature_unavailable' };
+      }
+      const { action: plainAction, actionSealed } = request.body;
+      if (plainAction !== undefined && actionSealed !== undefined) {
+        reply.code(400);
+        return { error: 'sealed_text_not_allowed' };
+      }
+      if (await sealedUnderOldKey(app.db, request.params.id, 'all', [actionSealed])) {
+        reply.code(409);
+        return { error: KEY_NOT_NEWEST };
+      }
+      if (actionSealed === undefined && (await plainFormRefused(app.db, request.params.id))) {
+        reply.code(409);
+        return { error: PLAIN_FORM_REFUSED };
+      }
+      const action = actionSealed ?? (plainAction ?? '').trim();
+      if (!action) {
+        reply.code(400);
+        return { error: 'action_required' };
+      }
+      const date = new Date(request.body.date);
+      if (Number.isNaN(date.getTime()) || date.getTime() <= Date.now()) {
+        reply.code(400);
+        return { error: 'test_date_must_be_in_the_future' };
+      }
+      if (date.getTime() > Date.now() + MAX_TEST_HORIZON_MS) {
+        reply.code(400);
+        return { error: 'test_date_too_far_in_future' };
+      }
+      const actorParticipantId = await announcementActorId(request.auth, initiativeId);
+      const outcome = await mutateUnlessInitiativeFrozen(app.db, initiativeId, async (client) => {
+        const stillAllowed = await leadWriteRefusal(client, request.auth, initiativeId);
+        if (stillAllowed) return { refused: stillAllowed } as const;
+        const initiative = await findInitiativeById(client, initiativeId, app.keyManager);
+        if (!initiative) return null;
+        if (!initiative.estimatedUnitSize) return { refused: 'majority_test_needs_workforce', status: 400 } as const;
+        if (await readMajorityTest(client, app.keyManager, initiativeId)) return { refused: 'majority_test_active', status: 409 } as const;
+        const state: MajorityTestState = {
+          action,
+          ...(actionSealed !== undefined ? { actionSealed: true as const } : {}),
+          date: date.toISOString(),
+          targetPct: request.body.targetPct,
+          workforceSize: initiative.estimatedUnitSize,
+          startedAt: new Date().toISOString(),
+        };
+        const enc = await app.keyManager.wrapDek(initiative.contentDekRef, JSON.stringify(state));
+        await client.query('update initiatives set majority_test_enc = $2 where id = $1', [initiativeId, enc]);
+        await client.query('delete from test_commitments where initiative_id = $1', [initiativeId]);
+        await touchOrganizerActivity(client, initiativeId);
+        const post = await insertScheduleAnnouncement(client, initiativeId, MAJORITY_TEST_STARTED_ANNOUNCEMENT, actorParticipantId);
+        return { state, post };
+      }, { plain: actionSealed === undefined });
+      if (outcome === 'plain_refused') {
+        reply.code(409);
+        return { error: PLAIN_FORM_REFUSED };
+      }
+      if (outcome === 'frozen') {
+        reply.code(403);
+        return { error: 'initiative_frozen' };
+      }
+      if (!outcome) {
+        reply.code(404);
+        return { error: 'initiative_not_found' };
+      }
+      if ('refused' in outcome) {
+        reply.code(('status' in outcome ? outcome.status : undefined) ?? 403);
+        return { error: outcome.refused };
+      }
+      await publishAnnouncement(initiativeId, outcome.post);
+      const { authorParticipantId: _omit, ...rest } = outcome.post;
+      void _omit;
+      return { majorityTest: publicTest(outcome.state), post: { ...rest, agreeCount: 0, iAgreed: false, hasImage: false } };
+    },
+  );
+
+  async function answerTest(
+    request: FastifyRequest<{ Params: { id: string } }>,
+    reply: FastifyReply,
+    change: { step: 'commit' | 'tookPart'; value: boolean },
+  ) {
+    const { id: initiativeId } = request.params;
+    const me = await memberParticipantId(app.db, request.auth, initiativeId);
+    if (!me) {
+      reply.code(403);
+      return { error: 'participant_only' };
+    }
+    if (change.value && !policyDescribesNoShortcuts(config.policyVersion)) {
+      reply.code(403);
+      return { error: 'feature_unavailable' };
+    }
+    const outcome = await mutateUnlessInitiativeFrozen(app.db, initiativeId, async (client) => {
+      const test = await readMajorityTest(client, app.keyManager, initiativeId);
+      if (!test) return 'no_test' as const;
+      const past = new Date(test.date).getTime() <= Date.now();
+      if (change.step === 'commit' && past) return 'test_date_passed' as const;
+      if (change.step === 'tookPart' && !past) return 'test_date_not_reached' as const;
+      const column = change.step === 'commit' ? 'committed_from' : 'took_part_from';
+      if (change.value) {
+        await client.query(
+          `insert into test_commitments (participant_id, initiative_id, ${column}) values ($1, $2, $3)
+           on conflict (participant_id) do update set ${column} = coalesce(test_commitments.${column}, excluded.${column})`,
+          [me, initiativeId, countsFrom(config.rosterVisibilityWindowMs)],
+        );
+      } else {
+        await client.query(`update test_commitments set ${column} = null where participant_id = $1`, [me]);
+        await client.query('delete from test_commitments where participant_id = $1 and committed_from is null and took_part_from is null', [me]);
+      }
+      return 'ok' as const;
+    });
+    if (outcome === 'frozen') {
+      reply.code(403);
+      return { error: 'initiative_frozen' };
+    }
+    if (outcome !== 'ok') {
+      reply.code(400);
+      return { error: outcome };
+    }
+    const totals = await countTest(app.db, initiativeId, config.rosterVisibilityWindowMs);
+    return change.step === 'commit'
+      ? { committed: change.value, count: totals.committed }
+      : { tookPart: change.value, count: totals.tookPart };
+  }
+
+  app.post<{ Params: { id: string } }>('/initiatives/:id/test/commit', { preHandler: [requireAuth(config), writeRateLimit] }, (request, reply) =>
+    answerTest(request, reply, { step: 'commit', value: true }),
+  );
+  app.post<{ Params: { id: string } }>('/initiatives/:id/test/withdraw', { preHandler: [requireAuth(config), writeRateLimit] }, (request, reply) =>
+    answerTest(request, reply, { step: 'commit', value: false }),
+  );
+  app.post<{ Params: { id: string }; Body: { tookPart: boolean } }>(
+    '/initiatives/:id/test/took-part',
+    { schema: tookPartSchema, preHandler: [requireAuth(config), writeRateLimit] },
+    (request, reply) => answerTest(request, reply, { step: 'tookPart', value: request.body.tookPart }),
+  );
+
+  async function endMajorityTest(reply: FastifyReply, auth: FastifyRequest['auth'], initiativeId: string, words: LeadWords, outcome: 'completed' | 'cancelled') {
+    const actorParticipantId = await announcementActorId(auth, initiativeId);
+    const result = await mutateUnlessInitiativeFrozen(app.db, initiativeId, async (client) => {
+      const stillAllowed = await leadWriteRefusal(client, auth, initiativeId);
+      if (stillAllowed) return { refused: stillAllowed } as const;
+      const test = await readMajorityTest(client, app.keyManager, initiativeId);
+      if (!test) return { refused: 'no_test', status: 400 } as const;
+      const totals = await finalTestTotals(client, initiativeId);
+      const finalTotals = { committed: totals.committed, checkedIn: null, tookPart: totals.tookPart };
+      if (outcome === 'completed') {
+        await recordParticipation(client, app.keyManager, initiativeId, {
+          kind: 'test',
+          outcome,
+          endedAt: new Date().toISOString(),
+          count: totals.committed,
+          secondCount: totals.tookPart,
+        });
+      }
+      await client.query('delete from test_commitments where initiative_id = $1', [initiativeId]);
+      await client.query('update initiatives set majority_test_enc = null where id = $1', [initiativeId]);
+      await touchOrganizerActivity(client, initiativeId);
+      const post = await insertPost(
+        client,
+        {
+          initiativeId,
+          type: 'update',
+          content: words.text,
+          ...leadWordsKind(words),
+          question: null,
+          options: null,
+          closesAt: null,
+          authorType: 'organizer',
+          authorParticipantId: null,
+          actorParticipantId,
+          notify: true,
+          testEvent: outcome,
+          finalTotals,
+        },
+        app.keyManager,
+      );
+      return { post };
+    }, { plain: !words.sealed });
+    if (result === 'plain_refused') {
+      reply.code(409);
+      return { error: PLAIN_FORM_REFUSED };
+    }
+    if (result === 'frozen') {
+      reply.code(403);
+      return { error: 'initiative_frozen' };
+    }
+    if ('refused' in result) {
+      reply.code(('status' in result ? result.status : undefined) ?? 403);
+      return { error: result.refused };
+    }
+    const { authorParticipantId: _omit, ...rest } = result.post;
+    void _omit;
+    const wirePost = { ...rest, agreeCount: 0, iAgreed: false, hasImage: false };
+    try {
+      await publishRealtimeEvent(app.redis, initiativeId, { type: 'post_created', post: wirePost }, 'all');
+    } catch (err) {
+      app.log.warn({ err }, 'majority test ended but the realtime publish failed');
+    }
+    return { post: wirePost };
+  }
+
+  app.post<{ Params: { id: string }; Body: LeadWordsBody }>(
+    '/initiatives/:id/test/complete',
+    { schema: completeStrikeSchema, preHandler: [requireAuth(config), organizerBroadcastRateLimit] },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      const refusal = await leadWriteRefusal(app.db, request.auth, initiativeId);
+      if (refusal) {
+        reply.code(403);
+        return { error: refusal };
+      }
+      const words = await leadWordsFrom(request.params.id, request.body, 'summary');
+      if ('refusal' in words) {
+        reply.code(words.refusal === 'update_required' || words.refusal === KEY_NOT_NEWEST ? 409 : 400);
+        return { error: words.refusal };
+      }
+      return endMajorityTest(reply, request.auth, initiativeId, words, 'completed');
+    },
+  );
+
+  app.post<{ Params: { id: string }; Body: LeadWordsBody }>(
+    '/initiatives/:id/test/cancel',
+    { schema: cancelStrikeSchema, preHandler: [requireAuth(config), organizerBroadcastRateLimit] },
+    async (request, reply) => {
+      const { id: initiativeId } = request.params;
+      const refusal = await leadWriteRefusal(app.db, request.auth, initiativeId);
+      if (refusal) {
+        reply.code(403);
+        return { error: refusal };
+      }
+      const words = await leadWordsFrom(request.params.id, request.body, 'reason');
+      if ('refusal' in words) {
+        reply.code(words.refusal === 'update_required' || words.refusal === KEY_NOT_NEWEST ? 409 : 400);
+        return { error: words.refusal };
+      }
+      return endMajorityTest(reply, request.auth, initiativeId, words, 'cancelled');
+    },
+  );
+}

@@ -1,0 +1,344 @@
+import { b64urlDecode, b64urlEncode, randomBytes, utf8 } from './bytes';
+import { exportPublicKey, importPublicKey } from './e2ee';
+import { openText, sealText, sealTextDisclosingKey, type TextContext } from './postText';
+import { meetingPlaceBinding } from './postBinding';
+
+const ECDH = { name: 'ECDH', namedCurve: 'P-256' } as const;
+const ECDSA = { name: 'ECDSA', namedCurve: 'P-256' } as const;
+
+export const TEAM_SEALED_TEXT =
+  '^t1\\.[1-9][0-9]{0,8}\\.[A-Za-z0-9_-]{16}\\.[A-Za-z0-9_-]{22,}\\.[A-Za-z0-9_-]{80,200}\\.[A-Za-z0-9_-]{40,120}\\.[A-Za-z0-9_-]{80,200}\\.[A-Za-z0-9_-]{40,120}$';
+
+export interface TeamKeyPair {
+  ecdh: CryptoKeyPair;
+  ecdsa: CryptoKeyPair;
+}
+export interface TeamPrivate {
+  ecdhPrivate: CryptoKey;
+  signPrivate: CryptoKey;
+}
+
+export async function newTeamKeyPair(): Promise<TeamKeyPair> {
+  return {
+    ecdh: await crypto.subtle.generateKey(ECDH, true, ['deriveBits']),
+    ecdsa: await crypto.subtle.generateKey(ECDSA, true, ['sign', 'verify']),
+  };
+}
+
+export async function teamPublicHalves(pair: TeamKeyPair): Promise<{ publicKey: string; verifyKey: string }> {
+  return { publicKey: await exportPublicKey(pair.ecdh.publicKey), verifyKey: await exportPublicKey(pair.ecdsa.publicKey) };
+}
+
+async function stretch(secret: ArrayBuffer | Uint8Array<ArrayBuffer>, salt: Uint8Array<ArrayBuffer>, info: Uint8Array<ArrayBuffer>, as: 'AES-GCM' | 'HMAC'): Promise<CryptoKey> {
+  const base = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'HKDF', hash: 'SHA-256', salt, info },
+    base,
+    as === 'AES-GCM' ? { name: 'AES-GCM', length: 256 } : { name: 'HMAC', hash: 'SHA-256', length: 256 },
+    false,
+    as === 'AES-GCM' ? ['encrypt', 'decrypt'] : ['sign', 'verify'],
+  );
+}
+
+async function withRaw<T>(key: CryptoKey, apply: (raw: Uint8Array<ArrayBuffer>) => Promise<T>): Promise<T> {
+  const raw = new Uint8Array(await crypto.subtle.exportKey('raw', key));
+  try {
+    return await apply(raw);
+  } finally {
+    raw.fill(0);
+  }
+}
+
+const privateLabel = (initiativeId: string, epoch: number, roomEpoch: number, halves: { publicKey: string; verifyKey: string }) =>
+  utf8(`cva team key private v2|${initiativeId}|${epoch}|${roomEpoch}|${halves.publicKey}|${halves.verifyKey}`);
+
+export async function sealTeamPrivate(pair: TeamKeyPair, roomKey: CryptoKey, initiativeId: string, epoch: number, roomEpoch: number): Promise<string> {
+  const what = privateLabel(initiativeId, epoch, roomEpoch, await teamPublicHalves(pair));
+  const key = await withRaw(roomKey, (raw) => stretch(raw, new Uint8Array(0), what, 'AES-GCM'));
+  const e = new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.ecdh.privateKey));
+  const s = new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.ecdsa.privateKey));
+  const plain = utf8(JSON.stringify({ e: b64urlEncode(e), s: b64urlEncode(s) }));
+  e.fill(0);
+  s.fill(0);
+  const iv = randomBytes(12);
+  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: what }, key, plain));
+  plain.fill(0);
+  return `r1.${b64urlEncode(iv)}.${b64urlEncode(sealed)}`;
+}
+
+export async function openTeamPrivate(
+  sealed: string,
+  roomKey: CryptoKey,
+  initiativeId: string,
+  epoch: number,
+  roomEpoch: number,
+  halves: { publicKey: string; verifyKey: string },
+): Promise<TeamPrivate> {
+  const [version, iv, body, extra] = sealed.split('.');
+  if (version !== 'r1' || !iv || !body || extra !== undefined) throw new Error('not a sealed team key');
+  const what = privateLabel(initiativeId, epoch, roomEpoch, halves);
+  const key = await withRaw(roomKey, (raw) => stretch(raw, new Uint8Array(0), what, 'AES-GCM'));
+  const plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64urlDecode(iv), additionalData: what }, key, b64urlDecode(body)));
+  const parsed = JSON.parse(new TextDecoder().decode(plain)) as { e: string; s: string };
+  plain.fill(0);
+  return {
+    ecdhPrivate: await crypto.subtle.importKey('pkcs8', b64urlDecode(parsed.e), ECDH, false, ['deriveBits']),
+    signPrivate: await crypto.subtle.importKey('pkcs8', b64urlDecode(parsed.s), ECDSA, false, ['sign']),
+  };
+}
+
+const halvesData = (initiativeId: string, epoch: number, publicKey: string, verifyKey: string) =>
+  utf8(`cva team key v1|${initiativeId}|${epoch}|${publicKey}|${verifyKey}`);
+
+const groupTagKey = (groupKey: CryptoKey, initiativeId: string, groupEpoch: number) =>
+  withRaw(groupKey, (raw) => stretch(raw, new Uint8Array(0), utf8(`cva team key group tag v1|${initiativeId}|${groupEpoch}`), 'HMAC'));
+
+export async function teamGroupTag(groupKey: CryptoKey, initiativeId: string, groupEpoch: number, epoch: number, publicKey: string, verifyKey: string): Promise<string> {
+  return b64urlEncode(new Uint8Array(await crypto.subtle.sign('HMAC', await groupTagKey(groupKey, initiativeId, groupEpoch), halvesData(initiativeId, epoch, publicKey, verifyKey))));
+}
+
+export async function checkTeamGroupTag(
+  groupKey: CryptoKey,
+  initiativeId: string,
+  groupEpoch: number,
+  epoch: number,
+  publicKey: string,
+  verifyKey: string,
+  tag: string,
+): Promise<boolean> {
+  try {
+    return await crypto.subtle.verify('HMAC', await groupTagKey(groupKey, initiativeId, groupEpoch), b64urlDecode(tag), halvesData(initiativeId, epoch, publicKey, verifyKey));
+  } catch {
+    return false;
+  }
+}
+
+export async function signTeamEpoch(previous: TeamPrivate, initiativeId: string, epoch: number, publicKey: string, verifyKey: string): Promise<string> {
+  return b64urlEncode(new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, previous.signPrivate, halvesData(initiativeId, epoch, publicKey, verifyKey))));
+}
+
+const CHECKED_KEPT = 512;
+const checked = new Map<string, boolean>();
+function rememberCheck(key: string, ok: boolean): boolean {
+  checked.delete(key);
+  checked.set(key, ok);
+  if (checked.size > CHECKED_KEPT) checked.delete(checked.keys().next().value!);
+  return ok;
+}
+
+export async function checkTeamSignature(previousVerifyKey: string, initiativeId: string, epoch: number, publicKey: string, verifyKey: string, signature: string): Promise<boolean> {
+  const memo = JSON.stringify([previousVerifyKey, initiativeId, epoch, publicKey, verifyKey, signature]);
+  const known = checked.get(memo);
+  if (known !== undefined) return rememberCheck(memo, known);
+  try {
+    const key = await crypto.subtle.importKey('spki', b64urlDecode(previousVerifyKey), ECDSA, false, ['verify']);
+    return rememberCheck(memo, await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, b64urlDecode(signature), halvesData(initiativeId, epoch, publicKey, verifyKey)));
+  } catch {
+    return rememberCheck(memo, false);
+  }
+}
+
+export function keyConfirmedText(initiativeId: string, handle: string, fingerprint: string): string {
+  return `cva key confirmed v1|${initiativeId}|${handle}|${fingerprint}`;
+}
+
+export async function signKeyConfirmation(team: TeamPrivate, initiativeId: string, handle: string, fingerprint: string): Promise<string> {
+  return b64urlEncode(new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, team.signPrivate, utf8(keyConfirmedText(initiativeId, handle, fingerprint)))));
+}
+
+export async function checkKeyConfirmation(verifyKey: string, initiativeId: string, handle: string, fingerprint: string, signature: string): Promise<boolean> {
+  const memo = JSON.stringify(['confirmed', verifyKey, initiativeId, handle, fingerprint, signature]);
+  const known = checked.get(memo);
+  if (known !== undefined) return rememberCheck(memo, known);
+  try {
+    const key = await crypto.subtle.importKey('spki', b64urlDecode(verifyKey), ECDSA, false, ['verify']);
+    return rememberCheck(memo, await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, b64urlDecode(signature), utf8(keyConfirmedText(initiativeId, handle, fingerprint))));
+  } catch {
+    return rememberCheck(memo, false);
+  }
+}
+
+export interface TeamBinding {
+  initiativeId: string;
+  thread: string;
+  author: string;
+  authorKey?: string;
+  at?: string;
+}
+const messageData = (b: TeamBinding, epoch: number) => utf8(JSON.stringify(['cva team message v1', b.initiativeId, b.thread, b.author, epoch]));
+const wrapInfo = (who: 'team' | 'member', b: TeamBinding, epoch: number) => utf8(JSON.stringify(['cva team message wrap v1', who, b.initiativeId, b.thread, epoch]));
+
+async function wrapTo(recipientPublicKey: string, raw: Uint8Array<ArrayBuffer>, info: Uint8Array<ArrayBuffer>): Promise<[string, string]> {
+  const ephemeral = await crypto.subtle.generateKey(ECDH, true, ['deriveBits']);
+  const ephemeralPublic = await exportPublicKey(ephemeral.publicKey);
+  const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: await importPublicKey(recipientPublicKey) }, ephemeral.privateKey, 256);
+  const key = await stretch(shared, b64urlDecode(ephemeralPublic), info, 'AES-GCM');
+  const iv = randomBytes(12);
+  const wrapped = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: info }, key, raw));
+  const both = new Uint8Array(iv.length + wrapped.length);
+  both.set(iv, 0);
+  both.set(wrapped, iv.length);
+  return [ephemeralPublic, b64urlEncode(both)];
+}
+
+async function unwrapWith(privateKey: CryptoKey, ephemeralPublic: string, wrapped: string, info: Uint8Array<ArrayBuffer>): Promise<CryptoKey> {
+  const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: await importPublicKey(ephemeralPublic) }, privateKey, 256);
+  const key = await stretch(shared, b64urlDecode(ephemeralPublic), info, 'AES-GCM');
+  const both = b64urlDecode(wrapped);
+  const raw = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: both.slice(0, 12), additionalData: info }, key, both.slice(12));
+  return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+}
+
+async function sealForTeamAndMember(
+  text: string,
+  data: (epoch: number) => Uint8Array<ArrayBuffer>,
+  info: (who: 'team' | 'member', epoch: number) => Uint8Array<ArrayBuffer>,
+  team: { epoch: number; publicKey: string },
+  memberPublicKey: string,
+): Promise<string> {
+  const content = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt']);
+  const iv = randomBytes(12);
+  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: data(team.epoch) }, content, utf8(text)));
+  const [toTeam, toMember] = await withRaw(content, async (raw) => [
+    await wrapTo(team.publicKey, raw, info('team', team.epoch)),
+    await wrapTo(memberPublicKey, raw, info('member', team.epoch)),
+  ]);
+  return `t1.${team.epoch}.${b64urlEncode(iv)}.${b64urlEncode(sealed)}.${toTeam[0]}.${toTeam[1]}.${toMember[0]}.${toMember[1]}`;
+}
+
+async function openFromTeamOrMember(
+  sealed: string,
+  data: (epoch: number) => Uint8Array<ArrayBuffer>,
+  info: (who: 'team' | 'member', epoch: number) => Uint8Array<ArrayBuffer>,
+  privateKey: CryptoKey,
+  as: 'team' | 'member',
+): Promise<string> {
+  if (!new RegExp(TEAM_SEALED_TEXT).test(sealed)) throw new Error('not in the team form');
+  const [, epochText, iv, body, ephTeam, wrapTeam, ephMember, wrapMember] = sealed.split('.');
+  const epoch = Number(epochText);
+  const content = as === 'team'
+    ? await unwrapWith(privateKey, ephTeam!, wrapTeam!, info('team', epoch))
+    : await unwrapWith(privateKey, ephMember!, wrapMember!, info('member', epoch));
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64urlDecode(iv!), additionalData: data(epoch) }, content, b64urlDecode(body!));
+  return new TextDecoder().decode(plain);
+}
+
+export async function sealTeamMessage(
+  text: string,
+  binding: TeamBinding,
+  team: { epoch: number; publicKey: string },
+  memberPublicKey: string,
+): Promise<string> {
+  return sealForTeamAndMember(text, (epoch) => messageData(binding, epoch), (who, epoch) => wrapInfo(who, binding, epoch), team, memberPublicKey);
+}
+
+export function teamMessageEpoch(sealed: string): number | null {
+  return new RegExp(TEAM_SEALED_TEXT).test(sealed) ? Number(sealed.split('.')[1]) : null;
+}
+
+export async function openTeamMessage(sealed: string, binding: TeamBinding, privateKey: CryptoKey, as: 'team' | 'member'): Promise<string> {
+  return openFromTeamOrMember(sealed, (epoch) => messageData(binding, epoch), (who, epoch) => wrapInfo(who, binding, epoch), privateKey, as);
+}
+
+export const TEAM_WORDS_LOCKED = 'team words locked';
+export type TeamWordsPurpose = 'team-message' | 'meeting-details';
+const wordsContext = (b: TeamBinding, purpose: TeamWordsPurpose, authorKey: string | null): TextContext => ({
+  initiativeId: b.initiativeId,
+  purpose,
+  channel: 'all',
+  binding: {
+    author: authorKey === null ? `@${b.author}` : `@${b.author}~${authorKey}`,
+    parent: '',
+    place: authorKey !== null && purpose === 'meeting-details' ? `${b.thread} ${meetingPlaceBinding(b.at ?? '')}` : b.thread,
+  },
+});
+const KEYED_WORDS = /^k1\.([A-Za-z0-9_-]{22})\.([\s\S]+)$/;
+
+export async function sealTeamText(
+  text: string,
+  binding: TeamBinding,
+  groupKeys: ReadonlyMap<number, CryptoKey>,
+  team: { epoch: number; publicKey: string },
+  memberPublicKey: string,
+  purpose: TeamWordsPurpose = 'team-message',
+): Promise<string> {
+  const authorKey = binding.authorKey;
+  if (!authorKey || !/^[A-Za-z0-9_-]{22}$/.test(authorKey)) throw new Error('a team message names its writer\u2019s key');
+  if (purpose === 'meeting-details' && (!binding.at || Number.isNaN(Date.parse(binding.at)))) throw new Error('a meeting\u2019s place names its time');
+  const words = await sealText(groupKeys, wordsContext(binding, purpose, authorKey), text);
+  return sealTeamMessage(`k1.${authorKey}.${words}`, binding, team, memberPublicKey);
+}
+
+export async function sealTeamTextAsHistory(
+  text: string,
+  binding: TeamBinding,
+  history: string,
+  groupKeys: ReadonlyMap<number, CryptoKey>,
+  team: { epoch: number; publicKey: string },
+  memberPublicKey: string,
+  purpose: TeamWordsPurpose = 'team-message',
+): Promise<{ envelope: string; inner: string; frankingTag: string; frankingKey: string }> {
+  const context = wordsContext(binding, purpose, null);
+  const { sealed, frankingTag, frankingKey } = await sealTextDisclosingKey(groupKeys, { ...context, binding: { ...context.binding!, history } }, text);
+  return { envelope: await sealTeamMessage(sealed, binding, team, memberPublicKey), inner: sealed, frankingTag, frankingKey };
+}
+
+export async function openTeamText(
+  sealed: string,
+  binding: TeamBinding,
+  privateKey: CryptoKey,
+  as: 'team' | 'member',
+  groupKeys: ReadonlyMap<number, CryptoKey>,
+  purpose: TeamWordsPurpose = 'team-message',
+  opts: { history?: string; frankingTag?: string } = {},
+): Promise<string> {
+  return (await openTeamTextWithKey(sealed, binding, privateKey, as, groupKeys, purpose, opts)).text;
+}
+
+export async function openTeamTextWithKey(
+  sealed: string,
+  binding: TeamBinding,
+  privateKey: CryptoKey,
+  as: 'team' | 'member',
+  groupKeys: ReadonlyMap<number, CryptoKey>,
+  purpose: TeamWordsPurpose = 'team-message',
+  opts: { history?: string; frankingTag?: string } = {},
+): Promise<{ text: string; authorKey: string | null }> {
+  const content = await openTeamMessage(sealed, binding, privateKey, as);
+  const keyed = KEYED_WORDS.exec(content);
+  const asHistory = opts.history !== undefined;
+  if (asHistory === Boolean(keyed)) throw new Error('the words inside do not open');
+  const authorKey = keyed ? keyed[1]! : null;
+  const context = wordsContext(binding, purpose, authorKey);
+  const words = await openText(
+    groupKeys,
+    asHistory ? { ...context, binding: { ...context.binding!, history: opts.history } } : context,
+    keyed ? keyed[2]! : content,
+    opts.frankingTag,
+  );
+  if (!words.ok) throw new Error(words.reason === 'locked' ? TEAM_WORDS_LOCKED : 'the words inside do not open');
+  return { text: words.text, authorKey };
+}
+
+export interface SuggestionEnvelopeBinding {
+  initiativeId: string;
+  documentNonce: string;
+  writer: string;
+}
+const suggestionData = (b: SuggestionEnvelopeBinding, epoch: number) =>
+  utf8(JSON.stringify(['cva document suggestion v1', b.initiativeId, b.documentNonce, b.writer, epoch]));
+const suggestionWrapInfo = (who: 'team' | 'member', b: SuggestionEnvelopeBinding, epoch: number) =>
+  utf8(JSON.stringify(['cva document suggestion wrap v1', who, b.initiativeId, b.documentNonce, b.writer, epoch]));
+
+export function sealSuggestionEnvelope(
+  content: string,
+  binding: SuggestionEnvelopeBinding,
+  team: { epoch: number; publicKey: string },
+  writerPublicKey: string,
+): Promise<string> {
+  return sealForTeamAndMember(content, (epoch) => suggestionData(binding, epoch), (who, epoch) => suggestionWrapInfo(who, binding, epoch), team, writerPublicKey);
+}
+
+export function openSuggestionEnvelope(sealed: string, binding: SuggestionEnvelopeBinding, privateKey: CryptoKey, as: 'team' | 'member'): Promise<string> {
+  return openFromTeamOrMember(sealed, (epoch) => suggestionData(binding, epoch), (who, epoch) => suggestionWrapInfo(who, binding, epoch), privateKey, as);
+}

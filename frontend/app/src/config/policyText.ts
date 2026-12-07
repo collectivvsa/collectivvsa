@@ -1,0 +1,47 @@
+import { en, es } from '../i18n/appCopy';
+
+export const POLICY_DOCUMENT_KEYS = ['terms', 'privacyPolicy', 'acceptableUse', 'communityStandards'] as const;
+
+export const POLICY_TEXT_LANGUAGES = ['en', 'es'] as const;
+export type PolicyTextLanguage = (typeof POLICY_TEXT_LANGUAGES)[number];
+
+export function displayedPolicyLanguage(language: string | undefined): PolicyTextLanguage {
+  const base = (language ?? '').split('-')[0];
+  return (POLICY_TEXT_LANGUAGES as readonly string[]).includes(base) ? (base as PolicyTextLanguage) : 'en';
+}
+
+const LOCALE_LEGAL: Record<string, Record<string, unknown>> = {
+  en: en.legal as unknown as Record<string, unknown>,
+  es: es.legal as unknown as Record<string, unknown>,
+};
+
+export function policyTextDigestInput(language: PolicyTextLanguage = 'en'): string {
+  const legal = LOCALE_LEGAL[language];
+  if (!legal) throw new Error(`No locale bundle for policy language "${language}"`);
+  const documents: Record<string, unknown> = {};
+  for (const key of POLICY_DOCUMENT_KEYS) {
+    const doc = legal[key];
+    if (doc === undefined) {
+      throw new Error(`Locale "${language}" is registered in POLICY_TEXT_LANGUAGES but has no legal.${key}`);
+    }
+    documents[key] = doc;
+  }
+  return JSON.stringify(documents);
+}
+
+const pending = new Map<string, Promise<string>>();
+
+export function policyTextSha256(language: PolicyTextLanguage = 'en'): Promise<string> {
+  let inFlight = pending.get(language);
+  if (!inFlight) {
+    inFlight = (async () => {
+      const bytes = new TextEncoder().encode(policyTextDigestInput(language));
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      return Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    })();
+    pending.set(language, inFlight);
+  }
+  return inFlight;
+}

@@ -1,0 +1,182 @@
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import {
+  ApiError,
+  SessionSupersededError,
+  SubjectChangedError,
+  apiFetch,
+  supersededByAnotherTab,
+  type ApiFetchOptions,
+  type Fetcher,
+} from '../api/client';
+import { adminLogout, adminRefresh } from '../api/admin';
+import { withRefreshLock } from '../api/refreshLock';
+import { decodeTokenClaims, sameSubject } from '../api/accessTokenClaims';
+import { queryClient } from '../api/queryClient';
+import { markLogoutPending, clearLogoutPending, isLogoutPending } from '../auth/logoutBarrier';
+
+function purgeAdminCache(): void {
+  try {
+    queryClient.removeQueries({ queryKey: ['admin'] });
+  } catch {
+  }
+}
+
+interface AdminAuthValue {
+  session: { accessToken: string } | null;
+  login: (accessToken: string) => void;
+  logout: () => Promise<void>;
+  adminFetch: Fetcher;
+  restoreSession: () => Promise<string | null>;
+}
+
+const AdminAuthContext = createContext<AdminAuthValue | null>(null);
+
+export function AdminAuthProvider({
+  children,
+  initialAccessToken = null,
+}: {
+  children: ReactNode;
+  initialAccessToken?: string | null;
+}) {
+  const [token, setToken] = useState<string | null>(initialAccessToken);
+  const tokenRef = useRef<string | null>(initialAccessToken);
+  tokenRef.current = token;
+  const refreshRef = useRef<Promise<string> | null>(null);
+  const genRef = useRef(0);
+  const restoreRef = useRef<Promise<string | null> | null>(null);
+  const restoreBlockedRef = useRef(false);
+
+  const login = useCallback((accessToken: string) => {
+    clearLogoutPending('admin');
+    purgeAdminCache();
+    genRef.current += 1;
+    tokenRef.current = accessToken;
+    setToken(accessToken);
+  }, []);
+
+  const clear = useCallback(() => {
+    purgeAdminCache();
+    restoreBlockedRef.current = true;
+    genRef.current += 1;
+    tokenRef.current = null;
+    setToken(null);
+  }, []);
+
+  const logout = useCallback(async () => {
+    clear();
+    markLogoutPending('admin');
+    try {
+      await withRefreshLock(() => adminLogout(), 'cva-admin-refresh');
+      clearLogoutPending('admin');
+    } catch {
+    }
+  }, [clear]);
+
+  const refresh = useCallback((): Promise<string> => {
+    if (!refreshRef.current) {
+      const startedGen = genRef.current;
+      const startedToken = tokenRef.current;
+      refreshRef.current = (async () => {
+        try {
+          const r = await withRefreshLock(() => adminRefresh(), 'cva-admin-refresh');
+          if (genRef.current !== startedGen || !startedToken) throw new SessionSupersededError('local');
+          if (!sameSubject(startedToken, r.accessToken)) {
+            throw new SessionSupersededError('foreign');
+          }
+          tokenRef.current = r.accessToken;
+          setToken(r.accessToken);
+          return r.accessToken;
+        } finally {
+          refreshRef.current = null;
+        }
+      })();
+    }
+    return refreshRef.current;
+  }, []);
+
+  const restoreSession = useCallback(async (): Promise<string | null> => {
+    if (tokenRef.current) return tokenRef.current;
+    if (restoreBlockedRef.current) return null;
+    if (isLogoutPending('admin')) return null;
+    if (!restoreRef.current) {
+      const startedGen = genRef.current;
+      restoreRef.current = (async () => {
+        try {
+          const r = await withRefreshLock(() => adminRefresh(), 'cva-admin-refresh');
+          const claims = decodeTokenClaims(r.accessToken);
+          if (!claims?.sub || claims.role !== 'admin') return null;
+          if (genRef.current !== startedGen || tokenRef.current || restoreBlockedRef.current) {
+            return tokenRef.current;
+          }
+          tokenRef.current = r.accessToken;
+          setToken(r.accessToken);
+          return r.accessToken;
+        } catch {
+          return null;
+        } finally {
+          restoreRef.current = null;
+        }
+      })();
+    }
+    return restoreRef.current;
+  }, []);
+
+  const adminFetch = useCallback(
+    async function adminFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
+      const current = tokenRef.current;
+      if (!current) {
+        throw new ApiError(401, 'missing_access_token');
+      }
+      const startedGen = genRef.current;
+      const ownAnswer = <R,>(value: R): R => {
+        if (genRef.current !== startedGen) throw new SubjectChangedError();
+        return value;
+      };
+      try {
+        return ownAnswer(await apiFetch<T>(path, { ...options, accessToken: current }));
+      } catch (err) {
+        if (!(err instanceof ApiError) || err.status !== 401) {
+          throw err;
+        }
+        let accessToken: string;
+        try {
+          accessToken = await refresh();
+        } catch (refreshErr) {
+          if (!(refreshErr instanceof SessionSupersededError) || supersededByAnotherTab(refreshErr)) {
+            clear();
+          }
+          throw refreshErr;
+        }
+        if (!sameSubject(current, tokenRef.current ?? '')) {
+          throw new SubjectChangedError();
+        }
+
+        try {
+          return ownAnswer(await apiFetch<T>(path, { ...options, accessToken }));
+        } catch (retryErr) {
+          if (retryErr instanceof ApiError && retryErr.status === 401) {
+            clear();
+          }
+          throw retryErr;
+        }
+      }
+    },
+    [clear, refresh],
+  ) as Fetcher;
+
+  const value = useMemo<AdminAuthValue>(
+    () => ({ session: token ? { accessToken: token } : null, login, logout, adminFetch, restoreSession }),
+    [token, login, logout, adminFetch, restoreSession],
+  );
+
+  return <AdminAuthContext.Provider value={value}>{children}</AdminAuthContext.Provider>;
+}
+
+export function useAdminAuth(): AdminAuthValue {
+  const ctx = useContext(AdminAuthContext);
+  if (!ctx) {
+    throw new Error('useAdminAuth must be used within an AdminAuthProvider');
+  }
+  return ctx;
+}

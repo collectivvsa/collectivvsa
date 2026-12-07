@@ -1,0 +1,22 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "."
+  },
+  "include": [
+    "src",
+    "scripts/cliArg.ts",
+    "scripts/export-initiative.ts",
+    "scripts/freeze-initiative.ts",
+    "scripts/approve-legal-action.ts",
+    "scripts/confirm-identity.ts",
+    "scripts/list-legal-holds.ts",
+    "scripts/verify-lawful-access-log.ts",
+    "scripts/compliance-approver-add.ts",
+    "scripts/compliance-approver-revoke.ts",
+    "scripts/compliance-request-add.ts",
+    "scripts/reset-metric-counters.ts",
+    "scripts/find-shredded-initiatives.ts"
+  ]
+}

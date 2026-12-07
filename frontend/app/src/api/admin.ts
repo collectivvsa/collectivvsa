@@ -1,0 +1,577 @@
+import { apiFetch, type Fetcher } from './client';
+import { withRefreshLock } from './refreshLock';
+import type { Broadcast, BroadcastLevel, SupportMessage } from './types';
+import { supportThreadQuery, type SupportThreadPageOpts } from './support';
+import type { SearchCursor, SearchPage } from './search';
+
+export interface AdminInitiativeActivity {
+  gatheringOnly: number;
+  strikeScheduled: number;
+  strikeUnderway: number;
+  meetingScheduled: number;
+  unionDriveActive: number;
+  existingUnion: number;
+}
+
+export interface AdminInitiativeMetrics {
+  total: number;
+  createdLast24h: number;
+  createdLast7d: number;
+  withExistingUnion: number;
+  unionDrivesStarted: number;
+  nearingAutoDelete: number;
+  activity: AdminInitiativeActivity;
+  byVerificationMethod: Record<string, number>;
+  byIndustry: Record<string, number>;
+}
+
+export interface AdminParticipantMetrics {
+  total: number;
+  newLast24h: number;
+  newLast7d: number;
+  notifyOptIn: Record<'none' | 'email' | 'phone', number>;
+  organizerSeats?: number;
+  accountsEver?: number;
+}
+
+export interface AdminCoOrganizerMetrics {
+  initiativesWithCoOrganizers: number;
+  accepted: number;
+  pending: number;
+  declined: number;
+}
+
+export interface AdminEngagementMetrics {
+  posts: number;
+  polls: number;
+  strikesScheduled: number;
+  meetingsScheduled: number;
+  strikeCommitments: number;
+  meetingCommitments: number;
+  pledges: number;
+}
+
+export interface AdminUsageMetrics {
+  initiatives: AdminInitiativeMetrics;
+  participants: AdminParticipantMetrics;
+  coOrganizers?: AdminCoOrganizerMetrics;
+  engagement: AdminEngagementMetrics;
+  generatedAt: string;
+}
+
+export interface AdminQueueHealth {
+  name: string;
+  reachable: boolean;
+  waiting: number;
+  active: number;
+  delayed: number;
+  failed: number;
+  completed: number;
+  oldestWaitingAgeMs: number | null;
+  stuck: boolean;
+}
+
+export interface AdminErrorRate {
+  route: string;
+  statusClass: string;
+  count: number;
+}
+
+export interface AdminSystemHealth {
+  db: 'ok' | 'down';
+  redis: 'ok' | 'down';
+  queues: AdminQueueHealth[];
+  errorRates: AdminErrorRate[];
+  uptimeSeconds: number;
+  version: string;
+  generatedAt: string;
+}
+
+export function adminLogin(body: { username: string; password: string; totp: string }): Promise<{ accessToken: string }> {
+  return withRefreshLock(() => apiFetch('/admin/login', { body }), 'cva-admin-refresh');
+}
+
+export function adminRefresh(): Promise<{ accessToken: string }> {
+  return apiFetch('/admin/refresh', { method: 'POST' });
+}
+
+export function adminLogout(): Promise<void> {
+  return apiFetch<void>('/admin/logout', { method: 'POST' });
+}
+
+export interface ApproverIdentity {
+  role: string | null;
+  approverLabel: string | null;
+}
+
+export interface ApprovalRequestView {
+  reference: string;
+  action: string;
+  target: string;
+  caseRef: string;
+  requestedBy: string | null;
+  createdAt: string;
+  expiresAt: string;
+  approvalsSoFar: number;
+  approvalsRequired: number;
+}
+
+export function fetchApproverIdentity(fetcher: Fetcher): Promise<ApproverIdentity> {
+  return fetcher<ApproverIdentity>('/admin/approvals/me');
+}
+
+export function lookupApprovalRequest(fetcher: Fetcher, reference: string): Promise<ApprovalRequestView> {
+  return fetcher<ApprovalRequestView>('/admin/approvals/lookup', { body: { reference } });
+}
+
+export function approveApprovalRequest(
+  fetcher: Fetcher,
+  reference: string,
+): Promise<{ recorded: boolean; approvalsSoFar: number; approvalsRequired: number; expiresAt: string }> {
+  return fetcher('/admin/approvals/approve', { body: { reference } });
+}
+
+export function fetchAdminMetrics(fetcher: Fetcher): Promise<AdminUsageMetrics> {
+  return fetcher('/admin/metrics');
+}
+
+export function fetchAdminSystem(fetcher: Fetcher): Promise<AdminSystemHealth> {
+  return fetcher('/admin/system');
+}
+
+export interface AppearancePickCounts {
+  asOf: string;
+  avatar: Record<string, number>;
+  emblem: Record<string, number>;
+}
+
+export function fetchAppearanceCounts(fetcher: Fetcher): Promise<AppearancePickCounts> {
+  return fetcher('/admin/metrics/appearance');
+}
+
+export interface AdminSupportConversation {
+  handle: string;
+  messageCount: number;
+  lastAt: string;
+  awaitingReply: boolean;
+}
+
+export function listSupportConversations(
+  fetcher: Fetcher,
+  opts?: { limit?: number; offset?: number },
+): Promise<{ conversations: AdminSupportConversation[]; hasMore: boolean }> {
+  const params = new URLSearchParams();
+  if (opts?.limit) params.set('limit', String(opts.limit));
+  if (opts?.offset) params.set('offset', String(opts.offset));
+  const qs = params.toString();
+  return fetcher(`/admin/support${qs ? `?${qs}` : ''}`);
+}
+
+export function getSupportThread(fetcher: Fetcher, handle: string, opts?: SupportThreadPageOpts): Promise<SupportMessage[]> {
+  return fetcher<{ messages: SupportMessage[] }>(`/admin/support/${encodeURIComponent(handle)}${supportThreadQuery(opts)}`).then((r) => r.messages);
+}
+
+export function searchSupportThread(
+  fetcher: Fetcher,
+  handle: string,
+  params: { query: string; cursor?: SearchCursor | null },
+): Promise<SearchPage> {
+  return fetcher(`/admin/support/${encodeURIComponent(handle)}/search`, {
+    body: { query: params.query, ...(params.cursor ? { cursor: params.cursor } : {}) },
+  });
+}
+
+export function postSupportReply(fetcher: Fetcher, handle: string, body: string): Promise<SupportMessage> {
+  return fetcher<{ message: SupportMessage }>(`/admin/support/${encodeURIComponent(handle)}/reply`, { body: { body } }).then((r) => r.message);
+}
+
+export async function editAdminSupportMessage(
+  fetcher: Fetcher,
+  handle: string,
+  messageId: string,
+  body: string,
+): Promise<void> {
+  await fetcher(
+    `/admin/support/${encodeURIComponent(handle)}/messages/${encodeURIComponent(messageId)}/edit`,
+    { body: { body } },
+  );
+}
+
+export async function deleteAdminSupportMessage(
+  fetcher: Fetcher,
+  handle: string,
+  messageId: string,
+): Promise<void> {
+  await fetcher(
+    `/admin/support/${encodeURIComponent(handle)}/messages/${encodeURIComponent(messageId)}/delete`,
+    { method: 'POST' },
+  );
+}
+
+export interface AdminProfile {
+  username: string;
+  supportDisplayName: string | null;
+  supportAvatar: string | null;
+  supportEmblemColor: string | null;
+  realName: string | null;
+  contactEmail: string | null;
+}
+
+export function getAdminProfile(fetcher: Fetcher): Promise<AdminProfile> {
+  return fetcher('/admin/profile');
+}
+
+export function updateAdminProfile(
+  fetcher: Fetcher,
+  profile: Partial<{
+    supportDisplayName: string | null;
+    supportAvatar: string | null;
+    supportEmblemColor: string | null;
+    realName: string | null;
+    contactEmail: string | null;
+  }>,
+): Promise<AdminProfile> {
+  return fetcher('/admin/profile', { method: 'PATCH', body: profile });
+}
+
+export interface SupportAvatarTile {
+  color: string;
+  dataUri: string;
+}
+
+export function previewSupportAvatar(fetcher: Fetcher, imageBase64: string): Promise<{ tiles: SupportAvatarTile[] }> {
+  return fetcher('/admin/support-avatar/preview', { method: 'POST', body: { imageBase64 } });
+}
+
+export function saveSupportAvatar(fetcher: Fetcher, imageBase64: string, color: string): Promise<AdminProfile> {
+  return fetcher('/admin/support-avatar', { method: 'POST', body: { imageBase64, color } });
+}
+
+export function createBroadcast(
+  fetcher: Fetcher,
+  input: { body: string; level: BroadcastLevel; expiresAt: string | null },
+): Promise<Broadcast> {
+  return fetcher<{ broadcast: Broadcast }>('/admin/broadcasts', { body: input }).then((r) => r.broadcast);
+}
+
+export function listBroadcasts(
+  fetcher: Fetcher,
+  opts?: { limit?: number; offset?: number },
+): Promise<{ broadcasts: Broadcast[]; hasMore: boolean }> {
+  const params = new URLSearchParams();
+  if (opts?.limit) params.set('limit', String(opts.limit));
+  if (opts?.offset) params.set('offset', String(opts.offset));
+  const qs = params.toString();
+  return fetcher(`/admin/broadcasts${qs ? `?${qs}` : ''}`);
+}
+
+export function setBroadcastActive(fetcher: Fetcher, id: string, active: boolean): Promise<Broadcast> {
+  return fetcher<{ broadcast: Broadcast }>(`/admin/broadcasts/${id}`, { method: 'PATCH', body: { active } }).then(
+    (r) => r.broadcast,
+  );
+}
+
+export type ReportReason = 'illegal_csam' | 'illegal_other' | 'harassment' | 'copyright' | 'spam' | 'other';
+export type ReportGroupStatus = 'open' | 'recheck' | 'escalated' | 'resolved';
+
+export interface AdminReportGroup {
+  ref: string;
+  status: ReportGroupStatus;
+  reasons: ReportReason[];
+  notes: string[];
+  reportCount: number;
+  snapshotKind: string;
+  snapshotBody: string;
+  snapshotFromReporter?: boolean;
+  snapshotVerified?: boolean;
+  adminNote: string | null;
+  resolution: string | null;
+  firstReportedAt: string;
+  lastReportedAt: string;
+  frozen: boolean;
+  postRemoved: boolean;
+  authorMutable: boolean;
+  authorMuted: boolean;
+  postWithheld?: boolean;
+  counterNoticeFiled?: boolean;
+  counterNoticeAt?: string | null;
+  authorIsLead: boolean;
+  authorWasLead?: boolean | null;
+  followup?: { replies: number; lastReplyAt: string | null; asked: boolean };
+  takedown?: { replies: number; lastReplyAt: string | null; awaitingTeam: boolean };
+  authorRef: string | null;
+  initiativeRef: string | null;
+  authorPostCount: number;
+  initiativePostCount: number;
+  organizerPostCount: number;
+}
+
+export function listReports(
+  fetcher: Fetcher,
+  opts?: {
+    limit?: number;
+    offset?: number;
+    statuses?: ReportGroupStatus[];
+    reasons?: ReportReason[];
+    authorRef?: string;
+    initiativeRef?: string;
+    authorNull?: boolean;
+    awaitingAuthor?: boolean;
+  },
+): Promise<{ reports: AdminReportGroup[]; hasMore: boolean }> {
+  const params = new URLSearchParams();
+  if (opts?.limit) params.set('limit', String(opts.limit));
+  if (opts?.offset) params.set('offset', String(opts.offset));
+  if (opts?.statuses?.length) params.set('status', opts.statuses.join(','));
+  if (opts?.reasons?.length) params.set('reason', opts.reasons.join(','));
+  if (opts?.authorRef) params.set('authorRef', opts.authorRef);
+  if (opts?.initiativeRef) params.set('initiativeRef', opts.initiativeRef);
+  if (opts?.authorNull) params.set('authorNull', 'true');
+  if (opts?.awaitingAuthor) params.set('awaitingAuthor', 'true');
+  const qs = params.toString();
+  return fetcher(`/admin/reports${qs ? `?${qs}` : ''}`);
+}
+
+export interface AdminReportCluster {
+  kind: 'author' | 'initiative' | 'organizer';
+  authorRef: string | null;
+  initiativeRef: string;
+  open: number;
+  recheck: number;
+  escalated: number;
+  resolved: number;
+  total: number;
+}
+
+export function listReportClusters(fetcher: Fetcher, by: 'author' | 'initiative'): Promise<{ clusters: AdminReportCluster[] }> {
+  return fetcher(`/admin/reports/clusters?by=${by}`);
+}
+
+export interface AdminQueueCounts {
+  openReports: number;
+  awaitingSupport: number;
+  frozenInitiatives: number;
+  awaitingAuthorReply: number;
+}
+
+export function fetchQueueCounts(fetcher: Fetcher): Promise<AdminQueueCounts> {
+  return fetcher('/admin/queue-counts');
+}
+
+export function resolveReport(
+  fetcher: Fetcher,
+  ref: string,
+  actions: {
+    removePost?: boolean;
+    withholdPost?: boolean;
+    withholdNote?: string;
+    copyrightConfirmed?: boolean;
+    muteAuthor?: boolean;
+  },
+): Promise<{
+  ok: true;
+  authorNotified?: boolean;
+}> {
+  return fetcher(`/admin/reports/${encodeURIComponent(ref)}/resolve`, { body: actions });
+}
+
+export function restoreWithheldReportPost(fetcher: Fetcher, ref: string): Promise<{ ok: true; restored: boolean }> {
+  return fetcher(`/admin/reports/${encodeURIComponent(ref)}/restore-post`, { body: {} });
+}
+
+export function recordReportCounterNotice(fetcher: Fetcher, ref: string): Promise<{ ok: true; marked: boolean }> {
+  return fetcher(`/admin/reports/${encodeURIComponent(ref)}/counter-notice`, { body: {} });
+}
+
+export function removeReportedAuthor(fetcher: Fetcher, ref: string): Promise<{ ok: true }> {
+  return fetcher(`/admin/reports/${encodeURIComponent(ref)}/remove-author`, { body: {} });
+}
+
+export function unmuteReportedAuthor(fetcher: Fetcher, ref: string): Promise<{ ok: true }> {
+  return fetcher(`/admin/reports/${encodeURIComponent(ref)}/unmute-author`, { body: {} });
+}
+
+export function setReportInitiativeFrozen(
+  fetcher: Fetcher,
+  ref: string,
+  frozen: boolean,
+): Promise<{ ok: true; reportEscalationSkipped?: 'legal_hold' }> {
+  return fetcher(`/admin/reports/${encodeURIComponent(ref)}/freeze`, { body: { frozen } });
+}
+
+export interface ReportEnforcementState {
+  frozen: boolean;
+  postRemoved: boolean;
+  authorMutable: boolean;
+  authorMuted: boolean;
+  postWithheld?: boolean;
+  counterNoticeFiled?: boolean;
+  counterNoticeAt?: string | null;
+  authorIsLead: boolean;
+}
+
+export function getReportStatus(fetcher: Fetcher, ref: string): Promise<ReportEnforcementState> {
+  return fetcher(`/admin/reports/${encodeURIComponent(ref)}/status`);
+}
+
+export function getReportGroup(fetcher: Fetcher, ref: string): Promise<AdminReportGroup> {
+  return fetcher<{ report: AdminReportGroup }>(`/admin/reports/${encodeURIComponent(ref)}`).then((r) => r.report);
+}
+
+export function saveReportNote(fetcher: Fetcher, ref: string, note: string): Promise<{ ok: true }> {
+  return fetcher(`/admin/reports/${encodeURIComponent(ref)}/note`, { method: 'PATCH', body: { note } });
+}
+
+export function getSupportNote(fetcher: Fetcher, handle: string): Promise<{ note: string }> {
+  return fetcher(`/admin/support/${encodeURIComponent(handle)}/note`);
+}
+
+export function saveSupportNote(fetcher: Fetcher, handle: string, note: string): Promise<{ ok: true }> {
+  return fetcher(`/admin/support/${encodeURIComponent(handle)}/note`, { method: 'PATCH', body: { note } });
+}
+
+export interface OperatorChatAuthor {
+  adminId: string | null;
+  displayName: string;
+  avatar: string | null;
+  emblemColor?: string | null;
+}
+
+export interface OperatorChatReplyRef {
+  id: string;
+  author: OperatorChatAuthor;
+  createdAt: string;
+}
+
+export interface OperatorChatMessage {
+  id: string;
+  body: string;
+  createdAt: string;
+  author: OperatorChatAuthor;
+  own: boolean;
+  replyTo: OperatorChatReplyRef | null;
+  replyCount: number;
+  mentions?: string[];
+}
+
+export function listOperatorChatReferences(fetcher: Fetcher) {
+  return fetcher<{
+    entries: { messageId: string; createdAt: string; kind: 'reply' | 'mention' }[];
+    total: number;
+    dismissedAt: string | null;
+  }>('/admin/operator-chat/references');
+}
+
+export function dismissOperatorChatReferences(fetcher: Fetcher) {
+  return fetcher<{ entries: []; total: number }>('/admin/operator-chat/references/dismiss', { body: {} });
+}
+
+export function listOperatorChat(
+  fetcher: Fetcher,
+  opts?: {
+    limit?: number;
+    before?: { createdAt: string; id: string };
+    after?: { createdAt: string; id: string };
+  },
+): Promise<OperatorChatMessage[]> {
+  const params = new URLSearchParams();
+  if (opts?.limit) params.set('limit', String(opts.limit));
+  if (opts?.before) {
+    params.set('beforeCreatedAt', opts.before.createdAt);
+    params.set('beforeId', opts.before.id);
+  }
+  if (opts?.after) {
+    params.set('afterCreatedAt', opts.after.createdAt);
+    params.set('afterId', opts.after.id);
+  }
+  const qs = params.toString();
+  return fetcher<{ messages: OperatorChatMessage[] }>(`/admin/operator-chat${qs ? `?${qs}` : ''}`).then((r) => r.messages);
+}
+
+export function postOperatorChat(fetcher: Fetcher, body: string, replyToId?: string): Promise<{ ok: true; id: string }> {
+  return fetcher(`/admin/operator-chat`, { body: replyToId ? { body, replyToId } : { body } });
+}
+
+export function searchOperatorChat(
+  fetcher: Fetcher,
+  params: { query: string; cursor?: SearchCursor | null },
+): Promise<SearchPage> {
+  return fetcher(`/admin/operator-chat/search`, {
+    body: { query: params.query, ...(params.cursor ? { cursor: params.cursor } : {}) },
+  });
+}
+
+export function getOperatorChatMessage(fetcher: Fetcher, id: string): Promise<OperatorChatMessage> {
+  return fetcher<{ message: OperatorChatMessage }>(`/admin/operator-chat/${id}`).then((r) => r.message);
+}
+
+export function getOperatorChatReplies(fetcher: Fetcher, id: string): Promise<OperatorChatMessage[]> {
+  return fetcher<{ messages: OperatorChatMessage[] }>(`/admin/operator-chat/${id}/replies`).then((r) => r.messages);
+}
+
+export type OperatorBookmarkScope = 'private' | 'shared';
+
+export interface OperatorBookmark {
+  messageId: string;
+  name: string;
+  scope: OperatorBookmarkScope;
+  mine: boolean;
+  highPriority: boolean;
+}
+
+export function listOperatorChatBookmarks(fetcher: Fetcher): Promise<OperatorBookmark[]> {
+  return fetcher<{ bookmarks: OperatorBookmark[] }>(`/admin/operator-chat/bookmarks`).then((r) => r.bookmarks);
+}
+
+export function setOperatorChatBookmark(
+  fetcher: Fetcher,
+  messageId: string,
+  name: string,
+  scope: OperatorBookmarkScope,
+  highPriority = false,
+): Promise<{ bookmark: OperatorBookmark }> {
+  return fetcher(`/admin/operator-chat/${messageId}/bookmark`, { body: { name, scope, highPriority } });
+}
+
+export function removeOperatorChatBookmark(fetcher: Fetcher, messageId: string, scope: OperatorBookmarkScope): Promise<{ removed: boolean }> {
+  return fetcher(`/admin/operator-chat/${messageId}/bookmark/delete`, { body: { scope } });
+}
+
+export function editOperatorChat(fetcher: Fetcher, id: string, body: string): Promise<{ ok: true }> {
+  return fetcher(`/admin/operator-chat/${id}`, { method: 'PATCH', body: { body } });
+}
+
+export function deleteOperatorChat(fetcher: Fetcher, id: string): Promise<void> {
+  return fetcher(`/admin/operator-chat/${id}`, { method: 'DELETE' });
+}
+
+export interface TeamMember {
+  adminId: string | null;
+  displayName: string;
+  avatar: string | null;
+  emblemColor?: string | null;
+  realName: string | null;
+  contactEmail: string | null;
+  revoked?: boolean;
+  role: 'operator' | 'approver';
+}
+
+export function listTeam(fetcher: Fetcher): Promise<TeamMember[]> {
+  return fetcher<{ members: TeamMember[] }>('/admin/team').then((r) => r.members);
+}
+
+export function askReporters(fetcher: Fetcher, ref: string, body: string): Promise<{ delivered: number }> {
+  return fetcher(`/admin/reports/${encodeURIComponent(ref)}/ask`, { body: { body } });
+}
+
+export function fetchReportFollowup(fetcher: Fetcher, ref: string): Promise<{ messages: SupportMessage[] }> {
+  return fetcher(`/admin/reports/${encodeURIComponent(ref)}/followup`);
+}
+
+export function fetchReportTakedown(fetcher: Fetcher, ref: string): Promise<{ messages: SupportMessage[] }> {
+  return fetcher(`/admin/reports/${encodeURIComponent(ref)}/takedown`);
+}
+
+export function replyToTakedownAuthor(fetcher: Fetcher, ref: string, body: string): Promise<{ message: SupportMessage }> {
+  return fetcher(`/admin/reports/${encodeURIComponent(ref)}/takedown`, { body: { body } });
+}

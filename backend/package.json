@@ -1,0 +1,71 @@
+{
+  "name": "collectivvsa-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.cli.json",
+    "start": "node dist/server.js",
+    "start:worker": "node dist/worker.js",
+    "start:close-worker": "node dist/closeWorker.js",
+    "migrate:up": "node --env-file=.env node_modules/node-pg-migrate/bin/node-pg-migrate.js up -m src/db/migrations -j sql",
+    "migrate:deploy": "node node_modules/node-pg-migrate/bin/node-pg-migrate.js up -m dist/db/migrations -j sql",
+    "create-admin": "node --env-file=.env scripts/create-admin.mjs",
+    "revoke-admin": "node --env-file=.env scripts/revoke-admin.mjs",
+    "export-initiative": "node --env-file=.env dist-cli/scripts/export-initiative.js",
+    "freeze-initiative": "node --env-file=.env dist-cli/scripts/freeze-initiative.js",
+    "approve-legal-action": "node --env-file=.env dist-cli/scripts/approve-legal-action.js",
+    "confirm-identity": "node --env-file=.env dist-cli/scripts/confirm-identity.js",
+    "list-legal-holds": "node --env-file=.env dist-cli/scripts/list-legal-holds.js",
+    "verify-lawful-access-log": "node --env-file=.env dist-cli/scripts/verify-lawful-access-log.js",
+    "compliance-approver-add": "node --env-file=.env dist-cli/scripts/compliance-approver-add.js",
+    "compliance-approver-revoke": "node --env-file=.env dist-cli/scripts/compliance-approver-revoke.js",
+    "compliance-request-add": "node --env-file=.env dist-cli/scripts/compliance-request-add.js",
+    "reset-metric-counters": "node --env-file=.env dist-cli/scripts/reset-metric-counters.js",
+    "find-shredded-initiatives": "node --env-file=.env dist-cli/scripts/find-shredded-initiatives.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-sesv2": "^3.1091.0",
+    "@fastify/compress": "^8.3.1",
+    "@fastify/cookie": "^11.0.2",
+    "@fastify/cors": "^11.3.0",
+    "@fastify/helmet": "^13.1.0",
+    "@fastify/websocket": "^11.3.0",
+    "@google-cloud/secret-manager": "^8.0.0",
+    "@sentry/node": "^10.67.0",
+    "argon2": "^0.44.0",
+    "bullmq": "^5.80.0",
+    "fastify": "^5.12.8",
+    "ioredis": "5.10.1",
+    "jose": "^6.2.3",
+    "nanoid": "^5.1.16",
+    "node-pg-migrate": "^7.9.1",
+    "pdf-lib": "^1.17.1",
+    "pg": "^8.13.1",
+    "pg-connection-string": "^2.14.0",
+    "pino": "^10.3.1",
+    "qrcode": "^1.5.4",
+    "sharp": "^0.35.5",
+    "web-push": "^3.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.9.0",
+    "@types/pg": "^8.11.10",
+    "@types/qrcode": "^1.5.6",
+    "@types/web-push": "^3.6.4",
+    "@types/ws": "^8.18.1",
+    "typescript": "^5.6.3"
+  },
+  "overrides": {
+    "glob": {
+      ".": "14.0.6",
+      "minimatch": "11.0.8"
+    },
+    "@cloudflare/blindrsa-ts": {
+      "sjcl": "1.0.9"
+    }
+  }
+}

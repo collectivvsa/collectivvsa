@@ -1,0 +1,9 @@
+import qrcode from 'qrcode-generator';
+
+export function qrDataUrl(text: string): string {
+  if (!/^[\x20-\x7e]*$/.test(text)) throw new Error('qrDataUrl takes printable ASCII only');
+  const qr = qrcode(0, 'M');
+  qr.addData(text, 'Byte');
+  qr.make();
+  return qr.createDataURL(8, 4);
+}

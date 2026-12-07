@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#1B1912" />
+    <title>CollectivvsA</title>
+    <script>
+      // Apply the saved light/dark choice and theme before the app bundle loads, so the
+      // first paint matches (no flash). Mirrors src/theme/theme.ts and src/themes/store.ts.
+      // Light (since 2026-11-27), and the build's first theme, are the defaults when nothing
+      // is stored; the build writes that theme and the list it may choose from into the
+      // <html> tag, so a stored theme this build does not carry is never applied. Light is
+      // applied first, so a page whose storage throws still opens in it.
+      var d = document.documentElement;
+      d.classList.add('light');
+      d.style.colorScheme = 'light';
+      try {
+        var t = localStorage.getItem('collectivvsa-theme');
+        if (t === 'dark') {
+          d.classList.remove('light');
+          d.style.colorScheme = 'dark';
+        }
+        var k = localStorage.getItem('collectivvsa-look');
+        if (k && (' ' + d.getAttribute('data-themes') + ' ').indexOf(' ' + k + ' ') !== -1) {
+          d.setAttribute('data-theme', k);
+        }
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

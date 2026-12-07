@@ -1,0 +1,58 @@
+import type { Pool, PoolClient } from 'pg';
+import type { CloseWorkerKeyManager } from './keyManager.js';
+
+export const UNCLAIMED_DEK_GRACE_MS = 60 * 60 * 1000;
+
+export async function noteUnclaimedDeks(db: Pool | PoolClient, dekRefs: string[]): Promise<void> {
+  if (dekRefs.length === 0) return;
+  await db.query(
+    `insert into unclaimed_deks (dek_ref) select unnest($1::text[]) on conflict do nothing`,
+    [dekRefs],
+  );
+}
+
+export class DeksAlreadyReclaimedError extends Error {
+  constructor() {
+    super('unclaimed DEKs were reclaimed by the close worker mid-creation');
+    this.name = 'DeksAlreadyReclaimedError';
+  }
+}
+
+export async function claimDeks(client: PoolClient, dekRefs: string[]): Promise<void> {
+  if (dekRefs.length === 0) return;
+  const { rowCount } = await client.query(
+    'delete from unclaimed_deks where dek_ref = any($1::text[]) and claimed_at is null',
+    [dekRefs],
+  );
+  if ((rowCount ?? 0) !== dekRefs.length) throw new DeksAlreadyReclaimedError();
+}
+
+export async function reconcileUnclaimedDeks(
+  db: Pool,
+  km: CloseWorkerKeyManager,
+  olderThanMs: number,
+): Promise<{ destroyed: number; failed: number }> {
+  const { rows } = await db.query<{ dek_ref: string }>(
+    `update unclaimed_deks u set claimed_at = now()
+      where (u.claimed_at is not null
+             or (u.created_at < now() - make_interval(secs => $1)
+                 and not exists (
+                   select 1 from initiatives i
+                    where i.content_dek_ref = u.dek_ref or i.contact_dek_ref = u.dek_ref
+                 )))
+      returning u.dek_ref`,
+    [Math.floor(olderThanMs / 1000)],
+  );
+  let destroyed = 0;
+  let failed = 0;
+  for (const row of rows) {
+    try {
+      await km.destroyDek(row.dek_ref);
+      await db.query('delete from unclaimed_deks where dek_ref = $1', [row.dek_ref]);
+      destroyed += 1;
+    } catch {
+      failed += 1;
+    }
+  }
+  return { destroyed, failed };
+}

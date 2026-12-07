@@ -1,0 +1,130 @@
+import { API_BASE_URL, ApiError, apiFetch, type Fetcher } from './client';
+import { withRefreshLock } from './refreshLock';
+import type { CreatedInitiativeResult, OrganizerKeysBody } from './types';
+import type { WordKind } from './auth';
+
+export interface JoinPuzzle {
+  salt: string;
+  difficulty: number;
+  expires: number;
+  mac: string;
+}
+
+export interface SolvedJoinPuzzle extends JoinPuzzle {
+  nonce: string;
+}
+
+export interface PhoneToken {
+  epoch: number;
+  message: string;
+  signature: string;
+}
+
+export function createInPersonInitiative(params: {
+  title: string;
+  hasExistingUnion: boolean;
+  ageAttested: boolean;
+  usAttested: boolean;
+  acceptTerms: boolean;
+  acceptedPolicyVersion?: string;
+  acceptedPolicyTextSha256?: string;
+  acceptedPolicyLanguage?: string;
+  organizerCredential?: OrganizerKeysBody;
+}) {
+  return withRefreshLock(() => apiFetch<CreatedInitiativeResult>('/initiatives/in-person', { body: params }));
+}
+
+export function getJoinPuzzle(initiativeId: string) {
+  return apiFetch<JoinPuzzle & { slow: boolean }>(`/initiatives/${initiativeId}/join-puzzle`);
+}
+
+export function codeJoin(initiativeId: string, puzzle: SolvedJoinPuzzle, joinPass?: PhoneToken) {
+  return apiFetch<{ signupToken: string }>(`/initiatives/${initiativeId}/code-join`, {
+    body: joinPass ? { puzzle, joinPass } : { puzzle },
+  });
+}
+
+export interface JoiningSettings {
+  codeIsEnough: boolean;
+  codeJoinPaused: boolean;
+  postingConfirmedOnly: boolean;
+}
+
+export function setJoiningSettings(fetcher: Fetcher, initiativeId: string, patch: Partial<JoiningSettings>) {
+  return fetcher<JoiningSettings>(`/initiatives/${initiativeId}/joining`, { method: 'PATCH', body: patch });
+}
+
+export function mintVouchCode(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<{
+    code: string;
+    epoch: number;
+    expiresAt: string;
+    remaining: number;
+    limit: number;
+    link: string;
+    qrCodePngBase64: string;
+  }>(
+    `/initiatives/${initiativeId}/vouch/code`,
+    { method: 'POST' },
+  );
+}
+
+export function vouchCodeStatus(fetcher: Fetcher, initiativeId: string, code: string) {
+  return fetcher<{ status: 'live' | 'saved' | 'expired'; remaining: number; limit: number }>(
+    `/initiatives/${initiativeId}/vouch/code/${encodeURIComponent(code)}`,
+  );
+}
+
+export function getWeeklyVouches(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<{ week: number; leads: Array<{ handle: string; count: number }> }>(`/initiatives/${initiativeId}/vouch/weekly`);
+}
+
+export function getVouchKeys(initiativeId: string) {
+  return apiFetch<{ epochs: Array<{ epoch: number; vouch: string | null; joinPass: string | null }> }>(
+    `/initiatives/${initiativeId}/vouch/keys`,
+    { anonymous: true },
+  );
+}
+
+export async function signVouch(body: {
+  initiativeId: string;
+  code: string;
+  epoch: number;
+  blindedVouch: string;
+  blindedPass: string;
+}): Promise<{ epoch: number; vouchSignature: string; passSignature: string }> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE_URL}/vouch/sign`, {
+      method: 'POST',
+      credentials: 'omit',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, 'network_error');
+  }
+  const data = (await res.json().catch(() => null)) as { error?: string } | null;
+  if (!res.ok) throw new ApiError(res.status, typeof data?.error === 'string' ? data.error : 'unknown_error', data);
+  return data as unknown as { epoch: number; vouchSignature: string; passSignature: string };
+}
+
+export function startMembershipEmail(params: { initiativeId: string; email: string }) {
+  return apiFetch<{ challengeId: string }>('/auth/membership/email/start', { body: params, anonymous: true });
+}
+
+export function confirmMembershipEmail(params: { challengeId: string; code: string; epoch: number; blindedMessage: string }) {
+  return apiFetch<{ epoch: number; signature: string }>('/auth/membership/email/code', { body: params, anonymous: true });
+}
+
+export function startMembershipSent(params: { initiativeId: string; lang: 'en' | 'es'; category: WordKind }) {
+  return apiFetch<{ challengeId: string; words: string[] }>('/auth/membership/email/sent/start', { body: params, anonymous: true });
+}
+
+export function confirmMembershipSent(params: { challengeId: string; headers: string; body?: string; epoch: number; blindedMessage: string }) {
+  return apiFetch<{ epoch: number; signature: string }>('/auth/membership/email/sent/confirm', { body: params, anonymous: true });
+}
+
+export function redeemVouch(fetcher: Fetcher, initiativeId: string, token: PhoneToken) {
+  return fetcher<{ status: 'confirmed' | 'already_confirmed' }>(`/initiatives/${initiativeId}/vouch/redeem`, { body: token });
+}

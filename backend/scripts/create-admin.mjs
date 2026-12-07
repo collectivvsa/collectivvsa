@@ -1,0 +1,86 @@
+import { randomBytes } from 'node:crypto';
+import argon2 from 'argon2';
+import { loadConfig } from '../dist/config.js';
+import { createPool } from '../dist/db/pool.js';
+import { insertAdminAccount } from '../dist/admin/repository.js';
+import { generateTotpSecret, otpauthUrl } from '../dist/admin/totp.js';
+import { encryptTotpSecret } from '../dist/admin/totpSecret.js';
+
+const ON_CLOUD_RUN = process.env.K_SERVICE !== undefined || process.env.CLOUD_RUN_JOB !== undefined;
+
+async function main() {
+  const config = loadConfig('api');
+  if (!config.admin) {
+    console.error('Set ADMIN_JWT_SIGNING_SECRET and ADMIN_TOTP_ENC_KEY (32-byte hex each) first.');
+    process.exit(1);
+    return;
+  }
+
+  const asApprover = process.argv.includes('--approver');
+  const username = process.argv.filter((a) => !a.startsWith('--'))[2] ?? process.env.ADMIN_USERNAME;
+  if (!username) {
+    console.error('Usage: create-admin <username> [--approver]   (or set ADMIN_USERNAME)');
+    process.exit(1);
+    return;
+  }
+
+  const suppliedPassword = process.env.ADMIN_PASSWORD;
+  const suppliedTotp = process.env.ADMIN_TOTP_SECRET;
+
+  if (ON_CLOUD_RUN && (!suppliedPassword || !suppliedTotp)) {
+    console.error(
+      'Refusing to generate credentials on Cloud Run: stdout here is Cloud Logging, and a printed\n' +
+        'password plus TOTP seed is a working operator credential in a store that outlives the initiative\n' +
+        'it was created for. Supply ADMIN_PASSWORD and ADMIN_TOTP_SECRET (see the docblock for how to\n' +
+        'generate them locally, which needs no database), mount them from a secret, and destroy that\n' +
+        'secret version once you have enrolled.',
+    );
+    process.exit(1);
+    return;
+  }
+
+  const generatedPassword = suppliedPassword === undefined;
+  const password = suppliedPassword ?? randomBytes(18).toString('base64url');
+  const totpSecret = suppliedTotp ?? generateTotpSecret();
+
+  const passwordHash = await argon2.hash(password);
+  const totpSecretEnc = encryptTotpSecret(config.admin.totpEncKey, totpSecret);
+
+  const pool = createPool(config.admin.databaseUrl);
+  try {
+    const id = await insertAdminAccount(pool, {
+      username,
+      passwordHash,
+      totpSecretEnc,
+      role: asApprover ? 'approver' : 'operator',
+    });
+    console.log(`\n${asApprover ? 'Approver' : 'Admin'} account created.`);
+    console.log(`  id:       ${id}`);
+    console.log(`  username: ${username}`);
+    if (asApprover) {
+      console.log('  role:     approver  <-- reaches the approval screen and NOTHING else in the console');
+      console.log('\nStill to do, or this account can sign in and do nothing:');
+      console.log(`  compliance-approver-add --label="<name>" --admin-username=${username} --confirm`);
+    }
+
+    if (ON_CLOUD_RUN) {
+      console.log('\nEnrol with the ADMIN_PASSWORD and ADMIN_TOTP_SECRET you supplied, then destroy that');
+      console.log('secret version. Nothing sensitive has been printed.\n');
+      return;
+    }
+
+    if (generatedPassword) {
+      console.log(`  password: ${password}   <-- shown once; store it now`);
+    }
+    console.log('\nEnroll this in your authenticator app (scan the QR from the URL, or paste it):');
+    console.log(`  ${otpauthUrl(totpSecret, { account: username, issuer: 'CollectivvsA' })}`);
+    console.log(`  (manual entry key: ${totpSecret})\n`);
+  } finally {
+    await pool.end();
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

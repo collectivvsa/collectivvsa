@@ -1,0 +1,52 @@
+{
+  "name": "collectivvsa-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -b && vite build && node scripts/fix-admin-manifest.mjs && node scripts/inject-csp-origin.mjs",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@cloudflare/blindrsa-ts": "0.4.4",
+    "@fontsource/eb-garamond": "^5.3.0",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@fontsource/ibm-plex-sans": "^5.3.0",
+    "@fontsource/kalam": "^5.3.0",
+    "@fontsource/space-grotesk": "^5.3.0",
+    "@tanstack/react-query": "^5.101.2",
+    "@yudiel/react-qr-scanner": "^2.6.0",
+    "diff": "^9.0.0",
+    "docx": "^9.7.1",
+    "i18next": "^26.3.6",
+    "jszip": "3.10.1",
+    "marked": "^18.0.7",
+    "node-diff3": "^3.2.1",
+    "qrcode-generator": "2.0.4",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "react-i18next": "^17.0.9",
+    "react-router-dom": "^7.18.5",
+    "workbox-expiration": "^7.4.1",
+    "workbox-precaching": "^7.4.1",
+    "workbox-routing": "^7.4.1",
+    "workbox-strategies": "^7.4.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.2",
+    "@types/diff": "^7.0.2",
+    "@types/node": "^24.13.2",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.3",
+    "tailwindcss": "^4.3.2",
+    "typescript": "~6.0.2",
+    "vite": "^8.1.1",
+    "vite-plugin-pwa": "^1.3.0"
+  },
+  "overrides": {
+    "@cloudflare/blindrsa-ts": {
+      "sjcl": "1.0.9"
+    }
+  }
+}

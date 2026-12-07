@@ -1,0 +1,278 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Mark } from '../../components/marks';
+
+const STICK_THRESHOLD_PX = 80;
+
+const JUMP_THRESHOLD_PX = 120;
+
+const LOAD_OLDER_THRESHOLD_PX = 120;
+const LOAD_NEWER_THRESHOLD_PX = 240;
+
+export function ChatLog({
+  scrollKey,
+  isEmpty,
+  emptyLabel,
+  children,
+  topNote,
+  itemCount,
+  hasMore = false,
+  isLoadingOlder = false,
+  onLoadOlder,
+  hasNewer = false,
+  isLoadingNewer = false,
+  onLoadNewer,
+  onJumpToNewest,
+  scrollToBottomSignal,
+  onSeen,
+  initialScrollToSelector,
+  bottomSlot,
+}: {
+  bottomSlot?: ReactNode;
+  scrollKey: string | number;
+  isEmpty: boolean;
+  emptyLabel: string;
+  children: ReactNode;
+  topNote?: ReactNode;
+  itemCount?: number;
+  hasMore?: boolean;
+  isLoadingOlder?: boolean;
+  onLoadOlder?: () => void;
+  hasNewer?: boolean;
+  isLoadingNewer?: boolean;
+  onLoadNewer?: () => void;
+  onJumpToNewest?: () => void | Promise<void>;
+  scrollToBottomSignal?: number;
+  onSeen?: (iso: string) => void;
+  initialScrollToSelector?: string;
+}) {
+  const { t } = useTranslation();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const stickToBottom = useRef(true);
+  const didAnchor = useRef(false);
+  const awaitingOlder = useRef(false);
+  const [jump, setJump] = useState<null | 'bottom' | 'new'>(null);
+  const jumpKind = useRef<null | 'bottom' | 'new'>(null);
+  const prevScrollHeight = useRef(0);
+  const prevScrollTop = useRef(0);
+  const lastContentHeight = useRef(0);
+  const lastPostSignal = useRef(scrollToBottomSignal);
+  const [sizedAt, setSizedAt] = useState(0);
+  const wasSized = useRef(false);
+  const reportedSeen = useRef('');
+  const pendingSeen = useRef('');
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || !onSeen || typeof IntersectionObserver === 'undefined') return;
+
+    const advance = (iso: string) => {
+      if (iso > pendingSeen.current) pendingSeen.current = iso;
+      if (document.visibilityState !== 'visible') return;
+      if (pendingSeen.current > reportedSeen.current) {
+        reportedSeen.current = pendingSeen.current;
+        onSeen(pendingSeen.current);
+      }
+    };
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const at = (entry.target as HTMLElement).dataset.seenAt;
+          if (at) advance(at);
+        }
+      },
+      { root: el, threshold: 0.01 },
+    );
+
+    const observed = new WeakSet<Element>();
+    const observeAll = () => {
+      for (const row of el.querySelectorAll<HTMLElement>('[data-seen-at]')) {
+        if (observed.has(row)) continue;
+        observed.add(row);
+        observer.observe(row);
+      }
+    };
+    observeAll();
+    const mutations = new MutationObserver(observeAll);
+    mutations.observe(el, { childList: true, subtree: true });
+
+    const onVisible = () => advance(pendingSeen.current);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      observer.disconnect();
+      mutations.disconnect();
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [onSeen]);
+
+  function firstUnread(el: HTMLElement): HTMLElement | null {
+    const marker = initialScrollToSelector ? el.querySelector<HTMLElement>(initialScrollToSelector) : null;
+    if (!marker) return null;
+    const rows = el.querySelectorAll<HTMLElement>('[data-seen-at]');
+    const newest = rows[rows.length - 1]?.dataset.seenAt;
+    if (newest && reportedSeen.current && newest <= reportedSeen.current) return null;
+    return marker;
+  }
+
+  function unreadBelowFold(el: HTMLElement): HTMLElement | null {
+    const marker = firstUnread(el);
+    if (!marker) return null;
+    return marker.getBoundingClientRect().top > el.getBoundingClientRect().bottom ? marker : null;
+  }
+
+  function handleScroll() {
+    const el = containerRef.current;
+    if (!el) return;
+    const fromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    stickToBottom.current = fromBottom < STICK_THRESHOLD_PX;
+
+    if (fromBottom <= JUMP_THRESHOLD_PX) {
+      if (jumpKind.current !== null) {
+        jumpKind.current = null;
+        setJump(null);
+      }
+    } else if (jumpKind.current === null || initialScrollToSelector) {
+      const kind = unreadBelowFold(el) ? 'new' : 'bottom';
+      if (kind !== jumpKind.current) {
+        jumpKind.current = kind;
+        setJump(kind);
+      }
+    }
+
+    if (onLoadNewer && hasNewer && !isLoadingNewer && fromBottom < LOAD_NEWER_THRESHOLD_PX) {
+      onLoadNewer();
+    }
+
+    if (onLoadOlder && hasMore && !awaitingOlder.current && el.scrollTop < LOAD_OLDER_THRESHOLD_PX) {
+      awaitingOlder.current = true;
+      prevScrollHeight.current = el.scrollHeight;
+      prevScrollTop.current = el.scrollTop;
+      onLoadOlder();
+    }
+  }
+
+  function jumpDown() {
+    const el = containerRef.current;
+    if (!el) return;
+    if (hasNewer && onJumpToNewest && !unreadBelowFold(el)) {
+      void Promise.resolve(onJumpToNewest()).then(() => {
+        const back = containerRef.current;
+        if (!back) return;
+        back.scrollTop = back.scrollHeight;
+      });
+      jumpKind.current = null;
+      setJump(null);
+      return;
+    }
+    const target = unreadBelowFold(el);
+    const top = target
+      ? el.scrollTop + target.getBoundingClientRect().top - el.getBoundingClientRect().top - 12
+      : el.scrollHeight;
+    if (typeof el.scrollTo === 'function') el.scrollTo({ top, behavior: 'smooth' });
+    else el.scrollTop = top;
+    jumpKind.current = null;
+    setJump(null);
+  }
+
+  useLayoutEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const before = lastContentHeight.current;
+    lastContentHeight.current = el.scrollHeight;
+    if (!stickToBottom.current) return;
+    if (initialScrollToSelector && !didAnchor.current) return;
+    const grew = el.scrollHeight - before;
+    el.scrollTop = before > 0 && grew > el.clientHeight ? before : el.scrollHeight;
+  }, [scrollKey, initialScrollToSelector]);
+
+  useLayoutEffect(() => {
+    if (didAnchor.current || !initialScrollToSelector) return;
+    const el = containerRef.current;
+    if (!el) return;
+    if (el.clientHeight === 0) return;
+    const target = el.querySelector<HTMLElement>(initialScrollToSelector);
+    if (!target) return;
+    didAnchor.current = true;
+    const delta = target.getBoundingClientRect().top - el.getBoundingClientRect().top - 12;
+    el.scrollTop += delta;
+    lastContentHeight.current = el.scrollHeight;
+    stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < STICK_THRESHOLD_PX;
+  }, [initialScrollToSelector, scrollKey, itemCount, sizedAt]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      const sized = el.clientHeight > 0;
+      if (sized === wasSized.current) return;
+      wasSized.current = sized;
+      if (sized && initialScrollToSelector && !didAnchor.current) setSizedAt((n) => n + 1);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [initialScrollToSelector]);
+
+  useLayoutEffect(() => {
+    if (scrollToBottomSignal === undefined) return;
+    if (scrollToBottomSignal === lastPostSignal.current) return;
+    lastPostSignal.current = scrollToBottomSignal;
+    const el = containerRef.current;
+    if (!el) return;
+    stickToBottom.current = true;
+    el.scrollTop = el.scrollHeight;
+    lastContentHeight.current = el.scrollHeight;
+  }, [scrollToBottomSignal]);
+
+  useLayoutEffect(() => {
+    const el = containerRef.current;
+    if (el) lastContentHeight.current = el.scrollHeight;
+    if (!el || !awaitingOlder.current) return;
+    const added = el.scrollHeight - prevScrollHeight.current;
+    if (added > 0) {
+      el.scrollTop = prevScrollTop.current + added;
+      awaitingOlder.current = false;
+    }
+  }, [itemCount]);
+
+  useEffect(() => {
+    if (!isLoadingOlder) awaitingOlder.current = false;
+  }, [isLoadingOlder]);
+
+  return (
+    <div className="relative rounded-md shadow-lg">
+      {topNote && <div className="absolute left-2 right-2 top-2 z-20">{topNote}</div>}
+      {jump && (
+        <button
+          type="button"
+          onClick={jumpDown}
+          aria-label={t(jump === 'new' ? 'feed.jumpToNew' : 'feed.jumpToLatest')}
+          title={t(jump === 'new' ? 'feed.jumpToNew' : 'feed.jumpToLatest')}
+          className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 flex h-8 w-8 items-center justify-center rounded-full border-2 border-border bg-surface shadow-[2px_2px_0_var(--color-border)] cursor-pointer transition-shadow hover:shadow-[3px_4px_0_var(--color-border)]"
+        >
+          <Mark name="chevronEndDown" className="h-3.5 w-auto" fill="var(--color-surface)" />
+        </button>
+      )}
+      <div
+        ref={containerRef}
+        onScroll={handleScroll}
+      className="chat-paper chat-paper-sheet flex flex-col overflow-y-auto overflow-x-hidden max-h-[80vh] rounded-md border-2 border-border bg-bg text-text py-4 pr-4 pl-4"
+    >
+      {isEmpty ? (
+        <div className="text-muted text-sm m-auto py-10">{emptyLabel}</div>
+      ) : (
+        <div className="chat-log-notes mt-auto flex flex-col gap-5">
+          {isLoadingOlder && (
+            <div role="status" className="text-muted text-xs text-center !py-2">
+              {t('feed.loadingOlder')}
+            </div>
+          )}
+          {children}
+        </div>
+      )}
+      {bottomSlot}
+      </div>
+    </div>
+  );
+}

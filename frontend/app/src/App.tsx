@@ -1,0 +1,24 @@
+import { Outlet } from 'react-router-dom';
+import { Header } from './components/Header';
+import { InstallPrompt } from './pwa/InstallPrompt';
+import { UpdateNotice } from './pwa/UpdateNotice';
+import { useUpdateReady } from './pwa/updateStore';
+import { OfflineDataNotice } from './pwa/OfflineDataNotice';
+import { NavigationPending } from './routes/routeStatus';
+
+export default function App() {
+  const updateReady = useUpdateReady();
+  return (
+    <div className="min-h-screen">
+      <div className="max-w-3xl mx-auto px-4 py-8 md:py-12">
+        <Header />
+        <OfflineDataNotice />
+        <main>
+          <NavigationPending />
+          <Outlet />
+        </main>
+      </div>
+      {updateReady ? <UpdateNotice /> : <InstallPrompt />}
+    </div>
+  );
+}

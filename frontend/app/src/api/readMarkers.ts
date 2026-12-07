@@ -1,0 +1,27 @@
+import type { Fetcher } from './client';
+
+export type ReadChannel = 'feed' | 'room' | 'support' | 'reportThreads' | 'team' | 'verified';
+export type ReadMarkers = Record<'feed' | 'room' | 'support', string | null> & {
+  reportThreads?: string | null;
+  team?: string | null;
+  verified?: string | null;
+};
+export type UnreadCounts = Record<'feed' | 'room' | 'support', number> & {
+  reportThreads?: number;
+  team?: number;
+  verified?: number;
+};
+export type ReadState = ReadMarkers & { unread: UnreadCounts };
+
+export function getReadMarkers(fetcher: Fetcher, initiativeId: string): Promise<ReadState> {
+  return fetcher<ReadState>(`/initiatives/${initiativeId}/read-markers`);
+}
+
+export function postReadMarkers(
+  fetcher: Fetcher,
+  initiativeId: string,
+  at: Partial<Record<ReadChannel, string>>,
+  keepalive = false,
+): Promise<ReadState> {
+  return fetcher<ReadState>(`/initiatives/${initiativeId}/read-markers`, { body: at, keepalive });
+}

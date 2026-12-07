@@ -1,0 +1,286 @@
+import { boundToSession, onSessionEnd } from './sessionEnd';
+import { ApiError, type Fetcher } from '../api/client';
+import { getKnownKeys, putKnownKeys } from '../api/knownKeys';
+import { b64urlDecode, b64urlEncode, randomBytes, utf8 } from './bytes';
+import { bucketFor } from './padding';
+
+const MEMORY_SMALLEST = 1024;
+const MEMORY_MOST = Math.floor(((400_000 - 's1.'.length - 16 - 1) * 3) / 4) - 16;
+import { importPublicKey } from './e2ee';
+import { heldSession, subscribeGroupKeys } from './groupKeyStore';
+import { isHandle } from './handles';
+
+interface Entry {
+  first: string;
+  confirmed: string[];
+  named?: true;
+}
+
+export interface KnownMemory {
+  entries: Map<string, Entry>;
+  signers: Map<string, string>;
+  historyDone: boolean;
+}
+
+interface Held extends KnownMemory {
+  initiativeId: string;
+  subjectId: string;
+  loaded: boolean;
+  dirty: boolean;
+  signersVersion: number;
+}
+
+let held: Held | null = null;
+let generation = 0;
+const listeners = new Set<() => void>();
+
+export function subscribeKnownKeys(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+function changed(): void {
+  queueMicrotask(() => {
+    for (const listener of listeners) listener();
+  });
+}
+
+export function forgetKnownKeys(): void {
+  generation += 1;
+  held = null;
+  saveFailures = 0;
+  saveNotBefore = 0;
+  changed();
+}
+onSessionEnd(forgetKnownKeys);
+
+subscribeGroupKeys(() => {
+  const session = heldSession();
+  if (held && (!session || session.initiativeId !== held.initiativeId || session.subjectId !== held.subjectId)) forgetKnownKeys();
+});
+
+const label = (initiativeId: string, ownPublicKey: string) => utf8(`cva known keys v1|${initiativeId}|${ownPublicKey}`);
+
+export async function ownSealingKey(privateKey: CryptoKey, ownPublicKey: string, info: Uint8Array<ArrayBuffer>): Promise<CryptoKey> {
+  const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: await importPublicKey(ownPublicKey) }, privateKey, 256);
+  const base = await crypto.subtle.importKey('raw', shared, 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: b64urlDecode(ownPublicKey), info }, base, { name: 'AES-GCM', length: 256 }, false, [
+    'encrypt',
+    'decrypt',
+  ]);
+}
+
+export async function lockKnownKeys(memory: Readonly<KnownMemory>, privateKey: CryptoKey, ownPublicKey: string, initiativeId: string): Promise<string> {
+  const what = label(initiativeId, ownPublicKey);
+  const key = await ownSealingKey(privateKey, ownPublicKey, what);
+  const iv = randomBytes(12);
+  const body = utf8(JSON.stringify({
+    v: 1,
+    h: [...memory.entries].filter(([handle]) => isHandle(handle)).map(([handle, e]) => (e.named ? [handle, e.first, e.confirmed, 1] : [handle, e.first, e.confirmed])),
+    s: [...memory.signers].filter(([handle]) => isHandle(handle)),
+    ...(memory.historyDone ? { d: 1 } : {}),
+  }));
+  const size = bucketFor(body.length, MEMORY_SMALLEST, MEMORY_MOST);
+  const filled = new Uint8Array(size).fill(0x20);
+  filled.set(body, 0);
+  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: what }, key, filled));
+  return `s1.${b64urlEncode(iv)}.${b64urlEncode(sealed)}`;
+}
+
+export async function openKnownKeys(locked: string, privateKey: CryptoKey, ownPublicKey: string, initiativeId: string): Promise<KnownMemory> {
+  const [version, iv, body, extra] = locked.split('.');
+  if (version !== 's1' || !iv || !body || extra !== undefined) throw new Error('not a memory of your own');
+  const what = label(initiativeId, ownPublicKey);
+  const key = await ownSealingKey(privateKey, ownPublicKey, what);
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64urlDecode(iv), additionalData: what }, key, b64urlDecode(body));
+  const parsed = JSON.parse(new TextDecoder().decode(plain)) as { v: number; h: Array<[string, string, string[], number?]>; s?: Array<[string, string]>; d?: number };
+  if (parsed.v !== 1 || !Array.isArray(parsed.h)) throw new Error('unknown memory');
+  return {
+    entries: new Map(
+      parsed.h
+        .filter(([handle, first]) => isHandle(handle) && typeof first === 'string')
+        .map(([handle, first, confirmed, named]) => [handle, { first, confirmed: Array.isArray(confirmed) ? confirmed : [], ...(named === 1 ? { named: true as const } : {}) }]),
+    ),
+    signers: new Map((Array.isArray(parsed.s) ? parsed.s : []).filter(([handle, fp]) => isHandle(handle) && typeof fp === 'string')),
+    historyDone: parsed.d === 1,
+  };
+}
+
+const emptyMemory = (): KnownMemory => ({ entries: new Map(), signers: new Map(), historyDone: false });
+
+export interface MemberKeys {
+  initiativeId: string;
+  subjectId: string;
+  privateKey: CryptoKey;
+  publicKey: string;
+}
+
+export async function loadKnownKeys(fetcher: Fetcher, params: MemberKeys): Promise<void> {
+  fetcher = boundToSession(fetcher);
+  const mine = generation;
+  const { locked } = await getKnownKeys(fetcher, params.initiativeId);
+  let memory = emptyMemory();
+  if (locked) {
+    try {
+      memory = await openKnownKeys(locked, params.privateKey, params.publicKey, params.initiativeId);
+    } catch {
+    }
+  }
+  if (mine !== generation) return;
+  const pending = held && held.initiativeId === params.initiativeId && held.subjectId === params.subjectId ? held.entries : new Map<string, Entry>();
+  for (const [handle, entry] of pending) if (!memory.entries.has(handle)) memory.entries.set(handle, entry);
+  held = {
+    initiativeId: params.initiativeId, subjectId: params.subjectId, ...memory, loaded: true, dirty: pending.size > 0,
+    signersVersion: (held?.signersVersion ?? 0) + 1,
+  };
+  changed();
+}
+
+export function historyDoneHere(initiativeId: string, subjectId: string): boolean | null {
+  const memory = loadedFor(initiativeId, subjectId);
+  return memory ? memory.historyDone : null;
+}
+
+export function rememberHistoryDone(initiativeId: string, subjectId: string): void {
+  const memory = loadedFor(initiativeId, subjectId);
+  if (!memory || memory.historyDone) return;
+  memory.historyDone = true;
+  memory.dirty = true;
+  changed();
+}
+
+export function signerChecked(initiativeId: string, subjectId: string, handle: string, fingerprint: string): boolean | null {
+  const memory = loadedFor(initiativeId, subjectId);
+  if (!memory) return null;
+  return isHandle(handle) && memory.signers.get(handle) === fingerprint;
+}
+
+export function rememberSignerCheck(initiativeId: string, subjectId: string, handle: string, fingerprint: string): void {
+  const memory = loadedFor(initiativeId, subjectId);
+  if (!memory || !isHandle(handle)) return;
+  memory.signers.set(handle, fingerprint);
+  memory.signersVersion += 1;
+  memory.dirty = true;
+  changed();
+}
+
+export function forgetSignerChecksBut(initiativeId: string, subjectId: string, listed: ReadonlyMap<string, string>): void {
+  const memory = loadedFor(initiativeId, subjectId);
+  if (!memory) return;
+  let forgot = false;
+  for (const [handle, fingerprint] of memory.signers) {
+    if (listed.get(handle) === fingerprint) continue;
+    memory.signers.delete(handle);
+    forgot = true;
+  }
+  if (forgot) {
+    memory.signersVersion += 1;
+    memory.dirty = true;
+    changed();
+  }
+}
+
+export function knownSignersMark(initiativeId: string, subjectId: string): number | null {
+  return loadedFor(initiativeId, subjectId)?.signersVersion ?? null;
+}
+
+export const KNOWN_ENTRIES_KEPT = 6000;
+function prune(memory: Held): void {
+  if (memory.entries.size <= KNOWN_ENTRIES_KEPT) return;
+  for (const [handle, entry] of memory.entries) {
+    if (memory.entries.size <= KNOWN_ENTRIES_KEPT) break;
+    if (entry.confirmed.length === 0 && !entry.named) memory.entries.delete(handle);
+  }
+}
+
+const SAVE_RETRY_MS = [5_000, 10_000, 20_000, 40_000, 60_000];
+let saveFailures = 0;
+let saveNotBefore = 0;
+
+export async function saveKnownKeys(fetcher: Fetcher, params: MemberKeys): Promise<void> {
+  fetcher = boundToSession(fetcher);
+  const now = held;
+  if (!now || !now.loaded || !now.dirty || now.initiativeId !== params.initiativeId || now.subjectId !== params.subjectId) return;
+  if (Date.now() < saveNotBefore) return;
+  now.dirty = false;
+  prune(now);
+  try {
+    await putKnownKeys(fetcher, params.initiativeId, await lockKnownKeys(now, params.privateKey, params.publicKey, params.initiativeId));
+    saveFailures = 0;
+    saveNotBefore = 0;
+  } catch (err) {
+    if (err instanceof ApiError && err.status >= 400 && err.status < 500) return;
+    now.dirty = true;
+    saveNotBefore = Date.now() + SAVE_RETRY_MS[Math.min(saveFailures, SAVE_RETRY_MS.length - 1)]!;
+    saveFailures += 1;
+  }
+}
+
+export function knownKeysMark(initiativeId: string, subjectId: string): number | null {
+  const memory = loadedFor(initiativeId, subjectId);
+  if (!memory) return null;
+  let confirmed = 0;
+  for (const entry of memory.entries.values()) confirmed += entry.confirmed.length;
+  return confirmed;
+}
+
+function loadedFor(initiativeId: string, subjectId: string): Held | null {
+  return held && held.initiativeId === initiativeId && held.subjectId === subjectId && held.loaded ? held : null;
+}
+
+export type KeyStatus = 'unknown' | 'known' | 'changed';
+
+export function keyStatus(initiativeId: string, subjectId: string, handle: string, fingerprint: string): KeyStatus {
+  const memory = loadedFor(initiativeId, subjectId);
+  if (!memory) return 'unknown';
+  if (!isHandle(handle)) return 'changed';
+  const entry = memory.entries.get(handle);
+  if (!entry) {
+    memory.entries.set(handle, { first: fingerprint, confirmed: [] });
+    memory.dirty = true;
+    changed();
+    return 'known';
+  }
+  if (entry.named) {
+    if (entry.first !== fingerprint && !entry.confirmed.includes(fingerprint)) return 'changed';
+    delete entry.named;
+    memory.dirty = true;
+    changed();
+    return 'known';
+  }
+  return entry.first === fingerprint || entry.confirmed.includes(fingerprint) ? 'known' : 'changed';
+}
+
+export function namedKeyStatus(initiativeId: string, subjectId: string, handle: string, fingerprint: string): KeyStatus {
+  const memory = loadedFor(initiativeId, subjectId);
+  if (!memory) return 'unknown';
+  if (!isHandle(handle)) return 'changed';
+  const entry = memory.entries.get(handle);
+  if (!entry) {
+    memory.entries.set(handle, { first: fingerprint, confirmed: [], named: true });
+    memory.dirty = true;
+    changed();
+    return 'known';
+  }
+  return entry.first === fingerprint || entry.confirmed.includes(fingerprint) ? 'known' : 'changed';
+}
+
+export function wouldBeChanged(initiativeId: string, subjectId: string, handle: string, fingerprint: string): boolean | null {
+  const memory = loadedFor(initiativeId, subjectId);
+  if (!memory) return null;
+  if (!isHandle(handle)) return false;
+  const entry = memory.entries.get(handle);
+  if (!entry) return false;
+  return entry.first !== fingerprint && !entry.confirmed.includes(fingerprint);
+}
+
+export function confirmKey(initiativeId: string, subjectId: string, handle: string, fingerprint: string): void {
+  if (!held || held.initiativeId !== initiativeId || held.subjectId !== subjectId || !isHandle(handle)) return;
+  const entry = held.entries.get(handle);
+  if (!entry || entry.named) {
+    held.entries.set(handle, { first: fingerprint, confirmed: [] });
+  } else if (!entry.confirmed.includes(fingerprint)) {
+    entry.confirmed.push(fingerprint);
+  }
+  held.dirty = true;
+  changed();
+}

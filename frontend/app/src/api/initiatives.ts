@@ -1,0 +1,440 @@
+import { API_BASE_URL, apiFetch, type Fetcher } from './client';
+import { withRefreshLock } from './refreshLock';
+import type { WordKind } from './auth';
+import { sealedNameBody } from './sealedNameBody';
+import type {
+  ParticipationEntry,
+  SplitCount,
+  BlockedEmailEntry,
+  CloseInitiativeResult,
+  CreatedInitiativeResult,
+  OrganizerKeysBody,
+  DataCategoryPage,
+  DataKeyNum,
+  DataKeyViewPage,
+  DataInventory,
+  EmailStartResult,
+  EstimatedUnitSizeResult,
+  IndustryResult,
+  PledgeResult,
+  StartUnionDriveResult,
+  InitiativePreview,
+  InitiativeSummary,
+  MeetingCommitmentResult,
+  NotifyChannels,
+  Post,
+  ScheduleMeetingResult,
+  ScheduleStrikeResult,
+  SsoProvider,
+  StrikeCommitmentResult,
+  VerificationMethod,
+  SealedName,
+} from './types';
+
+export interface EndStrikeResult {
+  status: string;
+  post: Post;
+}
+
+export interface EndMeetingResult {
+  post: Post;
+}
+
+export function getInitiative(initiativeId: string, fetcher: Fetcher) {
+  return fetcher<InitiativeSummary>(`/initiatives/${initiativeId}`);
+}
+
+export function getInitiativePreview(initiativeId: string) {
+  return apiFetch<InitiativePreview>(`/initiatives/${initiativeId}`);
+}
+
+export function getInitiativeData(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<DataInventory>(`/initiatives/${initiativeId}/data`);
+}
+
+export function getInitiativeDataCategory(fetcher: Fetcher, initiativeId: string, key: string, cursor?: string | null) {
+  const qs = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+  return fetcher<DataCategoryPage>(`/initiatives/${initiativeId}/data/category/${key}${qs}`);
+}
+
+export function createInitiativeDraft(params: {
+  title: string;
+  domain: string;
+  verificationMethod: VerificationMethod;
+  hasExistingUnion: boolean;
+  codeIsEnough?: true;
+  ageAttested: boolean;
+  usAttested: boolean;
+  acceptTerms: boolean;
+  acceptedPolicyVersion?: string;
+  acceptedPolicyTextSha256?: string;
+  acceptedPolicyLanguage?: string;
+}) {
+  return apiFetch<{ draftToken: string }>('/initiatives/draft', { body: params });
+}
+
+export function getPolicyVersion() {
+  return apiFetch<{
+    version: string;
+    textSha256: string;
+    texts?: Record<string, string>;
+    effectiveDate?: string | null;
+    inEffect?: boolean | null;
+  }>('/policy');
+}
+
+export function startOrganizerEmail(params: { draftToken: string; email: string }) {
+  return apiFetch<EmailStartResult>('/auth/organizer/email/start', { body: params });
+}
+
+export function confirmOrganizerEmail(params: { challengeId: string; code: string; organizerCredential?: OrganizerKeysBody }) {
+  return withRefreshLock(() => apiFetch<CreatedInitiativeResult>('/auth/organizer/email/confirm', { body: params }));
+}
+
+export function startOrganizerSent(params: { draftToken: string; lang: 'en' | 'es'; category: WordKind }) {
+  return apiFetch<{ challengeId: string; words: string[] }>('/auth/organizer/email/sent/start', { body: params });
+}
+
+export function confirmOrganizerSent(params: { challengeId: string; headers: string; body?: string; organizerCredential?: OrganizerKeysBody }) {
+  return withRefreshLock(() => apiFetch<CreatedInitiativeResult>('/auth/organizer/email/sent/confirm', { body: params }));
+}
+
+export function buildSsoStartUrl(params: {
+  provider: SsoProvider;
+  initiativeId?: string;
+  draftToken?: string;
+  returnRef?: string;
+  membership?: { epoch: number; blindedMessage: string };
+}) {
+  const url = new URL('/auth/sso/start', API_BASE_URL);
+  url.searchParams.set('provider', params.provider);
+  if (params.initiativeId) url.searchParams.set('initiativeId', params.initiativeId);
+  if (params.draftToken) url.searchParams.set('draftToken', params.draftToken);
+  if (params.returnRef) url.searchParams.set('returnRef', params.returnRef);
+  if (params.membership) {
+    url.searchParams.set('intent', 'membership');
+    url.searchParams.set('epoch', String(params.membership.epoch));
+    url.searchParams.set('blindedMessage', params.membership.blindedMessage);
+  }
+  return url.toString();
+}
+
+export type EventDetailsBody<K extends 'strike' | 'meeting'> =
+  | { [F in `${K}Details`]?: string }
+  | { [F in `${K}DetailsSealed`]: string };
+
+export function scheduleStrike(
+  fetcher: Fetcher,
+  initiativeId: string,
+  params: { strikeDate: string; strikeEnd?: string; checkinEnabled?: boolean } & EventDetailsBody<'strike'>,
+) {
+  return fetcher<ScheduleStrikeResult>(`/initiatives/${initiativeId}/schedule`, { body: params });
+}
+
+export function commitToStrike(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<StrikeCommitmentResult>(`/initiatives/${initiativeId}/strike/commit`, { method: 'POST' });
+}
+
+export function withdrawFromStrike(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<StrikeCommitmentResult>(`/initiatives/${initiativeId}/strike/withdraw`, { method: 'POST' });
+}
+
+export function pledgeSupport(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<PledgeResult>(`/initiatives/${initiativeId}/pledge/commit`, { method: 'POST' });
+}
+
+export function withdrawPledge(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<PledgeResult>(`/initiatives/${initiativeId}/pledge/withdraw`, { method: 'POST' });
+}
+
+export function updateEstimatedUnitSize(fetcher: Fetcher, initiativeId: string, estimatedUnitSize: number | null) {
+  return fetcher<EstimatedUnitSizeResult>(`/initiatives/${initiativeId}/estimated-unit-size`, {
+    method: 'PATCH',
+    body: { estimatedUnitSize },
+  });
+}
+
+export function updateIndustry(fetcher: Fetcher, initiativeId: string, industry: string | null) {
+  return fetcher<IndustryResult>(`/initiatives/${initiativeId}/industry`, {
+    method: 'PATCH',
+    body: { industry },
+  });
+}
+
+export function startUnionDrive(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<StartUnionDriveResult>(`/initiatives/${initiativeId}/union-drive/start`, { method: 'POST' });
+}
+
+export type LeadWordsInput = string | { contentSealed: string; mentions: string[]; frankingTag: string };
+export function leadWordsBody(field: 'reason' | 'summary', words: LeadWordsInput): Record<string, unknown> {
+  return typeof words === 'string'
+    ? { [field]: words }
+    : { [`${field}Sealed`]: words.contentSealed, mentions: words.mentions, frankingTag: words.frankingTag };
+}
+
+export function cancelStrike(fetcher: Fetcher, initiativeId: string, reason: LeadWordsInput) {
+  return fetcher<EndStrikeResult>(`/initiatives/${initiativeId}/strike/cancel`, { body: leadWordsBody('reason', reason) });
+}
+
+export function completeStrike(fetcher: Fetcher, initiativeId: string, summary: LeadWordsInput) {
+  return fetcher<EndStrikeResult>(`/initiatives/${initiativeId}/strike/complete`, { body: leadWordsBody('summary', summary) });
+}
+
+export function scheduleMeeting(
+  fetcher: Fetcher,
+  initiativeId: string,
+  params: { meetingDate: string; meetingEnd?: string } & EventDetailsBody<'meeting'>,
+) {
+  return fetcher<ScheduleMeetingResult>(`/initiatives/${initiativeId}/meeting/schedule`, { body: params });
+}
+
+export function commitToMeeting(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<MeetingCommitmentResult>(`/initiatives/${initiativeId}/meeting/commit`, { method: 'POST' });
+}
+
+export function withdrawFromMeeting(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<MeetingCommitmentResult>(`/initiatives/${initiativeId}/meeting/withdraw`, { method: 'POST' });
+}
+
+export interface JoinQrResult {
+  joinUrl: string;
+  qrCodePngBase64: string;
+}
+
+export function getJoinQr(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<JoinQrResult>(`/initiatives/${initiativeId}/join-qr`);
+}
+
+export function cancelMeeting(fetcher: Fetcher, initiativeId: string, reason: LeadWordsInput) {
+  return fetcher<EndMeetingResult>(`/initiatives/${initiativeId}/meeting/cancel`, { body: leadWordsBody('reason', reason) });
+}
+
+export function completeMeeting(fetcher: Fetcher, initiativeId: string, summary: LeadWordsInput) {
+  return fetcher<EndMeetingResult>(`/initiatives/${initiativeId}/meeting/complete`, { body: leadWordsBody('summary', summary) });
+}
+
+export function closeInitiative(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<CloseInitiativeResult>(`/initiatives/${initiativeId}/close`, { body: {} });
+}
+
+export function updateInitiativeDescription(fetcher: Fetcher, initiativeId: string, body: string | { description: string } | { descriptionSealed: string }) {
+  return fetcher<{ description: string | null; descriptionSealed?: true }>(`/initiatives/${initiativeId}`, {
+    method: 'PATCH',
+    body: typeof body === 'string' ? { description: body } : body,
+  });
+}
+
+export function updateOrganizerAvatar(fetcher: Fetcher, initiativeId: string, avatar: string) {
+  return fetcher<{ avatar: string }>(`/initiatives/${initiativeId}/avatar`, {
+    method: 'PATCH',
+    body: { avatar },
+  });
+}
+
+export function updateOrganizerEmblem(fetcher: Fetcher, initiativeId: string, emblem: string | null) {
+  return fetcher<{ organizerEmblem: string | null }>(`/initiatives/${initiativeId}/organizer-emblem`, {
+    method: 'PATCH',
+    body: { emblem },
+  });
+}
+
+export function getEmailBlocklist(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<{ entries: BlockedEmailEntry[] }>(`/initiatives/${initiativeId}/email-blocklist`);
+}
+
+export function addBlockedEmail(fetcher: Fetcher, initiativeId: string, email: string, label?: { label: string } | { labelSealed: string }) {
+  return fetcher<{ added: boolean }>(`/initiatives/${initiativeId}/email-blocklist`, {
+    method: 'POST',
+    body: { email, ...(label ?? {}) },
+  });
+}
+
+export function removeBlockedEmail(fetcher: Fetcher, initiativeId: string, entryId: string) {
+  return fetcher<{ removed: boolean }>(`/initiatives/${initiativeId}/email-blocklist/${entryId}`, { method: 'DELETE' });
+}
+
+export async function updateOrganizerUsername(fetcher: Fetcher, initiativeId: string, username: string, usernameSelf?: string) {
+  const body = username.trim() !== ''
+    ? await sealedNameBody(initiativeId, username.trim(), usernameSelf)
+    : { username };
+  return fetcher<{ organizerUsername: string | null }>(`/initiatives/${initiativeId}/organizer-username`, {
+    method: 'PATCH',
+    body,
+  });
+}
+
+export function getOrganizerNotifyPreference(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<NotifyChannels>(`/initiatives/${initiativeId}/organizer-notify-preference`);
+}
+
+export interface ReissueState {
+  coOrganizerCount: number;
+  windowDays: number;
+  reclaimable: boolean;
+  request: {
+    status: 'requested' | 'approved';
+    requestedBy: string | null;
+    approvedBy: string | null;
+    requestedByName?: SealedName | null;
+    approvedByName?: SealedName | null;
+    eligibleAt: string | null;
+    frozen: boolean;
+    createdAt: string;
+    mine: boolean;
+    canApprove: boolean;
+  } | null;
+}
+
+export function getOrganizerReissue(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<ReissueState>(`/initiatives/${initiativeId}/organizer-reissue`);
+}
+
+export function requestOrganizerReissue(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<{ status: string }>(`/initiatives/${initiativeId}/organizer-reissue`, { body: {} });
+}
+
+export function approveOrganizerReissue(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<{ status: string; eligibleAt: string | null }>(
+    `/initiatives/${initiativeId}/organizer-reissue/approve`,
+    { body: {} },
+  );
+}
+
+export function cancelOrganizerReissue(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<{ cancelled: true }>(`/initiatives/${initiativeId}/organizer-reissue/cancel`, { body: {} });
+}
+
+export function claimOrganizerReissue(fetcher: Fetcher, initiativeId: string, organizerCredential?: OrganizerKeysBody) {
+  return fetcher<{ organizerKey: string | null; recoveryCode: string | null }>(
+    `/initiatives/${initiativeId}/organizer-reissue/claim`,
+    { body: organizerCredential ? { organizerCredential } : {} },
+  );
+}
+
+export function reclaimOrganizerReissue(fetcher: Fetcher, initiativeId: string, organizerCredential?: OrganizerKeysBody) {
+  return fetcher<{ organizerKey: string | null; recoveryCode: string | null }>(
+    `/initiatives/${initiativeId}/organizer-reissue/reclaim`,
+    { body: organizerCredential ? { organizerCredential } : {} },
+  );
+}
+
+export interface HandoverOffer {
+  from: string | null;
+  to: string | null;
+  fromName?: SealedName | null;
+  toName?: SealedName | null;
+  stayCoOrganizer: boolean;
+  expiresAt: string;
+  createdAt: string;
+  mine: boolean;
+}
+
+export interface HandoverState {
+  offerDays: number;
+  offer: HandoverOffer | null;
+  candidates?: Array<{ handle: string; username: string | null; name?: SealedName | null }>;
+  hasDisplayName?: boolean;
+  outgoingSalt?: string;
+}
+
+export function getOrganizerHandover(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<HandoverState>(`/initiatives/${initiativeId}/organizer-handover`);
+}
+
+export function offerOrganizerHandover(
+  fetcher: Fetcher,
+  initiativeId: string,
+  params: {
+    toHandle: string;
+    stayCoOrganizer: boolean;
+    outgoing: { signIn: string; salt: string; privateKeyByPassword: string; keySignIn: string };
+  },
+) {
+  return fetcher<{ expiresAt: string }>(`/initiatives/${initiativeId}/organizer-handover`, { body: params });
+}
+
+export function withdrawOrganizerHandover(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<{ withdrawn: true }>(`/initiatives/${initiativeId}/organizer-handover/withdraw`, { body: {} });
+}
+
+export function declineOrganizerHandover(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<{ declined: true }>(`/initiatives/${initiativeId}/organizer-handover/decline`, { body: {} });
+}
+
+export function acceptOrganizerHandover(fetcher: Fetcher, initiativeId: string, organizerCredential?: OrganizerKeysBody) {
+  return fetcher<{ organizerKey: string | null; recoveryCode: string | null }>(
+    `/initiatives/${initiativeId}/organizer-handover/accept`,
+    { body: organizerCredential ? { organizerCredential } : {} },
+  );
+}
+
+export interface OrganizerReturnRequest {
+  id: string;
+  name: string | null;
+  sealedName?: SealedName | null;
+  method: 'work' | 'contact' | 'key';
+  eligibleAt: string;
+  createdAt: string;
+}
+
+export function getOrganizerReturns(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<{ requests: OrganizerReturnRequest[] }>(`/initiatives/${initiativeId}/organizer-returns`);
+}
+
+export function stopOrganizerReturn(fetcher: Fetcher, initiativeId: string, returnId: string) {
+  return fetcher<{ stopped: true }>(`/initiatives/${initiativeId}/organizer-returns/${returnId}/stop`, { body: {} });
+}
+
+export function getOrganizerRecoveryCodeState(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<{ hasRecoveryCode: boolean; acknowledged: boolean }>(
+    `/initiatives/${initiativeId}/organizer-recovery-code`,
+  );
+}
+
+export function acknowledgeOrganizerRecoveryCode(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<{ acknowledged: boolean }>(
+    `/initiatives/${initiativeId}/organizer-recovery-code/acknowledge`,
+    { body: {} },
+  );
+}
+
+export function getOrganizerKeys(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<{ publicKey: string; privateKeyByKey: string }>(`/initiatives/${initiativeId}/organizer/keys`);
+}
+
+export function regenerateOrganizerRecoveryCodeWithKey(
+  fetcher: Fetcher,
+  initiativeId: string,
+  body: { signIn: string; recovery: { selector: string; signIn: string; privateKeyByRecovery: string } },
+) {
+  return fetcher<{ ok: true }>(`/initiatives/${initiativeId}/organizer-recovery-code`, { body });
+}
+
+export function updateOrganizerNotifyPreference(
+  fetcher: Fetcher,
+  initiativeId: string,
+  params: {
+    notifyEmail?: string | null;
+    notifyPhone?: string | null;
+    notifyLang?: string | null;
+    signIn?: string;
+  },
+) {
+  return fetcher<NotifyChannels>(`/initiatives/${initiativeId}/organizer-notify-preference`, {
+    method: 'PATCH',
+    body: params,
+  });
+}
+
+export function getParticipation(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<{ entries: ParticipationEntry[]; conversationsThisWeek: number }>(`/initiatives/${initiativeId}/participation`);
+}
+
+export function getLeadContext(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<{ mutedHandles: string[]; checkedInCount: number; checkinSplit?: SplitCount }>(`/initiatives/${initiativeId}/lead-context`);
+}
+
+export function getDataKeyView(fetcher: Fetcher, initiativeId: string, keyNum: DataKeyNum, cursor?: string | null) {
+  const qs = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+  return fetcher<DataKeyViewPage>(`/initiatives/${initiativeId}/data/key/${keyNum}${qs}`);
+}

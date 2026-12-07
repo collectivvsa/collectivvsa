@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CollectivvsA lawful-access export viewer</title>
+<style>  :root {
+    --ink: #1a1a1a; --paper: #fbfaf7; --line: #d8d3c7; --muted: #6b6559;
+    --accent: #7a1f1f; --ok: #1d6b3a; --bad: #9b1c1c; --chip: #efe9dc;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font: 14px/1.5 ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink); background: var(--paper);
+  }
+  header { padding: 14px 18px; border-bottom: 2px solid var(--ink); display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  h1 { font-size: 16px; margin: 0; font-weight: 700; letter-spacing: .01em; }
+  .privacy { font-size: 12px; color: var(--muted); }
+  main { display: grid; grid-template-columns: 250px 1fr; min-height: calc(100vh - 60px); }
+  nav { border-right: 1px solid var(--line); padding: 10px 0; overflow-y: auto; max-height: calc(100vh - 60px); }
+  nav button {
+    display: block; width: 100%; text-align: left; background: none; border: 0; padding: 7px 16px;
+    font: inherit; cursor: pointer; color: var(--ink); border-left: 3px solid transparent;
+  }
+  nav button:hover { background: #f1ece0; }
+  nav button[aria-current="true"] { border-left-color: var(--accent); background: #f1ece0; font-weight: 600; }
+  nav .count { color: var(--muted); font-variant-numeric: tabular-nums; }
+  section.pane { padding: 16px 20px; overflow-x: auto; }
+  .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  input[type=search], select { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { border: 1px solid var(--line); padding: 5px 8px; vertical-align: top; text-align: left; }
+  th { background: var(--chip); position: sticky; top: 0; }
+  td.wrap { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 38ch; max-width: 70ch; }
+  .muted { color: var(--muted); }
+  .chip { display: inline-block; background: var(--chip); border-radius: 10px; padding: 1px 8px; font-size: 12px; margin-right: 4px; }
+  .ok { color: var(--ok); font-weight: 700; }
+  .bad { color: var(--bad); font-weight: 700; }
+  dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; margin: 0 0 14px; }
+  dl.kv dt { color: var(--muted); }
+  dl.kv dd { margin: 0; overflow-wrap: anywhere; }
+  .card { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; background: #fff; }
+  .card h3 { margin: 0 0 6px; font-size: 14px; }
+  button.link { background: none; border: 0; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline; padding: 0; }
+  .empty { color: var(--muted); font-style: italic; }
+  code { background: var(--chip); padding: 1px 4px; border-radius: 3px; word-break: break-all; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Lawful-access export viewer</h1>
+  <input type="file" id="file" accept="application/json,.json">
+  <span class="privacy">Read in this browser only. Nothing is uploaded, and this file makes no network requests.</span>
+</header>
+
+<main>
+  <nav id="nav"></nav>
+  <section class="pane" id="pane">
+    <p class="empty">Choose an export archive (the <code>.json</code> file) to begin.</p>
+  </section>
+</main>
+
+<script>'use strict';
+
+let archive = null;
+let byParticipant = new Map();
+let current = null;
+let filterParticipant = '';
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, props, ...kids) => {
+  const n = Object.assign(document.createElement(tag), props || {});
+  for (const k of kids.flat()) n.append(k && k.nodeType ? k : document.createTextNode(k == null ? '' : String(k)));
+  return n;
+};
+
+function who(id) {
+  if (!id) return '(none)';
+  const p = byParticipant.get(id);
+  if (!p) return id;
+  const name = p.username ? '"' + p.username + '"' : '(no display name)';
+  return name + ' @' + (p.handle || '?') + (p.is_organizer ? ' [organizer]' : '');
+}
+
+function sections() {
+  const out = [];
+  for (const [key, value] of Object.entries(archive.payload || {})) {
+    if (Array.isArray(value)) out.push({ key, label: key, rows: value });
+    else if (value && typeof value === 'object' && key === 'commitments') {
+      for (const [sub, rows] of Object.entries(value)) {
+        if (Array.isArray(rows)) out.push({ key: 'commitments.' + sub, label: 'commitments / ' + sub, rows });
+      }
+    }
+  }
+  return out;
+}
+
+function sha256Hex(bytes) {
+  const K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+  ];
+  let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
+  let h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+  const bitLen = bytes.length * 8;
+  const withPad = new Uint8Array((((bytes.length + 8) >> 6) + 1) << 6);
+  withPad.set(bytes);
+  withPad[bytes.length] = 0x80;
+  const dv = new DataView(withPad.buffer);
+  dv.setUint32(withPad.length - 8, Math.floor(bitLen / 4294967296));
+  dv.setUint32(withPad.length - 4, bitLen >>> 0);
+  const w = new Uint32Array(64);
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let off = 0; off < withPad.length; off += 64) {
+    for (let i = 0; i < 16; i += 1) w[i] = dv.getUint32(off + i * 4);
+    for (let i = 16; i < 64; i += 1) {
+      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+    let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+    for (let i = 0; i < 64; i += 1) {
+      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const ch = (e & f) ^ (~e & g);
+      const t1 = (h + S1 + ch + K[i] + w[i]) >>> 0;
+      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (S0 + maj) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0;
+      d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+    h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+  }
+  return [h0, h1, h2, h3, h4, h5, h6, h7].map((x) => x.toString(16).padStart(8, '0')).join('');
+}
+
+async function verifyDigest() {
+  const expected = archive.manifest && archive.manifest.payloadSha256;
+  if (!expected) return { state: 'absent' };
+  const bytes = new TextEncoder().encode(JSON.stringify(archive.payload));
+  let got;
+  if (window.crypto && window.crypto.subtle) {
+    const digest = await window.crypto.subtle.digest('SHA-256', bytes);
+    got = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  } else {
+    got = sha256Hex(bytes);
+  }
+  return { state: got === expected ? 'match' : 'mismatch', got, expected };
+}
+
+function renderNav() {
+  const nav = $('nav');
+  nav.replaceChildren();
+  const add = (key, label, count) => {
+    const b = el('button', { type: 'button', onclick: () => select(key) });
+    b.append(label, ' ', el('span', { className: 'count' }, count == null ? '' : '(' + count + ')'));
+    if (key === current) b.setAttribute('aria-current', 'true');
+    nav.append(b);
+  };
+  add('__overview', 'Overview', null);
+  for (const s of sections()) add(s.key, s.label, s.rows.length);
+}
+
+function renderOverview() {
+  const pane = $('pane');
+  pane.replaceChildren();
+  const m = archive.manifest || {};
+  const init = (archive.payload && archive.payload.initiative) || {};
+
+  pane.append(el('h2', {}, 'Manifest'));
+  const kv = el('dl', { className: 'kv' });
+  const row = (k, v) => { kv.append(el('dt', {}, k), el('dd', {}, v)); };
+  row('Case reference', m.caseRef || '(none)');
+  row('Exported by', m.runBy || '(none)');
+  row('Generated at', m.generatedAt || '(none)');
+  row('Attempt id', m.attemptId || '(none)');
+  row('Approved by', Array.isArray(m.approvedBy) ? m.approvedBy.join(', ') : '(none)');
+  row('Payload SHA-256', el('code', {}, m.payloadSha256 || '(none)'));
+  row('Archive SHA-256', el('code', {}, m.archiveSha256 || '(none)'));
+  const warn = Array.isArray(m.warnings) ? m.warnings : [];
+  row('Warnings', warn.length ? warn.join('; ') : 'none');
+  const digestDd = el('dd', { id: 'digest' }, 'checking...');
+  kv.append(el('dt', {}, 'Digest check'), digestDd);
+  pane.append(kv);
+
+  verifyDigest().then((r) => {
+    digestDd.replaceChildren();
+    if (r.state === 'match') digestDd.append(el('span', { className: 'ok' }, 'MATCHES the manifest'), ' — this payload is byte-for-byte what was exported.');
+    else if (r.state === 'mismatch') digestDd.append(el('span', { className: 'bad' }, 'MISMATCH'), ' — recomputed ', el('code', {}, r.got), '. This file has been altered since export.');
+    else if (r.state === 'unavailable') digestDd.append('Cannot check here (this browser exposes no SubtleCrypto on a local file).');
+    else digestDd.append('No payloadSha256 in the manifest.');
+  });
+
+  pane.append(el('h2', {}, 'Initiative'));
+  const ikv = el('dl', { className: 'kv' });
+  for (const [k, v] of Object.entries(init)) ikv.append(el('dt', {}, k), el('dd', {}, fmt(v)));
+  pane.append(ikv);
+
+  pane.append(el('h2', {}, 'Contents'));
+  const counts = el('p');
+  for (const s of sections()) counts.append(el('span', { className: 'chip' }, s.label + ': ' + s.rows.length));
+  pane.append(counts);
+}
+
+function fmt(v) {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'boolean') return v ? 'yes' : 'no';
+  if (Array.isArray(v)) return v.map(fmt).join(' | ');
+  if (typeof v === 'object') return JSON.stringify(v);
+  return String(v);
+}
+
+const PERSON_KEYS = ['participant_id', 'author_participant_id', 'reporter_participant_id', 'actor_participant_id', 'owner_participant_id', 'editor_participant_id', 'edited_by_participant_id', 'id'];
+
+function currentOrganizerId() {
+  const org = (archive.payload.participants || []).find((p) => p.is_organizer);
+  return org ? org.id : null;
+}
+
+function personOf(row, sectionKey) {
+  for (const k of PERSON_KEYS) {
+    if (k === 'id' && sectionKey !== 'participants') continue;
+    if (row && row[k]) return row[k];
+  }
+  if (row && row.author_type === 'organizer' && !row.author_participant_id) return currentOrganizerId();
+  return null;
+}
+
+function renderSection(key) {
+  const pane = $('pane');
+  pane.replaceChildren();
+  const s = sections().find((x) => x.key === key);
+  if (!s) { pane.append(el('p', { className: 'empty' }, 'No such section.')); return; }
+
+  const bar = el('div', { className: 'bar' });
+  const tally = el('span', { className: 'muted' }, s.rows.length + ' record(s)');
+  bar.append(el('strong', {}, s.label), tally);
+
+  const search = el('input', { type: 'search', placeholder: 'Filter text in any field', id: 'q' });
+  bar.append(search);
+
+  const sel = el('select', { id: 'person' });
+  sel.append(el('option', { value: '' }, 'Everyone'));
+  for (const p of (archive.payload.participants || [])) sel.append(el('option', { value: p.id }, who(p.id)));
+  sel.value = filterParticipant;
+  sel.onchange = () => { filterParticipant = sel.value; renderSection(key); };
+  bar.append(el('span', { className: 'muted' }, 'Person:'), sel);
+  pane.append(bar);
+
+  let rows = s.rows;
+  let note = '';
+  if (filterParticipant) {
+    const linkable = s.rows.some((r) => personOf(r, s.key) !== null);
+    if (linkable) {
+      rows = s.rows.filter((r) => personOf(r, s.key) === filterParticipant);
+      note = ' — showing ' + rows.length + ' for the selected person';
+    } else {
+      note = ' — this section is not linked to a person, so all are shown';
+    }
+  }
+  tally.textContent = s.rows.length + ' record(s)' + note;
+
+  const draw = () => {
+    const q = search.value.trim().toLowerCase();
+    const shown = q ? rows.filter((r) => JSON.stringify(r).toLowerCase().includes(q)) : rows;
+    const old = pane.querySelector('table, p.empty');
+    if (old) old.remove();
+    if (!shown.length) { pane.append(el('p', { className: 'empty' }, 'No records match.')); return; }
+
+    const cols = [];
+    for (const r of shown) for (const k of Object.keys(r)) if (!cols.includes(k)) cols.push(k);
+
+    const table = el('table');
+    const head = el('tr');
+    for (const c of cols) head.append(el('th', {}, c));
+    table.append(el('thead', {}, head));
+    const body = el('tbody');
+    for (const r of shown) {
+      const tr = el('tr');
+      for (const c of cols) {
+        let v = r[c];
+        let bySeat = false;
+        if (c === 'author_participant_id' && !v && r.author_type === 'organizer' && currentOrganizerId()) {
+          v = currentOrganizerId();
+          bySeat = true;
+        }
+        const isPerson = PERSON_KEYS.includes(c) && c !== 'id' && v;
+        const td = el('td', { className: typeof v === 'string' && v.length > 60 ? 'wrap' : '' });
+        if (isPerson) {
+          td.append(el('button', {
+            className: 'link',
+            type: 'button',
+            title: 'Show everything by this person',
+            onclick: () => { filterParticipant = v; renderSection(key); },
+          }, who(v)));
+          if (bySeat) {
+            td.append(' ', el('span', {
+              className: 'muted',
+              title: 'The archive records this post as written by the organizer, without a participant id. '
+                + 'That means the holder of the organizer seat: a transfer stamps the id onto the former '
+                + "organizer's own posts, so an unstamped one belongs to the current holder.",
+            }, '(by role)'));
+          }
+        } else {
+          td.append(fmt(v));
+        }
+        tr.append(td);
+      }
+      body.append(tr);
+    }
+    table.append(body);
+    pane.append(table);
+  };
+  search.oninput = draw;
+  draw();
+}
+
+function select(key) {
+  current = key;
+  renderNav();
+  if (key === '__overview') renderOverview();
+  else renderSection(key);
+}
+
+$('file').addEventListener('change', (e) => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(String(reader.result));
+      if (!parsed || typeof parsed !== 'object' || !parsed.payload) {
+        throw new Error('This does not look like an export archive: no "payload" at the top level.');
+      }
+      archive = parsed;
+      byParticipant = new Map((archive.payload.participants || []).map((p) => [p.id, p]));
+      filterParticipant = '';
+      select('__overview');
+    } catch (err) {
+      $('nav').replaceChildren();
+      $('pane').replaceChildren(el('p', { className: 'bad' }, 'Could not read this file: ' + err.message));
+    }
+  };
+  reader.onerror = () => {
+    $('pane').replaceChildren(el('p', { className: 'bad' }, 'The file could not be read.'));
+  };
+  reader.readAsText(f);
+});
+</script>
+</body>
+</html>

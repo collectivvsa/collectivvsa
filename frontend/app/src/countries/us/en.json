@@ -1,0 +1,735 @@
+{
+  "unionLearn": {
+    "heading": "Understand unionizing",
+    "intro": "A short overview of forming a union in the US. Unions and the NLRB have the details for your workplace.",
+    "learnMore": "Learn more",
+    "disclaimer": "General information, not legal advice. Rules vary by state and sector. Confirm specifics with a union or the NLRB.",
+    "rights": {
+      "title": "Your legal right to organize",
+      "body": "Under Section 7 of the National Labor Relations Act, many employees in the private sector have federal rights to act together over pay and working conditions, talk with coworkers, and organize with or without a union, including through tools like this. Coverage depends on the worker, employer, activity, and circumstances. Some workers and sectors are excluded or treated differently. Retaliation against employees for protected activity is illegal."
+    },
+    "campaignRights": {
+      "title": "Your rights during the campaign",
+      "body": "During an organizing campaign, you keep your Section 7 rights. In practice:\n\nYou CAN talk with coworkers about the union outside working time, such as during breaks or before and after a shift, and in areas where work is not performed. You can distribute literature on your own time and wear union buttons or insignia. Acting together on pay and working conditions is called “protected concerted activity.”\n\nThe employer CANNOT Threaten, Interrogate, Promise, or Surveil, remembered as “TIPS.” This includes threatening job loss, reduced hours, or closure; questioning you about union activity or how you will vote; promising benefits to weaken support; or spying on organizing. Firing, disciplining, or otherwise retaliating against you for organizing is illegal.\n\nThe employer CAN share facts and its own opinions about unionizing and enforce legitimate solicitation rules that are applied evenly during working time. Whether an employer can require attendance at meetings opposing unionization is a changing area of law. Check current NLRB guidance.\n\nIf your rights are violated, you can file an unfair labor practice (ULP) charge with the NLRB. Deadlines can be short. Many charges must be filed and served within six months of the incident, subject to exceptions. Contact the NLRB or a labor professional promptly, and keep notes of dates, what was said, and any witnesses."
+    },
+    "employerCampaign": {
+      "title": "What employers often do during a union drive",
+      "body": "A study of 1,004 union elections from 1999 to 2003 found that 89% of employers held mandatory meetings against the union and 75% hired consultants. 57% threatened to close all or part of the workplace, 34% fired workers for union activity, and 28% tried to place someone on the organizing committee.\n\nThreats and firings for organizing are illegal, as “Your rights during the campaign” explains. The Labor Notes handouts and EWOC's handbook describe how coworkers prepare each other before these moves come."
+    },
+    "arc": {
+      "title": "The path: cards → petition → election",
+      "body": "Typically, workers build support and sign authorization cards. Once support is strong, the group petitions the NLRB. About 30% is the minimum showing of interest generally required, though unions usually look for a clear majority before filing. The NLRB then runs an election by secret ballot, and a majority of votes cast wins recognition. Bargaining a first contract comes next."
+    },
+    "cards": {
+      "title": "Authorization cards & the showing of interest",
+      "body": "An authorization card is a signed statement under your real name that you want the union to represent you. About 30% of the unit generally must sign to petition, but a card is not a vote, and organizers usually wait for much more support before filing. Pledges in this app are not shown with your identity and are not authorization cards. Real cards are signed outside the app when the group decides to go public."
+    },
+    "employerSees": {
+      "title": "What the employer sees, and when",
+      "body": "While you build quietly, the employer does not have to know who is involved. If the NLRB approves an election agreement or directs an election, however, the employer must provide an official voter list, historically called the “Excelsior list,” to the Regional Director and the other parties. Where available, it can include names, work information, home addresses, personal email addresses, and phone numbers. Privacy from the employer narrows at that stage because of the legal process. Many groups build support before going public for this reason."
+    },
+    "afterHandoff": {
+      "title": "After you approach a union: what happens next",
+      "body": "The anonymous pledge count here is a private gauge. Approaching a union turns quiet interest into a real campaign under real names. Every step that follows happens outside this app:\n\n1. Confidential first conversations. A union assesses whether your workplace is a fit and usually assigns a staff organizer.\n\n2. Build a named organizing committee of trusted coworkers across shifts and departments. Anonymity begins to narrow within the group, but the campaign does not have to be public to the employer yet.\n\n3. Sign authorization cards under real names. This is the legal step. A pledge in this app is not a card. About 30% signed is the minimum showing of interest generally required to petition, but organizers usually wait for a strong majority because support can weaken once the employer pushes back.\n\n4. Choose a path: ask the employer to recognize the union voluntarily (card check), or file an NLRB petition. Filing is the moment the campaign goes public.\n\n5. Expect the employer to campaign against the union. Retaliation for organizing is illegal and can be challenged through unfair labor practice (ULP) charges.\n\n6. The employer provides the official voter list to the NLRB Regional Director and the parties. The NLRB then holds a secret ballot election. A majority of votes cast wins, not a majority of all employees.\n\n7. If the union wins the election, it is certified as your bargaining representative. The next step is bargaining your first contract, a process that often takes a year or more."
+    },
+    "noStrike": {
+      "title": "Already have a union? Check for strike restrictions",
+      "body": "With a recognized union, you cannot form another for the same group, and your contract may limit strikes through a no strike clause. Exceptions may apply, so talk with your steward, local, or labor counsel first."
+    },
+    "timeline": {
+      "title": "How long does it take?",
+      "body": "Every campaign moves at its own pace. Reaching an election often takes months, and a first contract takes longer. Building relationships quietly usually takes the most time. The legal steps move faster once support is strong."
+    }
+  },
+  "union": {
+    "tab": "Union",
+    "drive": {
+      "heading": "Union interest",
+      "body": "Pledges open for everyone when you start the drive, whenever the group decides. Starting it takes an estimated workforce size, set below.",
+      "started": "Opened {{date}}. The pledge banner is now live for everyone.",
+      "startCta": "Open union pledges",
+      "startCtaBusy": "Starting…",
+      "needSize": "Set an estimated workforce size above to enable this.",
+      "startHint": "When you start the drive, everyone sees the pledge banner, the chat gets a highlighted announcement, and members who opted in receive a notification.",
+      "startError": "Couldn't start the drive. Make sure a workforce size is set, then try again.",
+      "participantWaiting": "Pledges aren't open yet. Once the organizer opens them, you can pledge here privately. Everyone sees only the total, never who pledged."
+    },
+    "handoffHeading": "Approach a union",
+    "handoffBody": "Whenever your group chooses, you can approach a union together. The app never sends anything automatically.",
+    "industryLabel": "Your workplace's industry",
+    "industryUnset": "Select an industry…",
+    "directoryIntro": "The AFL-CIO's Form a Union page is one place to start. Here are a few examples for your industry:",
+    "directoryDisclaimer": "A few examples, not a complete list. Not every union belongs to the AFL-CIO.",
+    "lockedMeasured": "You're about {{needed}} pledges from the 30% showing of interest floor. Until then you can preview the handoff packet, and print it once the floor is reached.",
+    "lockedUnmeasured": "The handoff packet can be printed at a 30% showing of interest, and you can preview it now. Measuring it takes an estimated workforce size, set on the dashboard.",
+    "packet": {
+      "heading": "Organizing interest summary",
+      "intro": "Workers at this workplace have gauged interest anonymously and are ready to talk. Their workplace details and aggregate support figures are below.",
+      "workplace": "Workplace",
+      "industry": "Industry",
+      "industryUnset": "Not specified",
+      "joined": "Workers joined",
+      "pledged": "Pledged support (aggregate)",
+      "verified": "Workplace access verified",
+      "verifiedEmail": "Through work email verification at {{domain}}",
+      "verifiedGoogle": "Through Google Workspace verification at {{domain}}",
+      "verifiedMicrosoft": "Through Microsoft 365 verification in a shared work tenant. {{domain}} is the organizer’s workplace label. Microsoft verifies membership in the same tenant, not that label.",
+      "showing": "Showing of interest",
+      "showingValue": "{{pct}}% of ~{{size}} eligible",
+      "since": "Interest gauged since",
+      "privacyNote": "These are aggregate figures. The exported summary contains no individual names, contacts, or records of individual pledges. Signed authorization cards come later, under real names, when the group chooses.",
+      "generatedLine": "Generated {{date}} via",
+      "docTitle": "Organizing interest summary",
+      "cta": "Prepare a handoff packet",
+      "hint": "A printable PDF for a union organizer: an anonymous, aggregate summary, plus a blank worksheet you fill in by hand. Never names.",
+      "printBlocked": "Your browser blocked the print window. Allow pop-ups and try again.",
+      "previewCta": "Preview the handoff packet",
+      "previewHide": "Hide the preview",
+      "previewNote": "A preview with your group's figures today, so you know what the summary shows and what the worksheet asks. It can be printed once the group reaches the 30% floor.",
+      "worksheet": {
+        "heading": "Bring this to your first meeting",
+        "intro": "The app never collects or stores anything on this worksheet. Fill it in by hand, and leave anything blank if you are unsure. A union organizer can help fill the gaps.",
+        "handlingNote": "Once filled, this sheet holds sensitive details. Keep it private, hand it only to a union representative you've vetted, and don't photograph or upload it.",
+        "contact": {
+          "title": "Who to contact",
+          "note": "hand this to the representative directly",
+          "name": "Main contact’s name and role",
+          "reach": "Best phone or personal email (never a work address)",
+          "times": "Safe times and ways to reach you"
+        },
+        "employer": {
+          "title": "The employer",
+          "name": "Employer's legal name",
+          "owner": "Parent company or owner (franchise, private equity, nonprofit…)",
+          "sites": "Main address, and any other sites involved",
+          "sector": "Public or private sector",
+          "business": "Type of business"
+        },
+        "workforce": {
+          "title": "The workforce",
+          "total": "Roughly how many employees in total",
+          "unit": "How many you'd include in the union (the bargaining unit)",
+          "structure": "Main departments, job titles, and shifts",
+          "mix": "Numbers of full time, part time, temporary, and contract workers",
+          "languages": "Languages spoken in the workforce",
+          "turnover": "Rough turnover rate",
+          "excluded": "Supervisors or managers (excluded from the unit)"
+        },
+        "committee": {
+          "title": "Your organizing committee & support",
+          "size": "How many active committee members so far",
+          "spread": "Do they span shifts, departments, and roles",
+          "support": "Your honest read on the level of support",
+          "reach": "How you reach coworkers now (and whether you can reach everyone)"
+        },
+        "issues": {
+          "title": "The issues",
+          "top": "Top issues driving this (pay, scheduling, staffing, safety, respect…)",
+          "trigger": "Any specific incident or trigger",
+          "pay": "Current pay ranges and benefits, if known"
+        },
+        "employerResponse": {
+          "title": "The employer's response so far",
+          "signals": "Any signs of union opposition, such as captive audience meetings, a consultant, or surveillance",
+          "discipline": "Anyone disciplined or fired around organizing",
+          "management": "Who makes the key decisions, and their attitude"
+        },
+        "timeline": {
+          "title": "Timeline & urgency",
+          "howLong": "How long you've been organizing",
+          "deadlines": "Any deadlines (layoffs, a sale, a budget vote, contract expiry, a busy season)"
+        },
+        "goals": {
+          "title": "What you want & questions for the union",
+          "path": "Preferred path: voluntary recognition (card check), an NLRB election, or unsure",
+          "help": "What you most want help with",
+          "questions": "Your questions for the union"
+        }
+      },
+      "introOpen": "The people in this initiative have gauged interest anonymously and are ready to talk. Its workplace details and aggregate support figures are below.",
+      "workplaceUnverified": "{{title}} (workplace not verified)",
+      "joinedPeople": "Joined",
+      "checkedLabel": "How membership was checked",
+      "verifiedInPerson": "Joined with the invite code. {{count}} vouched for in person by the organizing team.",
+      "verifiedCodeOnly": "Confirmed: {{count}}. {{methodLine}} Joined with the code alone, not confirmed: {{rest}}.",
+      "showingNote": "The showing of interest counts only pledges from confirmed members."
+    }
+  },
+  "legal": {
+    "terms": {
+      "title": "Terms of Service",
+      "sections": [
+        {
+          "heading": "1. Agreement and operator",
+          "paras": [
+            "These Terms are an agreement between you and CollectivvsA LLC, a California limited liability company (“CollectivvsA,” “we,” “us,” or “our”). These Terms govern your use of the CollectivvsA web application, including when you install it on your device, and related services (the “Service”). CollectivvsA LLC's Articles of Organization were filed September 8, 2026. Our public mailing address is 1120 Sycamore Ave., Ste. 2G, Vista, CA 92081. "
+          ]
+        },
+        {
+          "heading": "2. The Service",
+          "paras": [
+            "CollectivvsA provides privacy-conscious tools that people at a workplace may use to communicate and coordinate for lawful purposes. We provide infrastructure; we do not act as your employer, union, bargaining representative, attorney, financial adviser, or campaign director."
+          ]
+        },
+        {
+          "heading": "3. Eligibility",
+          "paras": [
+            "You must be at least 18 years old, have legal capacity to accept these Terms, and be located in the United States when you create your account. You confirm the age and location requirements when you sign up, and the Service will not create an account without both confirmations. We record them as described in section 22. The Service does not check your location from your IP address or ask for your date of birth. To create a group that uses work-account verification, or to join one that requires it, you must verify a work account of that employer: through Google sign-in with an account at the employer's domain, through Microsoft sign-in with an account in the same Microsoft organization as the group, with a one-time code sent to a work email address at the employer's domain, or by sending four words shown by the Service from a work email address at the employer's domain, in a message that the employer's mail system signs. A group can also be created without work-account verification. Anyone can create one, and the Service does not check the workplace it names. Some groups let people join with the invite code alone and confirm their membership later: by verifying a work account in one of the ways above or, in a group created without work-account verification, by being vouched for in person by the organizer or a co-organizer. However you create or join a group, you may do so only if you genuinely work at that workplace now or did recently. You must not use false information or another person's account to get around these requirements."
+          ]
+        },
+        {
+          "heading": "4. Account security",
+          "paras": [
+            "You are responsible for protecting your sign-in details and your account. Members sign in with a username and password they choose. The organizer signs in with an organizer key that the app generates on their device and shows only once. Your device turns your password, or the organizer key, into two different values: one it sends us to sign you in, and one that never leaves your device and unlocks the keys that let you read your group. Choose a username that does not reveal anything you want to keep private, and report suspected compromise through in-app support.",
+            "If you lose your sign-in details, the Service offers two ways back. The first is a single-use recovery code, made on your device, shown when your account is created and replaceable in Settings. It also unlocks your keys. Save it securely. Confirming that you saved it records your statement, not proof that a usable copy exists. The second, if you have turned on a notification email, is a reset link sent to that address, which expires after one hour. A reset link lets you sign in again but cannot unlock your keys: to read your group again after using one, you also need the group's invite words, from its flyer or from another member, and the group's keys then reach your device from another member's device, as the Privacy Policy describes. A reset link also gives you a new key pair. Before you next write to the organizing team, your app checks the organizing team's key again, from the QR code of a flyer the organizing team made or by a safety check with someone on it, in which the two of you compare a few words your apps show, in person or on a call. Members' apps that knew your earlier key show you by your handle, with a note that your key changed, until the organizer or a co-organizer does a safety check with you and confirms your new key, which every app that has checked the organizing team then takes. If you are the organizer or a co-organizer, the words others compare with you in a safety check change, and the keys of the organizers' room reach you again only from the device of someone else on the organizing team, after a safety check between the two of you. Recovery ends your existing sessions and makes your previous credentials unusable. Support cannot recover an account on the strength of a claimed identity or employer.",
+            "A recovery code works once, with a limited, time-bound retry if the reply to a successful recovery is lost. An organizer who has lost every way back cannot recover the seat, but it can move to a co-organizer through the process in section 8. Neither method can restore an initiative that has closed or content whose keys have been destroyed. The recovery material we store, and when it expires or is deleted, are described in the Privacy Policy."
+          ]
+        },
+        {
+          "heading": "5. Privacy and user expectations",
+          "paras": [
+            "Our Privacy Policy explains how we handle information, including for account recovery. What members write in a group, such as posts, replies, documents and conversations with the organizer and co-organizers, is end-to-end encrypted: it is locked on members' devices with keys we never hold in a form we can use, so we cannot read it, and neither can anyone who obtains our systems or records. Who is in a group and how members take part, such as votes, commitments, answers and attendance, is not end-to-end encrypted, because the Service counts them to show totals, as the Privacy Policy describes. Anyone in a group can still read, copy or show others what they can see there. The Service does not guarantee anonymity. Anyone who verifies a work account of your employer and has the group's invite code can join, and with its invite words read it, and that can include a manager, so treat a group as a room your coworkers are in. If you verify a work email address by sending four words from it, your employer's mail system records that message, as it records any email you send. In a group that lets people join with the invite code alone, anyone who has the code can join without verifying anything, and with its invite words read it, including a manager or someone who does not work there, so treat it as a room anyone with the code may be in. If the organizer allows this after a group has started, every member is told in the general feed. In such a group, an address blocked from joining cannot be used to confirm membership, but its owner can still join with the code alone. In a group created without work-account verification, nothing confirms that it was started by a coworker, so join it, and ask to be vouched for, only through people you trust. The current organizer sees the full roster of member-chosen usernames. Co-organizers do not: like every member, they see usernames only for the organizer, the co-organizers, members who have posted in the general feed and members who chose a visibility level that shows them. If you choose a visibility level that shows your username to the group, anyone in the group can see it, which can include a manager, and the Service asks you to confirm that before the level takes effect. Co-organizers can moderate content, read the organizers' room, and read and answer members' conversations with the organizer and co-organizers. Who holds these powers can change as described in section 8. A legal preservation hold cancels a pending close, and closing must be requested again once the hold is released. A safety freeze by our team pauses a pending close until the freeze is lifted. Under a hold, account recovery still works, and it changes only sign-in credentials and keys, not the preserved records. Destroying an initiative's content key makes its covered content unreadable and retires the fingerprints used to recognize returning members, taken usernames and work accounts that confirmed membership, subject to the separate retention limits in the Privacy Policy."
+          ]
+        },
+        {
+          "heading": "6. Your content",
+          "paras": [
+            "As between you and CollectivvsA, you retain any rights you hold in content you submit. You grant CollectivvsA a nonexclusive, worldwide, royalty-free, limited license to host, store, reproduce, transmit, display, format, and technically process that content solely to operate, secure, and moderate the Service and to comply with law. You can delete your own posts, except while you are muted, and leaving an initiative deletes your posts there. Neither is available while a preservation hold or safety freeze applies. If someone reports your content, a copy is kept with the report for review and can outlast the original, as described in the Privacy Policy. The license ends when the content is no longer retained or recoverable under the applicable live-database, backup, deletion, and preservation rules, except for lawfully preserved copies and limited, separately governed records needed to document enforcement, safety, security, copyright, or legal compliance."
+          ]
+        },
+        {
+          "heading": "7. Acceptable use",
+          "paras": [
+            "The Privacy Policy, Acceptable Use Policy, and Community Standards are incorporated into these Terms by reference. You must comply with them and must not use the Service to threaten, harass, exploit children, facilitate violence, unlawfully discriminate, impersonate others, create fake or automated accounts, misrepresent a group's workplace, infringe intellectual property, compromise systems, evade security controls, or attempt to identify members without authorization."
+          ]
+        },
+        {
+          "heading": "8. Current organizers, co-organizers and succession",
+          "paras": [
+            "The current organizer may invite members to become co-organizers. In a group that lets people join with the invite code alone, only a member whose membership is confirmed can be invited: by an in-person vouch in a group created without work-account verification, or with a work account in any other group. An invitation takes effect only when accepted, and the organizer can revoke it at any time. Co-organizers share most organizing powers: they can post polls and announcements, delete any post, mute ordinary members, schedule and manage strikes and the shifts for them, meetings and union drives, manage documents, run check-in, endorse posts, manage the list of addresses blocked from joining, run structure tests, set the estimated workforce and the group's areas, see which of those areas no organizer or co-organizer chose, read and answer members' conversations with the organizer and co-organizers, invite a member to a private meeting from that conversation, mark a meeting held, which records it as an organizing conversation, mark a member's identity verified in person after such a meeting and remove that mark, limit a poll, meeting, structure test, strike or document to verified members, see how many members two or more coworkers named as someone they trust, and invite one another to meetings in the organizers' room. In a group created without work-account verification, the organizer and co-organizers can also vouch for members in person, and all of them see how many members each of them vouched for each week, but never whom. Only the current organizer can see the full roster of member-chosen usernames, save it to a file on their own device, close the group, appoint or revoke co-organizers, offer the organizer seat to someone else, see which co-organizer deleted which post, let people join with the invite code alone, pause such joining, and limit posting to confirmed members. The organizer and co-organizers are identified to members. None of them can mute another, so a co-organizer must be revoked before being muted. The organizers' room, including its earlier history, is open to the current organizer and co-organizers, and anyone who loses that role loses that access. Its keys reach a new co-organizer from the device of the organizer or a co-organizer after a safety check between the two, in which they compare a few words their apps show, in person or on a call. Before a member first writes to the organizing team, their app checks the organizing team's key once, from the QR code of a flyer someone on the organizing team made or by a safety check with someone on it, so that it knows the key it seals their messages to is the organizing team's. After a member's password reset by email, the organizer or a co-organizer who does a safety check with them can confirm their new key for every app that has checked the organizing team. A file the current organizer saves to their own device, and anything they add to it outside the Service, such as real names, is their own record: we never receive it, we cannot delete it, and the organizer is responsible for keeping it safe. These product roles do not make a user our employee or agent.",
+            "The organizer seat can change hands in two ways. First, the organizer can offer the seat directly to an accepted co-organizer. The offer lapses after seven days if it is not accepted, and the organizer can withdraw it until then. When it is accepted, the seat moves immediately. The outgoing organizer chooses a member password when making the offer, keeps a member account with it, and may choose to stay on as a co-organizer. An offer cannot be made or accepted while a preservation hold or safety freeze applies or once closing has been requested, and recovering the organizer key cancels any outstanding offer.",
+            "Second, if two co-organizers agree, the seat can move to one of them after a waiting period. One accepted co-organizer requests the seat and a different accepted co-organizer approves the request. The requester can claim the seat seven days after approval. Until then, the organizer or any co-organizer can cancel the request, which all of them see in the app, and the organizer is also told by email and push notification where they have set those up. A preservation hold pauses the seven days and prevents the claim, a safety freeze prevents the claim, and no claim is possible once closing has been requested. This process exists so that an initiative is not left without anyone to manage it when its organizer loses access or stops responding.",
+            "Whichever way the seat moves, the outgoing organizer's key stops working, and they remain in the group as a member, or as a co-organizer if they chose that in a direct handover. What they posted as organizer stays attributed to them rather than to the new organizer, and their support conversations and reports stay with them. Their organizer notification contact moves to their own member record where appropriate and is not disclosed to the successor. A former organizer replaced through the waiting-period process, who has no member password, can use their old key to ask to rejoin as a member. The old key never restores the seat. The request takes effect after three days if they also prove control of a work account or their notification email, or seven days with the key alone, and the organizer or any co-organizer can stop it during the wait."
+          ]
+        },
+        {
+          "heading": "9. Moderation and safety",
+          "paras": [
+            "We may investigate reports and take safety or legal action. Members can report posts through the Service, and who reported a post is not revealed to anyone, including our team and the organizer. Within an initiative, the organizer and co-organizers moderate with the powers described in section 8. On a report, our team can remove the post, disable access to it under a copyright notice as described in section 14, mute its author, even if the author is the organizer or a co-organizer, which stops them posting and cannot be undone by the organizer or co-organizers, and freeze the group while it is under review. Our team sees the copy of the reported post that the reporter's app sends with the report, which the Service checks against what was posted, and the reporter's reason and note, can send follow-up questions to the people who reported it, and can write to the author of a post whose access was disabled under a copyright notice. Platform review is otherwise limited to Contact us messages, aggregate statistics, and the authorized exceptional-access workflows described in the Privacy Policy, which cannot read end-to-end encrypted content."
+          ]
+        },
+        {
+          "heading": "10. Service changes and availability",
+          "paras": [
+            "We may modify, suspend, or discontinue features. We will provide reasonable notice of material changes when practical, but emergency security or legal changes may take effect immediately. The Service may experience outages, errors, attacks, or data loss despite reasonable safeguards."
+          ]
+        },
+        {
+          "heading": "11. No legal or labor advice",
+          "paras": [
+            "Information and tools provided through the Service, including guides, educational material and the starter document a new group receives, are general information and communications infrastructure. They are not legal advice and do not determine whether particular conduct is protected by labor law. Users should obtain advice from qualified professionals when needed."
+          ]
+        },
+        {
+          "heading": "12. Third-party services",
+          "paras": [
+            "The Service uses hosting, key custody, authentication, email, push, queueing, logging, error-reporting, payment and security infrastructure. The stated providers are Google Secret Manager for key custody, Google Cloud SQL for the database, Firebase Hosting for the static application, Google Cloud Run for the API and workers, Google Cloud Logging for operational logs, Google and Microsoft for work-account sign-in, Microsoft also for confirming which Microsoft organization an employer's email domain belongs to, Cloudflare for looking up the public keys employers publish for signing their email, Postmark for the email the Service sends, the push service of your browser's maker (such as Google, Apple, Mozilla or Microsoft) for push notifications, Upstash for queues, rate-limit state and short-lived sign-in data, Sentry for error reporting, and Stripe for voluntary support payments. The Service holds no payment credentials and no card details pass through it. No advertising provider is integrated. Vendor terms and independent duties may apply, and public claims and configurations require the reviews described in the Privacy Policy."
+          ]
+        },
+        {
+          "heading": "13. Voluntary support payments",
+          "paras": [
+            "The Service is free to its members. Voluntary tips to CollectivvsA LLC are enabled and are processed by Stripe on a page Stripe hosts. A tip does not buy features, participation, preferential moderation, governance rights or ownership, and is not a charitable or tax-deductible donation. The link to Stripe carries no information about you or your group, and the Service does not record who tips. Nothing is provided in return for a tip. Declining to tip has no effect on access, participation, visibility or moderation treatment."
+          ]
+        },
+        {
+          "heading": "14. Copyright complaints",
+          "paras": [
+            "CollectivvsA LLC respects others’ intellectual property rights and responds promptly to DMCA Notices submitted to our Copyright Agent. We may, in our sole discretion, disable access to allegedly infringing material and terminate posting access for repeat infringers. Because each account belongs to a single initiative, this applies to the account used in the initiative where the infringement occurred.",
+            "When we disable access, the material immediately becomes invisible to all Service users, including its author. It cannot be opened, searched, quoted, replied to, or linked to. We retain it in encrypted form so that access can be restored through the Counter-Notice process below, and while a preservation hold or safety freeze applies. Unless we receive a Counter-Notice, or a preservation hold or safety freeze applies, we permanently delete it thirty (30) days after disabling access. A copy kept with a report for review follows the separate retention rules in the Privacy Policy.",
+            "If you believe that we or someone using the Service have infringed your intellectual property rights, send our Copyright Agent a notice (“DMCA Notice” or “Notice”) containing:",
+            "We may request additional information before acting. Initiative content is private, accessible only to people with verified workplace access to that initiative, and end-to-end encrypted. Our team cannot browse, search or read it, and sees a post only when someone reports it through the Service, in the copy the reporter's app sends. We cannot locate material from a description alone; your Notice must identify the initiative. We can block further posting in an identified initiative. A Notice paired with a report through the Service allows us to disable access to the material and restrict further posting by its author.",
+            "We notify the author through the Service and make your Notice and contact details available to them so they can decide whether to file a Counter-Notice. Our team cannot read members' contact details, so we notify the author only through the Service. ",
+            "Our designated Copyright Agent under 17 U.S.C. 512(c) is:",
+            "Jonathan Bailey\nCopyByte\n3157 Gentilly Blvd Suite # 2254\nNew Orleans, LA 70122\nPhone: 1-504-356-4555\nEmail: collectivvsa-dmca@copybyte.com",
+            "If you believe access to your material was disabled by mistake or misidentification, you may send our Copyright Agent a DMCA Counter-Notice (“Counter-Notice”). A Counter-Notice is a sworn legal document and is not anonymous. Under 17 U.S.C. 512(g)(3), it must include:",
+            "17 U.S.C. 512(g)(2)(B) requires us to send that person a copy of your Counter-Notice. The Service is built so that we never hold your name or your address, and our team cannot read your contact details. Filing a Counter-Notice discloses all of them. You are not required to file one. If you do nothing, the material stays disabled and is deleted.",
+            "Send your Counter-Notice directly to our Copyright Agent, not through the Service. Include the reference from our notification; we cannot act on a Counter-Notice we cannot match to the material.",
+            "Upon receiving a Counter-Notice that complies with 17 U.S.C. 512(g)(3), we will promptly forward it to the original complainant and notify them of the planned restoration in ten (10) business days. We will restore access ten (10) to fourteen (14) business days after our Agent receives it, unless the Agent first receives notice that the complainant has filed an action seeking a court order restraining you from infringing activity involving that material. The thirty (30)-day deletion schedule is suspended while a Counter-Notice is pending. Access cannot be restored if the initiative has closed or the author has left it, because the material is deleted in either case.",
+            "Under 17 U.S.C. 512(f), anyone who knowingly materially misrepresents that material infringes copyright, or was removed or disabled by mistake or misidentification, may be liable for damages, including costs and attorneys’ fees. This applies to both Notices and Counter-Notices."
+          ],
+          "lists": [
+            {
+              "afterPara": 3,
+              "items": [
+                "A description of the copyrighted work or other intellectual property allegedly infringed;",
+                "The location of the allegedly infringing material on the Service, including the initiative;",
+                "Your address, telephone number, and email address, plus a different email address for the alleged infringer to contact you, if applicable;",
+                "A statement that you believe in good faith that the use is not authorized by the rights owner, its agent, or the law;",
+                "A statement, under penalty of perjury, that your Notice is accurate and that you own the rights or are authorized to act for the owner;",
+                "Your physical or electronic signature."
+              ]
+            },
+            {
+              "afterPara": 8,
+              "items": [
+                "Your physical or electronic signature;",
+                "Identification of the disabled material and its previous location, including the reference we provided;",
+                "A statement, under penalty of perjury, that you believe in good faith that the material was removed or disabled because of mistake or misidentification;",
+                "Your name, address, and telephone number;",
+                "A statement that you consent to the jurisdiction of the Federal District Court for the judicial district where your address is located—or, if outside the United States, any judicial district where CollectivvsA LLC may be found—and will accept service of process from the original complainant or their agent."
+              ]
+            }
+          ],
+          "addressPara": 6
+        },
+        {
+          "heading": "15. Intellectual property",
+          "paras": [
+            "CollectivvsA and its licensors own the Service, software, documentation, trademarks, and other materials excluding user content. These Terms do not grant a right to copy, modify, distribute, reverse engineer, or exploit the Service except as permitted by law or an applicable open-source license."
+          ]
+        },
+        {
+          "heading": "16. Disclaimer",
+          "paras": [
+            "TO THE MAXIMUM EXTENT PERMITTED BY LAW, THE SERVICE IS PROVIDED “AS IS” AND “AS AVAILABLE.” WE DISCLAIM IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE, AND NON-INFRINGEMENT. WE DO NOT WARRANT THAT THE SERVICE WILL BE UNINTERRUPTED, ERROR-FREE, COMPLETELY SECURE, OR EFFECTIVE FOR ANY PARTICULAR ORGANIZING OR SUPPORT-PAYMENT OUTCOME."
+          ]
+        },
+        {
+          "heading": "17. Limitation of liability",
+          "paras": [
+            "TO THE MAXIMUM EXTENT PERMITTED BY LAW, COLLECTIVVSA AND ITS MEMBER, MANAGERS, OFFICERS, EMPLOYEES, CONTRACTORS, VOLUNTEERS, AND AGENTS WILL NOT BE LIABLE FOR INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, EXEMPLARY, OR PUNITIVE DAMAGES, OR FOR LOSS OF DATA, OPPORTUNITY, REPUTATION, EMPLOYMENT, SUPPORT PAYMENT, OR ORGANIZING OUTCOME. TO THE MAXIMUM EXTENT PERMITTED BY LAW, COLLECTIVVSA’S TOTAL LIABILITY FOR DIRECT DAMAGES ARISING OUT OF OR RELATING TO THE SERVICE WILL NOT EXCEED US$100. THIS CAP DOES NOT APPLY WHERE LIABILITY CANNOT LAWFULLY BE LIMITED.",
+            "The exclusions and limits in this section do not apply to fraud, willful misconduct, gross negligence, or any liability, statutory remedy or other right that applicable law does not permit us to exclude or limit."
+          ]
+        },
+        {
+          "heading": "18. Indemnity",
+          "paras": [
+            "To the extent permitted by law, you are responsible for third-party claims and reasonable costs caused by your intentional unlawful use of the Service, your knowing infringement of another person’s rights, or your intentional circumvention of security or eligibility controls. This obligation applies only to the extent caused by your conduct and does not require you to indemnify CollectivvsA for its negligence, willful misconduct, product defects, privacy or security failures, or violation of law."
+          ]
+        },
+        {
+          "heading": "19. Disputes and governing law",
+          "paras": [
+            "Before filing a claim, each party must provide written notice through the legal-notice channel and allow 30 days for informal resolution, unless urgent injunctive relief is reasonably necessary. Except where applicable law requires otherwise, California law governs these Terms without regard to conflict-of-law rules. Any lawsuit must be brought in the state or federal courts located in San Diego County, California, except for an eligible small-claims action or relief that applicable law permits elsewhere. These Terms do not require mandatory arbitration and do not waive class, collective, or representative-action rights.",
+            "This informal process does not prevent either party from filing to preserve a claim before a deadline expires, seeking urgent relief, or contacting a government agency. It does not shorten any applicable filing period or limit a nonwaivable right.",
+            "Language. These Terms, the Privacy Policy, the Acceptable Use Policy and the Community Standards are available in English and Spanish. The English version controls to the extent permitted by applicable law. Nothing in this language provision limits any nonwaivable right, remedy or defense under applicable law, including rights concerning translations, material differences between language versions or whether an agreement was formed. Both versions are available for review before acceptance."
+          ]
+        },
+        {
+          "heading": "20. Termination",
+          "paras": [
+            "Members may leave at any time through the account-departure path, except while a preservation hold or safety freeze applies. Leaving deletes your account in that initiative and your posts there. If you confirmed your membership with a work account, that account cannot confirm membership in that group again, because the record that prevents a second confirmation is not linked to your account and is kept until the group closes. The organizer cannot leave: they can hand over the seat as described in section 8 or close the group, and only the current organizer can request a close. A former organizer who stays in the group follows the rules for members, or for co-organizers if they chose that, and cannot edit what they posted as organizer. Closing cannot be undone. A close takes effect within minutes of the request: the initiative's content and contact keys are destroyed and its live records are deleted. An initiative is also closed automatically, in the same way, after 14 days in which neither the organizer nor any co-organizer has done anything in it beyond reading. A scheduled strike or meeting postpones this until seven days after the event, and a preservation hold or safety freeze prevents it. The organizer is warned three days in advance if they have turned on notifications, and members who have turned on notifications receive a closure notice. If a backup contains plaintext metadata, that metadata remains subject to physical expiry rather than key destruction. Retained queue records have the separate limits described in the Privacy Policy."
+          ]
+        },
+        {
+          "heading": "21. Changes to these Terms",
+          "paras": [
+            "Each published version of these Terms and the other policies is identified by its date, which the policy pages show. When we publish a new version, we ask signed-in users to review and accept it. Until you accept, you can still read, view your data, report content, contact us, change your settings, stop activities that are already running, and leave, but you cannot post or start or join anything new. If you do not accept, you may leave instead or, as the organizer, hand over the seat or close the group."
+          ]
+        },
+        {
+          "heading": "22. Assent and records",
+          "paras": [
+            "Account creation uses a required affirmative assent flow both when a member joins and when an organizer creates a group. The server records the configured Terms/policy version, acceptance time, age attestation, US-location attestation, and pseudonymous account reference without IP geoblocking or device tracking. These confirmations are recorded once, when the account is created, and a later change of role, such as becoming the organizer, does not ask for them again. Each new policy version requires renewed acceptance as described in section 21.",
+            "For each new acceptance, we record a cryptographic digest identifying the four policy documents presented for acceptance and the language edition in which they were presented. The Data view shows the available acceptance version, time, digest and language, together with earlier acceptance entries where recorded. Older or incomplete records may not include every field. Acceptance records follow the retention, deletion and preservation rules in the Privacy Policy.",
+            "We retain the exact text of each published policy edition under a version identifier that is not reused for different text. Where your acceptance record includes the version, text digest and language, we can match it to the archived edition. The policy-text archive is separate from your account's acceptance records and does not extend their retention period."
+          ]
+        },
+        {
+          "heading": "23. Contact",
+          "paras": [
+            "Legal notices and correspondence: team@collectivvsa.com. Copyright notices and counter-notices go to our Copyright Agent named in section 14. For questions about using the Service, use Contact us in the app, which does not require sharing an email address. Public mailing address: CollectivvsA LLC, 1120 Sycamore Ave., Ste. 2G, Vista, CA 92081. Our filed agent for service of process is LAUNCH REGISTERED AGENT INC. "
+          ]
+        }
+      ]
+    },
+    "privacyPolicy": {
+      "title": "Privacy Policy",
+      "sections": [
+        {
+          "heading": "1. Scope",
+          "paras": [
+            "This Policy applies to the CollectivvsA Service as defined in the Terms of Service, whether you use it in a browser or installed on your device. CollectivvsA LLC is responsible for the handling of information it describes. It does not govern information users exchange outside the Service."
+          ]
+        },
+        {
+          "heading": "2. Information we process",
+          "paras": [
+            "We process the following information, held separately for each initiative you join. These records support account access, communication and the functions described in this Policy. We also keep platform-wide totals, such as how many initiatives use each sign-in method, with no link to any initiative or person.",
+            "Account and identity: a fingerprint of your verified work identity that cannot be turned back into your email address or, if you joined with the invite code alone, a random value made from nothing about you, whether your membership has been confirmed, your chosen username and avatar, the display settings you choose for the app, which are its language, light or dark appearance and theme, a random member tag the app uses to refer to you, a hash of the sign-in value your device derives from your password or, for the organizer, from the organizer key, and your role, including co-organizer invitations and their outcome, revocations and former-organizer status. Declined invitations are kept. Acceptance records hold the policy version, time, text digest and language you accepted, your age and US-location confirmations, and earlier acceptances where recorded.",
+            "Recovery and changes of organizer: recovery-code verifiers and whether you confirmed saving the code, credential generations, short-lived retry material after a code is used, and pending reset links. Full recovery codes are not stored, but a pending reset link's delivery token is, so that the notification system can send it. We also keep requests and approvals under the two-person succession process, direct handover offers, which hold the outgoing organizer's chosen member password as a one-way hash, and their private key locked with that password, until the offer is settled, and former organizers' return requests, which hold their chosen password as a one-way hash, their private key locked with it, the proof method and a single-use link token.",
+            "Notifications: your optional notification email, encrypted so that only the notification system can read it, your notification choices and language, a marker if the mail provider has permanently refused the address, and, for each device where you turn on push notifications, its push subscription and language.",
+            "Content and participation: posts and replies in the general feed, the organizers' room and the verified chat, invitations to meetings in the organizers' room and each answer to them, polls and, while a poll is open, each member's vote, agreements, endorsements, bookmarks, documents and suggested edits, strike commitments and sign-ups for strike shifts, meeting RSVPs, union authorization pledges, commitments to a structure test and whether you confirmed taking part, check-in times, mentions, the label a post's author chose for it, and who wrote, edited or deleted each post. The role shown on a post is the author's role when they posted it and is not changed later. It also includes, if you use them: your visibility level, the area of the workplace you chose, the members you named as someone you trust, with when you named each, and your conversation with the organizer and co-organizers, with who wrote each message, including any invitation to a private meeting, your answer to it, whether it was marked held and any message in which you shared how many coworkers named you as someone they trust; and whether the organizer or a co-organizer marked your identity verified in person, and when.",
+            "Reading records: how far you have read in the general feed, the organizers' room, the verified chat, Contact us and each report or takedown conversation, the references you dismissed, and whether you dismissed the identity-safety notice. These describe your behavior inside an initiative.",
+            "Support, reports and moderation: your Contact us messages, the reports you file with their reason, note, a copy of the reported post, which your app sends with the report, and the outcome, follow-up questions from our team and your answers, whether you are muted and whether the mute came from the group or from our team, and records of access disabled under copyright notices: the dates, the case reference, any counter-notice date, and the complainant's notice and contact details that we pass to the author.",
+            "Initiative records: the group's title, employer domain where there is one, sign-in method, whether people can join with the invite code alone and the organizer's settings for it, industry, union status, estimated unit size, the areas of the workplace defined for the group, with any estimated size, and description, event details, including structure tests and the shifts set for a strike, whether an event or a document is limited to verified members, and the final totals recorded when an event ends, including each strike shift's total, poll settings such as a vote threshold, the check-in code, the list of email addresses blocked from joining, kept as fingerprints with an optional label, fingerprints of the work accounts used to confirm membership and of vouches already used, neither linked to any member, the encrypted keys used to sign vouches, how many members the organizer and each co-organizer vouched for each week, how many organizing conversations were recorded each week from private meetings the organizer and co-organizers marked held, when the organizer or a co-organizer was last active, and the time from which the Service accepts what members write in the group only end-to-end encrypted.",
+            "Keys: your public key, and your private key, which your device locks before it reaches us, once with your password and once with your recovery code, so that we cannot open it. The group's keys, each locked to every member allowed to hold it, and the group's invite words, locked with the group's key. For each member, a proof made from the invite words, which we cannot check or reverse, and, kept with a new member's request for the group's keys, the invite words their device entered, locked to their own key. For each member whose device holds the group's keys, a request made in advance for the group's next key, with the public key to lock it to and a proof made from the invite words, so that the device that renews the group's key leaves them a copy at the same time. The organizer and co-organizers keep requests of the same kind for the next keys of the organizers' room and of the verified chat, and each member verified in person one for the next key of the verified chat, kept with that mark and encrypted with the initiative's content key, each with a proof made from a key of that room or chat they already hold, which we cannot make. For each end-to-end encrypted post, a fingerprint made with a key sealed inside the post, which lets the Service confirm a copy sent with a report and reveals nothing about the post by itself, and, for each post or suggested edit a member writes end-to-end encrypted, the fingerprint of the key it was written with. For each message or suggested edit written before end-to-end encryption and sealed later, a fingerprint of the same kind, which members' apps use to check that its words are the ones that were written. For each signed-in device, a short-lived value that unlocks the copy of your key kept on that device, never given out once the session ends and deleted within about an hour of it. For each member, a record their app keeps of the keys other members write with and of the people on the organizing team they checked, by a safety check, in which two people compare a few words their apps show, or from a flyer's QR code, locked to their own key. For the organizer and each co-organizer, a signing key whose private half is locked under their own key, and, with each key that members' messages to the organizing team are sealed to, the signature of the person on the organizing team who made it, which members' apps check against the signing key of someone on the organizing team they checked. For a member whose new key the organizer or a co-organizer confirmed after a safety check with them, that confirmation, signed with the organizing team's key and encrypted with the initiative's content key, the newest only, without who confirmed it or when. For each member, whether their app can write to the organizing team yet, as their app last reported it, encrypted with the initiative's content key, without when. The Service also keeps, in a form it can read, which member's app made each of the group's keys and each key of the organizers' room, and when, which members' apps answered a member's request for the group's keys, and when, until that member's device keeps its own copy, which member's app left a copy of the room's keys for another member, and when, until that member's device keeps its own, and when the group's keys next fall due to be renewed.",
+            "End-to-end encryption: the following are encrypted on members' devices with keys that only the people allowed to read them hold, so we hold them only in a form we cannot read: posts and replies in the general feed, the organizers' room and the verified chat, documents and suggested edits, conversations between members and the organizer and co-organizers, the place or link of a meeting, usernames, poll questions and choices, bookmark names, the group's description, the names of its areas and shifts, the descriptions of its events, including a structure test's action, the labels authors choose for their posts, and the optional label on an address blocked from joining, which only the organizer and co-organizers can read. Everything else in this section, apart from what is locked or sealed under Keys above, is held in a form the Service can read, so that it can run the group, show totals and carry out the rest of this Policy: for example the group's title, which is shown before anyone joins, event dates and times, who is a member and in which role, and how each member took part, such as votes, kept as the number of the choice made, commitments, sign-ups, RSVPs, pledges, structure-test answers, check-ins, visibility levels, chosen areas and nominations. Contact us, follow-up and takedown conversations, the copies of reported posts kept with reports, as described in section 6, and the fixed text of posts the Service writes itself, such as the record of a strike's outcome, are not end-to-end encrypted, although the words the organizer or a co-organizer adds to such a post, and a document's title quoted in one, are."
+          ]
+        },
+        {
+          "heading": "3. Information we deliberately do not collect",
+          "paras": [
+            "For identity verification, we keep only an initiative-scoped fingerprint, never your work email address. With email codes, the fingerprint is made from your work email. If you instead send four words from your work address, it is made from the sender address that your employer's mail system signed. To check that message, your device sends us only the header lines your employer's mail system signed, including the sender, the recipient, the subject and the date, and, when the words are in the message itself, the message, which can include your email signature. We use them for the check and keep none of them. With Google or Microsoft sign-in, it is made from the account identifier the provider sends. Google also sends your work email address, which we discard without storing it. If you join with the invite code alone, no identity is used, and your account's fingerprint is a random value made from nothing about you. If you later confirm your membership with a work account, that account's fingerprint is kept only in a separate list that stops the same account confirming twice. The confirmation reaches your account through a blind-signed token, a cryptographic method designed so that we cannot link the sign-in to your account. The same method is used when the organizer or a co-organizer vouches for you in person. A vouch also gives your device a one-time pass, made the same way, that lets you join a group that has reached its member limit. The token is held only on your device until it is added to your account, at your first sign-in after a random wait of two to twenty-four hours. The person who vouched for you sees only that their code was used. If you separately provide your work email as a notification contact or include it in content or a support request, we process it for that purpose under this Policy. We never receive your password, recovery code or organizer key in a form that unlocks your keys, because your device sends only a separate value derived from each, and we never receive the group's invite words in a form we can read. Your username reaches us only end-to-end encrypted and as a one-way hash that your device makes of it. We keep that hash, encrypted with the initiative's content key, and a fingerprint made from it with that key, so that we can find your account when you sign in and keep usernames unique in the group. While the group is open, they can confirm a guessed username.",
+            "The application does not store or log your IP address, device fingerprints, precise location, advertising identifiers or advertising profiles, and it has no setting that turns such logging on. It uses an IP address only briefly to limit abuse, keeping a keyed one-way hash of it in short-lived rate-limit or lockout records. The application's own logs record the request type, route pattern, status and timing, and, for sign-in attempts, the employer domain or Microsoft organization identifier involved, never an email address, username or message content. Our hosting provider's own request logs, which are separate from the application, are not retained. Each device's push subscription is stored with an unencrypted one-way hash of its push address, which stays the same for that device. The Service does not serve advertising."
+          ]
+        },
+        {
+          "heading": "4. How we use information",
+          "paras": [
+            "We use information to verify eligibility, run accounts and channels, pass the group's locked keys between members' devices, support account recovery and changes of organizer, restore your place in conversations after you sign out, notify people of mentions, show members the visibility levels others chose, carry messages and invitations to private meetings between members and the organizer and co-organizers, count a meeting marked held as an organizing conversation, tell a member how many coworkers named them as someone they trust and, if they choose, share that number with the organizer and co-organizers, tell the organizer and co-organizers how many members two or more coworkers named, show which members are verified in person to those allowed to see it, carry the verified chat and the organizers' room meetings, keep a record of who wrote, edited or deleted content, deliver the notifications you choose, handle reports and support, including checking that a reported copy matches what was posted, protect the Service and meet valid legal obligations. Personal reading and mention records are tied to your account and are not anonymous counters. A search of what members write, including a search in the Data view, runs on your device and sends us no query. A search of Contact us or of another conversation with our team sends us the query, which is used only for that search and is not stored. Payment information is processed by Stripe, as described in section 8.",
+            "If you add a notification email, we use it for the updates and reminders you choose, including the closure notice when a group closes, and for reset links you request. The organizer is also told there when someone asks to take over the organizer role. The organizer and co-organizers are told there too, and the organizer also by push notification, at most once a day, when a new member has waited 30 minutes for the group's keys without an answer. Members who receive updates there or by push notification are also told when the organizing team writes to them or invites them to a private meeting, in words that name neither the organizing team nor a meeting, at most once until they next open that conversation, and a new member is told once their device has received the group's keys. A former organizer is told there when someone uses their old organizer key, and can use the address to confirm a request to rejoin. Your notification language also sets the language of notices we write to you inside the app, such as a notice that access to your post was disabled. Phone numbers and push notifications are never used for reset links.",
+            "If the mail provider permanently refuses an address, we stop sending updates to it, record when the refusal was first detected, whatever message it happened on, and show a warning in your Data view. We keep the address as the record of the affected contact. We may still try to send a reset link you request, but it cannot arrive while the provider keeps refusing the address. You can use a saved recovery code or replace the address in your settings."
+          ]
+        },
+        {
+          "heading": "5. Visibility inside a group",
+          "paras": [
+            "General-feed content is visible to all members of the initiative. The current organizer sees the full roster of member-chosen usernames and can save it to a file on their own device, as described below. Co-organizers, like every member, see usernames only for the organizer, the co-organizers, members who have posted in the general feed and members whose visibility level shows them, as described below. The organizer and co-organizers are identified to members. The private organizers' room, including its earlier history, is open only to the current organizer and co-organizers, and losing that role removes access. There, the organizer and co-organizers can invite one another to a meeting, and each of them sees the others' answers. The organizer and co-organizers also see pending changes of organizer: a direct handover offer, including who made it, to whom and when it lapses, two-person succession requests, and former organizers' requests to rejoin, including how each request was proved.",
+            "Every poll has a closing time. While a poll is open, members can respond, nobody is shown how any individual voted, and only the current organizer sees the running totals. When it closes, individual votes are deleted and everyone who can see the poll is shown only the final totals and, for a poll with a threshold, whether it was reached. If a preservation hold applies, individual votes may be kept until the hold is released. Backup limitations are described in section 11.",
+            "Strike commitments, sign-ups for the shifts the organizer or a co-organizer sets for a strike, RSVPs to a meeting of the group, union authorization pledges, and commitments to a structure test and confirmations of taking part in it are shown only as totals, to everyone including the organizer. Shift sign-ups are shown as a total for each shift. When a strike, meeting or structure test ends, its final totals, including each shift's total for a strike, are kept with the post that records the outcome. You can see your own in the Data view. An answer to an invitation to a private meeting is different: it is part of a member's conversation with the organizer and co-organizers, and they see it, as described below. An event the organizer or a co-organizer limits to verified members, and its totals, are shown only to verified members, the organizer and co-organizers, and only they can take part. The same goes for a document limited to verified members.",
+            "In a group that lets people join with the invite code alone, the member total, poll results, strike commitments and shift sign-ups, meeting RSVPs, union authorization pledges, structure-test totals and check-ins show two numbers: all members, and those whose membership is confirmed. Agreements on posts show one number. If fewer than five members are in the confirmed part, it is shown as fewer than five rather than as a number. When the total itself is under five, the confirmed part is not shown. These counts change only in five-minute steps. Nobody, including the organizer, co-organizers and our team, is shown which members are confirmed. Two things can reveal whether a member is confirmed: the organizer trying to invite them as a co-organizer, which only a confirmed member can become, and their posting while the organizer limits posting to confirmed members. You can see whether your own membership is confirmed in the Data view. When the organizer or a co-organizer shows a code for vouching in person, they see only whether that code was used.",
+            "Check-in records attendance at a strike. Only the organizer or a co-organizer can start it, only within about a day of the strike's scheduled time, and nothing is recorded until it starts. Members check in with the code shown at the strike. Only the organizer and co-organizers see how many people have checked in, and nobody, including the organizer, is shown who checked in. You can see your own check-in time in the Data view. Pausing check-in keeps the same code, moving the strike voids it, and completing the strike clears it.",
+            "Each member can choose a visibility level and change it at any time: private, which is the default; open to an in-person conversation with the organizer or a co-organizer; willing for the group to know they support the initiative; or ready to put their name to something public. Everyone in the group sees how many members chose each level. The current organizer and co-organizers also see the usernames of members who chose any level other than private, and every member sees the usernames of members who chose to let the group know or to be named publicly. Before a level that shows a member's username to the whole group takes effect, the member must confirm that they understand that everyone in the group, which may include a manager, will see their username next to that choice. Raising a level is shown at the next five-minute update, and lowering one takes effect at once. A visibility level shows only a username, never a real name, which the Service does not collect.",
+            "A member can write privately to the organizer and co-organizers. Before a member first writes to the organizing team, in this conversation or with a suggested edit, their app checks the organizing team's key once, so that it knows the key it seals their messages to is the organizing team's: from the QR code of a flyer someone on the organizing team made, which their app also does when they join through that code, or by a safety check with the organizer or a co-organizer, in which the two compare a few words their apps show, in person or on a call. Until it has, the member can read what the organizer and co-organizers write and answer a meeting invitation, but cannot write back, and the organizer and co-organizers see that, as the member's app reports it. The conversation is visible to that member and to whoever currently holds the organizer or a co-organizer role, including anyone who takes on that role later, together with who wrote each message, and anyone who loses that role loses access. They see the member's username. Anyone can delete a message they wrote. In that conversation, the organizer or a co-organizer can invite the member to a private meeting, with a time, whether it is in person or virtual, and a place or a link. The member can answer that they can or cannot come, and can change the answer until the meeting starts. The organizer and co-organizers see the answer. After the meeting, the organizer or a co-organizer can mark it held if the member said they could come, and can take that mark back. An invitation cannot be edited, only deleted by whoever sent it. The conversation, with any invitation, answer and mark in it, is kept until the member leaves or the group closes. After a meeting marked held, the organizer or a co-organizer can mark the member's identity verified in person, as described below.",
+            "If the organizer or a co-organizer defines areas of the workplace, such as departments or shifts, each member can choose one or none. Nobody else is shown which area a member chose, except that the organizer and co-organizers are shown which areas none of them chose, so they can see where the organizing team has nobody. In a small organizing team this can let one of them work out which area another of them chose. It shows nothing about the choice of any other member. Everyone sees how many members chose each area, beside any estimated size set for it. A total under five is shown as fewer than five, and these totals change only in five-minute steps.",
+            "A member can name another member whose username they can see as someone they would go to with a problem at work. Only the named member is told, as the number of members who named them in the last thirty days, and only once two or more have. Nobody, including the organizer, co-organizers and our team, is shown who named whom. The named member can choose to share that number with the organizer and co-organizers, as a message in their conversation that the Service writes with the current number. The organizer and co-organizers also see how many members two or more coworkers named, never who: the number changes once a day, leaves out their own nominations, and is shown as fewer than five when it is under five. You can see and withdraw your own nominations in the Data view.",
+            "A private meeting that the organizer or a co-organizer marks held is recorded as an organizing conversation for the week it took place, and taking the mark back removes it. Everyone sees how many were recorded each week, never by whom or with whom. The weekly number is not linked to any member, so it does not change when a member leaves or an invitation is deleted.",
+            "After a private meeting marked held, the organizer or a co-organizer can mark that member's identity verified in person: that they met the member and checked who the member is and that the member is not management. The Service records only that mark and when it was made, never who made it, the member's real name or what was checked. The mark is shown to the organizer, co-organizers, other verified members and the member, and to nobody else. The organizer or any co-organizer can remove it at any time, and it ends when the member leaves or becomes a co-organizer. Verified members, the organizer and co-organizers share a verified chat, open to nobody else, and the organizer or a co-organizer can limit a poll, meeting, structure test, strike or document to verified members. Being verified is voluntary, and a member can decline.",
+            "The current organizer can save the roster on their own device, as a workbook for their own notes, such as real names, and a separate file with each member's identifier and username. The Service can later update that separate file with new members, changed usernames and departures, which the workbook adds when it is opened, without reading what the organizer wrote. Neither file is part of the Service: we never receive them, and neither leaving the group nor its closing deletes them from that device.",
+            "Your read positions, dismissed references, identity-notice dismissal and display settings are visible to you in the Data view and are not shown to the organizer, co-organizers or our team. Your display settings are kept with your account so that they apply on each device where you sign in to that group. Who mentioned whom, and who wrote, edited or deleted a post, is visible only to those who can see the channel where it happened. Only the current organizer is shown which co-organizer deleted which post.",
+            "If access to a post is disabled under a copyright notice, its words are hidden from everyone, including its author. Members who can see the channel are still shown in the Data view that a post, without naming its author, was withheld and when, and the initiative record shows how many posts have been withheld.",
+            "A new member's device receives the keys to read the group from another member's device, and only once it proves that it knows the group's invite words. This happens at the next one-minute step after they join, while any member has the app open, so members' apps can tell when someone joined to within about a minute, although the lists of members change only in five-minute steps. Until then the new member can enter the group but not read what members wrote. The keys of the organizers' room reach a new co-organizer from the device of the organizer or a co-organizer, and those of the verified chat reach a member marked verified in person from the device of whoever marked them, in each case after a safety check between the two. When someone loses the organizer or co-organizer role, or the verified mark, those keys are renewed, and with the role also the key that members' messages to the organizing team are sealed to, so that they cannot read what is written afterwards. The device that renews the group's key, or a key of the organizers' room or the verified chat, leaves a copy of the new one at the same time for everyone still allowed to hold it whose device asked for it in advance, as described in section 2, so they can go on reading and writing without waiting. Which member's app made a key or passed one on, and when, is shown to nobody, apart from a count of their own in each member's Data view."
+          ]
+        },
+        {
+          "heading": "6. Operator access",
+          "paras": [
+            "Our team cannot read what members write, which is end-to-end encrypted as described in section 2, and cannot browse unreported conversations. The database access it uses cannot decrypt contact details or any other encrypted field. Our team sees only what section 9 of the Terms describes: copies of reported posts, sent by the reporter's app, with the reporter's reason and note, follow-up conversations with people who reported a post, the conversation with the author of a post whose access was disabled under a copyright notice, Contact us messages, and aggregate statistics. These are shown without the initiative, the username of the person writing, or who reported a post. The application, and approved compliance services under the controls in section 12, can decrypt the information encrypted with keys we hold while those keys exist. Nobody at CollectivvsA can decrypt end-to-end encrypted content: its keys exist only on members' devices and, locked so that we cannot open them, in our records. Reports, support, notification delivery, lawful export and emergency access are separate paths with separate controls. Read positions and similar records of behavior are stored without encryption, so access to them in the database is restricted, and they are not shown to our team or to the organizer."
+          ]
+        },
+        {
+          "heading": "7. Notification contacts and account recovery",
+          "paras": [
+            "Your optional notification email and your push subscriptions are encrypted with the initiative's contact key, which only the notification system uses to read them when sending. Phone numbers are not accepted while text-message delivery is unavailable. An enabled notification email also receives password or organizer-key reset links and the other account messages described in section 4. Reset links are never sent by phone or push, so removing or turning off your notification email removes the email recovery path. A permanent refusal by the mail provider prevents delivery for as long as it lasts, but it does not stop you from requesting a reset. The refusal sets the undeliverable marker and the Data view warning, whatever message it happened on, and you may use a valid saved recovery code instead. Push notifications are limited to approved HTTPS push services and ten devices per member. Notification and push language preferences are stored. The organizer's notification contact is kept separately from their member contact, moves to their own member record where appropriate when the organizer seat changes hands, and is not disclosed to the successor. Opting out, leaving, holds and closing follow the deletion rules in section 10."
+          ]
+        },
+        {
+          "heading": "8. Voluntary support-payment information",
+          "paras": [
+            "Voluntary support payments are processed by Stripe. Choosing to tip opens a page hosted by Stripe in a new tab. CollectivvsA holds no payment credentials, runs no payment code, and never receives card details.",
+            "Stripe collects what it needs to take a payment, including the payment method and any contact address you give it, and is governed by its own terms and privacy disclosures. CollectivvsA LLC can see completed payments in its Stripe account, including the address a payer gives Stripe for a receipt.",
+            "No payment is connected to a CollectivvsA account, initiative, or membership. The link carries no identifier, Stripe does not return the payer to the Service, and the Service receives no notification of a completed payment. The Service stores nothing about who has tipped."
+          ]
+        },
+        {
+          "heading": "9. [Reserved]",
+          "paras": [
+            "Intentionally left blank. This section has been withdrawn."
+          ]
+        },
+        {
+          "heading": "10. Retention and deletion",
+          "paras": [
+            "Closing an initiative, whether the organizer requests it or it closes automatically after inactivity as described in section 20 of the Terms, destroys its content and contact keys and deletes its live records, including its end-to-end encrypted content and the locked copies of its keys, subject to preservation controls. End-to-end encrypted content was never readable by us, in the live database or in backups. Destroying the keys makes the encrypted content unreadable, including in backups, and prevents any new comparison against the identity and username fingerprints that depend on them. It does not erase information stored without that encryption: if a backup contains read or reference times, mention links, dismissal state or other unencrypted metadata, those values remain until the backup expires. Stored identity, username and confirmation fingerprints may also remain in backups. They can no longer be tested against a new candidate, but they are not erased, identical values can still be matched across copies, and the remaining metadata is not made anonymous. Completed and failed queue records may keep initiative identifiers or other job details after closure, outside the key-destruction boundary, as described in section 18. Copies members made themselves, earlier exports, vendor records, audit records and separately retained cases have their own limits.",
+            "Leaving a group deletes your account there from the live database, together with your posts, votes, commitments, shift sign-ups, pledges, agreements, visibility level, chosen area, the nominations you made and those naming you, your conversation with the organizer and co-organizers, any mark that your identity was verified in person, your answers to meetings in the organizers' room, display settings, your public key, the locked copies of your keys and your requests for the next ones, notification contact, the reports you filed, any handover offer or return request involving you, and your takedown conversation, including any complainant's notice in it. A post of yours whose access was disabled under a copyright notice is deleted at once. A copy of your post kept with someone else's report remains until that person leaves or the group closes. Leaving does not remove the fingerprint of a work account you used to confirm your membership, because it is not linked to your account. It is kept until the group closes, so that account cannot confirm membership in that group again. Losing the organizer or co-organizer role deletes that person's signing key, their copies of the keys of the organizers' room and of the verified chat and their requests for the next ones, and members' apps forget their checks of that person. Becoming a co-organizer removes any mark that the member's identity was verified in person, together with their copies of the verified chat's keys. After someone leaves, the group's key falls due to be renewed, at once if our team removed their account and otherwise at most once a day, and a member's app then renews it, leaving a copy of the new key at the same time for every member whose device asked for it in advance, so that what is written after that is sealed with a key the person who left never held while the others go on writing without waiting. Signing out removes your display settings and the copy of your key from that device, together with any invite words a join link carried, and the fingerprint a flyer's QR code carries of the key of whoever on the organizing team made it, which the app otherwise keeps in that browser tab until it has used them or for up to an hour, and the note an email reset leaves in that tab until the app has shown it. When a session ends without signing out, the value that unlocks that copy is never given out again and is deleted within about an hour, and the app removes the copy when it next opens. A vouch or confirmation token waiting on your device is deleted from it when it is added to your account, after thirty days, or when you sign out and choose to delete it. A token is also lost if your browser's data for the Service is cleared or a private window holding it is closed. If a confirmation token is deleted or lost before it is added, that work account cannot confirm membership in that group again, and a lost vouch can be replaced only by a new one. Fingerprints of used vouches and join passes are deleted about five weeks after the vouch, and weekly vouch counts are deleted after four weeks, or earlier if the person they count leaves or the group closes. Closing a poll deletes its individual votes. Ending a structure test deletes its individual commitments and confirmations. Ending a strike deletes the sign-ups for its shifts, keeping only each shift's total. A nomination is deleted thirty days after it was made, and weekly totals of organizing conversations are deleted after four weeks. Neither leaving nor closing a poll destroys the group's keys, so earlier backup copies may remain recoverable during the backup retention period while the keys still exist.",
+            "Material to which we disable access under a copyright notice is kept, encrypted, so that access can be restored if a Counter-Notice succeeds under section 14 of the Terms, and while a preservation hold or safety freeze applies, during which it can be included in a lawful export. Otherwise we permanently delete it thirty (30) days after disabling access. A Counter-Notice suspends that schedule, and the material is then kept until access is restored, its author leaves or the group closes. The case record, which holds the reference and dates but no content, is kept until the group closes. Copies kept with reports follow the rule above, and the complainant's notice stays in the author's takedown conversation until the author leaves or the group closes. Disabling access does not change any other limit in this section.",
+            "A used recovery code can be retried for at most 24 hours after it was redeemed, and no longer once the replacement credentials have been used. The stored values behind it are removed or replaced by later account events rather than by a scheduled purge. Reset links work for one hour, and expired ones are removed when new requests are made. A handover offer's password hash, and the private key locked with that password, are cleared when the offer is accepted, withdrawn or lapses. A return request's password hash, the private key locked with that password, and its link token are cleared when the request is completed, stopped or fails, when its one-hour proof window lapses, or thirty days after it becomes available if it is never completed. The offer and request records themselves, without those secrets, are kept until the people involved leave or the group closes. No other fixed maximum storage period is set for recovery records."
+          ]
+        },
+        {
+          "heading": "11. Backups and recovery",
+          "paras": [
+            "We keep seven days of database backups with point-in-time recovery, and operational logs for about seven days. Backups are used only to recover the whole database from a disaster, never to bring back a single closed initiative. Restoring returns the database to an earlier moment, so changes made after that moment can be lost: for example, a credential that was recovered may revert to the earlier one, and a preservation hold placed after that moment would have to be placed again. After any restore we will end all sessions, remove any initiative whose keys had already been destroyed, close any poll whose closing time had passed, and re-apply any holds we know were placed after the restore point. Encrypted content stays unreadable only while its keys cannot be recovered, and destroyed keys cannot be. If a backup contains unencrypted metadata about behavior or relationships, destroying keys does not erase it, and it remains until the backup expires. End-to-end encrypted content in a backup cannot be read by us, whether or not its group has closed, because we never held its keys in a form we could use."
+          ]
+        },
+        {
+          "heading": "12. Preservation and legal requests",
+          "paras": [
+            "We may preserve information under valid process or a counsel-directed hold. Holds protect evidence-changing writes, track placement/renewals/expiry, and never release automatically. Under a hold, a member's record permits updates only to the seventeen authentication and key fields, for account recovery, for making, replacing or confirming the member's keys and for adding the one-way hash of their username that sign-in uses: the password hash, the active recovery code's selector and verifier hash, the spent recovery code's selector, verifier hash and redemption time, the saved-code acknowledgement, the credential generation, the random value used with the password, the member's public key, the two locked copies of their private key, the two halves of their signing key, the two forms of their username's sign-in hash, and the organizing team's confirmation of their key. A row-difference allow-list requires every other field to remain unchanged. It does not permit deletion, contact changes, reading-marker changes or role transfer. Organizer-credential and reset-request records use a separate authentication path. Legal-hold release does not itself authorize initiative closure."
+          ]
+        },
+        {
+          "heading": "13. Security",
+          "paras": [
+            "Safeguards include role/channel permissions, secure credential hashing, session-generation binding, refresh rotation and theft revocation, realtime expiry and revocation checks, restricted push destinations, integrity-protected compliance audit and secure development. Vouches and later confirmations of membership use blind signatures (RFC 9474), so the server signs a token without seeing it. Recovery codes are stored as selectors and Argon2id verifier hashes. Pending reset links and rejoin links temporarily store a delivery token and verifier, and their expiry is not an assurance of immediate physical deletion. Error reports sent to our reporting provider are configured to carry no request bodies, headers, cookies, query strings, local variables or database query values. What members write is encrypted on their devices, with keys made there, using standard methods built into browsers. Your device derives your sign-in value from your password with a deliberately slow method, so that your password itself never reaches us. A group's keys pass from one member's device to another only to a device that proves it knows the group's invite words, which our servers never receive in a form they can read, so that we cannot add a member of our own to read a group. The app that does this is delivered by our servers each time it opens, so this protection depends on that app being the one we publish: whoever controlled our servers could deliver a different one. A locked key is only as safe as the password that locks it, and anyone holding our records could try to guess a member's password to open it, so a group's content is as safe as the weakest password among its members. When the organizer or a co-organizer writes first to a member whose messages their app has not yet opened, it seals the message to the key our servers name for that member, so that first message is protected only if that key is really the member's. Copy buttons clear the clipboard after a minute if it still holds what was copied, where the browser allows it. No system is completely secure."
+          ]
+        },
+        {
+          "heading": "14. Your controls and requests",
+          "paras": [
+            "The Data view discloses stored account-related values, including recovery-status information, role/transfer data, whether your membership is confirmed, your visibility level, chosen area and nominations, your answers to private meeting invitations and whether a meeting was marked held, whether your identity was marked verified in person, your answers to meetings in the organizers' room, channel read and reference state, mentions, provenance, language, display settings and notice dismissals. Secrets may be described as stored but withheld. End-to-end encrypted values are unlocked and shown by your own device, and your keys are described as stored but withheld. The Data view also lists what the app keeps in your browser, including the locked copy of your key and what it keeps only for the current tab, and its search runs on your device, as described in section 4. Data-tab disclosure and lawful export serve different purposes and do not have identical field coverage. Departure and close remove live account/initiative records as applicable, subject to holds, relation-specific deletion rules and backup expiry.",
+            "The Data view also shows the available policy-acceptance version, time, text digest, legal-language edition and earlier acceptance entries.",
+            "You can review the information available in the Data view and use the account controls provided by the Service. For a privacy request or a request to review our response, contact team@collectivvsa.com or use Contact us in the app. We may need information sufficient to verify your authority without unnecessarily collecting additional personal information. We will explain any limits on our response and honor the rights and response periods required by applicable law. Additional voluntary assistance does not limit those rights."
+          ]
+        },
+        {
+          "heading": "15. California and other state rights",
+          "paras": [
+            "Additional voluntary assistance does not limit rights required by applicable law. Use the request and review routes in section 14. As a for-profit LLC, CCPA applicability depends on statutory thresholds and other scope rules, including revenue and the volume or monetization of California personal information. Other state laws use different tests. We do not discriminate against users for exercising applicable rights."
+          ]
+        },
+        {
+          "heading": "16. Children",
+          "paras": [
+            "The Service is for adults and is not directed to anyone under 18. Account creation requires a server-enforced 18+ attestation but does not verify a full birth date. If we learn that a minor has created an account, we may remove the account from the group, which deletes it as if they had left, and delete or preserve information as required by law and safety procedures."
+          ]
+        },
+        {
+          "heading": "17. United States only",
+          "paras": [
+            "The Service is intended only for users in the United States. Account creation requires a server-enforced US-location self-attestation, and the Service deliberately does not use IP geoblocking for this. We do not offer the Service outside the United States."
+          ]
+        },
+        {
+          "heading": "18. Vendors",
+          "paras": [
+            "Our providers are those named in section 12 of the Terms. Google Secret Manager holds each initiative's two encryption keys for the information the Service can read, and no provider holds the keys of end-to-end encrypted content in a form that can be used, Google Cloud SQL holds the database, Firebase Hosting serves the static app, and Google Cloud Run runs the API and workers. Cloud SQL and Cloud Run operate in Google's us-central1 region. Google and Microsoft handle work-account sign-in. Cloudflare's public DNS service answers our lookups of the public key an employer publishes for signing its email, and Microsoft's public sign-in directory tells us which Microsoft organization an employer's domain belongs to. Neither receives an email address or a message, and each can see that our server looked up that employer at that time. The push service of your browser's maker relays push notifications, and Google Cloud Logging holds operational logs. Upstash holds short-lived rate-limit, lockout, verification, sign-in and revocation records, including four words to send from a work address, with when they were made, for thirty minutes, codes for vouching in person for thirty seconds, five-minute snapshots of a group's counts, small calculations that slow automated joining for five minutes, a count of a group's joins with the invite code over the last hour, reminder markers that name an initiative and an event date for up to fifteen days, and a marker that names an initiative and a day for two days, so that the organizer and co-organizers are told at most once a day that a new member is waiting for the group's keys, all deleted when the initiative closes, drafts of new initiatives, including the title and employer domain, for up to thirty minutes, and job queues. Queues contain operational identifiers and metadata, such as initiative, post, broadcast and request identifiers, event kinds, recovery-request selectors and push endpoint hashes, but not message bodies. Completed jobs, and failed notification jobs, are kept up to a fixed number of records rather than for a fixed time. Failed closure and poll-closing jobs are kept without a limit until an operator clears them. Closing an initiative removes its waiting and delayed notification jobs, but not completed or failed job records, so these can outlast the initiative they identify. A retained recovery selector or request identifier no longer resolves once its database record is deleted, but remains in the job record. Postmark sends the Service's email, with DKIM, Return-Path and DMARC verified for otp.collectivvsa.com. The messages are a one-time sign-in code, reset links, content-free update notices including reminders and closure notices, and the account messages described in section 4: notices about attempts to use an old organizer key or take over the organizer role, and the rejoin link. There is no marketing stream and no imported list. Sentry receives error reports configured to exclude request bodies, headers, cookies, query strings, local variables and database query values. Provider retention and processing locations vary, and not every provider operation is necessarily located in the United States."
+          ]
+        },
+        {
+          "heading": "19. Email-fingerprint safeguards",
+          "paras": [
+            "The work-email/SSO fingerprint is pseudonymous personal information while an initiative is active. Its HMAC key is derived from the initiative content DEK, with a separate master value held in our key service used only as salt. The two-approver tool may answer only yes/no for a supplied candidate while that DEK exists. It never enumerates, logs the candidate, or identifies which role matched. The pool includes the organizer. In a group that lets people join with the invite code alone, the tool can also answer yes or no to whether a supplied candidate was used to confirm membership, without identifying which member. Current seat holders after succession must be assessed from their actual record. Closing destroys the DEK, so neither the stored digest nor the salt can support later testing. The identity-confirmation tool also limits completed checks for each initiative and case. This technical limit does not authorize otherwise prohibited checks. Bulk, employer-directed, informal, or exploratory checks remain prohibited.",
+            "Candidate comparison works for an active or held initiative and is intentionally unavailable after close. Apart from that tool, a fingerprint is compared only after someone has proved control of the identity themselves: when they join, so the same person cannot join twice, when they confirm membership, so the same account cannot confirm twice, and when a former organizer asks to rejoin, to confirm they are the same person. An address someone merely types is compared only with the group's list of addresses blocked from joining, and the response is the same whether or not it is listed. An address taken from a message someone sends is compared with anything only after that message's signature has been checked, and a blocked address receives the same answer as a message that could not be confirmed."
+          ]
+        },
+        {
+          "heading": "20. Legal-export scope",
+          "paras": [
+            "The export we produce for a frozen or held initiative under the controls in section 12 uses active keys and a consistent snapshot. It includes, decrypted where they are encrypted with keys we hold: member roles and identifiers, including identity fingerprints, former-organizer status and whether membership is confirmed; for a member whose username we hold only end-to-end encrypted, the fingerprint we make with the initiative's content key from the one-way hash of that username, which, like an identity fingerprint, can confirm a username named in a legal request only through the two-approver tool described in section 19, while the initiative's keys exist, and not for anyone holding the export; fingerprints of work accounts used to confirm membership, which are not linked to any member; weekly vouch counts; acceptance records; notification email addresses and push subscriptions; posts with their audience, authorship and edit history, including posts whose access was disabled; organizers' room content, including meetings and each answer, verified-chat content, and bookmarks; mention links; poll responses, agreements, commitments, strike shift sign-ups, pledges, structure-test commitments and confirmations, and check-in records; members' visibility levels and chosen areas; marks that a member's identity was verified in person, with when; nominations of members as someone trusted; conversations between members and the organizer and co-organizers, including private meeting invitations, answers and held marks and messages sharing how many coworkers named a member; weekly totals of organizing conversations; the final totals recorded when each poll, strike, meeting or structure test ended, which name no member; documents and suggested edits; the fingerprint of the key each end-to-end encrypted post or suggested edit was written with, and the fingerprints that let a reported copy, or words written before end-to-end encryption and sealed later, be checked against what was written; reports with their copies of reported posts and reporter and operator notes; copyright case records; Contact us, follow-up and takedown conversations, including any complainant's notice; the list of addresses blocked from joining; and records of changes of organizer, including handover offers, and non-secret organizer-credential history. End-to-end encrypted material, including the text of posts, replies, documents and conversations, is included only in the encrypted form we hold, which we cannot decrypt. It deliberately excludes members' public keys, the locked copies of members' private keys and of the group's keys, the signing keys of the organizer and co-organizers and the signatures on the keys that members' messages to them are sealed to, the organizing team's confirmations of members' new keys, whether each member's app can write to the organizing team yet, each member's locked record of other members' keys, the invite words a new member's device entered, locked to that member's key, the invite-word proofs, the requests made in advance for the next keys, with their proofs, the values that unlock a device's copy of a key, the keys used to sign vouches, fingerprints of used vouches and used join passes, credential and password hashes, including the one-way hash a member's device makes of their username, recovery and used-code material, reset requests, rejoin requests, authentication generations, saved-code acknowledgements, personal read and reference markers, the identity-notice dismissal, notification and push language, display settings and earlier acceptance entries. Exported deletion markers identify who deleted a post and when but omit its stored audience, and conversation types are not distinguished, so the export is not an exhaustive copy of every stored column. What is included, excluded and delivered remains subject to the particular lawful request and counsel review.",
+            "The standard export includes, where recorded, the policy version and acceptance time, the policy-text digest and the legal-language edition. Earlier acceptance entries are retained in your account record and shown in the Data view, but are not part of the standard export. Records that were never captured are not reconstructed as evidence of acceptance.",
+            "The standard export contains a fixed set of fields. We determine the scope of a disclosure through review of the legal request, not through automatic field-level filtering by the export tool. Information omitted from the standard export may still be held and responsive to a valid legal request.",
+            "The compliance export path uses decrypt-only key custody, a consistent held snapshot, schema-driven completeness checks, attachment hashing, and a staged archive publication flow. If publication of the export fails, the failure is recorded for controlled recovery; an unsuccessful delivery may still consume its approvals and create an audit record."
+          ]
+        },
+        {
+          "heading": "21. Changes and contact",
+          "paras": [
+            "Changes to this Policy follow section 21 of the Terms: each version is identified by its date, and signed-in users are asked to accept it. Privacy correspondence: team@collectivvsa.com, or Contact us in the app. Mailing address: CollectivvsA LLC, 1120 Sycamore Ave., Ste. 2G, Vista, CA 92081."
+          ]
+        }
+      ]
+    },
+    "acceptableUse": {
+      "title": "Acceptable Use Policy",
+      "lead": [
+        "You must not use CollectivvsA to do, attempt, facilitate, or encourage any of the following:"
+      ],
+      "sections": [
+        {
+          "lists": [
+            {
+              "afterPara": 0,
+              "items": [
+                "Sexual exploitation or abuse of a minor; grooming; solicitation of sexual content from a minor; trafficking; or sharing, requesting, describing, linking to, or facilitating child sexual abuse material.",
+                "Credible threats, targeted harassment, stalking, doxxing, extortion, swatting, or incitement of imminent violence.",
+                "Unlawful discrimination, exploitation, or conduct that materially interferes with another person’s legal rights.",
+                "Impersonation, fraudulent affiliation, creating or joining a workplace group without genuinely working there now or recently, vouching for someone you have not met in person or do not believe works there, or misrepresenting authority to speak for another person or organization.",
+                "Attempts to identify, deanonymize, correlate, or expose members without authorization.",
+                "Malware, credential theft, unauthorized access, vulnerability exploitation, denial of service, scraping, reverse engineering prohibited by law or license, creating duplicate or automated accounts, relaying a code for vouching in person to someone who is not present, or circumvention of rate limits and security controls.",
+                "Spam, deceptive solicitations, pyramid schemes, fraud, or unauthorized commercial promotion.",
+                "Copyright, trademark, trade-secret, privacy, publicity, or other intellectual-property infringement.",
+                "Illegal sale, transfer, or facilitation of weapons, controlled substances, stolen data, or other prohibited goods and services.",
+                "Using the Service to create unlawful evidence destruction, obstruction, retaliation, or violation of a valid court order."
+              ]
+            }
+          ]
+        },
+        {
+          "paras": [
+            "These rules do not prohibit a good-faith report. You can report a post with the Report button in the app. Only posts can be reported that way, so raise any other concern, such as a document, a username, a message in a conversation with the organizer and co-organizers, or someone's conduct, through Contact us in the app or by email to team@collectivvsa.com. Our team cannot read a document, username or message that is end-to-end encrypted, so it knows of one only what you tell it. Copyright notices go to our Copyright Agent, as described in section 14 of the Terms. Report suspected security vulnerabilities to team@collectivvsa.com. A report made in the app keeps a copy of the post automatically, so describe the concern without uploading, redistributing or unnecessarily reproducing prohibited material. Who filed a report is not revealed to anyone, including our team and the organizer. You can see the status and outcome of your reports in the Data view, and our team may send you follow-up questions about them. To prevent misuse, each member may have up to ten reports awaiting review at once, and about thirty a day. Reporting does not authorize access to another person's account, attempts to identify members, or interference with the Service.",
+            "We may remove content, disable access to it under a copyright notice, mute an account so it cannot post, remove an account from its group, freeze a group, preserve information, or report matters when reasonably necessary to enforce this Policy, protect people or systems, or comply with law. Removing an account deletes it as if its owner had left. A freeze stops most changes in the group, including leaving and closing, while it is under review. Within an initiative, the organizer and co-organizers can also delete posts, mute ordinary members and block addresses from joining, and the organizer can pause joining with the invite code alone and limit posting to confirmed members, as described in section 8 of the Terms. Our team cannot undo those decisions. Enforcement decisions may consider severity, context, intent, history, credibility, and the risk of harm."
+          ]
+        }
+      ]
+    },
+    "communityStandards": {
+      "title": "Community Standards",
+      "sections": [
+        {
+          "heading": "Protect identity",
+          "paras": [
+            "Do not pressure users to reveal real names, work emails, phone numbers, addresses, or organizing roles, to raise their visibility level, to say whom they named as someone they trust, or to be verified in person."
+          ]
+        },
+        {
+          "heading": "Respect consent",
+          "paras": [
+            "Do not add, contact, or expose people outside the functions and permissions they selected."
+          ]
+        },
+        {
+          "heading": "Keep workplace access genuine",
+          "paras": [
+            "Groups are for people who genuinely work, or recently worked, at that workplace. Vouch only for people you know work there, and never pass a code for vouching to someone who is not in front of you."
+          ]
+        },
+        {
+          "heading": "Use aggregates responsibly",
+          "paras": [
+            "Do not represent aggregate polls, commitments or visibility totals, including a strike vote that reached its threshold, as a legal authorization, certified vote, or guaranteed action. Where a count shows a confirmed part, do not present the full count as confirmed."
+          ]
+        },
+        {
+          "heading": "Disagree without intimidation",
+          "paras": [
+            "Debate strategy and workplace issues without threats, targeted abuse, or retaliation."
+          ]
+        },
+        {
+          "heading": "Report high-risk content",
+          "paras": [
+            "Use the Report button for posts containing threats, exploitation, doxxing, security abuse or unlawful content. For anything else, or if you cannot use the Report button, use Contact us in the app or email team@collectivvsa.com. You may ask our team to review a decision it made through the same channels, or by replying in the conversation we opened with you about it, subject to legal and safety limits. For a post whose access was disabled under a copyright notice, the formal route is a Counter-Notice under section 14 of the Terms. Decisions made by the organizer or co-organizers can only be changed by them."
+          ]
+        }
+      ]
+    }
+  },
+  "organizerGuide": {
+    "learnIntro": "A few starting points from organizers, labor groups and the NLRB, from your rights to a first conversation.",
+    "learn": {
+      "rights": {
+        "title": "Your right to act together",
+        "body": "How the law protects coworkers who act together to improve pay and working conditions, with or without a union.",
+        "source": "National Labor Relations Board"
+      },
+      "conversation": {
+        "title": "How an organizing conversation goes",
+        "body": "Free handouts on talking one-on-one with a coworker, listening, and mapping who knows whom at work.",
+        "source": "Labor Notes"
+      },
+      "consult": {
+        "title": "A free consultation with an organizer",
+        "body": "Free online trainings, and a free consultation with an experienced workplace organizer.",
+        "source": "Emergency Workplace Organizing Committee (EWOC)"
+      },
+      "books": {
+        "title": "Books on organizing",
+        "intro": "Each title opens its author's or publisher's page.",
+        "noShortcuts": {
+          "title": "No Shortcuts",
+          "byline": "Jane McAlevey (2016)",
+          "body": "Why lasting wins come from bringing in most coworkers, through the people they already trust."
+        },
+        "secrets": {
+          "title": "Secrets of a Successful Organizer",
+          "byline": "Labor Notes (2016)",
+          "body": "Short, practical lessons: finding the issue, talking with coworkers, answering management's moves."
+        },
+        "collectiveBargain": {
+          "title": "A Collective Bargain",
+          "byline": "Jane McAlevey (2020)",
+          "body": "A readable introduction to what unions do and how workers rebuild them."
+        },
+        "uniteAndWin": {
+          "title": "Unite and Win",
+          "byline": "EWOC (2024)",
+          "body": "A short handbook on forming a committee, organizing conversations and preparing for pushback."
+        }
+      }
+    },
+    "unionBody": "Find out whether coworkers want a union, without anyone being shown who pledged."
+  },
+  "committee": {
+    "markerFloor": "30%: petition threshold",
+    "markerTarget": "~70%: planning benchmark",
+    "state": {
+      "building": "You're moving toward the roughly 30% showing of interest generally required to petition the NLRB.",
+      "past_floor": "You've reached about 30%, the minimum showing of interest generally required to petition the NLRB. Unions usually look for a clear majority before filing.",
+      "ready": "You've reached about 70%, a planning benchmark some organizers use before approaching a union or filing. It is not a legal requirement or a guarantee. About 30% is the showing of interest generally required to petition."
+    }
+  },
+  "anonymityArc": {
+    "step3": "File with the NLRB. A petition requires authorization cards signed under real names. If the NLRB approves an election agreement or directs an election, the employer must provide the Regional Director and the parties with an official list of eligible voters. Privacy from the employer narrows at this stage because of the legal process, not the app.",
+    "appRole": "The app is built to protect the quiet early stage while minimizing the identity data it keeps. When your group is ready, authorization cards and other legal steps happen outside the app, under real names."
+  },
+  "existingUnion": {
+    "caution": "Your workplace already has a union, so involve your union first and do not act without them. Organizing around your union can undercut it, and a strike may be limited by your contract, including a no strike clause, your representation status, and other facts. Talk with your steward, local, or labor counsel before acting. You can still use chat, polls, meetings, and strike coordination. Your union can also use these tools to reach coworkers who are not ready to engage publicly.",
+    "dashboardNote": "Your workplace already has a union, so the union interest tools are turned off. Involve your union or steward in any action. You can still use chat, polls, meetings, and strike coordination."
+  },
+  "organizerStrike": {
+    "unionBackingWarning": "Strikes carry serious legal and employment risks. Because your workplace already has a union, a contract or clause prohibiting strikes may apply. Some strikes can be unprotected and lead to discipline or discharge, although legal exceptions may apply. Get your union's backing and speak with your steward, local, or experienced labor counsel before scheduling action."
+  },
+  "tutorial": {
+    "steps": {
+      "orgUnion": {
+        "body": "When the group is ready, gauge interest in a union: coworkers pledge their support privately, and everyone watches the total grow. At 30%, you get guidance on finding a union and on the next steps.",
+        "alt": "The organizer's union interest card, with the progress bar past the 30% threshold, the pledge button, and the Understand unionizing guide below."
+      },
+      "memberUnion": {
+        "alt": "The union interest card, with a progress bar past the 30% threshold, the withdraw control, and the anonymity note."
+      }
+    }
+  },
+  "documents": {
+    "templates": {
+      "demands": {
+        "body": "What we are asking for, and why.\n\n## What is happening\n\n_Who it affects, and since when._\n\n## What we want\n\n1. _The first demand._\n\n## Why it matters to us\n\n## Three questions for each demand\n\nLabor Notes and the Midwest Academy describe three questions organizers ask of an issue:\n\n- **Widely felt:** do many coworkers share it?\n- **Deeply felt:** do people care enough to act on it?\n- **Winnable:** can the group see a way to win it?\n"
+      }
+    }
+  },
+  "paperTools": {
+    "notes": {
+      "source": "Free handouts on organizing conversations, from Labor Notes: labornotes.org/secrets/handouts"
+    },
+    "incident": {
+      "source": "How to file a charge, from the NLRB: nlrb.gov/about-nlrb/what-we-do/investigate-charges"
+    },
+    "map": {
+      "source": "Free handouts on mapping the workplace, from Labor Notes: labornotes.org/secrets/handouts"
+    }
+  },
+  "privacyPage": {
+    "hosting": "CollectivvsA's servers and database are in the United States."
+  },
+  "attestations": {
+    "us": "I am located in the United States."
+  },
+  "adsPage": {
+    "ageConfirm": "I confirm I'm 18 or older and in the United States."
+  },
+  "data": {
+    "inv": {
+      "field": {
+        "confirmed-located-in-the-us": "Confirmed located in the US"
+      },
+      "fieldNote": {
+        "their-signup-us-location-attestation-a": "The time they confirmed at signup that they are in the United States is stored, but withheld from you.",
+        "their-signup-us-location-attestation-is-stored": "Their confirmation at signup that they are in the United States is stored, but never shown to you.",
+        "quote-this-when-you-write-to-the-copyright": "The reference to quote to the Copyright Agent, so your counter-notification reaches the right post. It names the post and nobody else.",
+        "nothing-is-recorded-until-you-file-one-through": "Nothing is recorded until you file one through the Copyright Agent named in the Terms of Service."
+      }
+    }
+  },
+  "admin": {
+    "routeInfo": {
+      "post_initiatives_draft": "A visitor starts creating an initiative. It requires the age, US location and terms attestations for the current policy, then holds the title, workplace domain and sign-in method for 15 minutes. The initiative is created only once that person proves they work there.",
+      "post_initiatives_in_person": "A visitor creates an initiative without work-account verification, for a workplace with no work email or account. It requires the age, US location and terms attestations for the current policy, stores no workplace domain, and creates the initiative at once. Each network address can create three a day, and it is refused while the feature is switched off."
+    }
+  },
+  "report": {
+    "copyrightNotice": "For us to act under copyright law, the rights owner also needs to send a formal notice to our designated Copyright Agent: Jonathan Bailey, CopyByte, collectivvsa-dmca@copybyte.com. Section 14 of the Terms of Service lists what that notice must include."
+  },
+  "reports": {
+    "admin": {
+      "counterNoticeWindow": "Put the post back no earlier than {{earliest}} and no later than {{latest}}, unless the Copyright Agent hears first that the complainant has gone to court.",
+      "counterNoticeWindowNote": "That is 10 to 14 business days after the day it was recorded here, counting Monday to Friday. Holidays are not skipped, so check for any in that stretch: each one before a date moves that date a day later. If the Copyright Agent received it before the day it was recorded, count from the day they received it.",
+      "withholdCopyrightConfirm": "This answers a copyright notice: a copyright report made in the app, or a DMCA notice our Copyright Agent received by email.",
+      "withholdNoteCopyright": "Terms section 14 says we make the complainant’s notice and contact details available to the author. Paste the notice here and it goes to them, word for word, with the message telling them their post was withheld. It is the only route it has: their thread is anonymous to you and cannot be written to afterwards.",
+      "withholdNoteMissing": "Withholding without the notice. The author will be told their post was withheld and will not be shown what was claimed, which Terms section 14 says we make available to them."
+    }
+  },
+  "starterDocument": {
+    "body": "A private space for the people who work here to talk, decide and act together. You can take part without posting a word: votes and commitments show only as totals.\n\n## What stays private\n\nPosts, messages and documents here are end-to-end encrypted, so only the people in this group can read them. When the group closes, its keys are destroyed and every word becomes unreadable for good, backups included.\n\nAnyone with the invite code who verifies a work account at this employer can join, and that can include a manager.\n\nFor what needs more trust, the Verified chat is open only to the organizing team and to members it has met in person and confirmed are not management.\n\n> Many private-sector employees in the US have a federal right to talk with coworkers about pay and working conditions.\n\n## What others see about you\n\nThe app never asks for your real name and never keeps your work email. The organizer and co-organizers are always shown by username, so everyone knows who can moderate. Everyone else chooses how visible to be.\n\n| About you | Other members | The organizer |\n| --- | --- | --- |\n| Your username | Once you post, or if you choose to show it | Always |\n| Your poll votes | Only totals | Only totals |\n| Your commitments and RSVPs | Only totals | Only totals |\n\nPick a username that reveals nothing private. You can change it in Settings.\n\n## What you can do here\n\n1. **Your conversation with the organizing team** is private to you and them. They may invite you to meet in person.\n2. **How known you are** is your choice, from private to ready to put your name on something public. You can also name a coworker you would go to with a problem: they are told only a number.\n3. **The feed** is where the whole group talks things through, under the usernames people choose. Mentions reach only people who have already posted, so nobody can single out a quiet member.\n4. **Polls** show the result only when they close, so everyone votes their own mind, and then individual votes are deleted.\n5. **Strikes and meetings** ask you to commit privately. Everyone sees the total, and nobody is shown who.\n6. **Documents** like this one are written together. Members suggest changes, and the organizing team decides.\n7. **Data** lists everything the app stores for this group, item by item, and who can read each one.\n\n## Leaving and closing\n\nLeaving is your choice and needs no approval. It deletes your account and your posts here, and nobody is told.\n\nThe organizer can close the group whenever the work is done. It also closes by itself after two weeks without activity from the organizing team, or a week after a scheduled strike or meeting if that is later. Either way, its keys are destroyed and nothing written here can ever be read again.",
+    "bodyCodeAlone": "A private space for the people who work here to talk, decide and act together. You can take part without posting a word: votes and commitments show only as totals.\n\n## What stays private\n\nPosts, messages and documents here are end-to-end encrypted, so only the people in this group can read them. When the group closes, its keys are destroyed and every word becomes unreadable for good, backups included.\n\nAnyone with the invite code can join and read what is posted here, and that can include a manager.\n\nFor what needs more trust, the Verified chat is open only to the organizing team and to members it has met in person and confirmed are not management.\n\n> Many private-sector employees in the US have a federal right to talk with coworkers about pay and working conditions.\n\n## What others see about you\n\nThe app never asks for your real name and never keeps your work email. If you join with the code alone, no work identity is used at all. The organizer and co-organizers are always shown by username, so everyone knows who can moderate. Everyone else chooses how visible to be.\n\n| About you | Other members | The organizer |\n| --- | --- | --- |\n| Your username | Once you post, or if you choose to show it | Always |\n| Your poll votes | Only totals | Only totals |\n| Your commitments and RSVPs | Only totals | Only totals |\n\nPick a username that reveals nothing private. You can change it in Settings.\n\n## What you can do here\n\n1. **Your conversation with the organizing team** is private to you and them. They may invite you to meet in person.\n2. **How known you are** is your choice, from private to ready to put your name on something public. You can also name a coworker you would go to with a problem: they are told only a number.\n3. **The feed** is where the whole group talks things through, under the usernames people choose. Mentions reach only people who have already posted, so nobody can single out a quiet member.\n4. **Polls** show the result only when they close, so everyone votes their own mind, and then individual votes are deleted.\n5. **Strikes and meetings** ask you to commit privately. Everyone sees the total, and nobody is shown who.\n6. **Documents** like this one are written together. Members suggest changes, and the organizing team decides.\n7. **Data** lists everything the app stores for this group, item by item, and who can read each one.\n\n## Leaving and closing\n\nLeaving is your choice and needs no approval. It deletes your account and your posts here, and nobody is told.\n\nThe organizer can close the group whenever the work is done. It also closes by itself after two weeks without activity from the organizing team, or a week after a scheduled strike or meeting if that is later. Either way, its keys are destroyed and nothing written here can ever be read again."
+  },
+  "@slots": {
+    "privacyPage.nlraRights": "Under Section 7 of the National Labor Relations Act (NLRA), many private-sector employees have a federal right to act together over pay and working conditions, with or without a union. Whether a particular person or action is covered depends on the worker, the employer, the activity and the circumstances.",
+    "privacyPage.voterList": "In a formal union election, your employer must give the labor board and the union a list of eligible voters, usually with names, home addresses and any personal phone numbers or emails it has. That list comes from your employer's records, not from CollectivvsA. We hold no names or home addresses.",
+    "privacyPage.nlrbElection": "The National Labor Relations Board (NLRB), the federal agency overseeing union elections, may approve an election agreement or direct an election. The employer must then provide an official voter list to the Board's Regional Director and the other parties.",
+    "employerPage.legalProcess.sections": "Your employer cannot compel us directly, because it has no authority over us. Only valid legal process can, and disliking that people organize is not a legal claim: under the National Labor Relations Act, many private-sector employees have a federal right to act together over pay and working conditions. Legal process can reach only what we hold, which is why we hold so little, and the privacy page explains how tightly that access is limited. What members write is end-to-end encrypted, so even then it stays readable only inside the group.",
+    "employerPage.stepForward": "This app is built for the quiet stage that comes first. The steps that give a union legal force come later, and every step of that path happens outside this app, under real names: authorization cards are signed with a union, and a petition is filed with the NLRB. A pledge here is not a card. If an election is scheduled, your employer must give the labor board and the union an official list of eligible voters, drawn from its own records. We hold no names to add to it."
+  }
+}

@@ -1,0 +1,210 @@
+:root[data-theme='plain'] {
+  --color-bg: #15171a;
+  --color-surface: #1e2125;
+  --color-surface-raised: #25292e;
+  --color-border: #3b4048;
+  --color-text: #e8eaed;
+  --color-muted: #a0a6ae;
+  --color-gold: #5b9cf6;
+  --color-gold-dim: #4a86dc;
+  --color-teal: #3cc8b4;
+  --color-plum: #b79ad8;
+  --color-red: #f0776a;
+  --color-green: #5cc98a;
+  --color-olive: #b5b867;
+  --color-on-gold: #0f1114;
+  --color-on-teal: #0f1114;
+  --color-on-red: #0f1114;
+  --color-danger-bg: #3a2020;
+  --color-danger-fg: #f5b4ac;
+  --color-success-bg: #18301f;
+  --color-success-fg: #9fe0b6;
+  --color-note-bg: #2c2a1c;
+  --color-note-fg: #ecd98f;
+  --board-bg: #1e2125;
+
+  --mark-ink: var(--color-text);
+  --mark-quiet: var(--color-muted);
+  --mark-neutral: #8a939e;
+  --mark-shadow: transparent;
+  --mark-action: var(--color-teal);
+  --mark-accent: var(--color-gold);
+  --mark-gold: #c9a040;
+  --mark-solo: #59636e;
+  --mark-pale: #aab3bd;
+  --mark-recessed: #4a525c;
+  --mark-glass: var(--mark-pale);
+  --mark-unlit: var(--color-bg);
+  --mark-chalk: #e8eaed;
+  --mark-paper: #f4f5f7;
+  --mark-gold-deep: #9a7a28;
+
+  --note-shadow-base: #000;
+  --note-shadow-alpha: 0%;
+  --note-shadow-faint: transparent;
+
+  --guide-sketch: var(--color-teal);
+  --nb-paper: #1e2125;
+  --nb-rule: transparent;
+  --nb-margin: transparent;
+  --nb-hole: #15171a;
+  --nb-grain: transparent;
+  --nb-vignette: transparent;
+  --nav-bg: #25292e;
+  --nav-fg: #e8eaed;
+
+  --font-display: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-hand: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-serif: Georgia, 'Times New Roman', serif;
+
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 14px;
+  --radius-3xl: 16px;
+  --radius-4xl: 20px;
+}
+
+:root[data-theme='plain'].light {
+  --color-bg: #f5f6f8;
+  --color-surface: #ffffff;
+  --color-surface-raised: #ffffff;
+  --color-border: #d5d9df;
+  --color-text: #1f2328;
+  --color-muted: #59616b;
+  --color-gold: #2563eb;
+  --color-gold-dim: #1d4ed8;
+  --color-teal: #0d8a7d;
+  --color-plum: #6c4a99;
+  --color-red: #d0342c;
+  --color-green: #18803f;
+  --color-olive: #6b7a1f;
+  --color-on-gold: #ffffff;
+  --color-on-teal: #ffffff;
+  --color-on-red: #ffffff;
+  --color-danger-bg: #fde8e7;
+  --color-danger-fg: #9b1c16;
+  --color-success-bg: #e5f5ea;
+  --color-success-fg: #166534;
+  --color-note-bg: #fdf5d8;
+  --color-note-fg: #6f5300;
+  --board-bg: #ffffff;
+
+  --mark-neutral: #6b7480;
+  --mark-gold: #b08410;
+  --mark-solo: #4b5560;
+  --mark-pale: #8f99a5;
+  --mark-recessed: #cfd5dc;
+  --mark-chalk: #f5f6f8;
+  --mark-gold-deep: #8a6400;
+
+  --nb-paper: #ffffff;
+  --nb-hole: #f5f6f8;
+  --nav-bg: #e9ecf0;
+  --nav-fg: #1f2328;
+}
+
+:root[data-theme='plain']:not(.light) .chat-paper,
+:root[data-theme='plain'].light .chat-paper {
+  --color-bg: var(--board-bg);
+  --color-surface: var(--board-bg);
+  --color-surface-raised: var(--board-bg);
+  --note-shadow-alpha: 0%;
+  --note-shadow-faint: transparent;
+  --mark-shadow: transparent;
+}
+
+:root[data-theme='plain']:not(.light) .chat-paper {
+  --color-border: #3b4048;
+  --color-text: #e8eaed;
+  --color-muted: #a0a6ae;
+  --mark-ink: #e8eaed;
+  --mark-quiet: #a0a6ae;
+  --mark-action: #3cc8b4;
+  --color-gold: #5b9cf6;
+  --color-gold-dim: #4a86dc;
+  --color-teal: #3cc8b4;
+  --color-plum: #b79ad8;
+  --color-red: #f0776a;
+  --color-green: #5cc98a;
+  --color-on-gold: #0f1114;
+  --color-on-teal: #0f1114;
+  --color-danger-bg: #3a2020;
+  --color-danger-fg: #f5b4ac;
+  --color-success-bg: #18301f;
+  --color-success-fg: #9fe0b6;
+  --color-note-bg: #2c2a1c;
+  --color-note-fg: #ecd98f;
+  --note-message: #25292e;
+  --note-reply: #25292e;
+  --note-update: #22292a;
+  --note-poll: #2b2822;
+  --note-meeting: #222a24;
+  --note-strike: #2d2324;
+  --note-management: #232731;
+  --note-test: #282922;
+  --note-win: #252a21;
+  --note-whyIn: #2b2329;
+}
+
+:root[data-theme='plain'].light .chat-paper {
+  --color-border: #d5d9df;
+  --color-text: #1f2328;
+  --color-muted: #59616b;
+  --mark-ink: #1f2328;
+  --mark-quiet: #6b7480;
+  --mark-action: #0d8a7d;
+  --color-gold: #2563eb;
+  --color-gold-dim: #1d4ed8;
+  --color-teal: #0d8a7d;
+  --color-plum: #6c4a99;
+  --color-red: #d0342c;
+  --color-green: #18803f;
+  --color-on-gold: #ffffff;
+  --color-on-teal: #ffffff;
+  --color-danger-bg: #fde8e7;
+  --color-danger-fg: #9b1c16;
+  --color-success-bg: #e5f5ea;
+  --color-success-fg: #166534;
+  --color-note-bg: #fdf5d8;
+  --color-note-fg: #6f5300;
+  --note-message: #f7f8fa;
+  --note-reply: #f7f8fa;
+  --note-update: #eef7f5;
+  --note-poll: #fbf6ec;
+  --note-meeting: #f0f7ee;
+  --note-strike: #fbf0f0;
+  --note-management: #eff2fa;
+  --note-test: #f5f6ec;
+  --note-win: #f2f7ea;
+  --note-whyIn: #f9eff6;
+}
+
+:root[data-theme='plain'] .shadow-2xs { --tw-shadow: 0 1px 1px var(--tw-shadow-color, rgb(0 0 0 / 0.18)); }
+:root[data-theme='plain'] .shadow-xs { --tw-shadow: 0 1px 2px var(--tw-shadow-color, rgb(0 0 0 / 0.2)); }
+:root[data-theme='plain'] .shadow-sm { --tw-shadow: 0 1px 3px var(--tw-shadow-color, rgb(0 0 0 / 0.22)); }
+:root[data-theme='plain'] .shadow-md { --tw-shadow: 0 2px 6px var(--tw-shadow-color, rgb(0 0 0 / 0.24)); }
+:root[data-theme='plain'] .shadow-lg { --tw-shadow: 0 3px 10px var(--tw-shadow-color, rgb(0 0 0 / 0.26)); }
+:root[data-theme='plain'] .shadow-xl { --tw-shadow: 0 6px 18px var(--tw-shadow-color, rgb(0 0 0 / 0.28)); }
+:root[data-theme='plain'] .shadow-2xl { --tw-shadow: 0 10px 28px var(--tw-shadow-color, rgb(0 0 0 / 0.3)); }
+
+:root[data-theme='plain'] { --card-attention-shadow: 0 3px 10px rgb(0 0 0 / 0.26); }
+
+:root[data-theme='plain'] [class*='shadow-['] { --tw-shadow: 0 1px 3px var(--tw-shadow-color, rgb(0 0 0 / 0.22)); }
+
+:root[data-theme='plain'] .bg-gold.text-text { color: var(--color-on-gold); }
+
+:root[data-theme='plain'] .plain-note-more:has(+ .dogear-hit:hover),
+:root[data-theme='plain'] .plain-note-more:has(+ .dogear-hit:focus-visible) {
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+:root[data-theme='plain'] .chat-paper-sheet {
+  padding-left: 2.25rem;
+  --note-clip-left: -36px;
+}

@@ -1,0 +1,62 @@
+import type { Fetcher } from './client';
+
+export interface TeamKeyEpoch {
+  epoch: number;
+  publicKey: string;
+  verifyKey: string;
+  roomEpoch: number;
+  groupEpoch: number;
+  groupTag: string;
+  signature: string | null;
+  makerSignature: string | null;
+  sealedPrivate?: string;
+}
+
+export interface TeamSigner {
+  handle: string;
+  signPublicKey: string;
+}
+
+export interface TeamKeyState {
+  epochs: TeamKeyEpoch[];
+  signers: TeamSigner[];
+  mySigningKey?: { publicKey: string; privateLocked: string } | null;
+  lead: boolean;
+  renewDue: boolean;
+  canRestart: boolean;
+  confirmations?: KeyConfirmation[];
+}
+
+export interface KeyConfirmation {
+  handle: string;
+  fingerprint: string;
+  epoch: number;
+  signature: string;
+}
+
+export function postKeyConfirmation(fetcher: Fetcher, initiativeId: string, body: KeyConfirmation) {
+  return fetcher<{ confirmed: boolean }>(`/initiatives/${initiativeId}/key-confirmations`, { body });
+}
+
+export function putTeamWriteState(fetcher: Fetcher, initiativeId: string, canWrite: boolean) {
+  return fetcher<{ stored: boolean }>(`/initiatives/${initiativeId}/team-write-state`, { method: 'PUT', body: { canWrite } });
+}
+
+export function getTeamKeys(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<TeamKeyState>(`/initiatives/${initiativeId}/team-keys`);
+}
+
+export function createTeamKey(
+  fetcher: Fetcher,
+  initiativeId: string,
+  body: {
+    epoch: number; publicKey: string; verifyKey: string; sealedPrivate: string; roomEpoch: number; groupEpoch: number; groupTag: string; signature?: string;
+    makerSignature: string;
+  },
+) {
+  return fetcher<{ epoch: number }>(`/initiatives/${initiativeId}/team-keys`, { body });
+}
+
+export function putTeamSigningKey(fetcher: Fetcher, initiativeId: string, body: { publicKey: string; privateLocked: string; replaces: string | null }) {
+  return fetcher<{ stored: true }>(`/initiatives/${initiativeId}/team-signing-key`, { method: 'PUT', body });
+}
