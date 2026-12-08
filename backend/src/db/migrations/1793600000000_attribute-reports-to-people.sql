@@ -1,5 +1,9 @@
+-- Attributes each report to the person who filed it rather than to the organizer seat, and fills in the
+-- filer on older organizer reports, so reports are found by person.
 -- Up Migration
 
+-- Gives each older organizer-filed report to whoever held the organizer seat when it was filed. A report
+-- whose filer has left, or that would duplicate their own report of the same post, stays unattributed.
 with tenure as (
   select distinct on (r.handle) r.handle, r.post_id, c.participant_id
     from reports r
@@ -20,6 +24,7 @@ update reports r
         and mine.post_id = t.post_id
    );
 
+-- Each report thread belongs to the person who filed its report, or to nobody when that is unknown.
 update support_conversations c
    set author_participant_id = r.reporter_participant_id
   from reports r
@@ -38,8 +43,11 @@ begin
 end;
 $$;
 
+-- Removes the one-report-per-post limit on the organizer seat, leaving the limit of one per person.
 drop index if exists reports_organizer_post_uniq;
 
+-- The operator console may read a takedown case's reference and when it was withheld, and nothing else, so
+-- its queue still lists a case whose reports are gone.
 grant select (post_ref, withheld_at) on withheld_cases to cva_admin;
 
 -- Down Migration

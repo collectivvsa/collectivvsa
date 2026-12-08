@@ -1,3 +1,5 @@
+// Poll answers and results. Each member's answer to a poll is one row. A result counts people per option,
+// and per score on a score poll, and never shows which options were chosen together.
 import type { Pool, PoolClient } from 'pg';
 import { splitCount, type SplitCount } from '../vouch/counts.js';
 
@@ -39,12 +41,14 @@ export interface RawTallyRow {
 }
 export type RawPollTally = RawTallyRow[];
 
+// Counts the answers per option and score, and how many of those people are confirmed members, without
+// naming anyone.
 export async function tallyPolls(client: Queryable, pollIds: string[]): Promise<Map<string, RawPollTally>> {
   if (pollIds.length === 0) return new Map();
   const { rows } = await client.query<{ poll_id: string; idx: number; score: number; count: number; confirmed: number }>(
     `with r as (
-       select pr.poll_id, pr.option_index, pr.choices, pr.ratings, p.confirmed
-         from poll_responses pr join participants p on p.id = pr.participant_id
+       select pr.poll_id, pr.option_index, pr.choices, pr.ratings, coalesce(pr.confirmed, p.confirmed) as confirmed
+         from poll_responses pr left join participants p on p.id = pr.participant_id
         where pr.poll_id = any($1::uuid[])
      ), a as (
        select poll_id, option_index::int as idx, 0 as score, confirmed from r where option_index is not null
@@ -99,6 +103,8 @@ export function totalsFrom(raw: RawPollTally, optionCount: number, answers: Poll
   return scores ? { counts, confirmed, scores, respondents } : { counts, confirmed, respondents };
 }
 
+// What a closed poll keeps: its options, counts and number of people who answered. Where the group's
+// counts are split, the confirmed part is kept with the small-number rule already applied.
 export interface FrozenPollResult {
   options: string[];
   counts: number[];
@@ -129,6 +135,7 @@ export interface PollTallyEntry {
   scores?: number[];
 }
 
+// A result as sent lists only the options someone chose, by position and text.
 export function wireTally(totals: PollTotals, options: string[] | null, split: boolean): PollTallyEntry[] {
   return wireEntries(options, totals.counts, totals.scores, split ? totals.counts.map((count, i) => splitCount(count, totals.confirmed[i] ?? 0)) : undefined);
 }
@@ -172,6 +179,8 @@ export interface PollAnswerBody {
   scores?: number[];
 }
 
+// A vote must fit its poll's kind and name only the poll's own options, without repeats and within its
+// limit of choices. Anything else is refused, never adjusted.
 export function checkPollAnswer(
   poll: { answers: PollAnswers; maxChoices: number | null; options: string[] },
   body: PollAnswerBody,

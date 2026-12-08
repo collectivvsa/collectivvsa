@@ -1,3 +1,5 @@
+// The public picture walkthrough, one step at a time, with a track for organizers and one for members. The
+// pictures, where the build carries them, are screenshots of a demo group.
 import { useState } from 'react';
 import { heroButton } from '../components/ui';
 import { useTranslation } from 'react-i18next';

@@ -1,3 +1,6 @@
+// The approval screen for actions that need two people. An approver enters a reference, reads what it
+// asks for and approves it under their own account. Operators may open it too, but only an active
+// approver's approval is recorded.
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.js';
 import { requireAdmin } from './authenticate.js';
@@ -14,6 +17,7 @@ export async function registerApproverRoutes(app: FastifyInstance, config: Confi
   if (!config.admin) return;
   const authGate = requireAdmin(config.admin);
 
+  // Tells the page whether the signed-in account is an active approver.
   app.get('/admin/approvals/me', { preHandler: authGate }, async (request, reply) => {
     const approverDb = request.server.approverDb;
     const adminDb = request.server.adminDb;
@@ -33,6 +37,8 @@ export async function registerApproverRoutes(app: FastifyInstance, config: Confi
     };
   });
 
+  // Shows what a reference asks for: the action, the group's ID, the case reference, who filed it, its
+  // times and the approvals so far. An unknown, expired or cancelled reference gets the same refusal.
   app.post<{ Body: { reference?: string } }>(
     '/admin/approvals/lookup',
     { preHandler: authGate },
@@ -71,6 +77,9 @@ export async function registerApproverRoutes(app: FastifyInstance, config: Confi
     },
   );
 
+  // Records the signed-in approver's approval of the matter the reference names, never one named in
+  // the request body. It expires with the request, or after seven days at most. The database function
+  // that records it finds the approver from the signed-in account and refuses one that is not active.
   app.post<{ Body: { reference?: string } }>(
     '/admin/approvals/approve',
     { preHandler: authGate },

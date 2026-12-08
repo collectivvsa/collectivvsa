@@ -1,3 +1,5 @@
+// Loads this member's sealed memory of keys once their own key is held, and every five seconds saves it to
+// the server, sealed to their key, when it changed. Renders nothing.
 import { useEffect } from 'react';
 import { useAuth } from '../../auth/AuthContext';
 import { decodeTokenClaims } from '../../api/accessTokenClaims';

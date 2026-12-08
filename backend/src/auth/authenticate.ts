@@ -1,3 +1,5 @@
+// Checks the access token on each request: its signature and expiry, and that its account and credential
+// generation are still current. Where that cannot be determined, a required sign-in is refused.
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
 import { verifyAccessToken } from './jwt.js';
@@ -9,6 +11,8 @@ import { countsAsLeadActivity } from '../lib/leadActivity.js';
 const BEARER_PREFIX = 'Bearer ';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
+// Required sign-in. A missing, invalid or revoked token is refused, and so is any request whose revocation
+// state cannot be read.
 export function requireAuth(config: Config) {
   return async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
     const header = request.headers.authorization;
@@ -37,6 +41,9 @@ export function requireAuth(config: Config) {
     }
     request.auth = claims;
 
+    // A write by the organizer or a co-organizer, other than reads sent as writes and the app's own
+    // upkeep, is recorded as activity before it runs, which keeps the group from being closed for
+    // inactivity. If that cannot be recorded, the write is refused.
     if (!SAFE_METHODS.has(request.method) && countsAsLeadActivity(request.method, request.routeOptions?.url)) {
       try {
         if (claims.role === 'organizer') {
@@ -50,6 +57,8 @@ export function requireAuth(config: Config) {
       }
     }
 
+    // While a member owes acceptance of the current policy version, the writes this gate covers are
+    // refused.
     if (policyGateApplies(request.method, request.routeOptions?.url, claims.role, request.body)) {
       let owed: boolean;
       try {
@@ -69,6 +78,7 @@ export function requireAuth(config: Config) {
   };
 }
 
+// Optional sign-in, for public routes that show members more. A bad or revoked token counts as no sign-in.
 export function optionalAuth(config: Config) {
   return async (request: FastifyRequest): Promise<void> => {
     const header = request.headers.authorization;

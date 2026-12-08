@@ -1,3 +1,5 @@
+// The switch between light and dark. The choice is kept on this device and, when made on a member's
+// dashboard, with their account in the group.
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../theme/theme';
 import { useActiveTheme } from '../themes/store';

@@ -1,3 +1,5 @@
+// Joining with the invite code alone, and vouching: the phone's join puzzle, a lead's short-lived vouch
+// code, and blind signatures asked for with no session, so the signing request names nobody.
 import { API_BASE_URL, ApiError, apiFetch, type Fetcher } from './client';
 import { withRefreshLock } from './refreshLock';
 import type { CreatedInitiativeResult, OrganizerKeysBody } from './types';
@@ -20,6 +22,8 @@ export interface PhoneToken {
   signature: string;
 }
 
+// Creating a group with no work-account check, with the same attestations and policy acceptance as every
+// create and a credential made in the browser.
 export function createInPersonInitiative(params: {
   title: string;
   hasExistingUnion: boolean;
@@ -34,6 +38,7 @@ export function createInPersonInitiative(params: {
   return withRefreshLock(() => apiFetch<CreatedInitiativeResult>('/initiatives/in-person', { body: params }));
 }
 
+// A code-only join: the phone solves a work puzzle first, and gets the ordinary signup token.
 export function getJoinPuzzle(initiativeId: string) {
   return apiFetch<JoinPuzzle & { slow: boolean }>(`/initiatives/${initiativeId}/join-puzzle`);
 }
@@ -54,6 +59,7 @@ export function setJoiningSettings(fetcher: Fetcher, initiativeId: string, patch
   return fetcher<JoiningSettings>(`/initiatives/${initiativeId}/joining`, { method: 'PATCH', body: patch });
 }
 
+// A lead's short-lived vouch code and its QR link.
 export function mintVouchCode(fetcher: Fetcher, initiativeId: string) {
   return fetcher<{
     code: string;
@@ -79,6 +85,7 @@ export function getWeeklyVouches(fetcher: Fetcher, initiativeId: string) {
   return fetcher<{ week: number; leads: Array<{ handle: string; count: number }> }>(`/initiatives/${initiativeId}/vouch/weekly`);
 }
 
+// The group's public signing keys, the same for everyone, fetched with no cookie.
 export function getVouchKeys(initiativeId: string) {
   return apiFetch<{ epochs: Array<{ epoch: number; vouch: string | null; joinPass: string | null }> }>(
     `/initiatives/${initiativeId}/vouch/keys`,
@@ -86,6 +93,8 @@ export function getVouchKeys(initiativeId: string) {
   );
 }
 
+// Trades a vouch code for two blind signatures, sent with no cookie and no access token, so the request
+// names nobody.
 export async function signVouch(body: {
   initiativeId: string;
   code: string;
@@ -109,6 +118,8 @@ export async function signVouch(body: {
   return data as unknown as { epoch: number; vouchSignature: string; passSignature: string };
 }
 
+// Verifying a code-only membership later by work email or sent words: sent with no cookie and no session,
+// and the server signs the phone's blinded request.
 export function startMembershipEmail(params: { initiativeId: string; email: string }) {
   return apiFetch<{ challengeId: string }>('/auth/membership/email/start', { body: params, anonymous: true });
 }
@@ -125,6 +136,7 @@ export function confirmMembershipSent(params: { challengeId: string; headers: st
   return apiFetch<{ epoch: number; signature: string }>('/auth/membership/email/sent/confirm', { body: params, anonymous: true });
 }
 
+// Attaches a finished vouch to the member's own seat.
 export function redeemVouch(fetcher: Fetcher, initiativeId: string, token: PhoneToken) {
   return fetcher<{ status: 'confirmed' | 'already_confirmed' }>(`/initiatives/${initiativeId}/vouch/redeem`, { body: token });
 }

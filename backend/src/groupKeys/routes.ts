@@ -1,3 +1,5 @@
+// The group key's routes. A member reaches them through their own member record, the organizer included.
+// The server checks the form of each sealed value and who may store or read it, never the cryptography.
 import type { FastifyInstance } from 'fastify';
 import { enqueueKeyWaitingCheck, enqueueMemberNotice } from '../notifications/queue.js';
 import type { Config } from '../config.js';
@@ -34,6 +36,9 @@ const OWN = '^s1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$';
 const LOCKED = '^v1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$';
 const PROOF = '^[A-Za-z0-9_-]{43}$';
 
+// A request for the key is shown to members' apps, and can be answered, from the next one-minute step, or
+// the member lists' step when that is shorter. A renewal falling due still waits for the member lists'
+// boundary.
 export const KEY_REQUEST_STEP_MS = 60_000;
 export function keyRequestWindowMs(config: Pick<Config, 'rosterVisibilityWindowMs'>): number {
   return Math.min(KEY_REQUEST_STEP_MS, config.rosterVisibilityWindowMs);
@@ -44,6 +49,9 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
     { keyPrefix: 'group-key-write', limits: WRITE_LIMITS, identify: (req) => req.auth?.subjectId ?? null },
   ]);
 
+  // A member's own view: every epoch with its locked invite words' secret, their own copies, their latest
+  // request and its answers, copies a renewal left for them, and whether their app may renew or restart
+  // the key.
   app.get<{ Params: { id: string } }>('/initiatives/:id/group-keys', { preHandler: requireAuth(config) }, async (request, reply) => {
     const me = await memberParticipantId(app.db, request.auth, request.params.id);
     if (!me) {
@@ -76,6 +84,7 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
     };
   });
 
+  // A member's app holding an epoch asks in advance for the next one, with its invite words proof.
   app.put<{ Params: { id: string }; Body: { proof: string } }>(
     '/initiatives/:id/group-keys/advance-request',
     {
@@ -101,6 +110,8 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
     },
   );
 
+  // The other members' advance requests, only to an app holding the newest live epoch while a renewal is
+  // due.
   app.get<{ Params: { id: string } }>('/initiatives/:id/group-keys/advance-requests', { preHandler: requireAuth(config) }, async (request, reply) => {
     const initiativeId = request.params.id;
     const me = await memberParticipantId(app.db, request.auth, initiativeId);
@@ -121,6 +132,7 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
     return { requests: await advanceRequestsForRenewal(app.db, initiativeId, me) };
   });
 
+  // A member's app stores its own copies, each in the own-copy form only that member's private key opens.
   app.put<{ Params: { id: string }; Body: { copies: Array<{ epoch: number; sealedKey: string }> } }>(
     '/initiatives/:id/group-keys/mine',
     {
@@ -161,6 +173,8 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
     },
   );
 
+  // The first epoch, by the app of the organizer or a co-organizer: the invite words' secret locked under
+  // the new key and the maker's own copy. Other members are refused and wait for it.
   app.post<{ Params: { id: string }; Body: { inviteSecretLocked: string; sealedKey: string } }>(
     '/initiatives/:id/group-keys',
     {
@@ -197,6 +211,8 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
     },
   );
 
+  // The next epoch, once due: the invite words' secret locked under the new key, the maker's own copy, and
+  // a copy in the tagged hand-over form for each member who asked in advance.
   app.post<{
     Params: { id: string };
     Body: { epoch: number; inviteSecretLocked: string; sealedKey: string; copies?: Array<{ handle: string; sealedKey: string }> };
@@ -249,6 +265,8 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
     },
   );
 
+  // A fresh key with new invite words, by the organizer or a co-organizer, whose standing is checked in
+  // the same transaction as the write, and only while no member who can sign in holds any epoch.
   app.post<{ Params: { id: string }; Body: { epoch: number; inviteSecretLocked: string; sealedKey: string } }>(
     '/initiatives/:id/group-keys/restart',
     {
@@ -301,6 +319,9 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
     },
   );
 
+  // A member who lacks a live epoch asks for the key. A check is queued so the organizers are reminded, at
+  // most once a day, if a request still waits unanswered after half an hour or more. The job carries only
+  // the group's id.
   app.post<{ Params: { id: string }; Body: { proof: string; wordsLocked: string } }>(
     '/initiatives/:id/group-keys/request',
     {
@@ -342,6 +363,8 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
     },
   );
 
+  // The waiting requests, only to a member's app that holds an epoch. Every caller is told when the next
+  // step falls, so the app knows when to look again.
   app.get<{ Params: { id: string } }>('/initiatives/:id/group-keys/requests', { preHandler: requireAuth(config) }, async (request, reply) => {
     const initiativeId = request.params.id;
     const me = await memberParticipantId(app.db, request.auth, initiativeId);
@@ -354,6 +377,8 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
     return { requests: await waitingRequests(app.db, initiativeId, rosterVisibleAsOf(keyRequestWindowMs(config)), me), nextMarkInMs };
   });
 
+  // A member's app holding an epoch grants a request, with copies in the tagged hand-over form, or refuses
+  // it.
   app.post<{
     Params: { id: string; rid: string };
     Body: { decision: 'grant'; grants: Array<{ epoch: number; sealedKey: string }> } | { decision: 'refuse' };
@@ -423,6 +448,9 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
         reply.code(409);
         return { error: 'grants_incomplete' };
       }
+      // On the first grant to someone who held no copy yet, a notice is queued to tell them, by their own
+      // channels, that their device has the group's keys. Queued after the answer is stored, and never
+      // failing it.
       if (outcome === 'granted') {
         try {
           const { rows } = await app.db.query<{ grants: number; held: number }>(

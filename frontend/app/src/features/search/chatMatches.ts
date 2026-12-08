@@ -1,3 +1,5 @@
+// Turns a chat search page into the search panel's rows, and opens a hit by scrolling to its message in
+// the chat being read.
 import type { TFunction } from 'i18next';
 import type { SearchCursor, SearchMatch, SearchPage } from '../../api/search';
 import type { PanelMatch } from './SearchPanel';

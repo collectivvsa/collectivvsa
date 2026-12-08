@@ -1,3 +1,5 @@
+// A member's follow-up conversations with the operators: about a report they made, or about one of their
+// own posts withheld on a copyright claim. Each follow-up is its own thread, apart from Contact us.
 import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -175,6 +177,8 @@ function ThreadChooser({
   );
 }
 
+// One follow-up. The member cannot edit or delete their messages here, and how far they have read this
+// thread is sent to the server.
 function ReportConversation({
   initiativeId,
   thread,

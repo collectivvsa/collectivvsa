@@ -1,3 +1,5 @@
+// A member's Contact us tab, split in two when they have report follow-ups: their own conversation with
+// the operators, and the follow-ups. Layout only.
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tabs, TabPanel } from '../../components/ui';

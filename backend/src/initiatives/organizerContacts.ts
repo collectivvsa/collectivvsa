@@ -1,8 +1,12 @@
+// The organizer's own notification settings: which channels are on, the language notifications are
+// written in, and the email address and phone number, each encrypted before it is stored.
 import type { Pool, PoolClient } from 'pg';
 import { NOTIFY_PREFS_OFF, type NotifyPrefsState } from '../notifications/notifyPrefs.js';
 
 type Queryable = Pool | PoolClient;
 
+// The web server may write the encrypted email address and phone number but has no permission to read them
+// back. The notification sender reads them to send. The reply carries only the flags and the language.
 export async function setOrganizerContact(
   client: Queryable,
   initiativeId: string,
@@ -67,6 +71,7 @@ export async function setOrganizerContact(
   };
 }
 
+// Reads which channels the organizer has on and the language, never the address or the number.
 export async function getOrganizerNotifyPrefs(client: Queryable, initiativeId: string): Promise<NotifyPrefsState> {
   const { rows } = await client.query<{
     notify_email: boolean;

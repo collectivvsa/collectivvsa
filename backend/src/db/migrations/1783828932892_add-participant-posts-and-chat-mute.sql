@@ -1,3 +1,5 @@
+-- Lets members post in the feed: each post records whether the organizer or a member wrote it, and which
+-- member. Adds can_post, which the organizer can turn off to stop a member from posting.
 -- Up Migration
 
 alter table posts add column author_type text not null default 'organizer'
@@ -6,6 +8,8 @@ alter table posts add column author_participant_id uuid references participants(
 
 alter table participants add column can_post boolean not null default true;
 
+-- Grants the web server read access to can_post, since its read access to members is granted column by
+-- column.
 grant select (can_post) on participants to cva_api;
 
 -- Down Migration

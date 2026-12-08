@@ -1,3 +1,5 @@
+// Opens sealed texts for the screen and keeps the results in memory only, for the member and group whose
+// keys opened them. All of it is dropped once the held keys belong to anyone else, or to nobody.
 import { useSyncExternalStore } from 'react';
 import { heldSession, subscribeGroupKeys } from './groupKeyStore';
 import { HISTORY_FIELD, NO_BINDING, openText, type TextBinding, type TextChannel, type TextPurpose } from './postText';
@@ -29,6 +31,7 @@ function redraw(): void {
   }, REDRAW_BATCH_MS);
 }
 
+// At most 2,000 opened texts are kept, the least recently asked going first.
 export const OPENED_TEXTS_KEPT = 2000;
 export function openedTextsKept(): number {
   return opened.size;
@@ -43,6 +46,8 @@ function keep(key: string, value: Opened): void {
   }
 }
 
+// When the keys change hands, every opened text is dropped. New keys for the same member retry what was
+// locked.
 subscribeGroupKeys(() => {
   const now = ownerOf(heldSession());
   if (now !== owner) {
@@ -76,6 +81,8 @@ export function useOpenedTexts(): number {
   );
 }
 
+// The one way a post's words are opened: for their purpose, under the author and thread shown, in their
+// channel, and checked against their franking tag.
 export function openedPostWords(
   post: Parameters<typeof postWords>[0] & { content?: string | null; frankingTag?: string | null; audience?: TextChannel },
 ): Opened {
@@ -83,6 +90,8 @@ export function openedPostWords(
   return openedText(post.content ?? '', purpose, binding, post.frankingTag ?? '', post.audience ?? 'all');
 }
 
+// One of the group's own fields: opened as written, or else only as history the organizers' apps
+// re-sealed, which the screen is told.
 export function openedFieldText(sealed: string, purpose: TextPurpose, channel: TextChannel = 'all', base: TextBinding = NO_BINDING): Opened {
   const asWritten = openedText(sealed, purpose, base, undefined, channel);
   if (asWritten.state !== 'unreadable') return asWritten;
@@ -96,6 +105,8 @@ export function openedFieldText(sealed: string, purpose: TextPurpose, channel: T
   return asHistory.state === 'pending' ? asHistory : asWritten;
 }
 
+// Each channel opens with its own keys: the group keys for the feed, the room keys for the organizers'
+// room, and the Verified chat keys for that chat. Without them a text reads as locked.
 export function openedText(
   sealed: string,
   purpose: TextPurpose,

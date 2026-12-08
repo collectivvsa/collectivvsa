@@ -1,5 +1,9 @@
+-- Hardens the function that records an approval for a signed-in approver account, and moves the right to
+-- call it from the approver role to the operator console's role.
 -- Up Migration
 
+-- Every table is named with its schema and the search path is fixed, so a temporary table cannot stand in
+-- for the approvers table. It refuses an account with no linked, unrevoked approver.
 create or replace function record_authorization_by_account(
   p_admin_account_id uuid,
   p_action           text,
@@ -30,6 +34,8 @@ begin
 end;
 $$;
 
+-- The approver role, which the legal-request tools use with a secret, may not call it. Only the operator
+-- console, which serves the approver's signed-in page, may.
 revoke execute on function record_authorization_by_account(uuid, text, text, text, timestamptz) from public;
 revoke execute on function record_authorization_by_account(uuid, text, text, text, timestamptz)
   from cva_compliance_approver;

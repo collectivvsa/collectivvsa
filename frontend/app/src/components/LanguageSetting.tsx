@@ -1,3 +1,5 @@
+// The Settings card for the language of the app's screens. It is not the language notifications are sent
+// in, which is set beside the notification contact.
 import { useTranslation } from 'react-i18next';
 import { Card } from './ui';
 import { LanguageToggle } from './LanguageToggle';

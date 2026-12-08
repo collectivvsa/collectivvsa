@@ -1,3 +1,5 @@
+-- Removes the member-wide read marker for report threads, with the values it held. How far a member has
+-- read is kept per report thread.
 -- Up Migration
 
 alter table participants

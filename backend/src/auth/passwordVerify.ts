@@ -1,3 +1,5 @@
+// Checks a secret against its argon2 hash, and runs a full argon2 check even when there is no account, so
+// the response time does not show whether one exists.
 import { randomBytes } from 'node:crypto';
 import argon2 from 'argon2';
 

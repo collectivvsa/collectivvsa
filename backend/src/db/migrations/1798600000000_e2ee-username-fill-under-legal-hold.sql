@@ -1,3 +1,6 @@
+-- Lets a member's username sign-in index and the name's encrypted hash be filled in under a legal hold,
+-- when nothing else on the record changes, so members of a held group can still sign in. The name itself
+-- stays unchanged.
 -- Up Migration
 
 create or replace function cva_reject_write_under_legal_hold() returns trigger

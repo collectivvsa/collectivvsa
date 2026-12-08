@@ -1,3 +1,7 @@
+// Links to views of the operator console (a report case, a cluster of reports, a support thread), for
+// pasting into the team chat. They carry only the console's opaque references, never a group, post or
+// member ID.
+
 export type AdminTabKey = 'overview' | 'support' | 'reports' | 'broadcast' | 'chat';
 
 export interface AdminDeepLink {
@@ -69,6 +73,8 @@ export function parseDeepLink(raw: string): AdminDeepLink | null {
 
 const REF_IN_TEXT = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
+// Finds a report case reference in pasted text: from a console link if there is one, otherwise the first
+// UUID in the text. A link to anything but a single case gives none.
 export function extractReportRef(raw: string): string | null {
   for (const match of raw.match(DEEP_LINK_RE) ?? []) {
     const link = parseDeepLink(match);

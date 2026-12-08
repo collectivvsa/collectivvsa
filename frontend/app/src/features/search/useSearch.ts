@@ -1,3 +1,6 @@
+// Runs a search as batches from the caller's search route, counting how much was searched and how far
+// back. It stops at the start of the conversation, at 20 matches, after 40 batches, or when the reader
+// stops it.
 import { useCallback, useRef, useState } from 'react';
 import type { SearchCursor } from '../../api/search';
 
@@ -50,6 +53,9 @@ export interface SearchMatchLike {
   snippet: string;
 }
 
+// The term and the results are held in this screen's memory only. A new search abandons the one under way,
+// and a batch that returns for it is dropped. Messages this device could not open are counted apart, never
+// as searched.
 export function useSearch<M extends SearchMatchLike, C = SearchCursor>(fetchBatch: SearchBatchFetcher<M, C>) {
   const [state, setState] = useState<SearchState<M>>(idleFor<M>());
   const run = useRef(0);

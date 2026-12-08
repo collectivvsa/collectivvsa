@@ -1,3 +1,5 @@
+// The queue of poll collapse jobs, under this deployment's prefix, consumed in the web server's own
+// process.
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.js';
 import { createBullMqRedisClient } from '../lib/redis.js';

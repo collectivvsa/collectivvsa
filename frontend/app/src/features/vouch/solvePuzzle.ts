@@ -1,3 +1,5 @@
+// Solves the join puzzle asked before a code-only join, in a background worker when the browser has one
+// and on the page otherwise. The work is the same either way.
 import type { JoinPuzzle, SolvedJoinPuzzle } from '../../api/vouch';
 import { findNonce } from './puzzleCore';
 

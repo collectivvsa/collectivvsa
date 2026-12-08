@@ -1,3 +1,5 @@
+// The operator console's top level, with its own sign-in state: the sign-in form, then the full console,
+// or for an approver account only the approval screen.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AdminAuthProvider, useAdminAuth } from './AdminAuthContext';
@@ -9,6 +11,8 @@ import { fetchApproverIdentity } from '../api/admin';
 import { UpdateNoticeBar } from '../pwa/UpdateNotice';
 import { useUpdateReady } from '../pwa/updateStore';
 
+// With no session in memory, tries once to restore it from the refresh cookie before showing the sign-in
+// form.
 function AdminGate() {
   const { t } = useTranslation();
   const { session, restoreSession } = useAdminAuth();
@@ -34,6 +38,8 @@ function AdminGate() {
   return <RoleAwareSurface />;
 }
 
+// Chooses the screen from the server's answer about the account. The server refuses an approver the rest
+// of the console whatever this screen shows.
 function RoleAwareSurface() {
   const { t } = useTranslation();
   const { adminFetch } = useAdminAuth();

@@ -1,3 +1,5 @@
+// The poll composer's choice of how members answer: one option, several up to a limit, or a score from 1
+// to 5 for each option. It sends nothing itself.
 import { useTranslation } from 'react-i18next';
 import type { PollAnswers } from '../../api/types';
 

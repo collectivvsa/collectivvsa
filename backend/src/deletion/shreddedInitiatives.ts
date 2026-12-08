@@ -1,3 +1,6 @@
+// After a database restore, finds groups that had already closed: their keys are gone from the secret
+// store, which a restore does not bring back. Those it removes go through the ordinary close path, with
+// no closure notice.
 import type { Pool, PoolClient } from 'pg';
 import type { SecretStore } from '../secrets/secretStore.js';
 
@@ -17,6 +20,7 @@ export function classifyDekAccessError(err: unknown): 'gone' | 'destroyed' | 'un
   return 'unknown';
 }
 
+// Asks whether a key exists by reading it, and zeroes the bytes as soon as it has the answer.
 export async function probeDek(store: Pick<SecretStore, 'access'>, ref: string | null): Promise<DekState> {
   if (!ref) return 'none';
   try {
@@ -39,6 +43,8 @@ export interface RestoredInitiative {
 
 const isGone = (s: DekState) => s === 'gone' || s === 'destroyed';
 
+// A group is removed only when one of its keys is reported gone or destroyed and nothing holds it. A held
+// group, or one whose check failed for another reason, is left for a person to decide.
 export function decideAfterRestore(row: Pick<RestoredInitiative, 'status' | 'frozen' | 'legalHold'>, content: DekState, contact: DekState): RestoreVerdict {
   if (isGone(content) || isGone(contact)) {
     if (row.status === 'closing') return 'closing';
@@ -84,6 +90,8 @@ export async function planRestoreCleanup(
   return plan;
 }
 
+// Refuses to remove anything if no group's key answered at all, since that points to a fault in the check
+// itself.
 export function deletionRefusal(plan: RestorePlanEntry[]): string | null {
   const probed = plan.filter((e) => e.content !== 'none' || e.contact !== 'none');
   if (probed.length === 0) return null;
@@ -96,6 +104,8 @@ export interface CleanupDeps {
   enqueueClose(initiativeId: string): Promise<void>;
 }
 
+// For each group to remove, records a close request and queues the ordinary close job. Held and uncertain
+// groups are never touched.
 export async function applyRestoreCleanup(plan: RestorePlanEntry[], deps: CleanupDeps): Promise<string[]> {
   const refusal = deletionRefusal(plan);
   if (refusal) throw new Error(refusal);

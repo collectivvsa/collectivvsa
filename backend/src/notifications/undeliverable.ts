@@ -1,3 +1,6 @@
+// When the email provider refuses an address for good, updates to it stop and the time of the first
+// refusal is kept. The address itself stays. The row is found by its stored ciphertext, never by the
+// member's ID, and the log names only the table.
 import type { Pool } from 'pg';
 import type { Logger } from 'pino';
 

@@ -1,3 +1,5 @@
+// Re-sealing plain suggested edits on sealed documents by an organizing-team app. A suggestion whose
+// writer has left or has no key pair stays plain.
 import { writtenAfterSealing } from './sealedSince.js';
 import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
@@ -41,6 +43,8 @@ export interface PlainSuggestionForHistory {
 const suggestionDigest = (id: string, proposed: string, base: string | null, note: string | null) =>
   createHash('sha256').update(JSON.stringify([id, proposed, base, note]), 'utf8').digest('base64url');
 
+// Lists plain suggestions with a digest of the proposal, the text it was drafted against and the note. One
+// with no recorded base text, or whose texts will not open, is left out.
 export async function plainSuggestionsForHistory(
   db: Queryable,
   initiativeId: string,
@@ -125,6 +129,9 @@ export async function registerHistorySuggestionRoutes(app: FastifyInstance, conf
       frankingKey: { type: 'string', pattern: FRANKING_VALUE },
     },
   }) as const;
+  // Checks under the group's row lock: still plain, written before the server's moment, the same digest,
+  // the envelope under the newest team key and its three texts under the newest key of the document's
+  // channel.
   app.post<{ Params: { id: string }; Body: SealedSuggestionItem }>(
     '/initiatives/:id/history/suggestions',
     {
@@ -171,6 +178,8 @@ export async function registerHistorySuggestionRoutes(app: FastifyInstance, conf
         if (newestTeam === null || teamSealedEpoch(sent.suggestionSealed) !== newestTeam || (await sealedUnderOldKey(client, initiativeId, now.channel, inners))) {
           return { skipped: 'key_not_newest' };
         }
+        // The franking tags over the proposal, the base text and the note must match the plain words held,
+        // bound to the writer's handle and key and to the suggestion's date as history.
         const author = `@${now.writerHandle}~${keyFingerprint(now.writerPublicKey)}`;
         const checks: Array<[Franked, 'document-suggestion' | 'document-base' | 'document-note', string]> = [
           [sent.proposal, 'document-suggestion', now.proposed],
@@ -187,6 +196,8 @@ export async function registerHistorySuggestionRoutes(app: FastifyInstance, conf
           });
           if (!tagged) return { skipped: 'tag_mismatch' };
         }
+        // Then the envelope replaces the texts, and the writer's key fingerprint and the tags are kept,
+        // encrypted with the group's content key.
         const { rows } = await client.query<{ content_dek_ref: string }>('select content_dek_ref from initiatives where id = $1', [initiativeId]);
         const dek = rows[0]!.content_dek_ref;
         const tags = { proposal: sent.proposal.frankingTag, base: sent.base.frankingTag, ...(sent.note ? { note: sent.note.frankingTag } : {}) };

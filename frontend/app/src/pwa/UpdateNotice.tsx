@@ -1,9 +1,12 @@
+// The notice that a new version is ready, with a reload button. When nobody is signed in and nothing has
+// been typed, the page reloads by itself, at most once per tab session.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../components/ui';
 import { useAuth } from '../auth/AuthContext';
 import { hasTypedSinceLoad, reloadForUpdate, useUpdateReady } from './updateStore';
 
+// A mark in session storage that the one automatic reload has been used.
 const RELOADED_KEY = 'cva-update-autoreload';
 
 function claimOneAutoReload(): boolean {

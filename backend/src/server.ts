@@ -1,3 +1,5 @@
+// Starts the web server, with its own settings only, and the two ways each closed poll is collapsed, which
+// run in this process because only its key manager may re-encrypt content.
 import { Worker } from 'bullmq';
 import { failToBoot } from './lib/bootFailure.js';
 import { loadConfig } from './config.js';
@@ -24,6 +26,8 @@ async function main(): Promise<void> {
   process.on('uncaughtException', (err) => crash(err, 'uncaughtException'));
   process.on('unhandledRejection', (reason) => crash(reason, 'unhandledRejection'));
 
+  // On start and then every 15 minutes by default, collapses each closed poll into its totals and deletes
+  // its per-voter answers, except while the group is frozen or under a legal hold.
   const runPollSweep = (): void => {
     void collapseAllClosedPolls(app.db, app.keyManager)
       .then((n) => {
@@ -36,11 +40,13 @@ async function main(): Promise<void> {
   runPollSweep();
 
   const pollCollapseConnection = createBullMqRedisClient(config.redisUrl);
+  // Runs each poll's collapse job at its closing time, with retries.
   const pollCollapseWorker = new Worker<PollCollapseJobData>(
     POLL_COLLAPSE_QUEUE_NAME,
     (job, token) => processPollCollapseJob(app.db, app.keyManager, job, token),
     { connection: pollCollapseConnection, prefix: config.queuePrefix },
   );
+  // A failed job is logged without its ID, which names a post.
   pollCollapseWorker.on('failed', (job, err) => {
     const { tags } = describeJobFailure(POLL_COLLAPSE_QUEUE_NAME, job);
     app.log.error({ attempts: tags.attempts, final: tags.final, err }, 'poll-collapse job failed');

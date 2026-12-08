@@ -1,3 +1,5 @@
+// The organizer's own name as their own screens show it: from their own member record, and from the
+// group's summary until that record has loaded.
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../auth/AuthContext';
 import { getInitiative } from '../../api/initiatives';

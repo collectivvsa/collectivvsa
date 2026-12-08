@@ -1,3 +1,6 @@
+// Checks a message the person sent: a valid DKIM signature by the group's domain (or its Microsoft
+// tenant), one From address at that domain that is not shared, no reply or forward marks, a recent signed
+// date, and the four words in order. On success it returns only the normalized address.
 import {
   MAX_SIGNATURES_TRIED,
   decodeEncodedWords,
@@ -38,6 +41,7 @@ export type SentMessageResult = { ok: true; address: string } | { ok: false; rea
 
 const textOf = (field: HeaderField) => decodeEncodedWords(headerBytesToText(fieldValue(field)));
 
+// Once a signature verifies, the sender, subject and date are read only from the header fields it covers.
 export async function verifySentMessage(params: {
   headerText: string;
   body: Buffer | null;
@@ -139,6 +143,8 @@ export async function verifySentMessage(params: {
 
 const FRESH_SKEW_SECONDS = 10 * 60;
 
+// The signed Date, and the signer's own time where given, must fall between ten minutes before the words
+// were made and ten minutes from now.
 function isFresh(signed: HeaderField[], sig: DkimSignature, issuedAt: number | null, now: number): boolean {
   if (issuedAt === null) return false;
   const earliest = issuedAt - FRESH_SKEW_SECONDS;

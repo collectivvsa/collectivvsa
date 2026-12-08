@@ -1,3 +1,5 @@
+// The legal-request tool that files or cancels a request for approval and prints its short reference. The
+// reference names the matter and authorizes nothing: each approver still approves with their own sign-in.
 import { createPool } from '../src/db/pool.js';
 import {
   createApprovalRequest,

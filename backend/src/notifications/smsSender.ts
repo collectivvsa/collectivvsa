@@ -1,3 +1,5 @@
+// There is no SMS delivery. In production every SMS send is refused, and in development the message
+// is printed instead.
 import type { Config, SmsProvider } from '../config.js';
 
 export interface SmsSender {

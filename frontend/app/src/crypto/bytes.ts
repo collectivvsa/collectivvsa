@@ -1,3 +1,6 @@
+// Byte and URL-safe base64 helpers for the end-to-end encryption. Random bytes come from the browser's
+// crypto.getRandomValues.
+
 export function b64urlEncode(bytes: Uint8Array): string {
   let binary = '';
   for (const byte of bytes) binary += String.fromCharCode(byte);

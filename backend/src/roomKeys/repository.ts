@@ -1,3 +1,6 @@
+// The server side of the organizers' room key. It stores only sealed copies: each organizer's own, and
+// copies one organizer's app left for another after the two compared words. Only the organizer and
+// accepted co-organizers hold or read a copy.
 import type { Pool, PoolClient } from 'pg';
 import { firstPerHandle } from '../lib/firstPerHandle.js';
 
@@ -5,6 +8,8 @@ type Queryable = Pool | PoolClient;
 
 const LEAD = `(p.is_organizer or p.co_organizer_state = 'accepted')`;
 
+// Holding the room key means an own copy under the public key now on the record of the organizer or an
+// accepted co-organizer who can still sign in. A live epoch is one such a person holds.
 const OWN_ROOM_COPIES = `
   select g.participant_id, g.epoch
     from room_key_grants g join participants p on p.id = g.participant_id
@@ -35,6 +40,8 @@ export async function ownRoomEpochs(db: Queryable, initiativeId: string, partici
   return rows.map((r) => r.epoch);
 }
 
+// The other organizers who can sign in, have a public key and hold no live epoch, so an app holding the
+// room key can say whom to hand it to. Their handles and names only.
 export async function leadsWithoutRoomKey(
   db: Queryable,
   initiativeId: string,
@@ -63,6 +70,8 @@ export async function myRoomGrants(db: Queryable, initiativeId: string, particip
   return rows.map((r) => ({ epoch: r.epoch, sealedKey: r.sealed_key }));
 }
 
+// Copies left for this member, under the key now on their record, returned only once they are the
+// organizer or an accepted co-organizer, so an invitee receives none before accepting.
 export async function myRoomHandOvers(db: Queryable, initiativeId: string, participantId: string): Promise<Array<{ epoch: number; sealedKey: string }>> {
   const { rows } = await db.query<{ epoch: number; sealed_key: string }>(
     `select h.epoch, h.sealed_key from room_key_hand_overs h join participants p on p.id = h.to_participant_id
@@ -75,6 +84,7 @@ export async function myRoomHandOvers(db: Queryable, initiativeId: string, parti
 
 export type FirstRoomEpochOutcome = 'made' | 'exists' | 'not_a_lead' | 'no_public_key';
 
+// The room's first key, by the organizer or a co-organizer, stored once with the maker's own copy.
 export async function createFirstRoomEpoch(pool: Pool, initiativeId: string, participantId: string, sealedKey: string): Promise<FirstRoomEpochOutcome> {
   const client = await pool.connect();
   try {
@@ -111,6 +121,8 @@ export async function createFirstRoomEpoch(pool: Pool, initiativeId: string, par
   }
 }
 
+// A member's public key, to seal a copy to and to work out the words both people compare. Only for the
+// organizer or an invited or accepted co-organizer, never for an ordinary member or the caller.
 export async function handOverTarget(
   db: Queryable,
   initiativeId: string,
@@ -129,6 +141,9 @@ export async function handOverTarget(
 
 export type HandOverOutcome = 'left' | 'no_standing' | 'not_held' | 'no_target';
 
+// A copy one of the organizers' apps leaves for another organizer or an invitee, for epochs it holds,
+// sealed to the receiver's key as now on their record. Who left it and when are stored. One per epoch per
+// receiver.
 export async function leaveRoomHandOver(
   pool: Pool,
   initiativeId: string,
@@ -182,6 +197,9 @@ export async function holdsNewestLiveRoomEpoch(db: Queryable, initiativeId: stri
   return newest !== undefined && own.includes(newest);
 }
 
+// Due from the time set when someone stops being one of the organizers, read as of the member lists'
+// boundary, or at once when no organizer who can sign in holds the newest epoch while an older one is
+// still held.
 export async function roomRenewalDue(db: Queryable, initiativeId: string, asOf: Date | null): Promise<boolean> {
   const { rows } = await db.query(
     `select 1 from room_key_epochs
@@ -201,6 +219,9 @@ export async function newestRoomEpochLost(db: Queryable, initiativeId: string): 
 
 export type NextRoomEpochOutcome = 'made' | 'not_next' | 'no_standing' | 'not_due';
 
+// The next epoch, by the app of one of the organizers holding the newest live one, once due, only as the
+// epoch right after it, with the maker's own copy and copies for the other organizers who asked in
+// advance.
 export async function makeNextRoomEpoch(
   pool: Pool,
   initiativeId: string,
@@ -262,6 +283,8 @@ export async function makeNextRoomEpoch(
 
 export type RoomRestartOutcome = 'made' | 'not_a_lead' | 'none' | 'held' | 'not_next' | 'no_public_key';
 
+// A fresh room key, by one of the organizers, only while no organizer who can sign in holds any epoch.
+// Every copy of an older epoch, every copy left for someone and every request is deleted.
 export async function restartRoomKey(
   pool: Pool,
   initiativeId: string,
@@ -319,6 +342,8 @@ export async function restartRoomKey(
 
 export type RoomRequestOutcome = 'asked' | 'not_a_lead' | 'not_held' | 'nothing_missing';
 
+// One of the organizers asks for newer room keys with a proof under an epoch they hold, while they lack a
+// live epoch. One request per person, the newest kept, under the key now on their record.
 export async function askForRoomKey(
   pool: Pool,
   initiativeId: string,
@@ -368,6 +393,8 @@ export async function myRoomRequest(db: Queryable, initiativeId: string, partici
   return rows[0] ? { proofEpoch: rows[0].proof_epoch, createdAt: rows[0].created_at } : null;
 }
 
+// The other organizers' requests, under the key now on their records, made before the member lists'
+// boundary. The answering app checks each proof with its own copy of the epoch named.
 export async function waitingRoomRequests(
   db: Queryable,
   initiativeId: string,
@@ -386,6 +413,8 @@ export async function waitingRoomRequests(
 
 export type StoreRoomCopiesOutcome = 'stored' | 'not_a_lead' | 'no_copy';
 
+// An organizer's own copies, only for epochs left for them or already held. The copies left for those
+// epochs are deleted, and their request once they hold the newest epoch.
 export async function storeOwnRoomCopies(
   pool: Pool,
   initiativeId: string,
@@ -450,6 +479,8 @@ export async function myRoomAdvanceRequest(db: Queryable, initiativeId: string, 
 
 export type RoomAdvanceOutcome = 'stored' | 'not_a_lead' | 'not_held';
 
+// An advance request for the next room key, with a proof under an epoch the person holds. One per person,
+// the newest kept, with no time stored.
 export async function storeRoomAdvanceRequest(
   pool: Pool,
   initiativeId: string,

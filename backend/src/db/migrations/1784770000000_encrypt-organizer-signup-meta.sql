@@ -1,3 +1,5 @@
+-- Moves the organizer's signup confirmations into one column encrypted under the group's content key
+-- (signup_meta_enc), and drops the plain columns.
 -- Up Migration
 
 alter table organizer_credentials add column signup_meta_enc bytea;

@@ -1,3 +1,5 @@
+// While a chat is anchored, the button that raises the composer, and the room kept under it so the last
+// post, or the post being answered, stays in view. Visual only.
 import { useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MARK_DETAIL_INK, NoteMark } from '../../components/noteMarks';

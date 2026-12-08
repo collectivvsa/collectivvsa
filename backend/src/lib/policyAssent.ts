@@ -1,3 +1,6 @@
+// Checks the three things a client claims when someone accepts the terms: the version, the SHA-256 of the
+// text shown, and its language. All three must be present and match what is in force, or the acceptance
+// is refused.
 import type { Config } from '../config.js';
 import { POLICY_LANGUAGE_DEFAULT } from '../config.js';
 
@@ -39,6 +42,8 @@ export function policyAssentLanguage(claim: PolicyAssentClaim): string {
   return claim.acceptedPolicyLanguage ?? POLICY_LANGUAGE_DEFAULT;
 }
 
+// A version not in force, a language not published or a different text digest (letter case aside) is
+// refused, with the values in force.
 export function policyAssentMismatch(config: Config, claim: PolicyAssentClaim): PolicyMismatch | null {
   const versionWrong = claim.acceptedPolicyVersion !== undefined && claim.acceptedPolicyVersion !== config.policyVersion;
   const expected = config.policyTexts[policyAssentLanguage(claim)];

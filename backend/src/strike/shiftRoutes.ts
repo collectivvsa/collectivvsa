@@ -1,3 +1,5 @@
+// Strike shift routes. The group strike's shifts are read by every member, a verified-only strike's only
+// by the Verified chat's readers. The organizers add and remove shifts, and members sign up and withdraw.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
 import { requireAuth } from '../auth/authenticate.js';
@@ -86,6 +88,7 @@ export async function registerStrikeShiftRoutes(app: FastifyInstance, config: Co
     return strikeWindowOf(new Date(event.at), event.end ? new Date(event.end) : null);
   }
 
+  // A verified-only strike's shifts answer not found to anyone outside the Verified chat.
   async function readerGate(request: FastifyRequest, reply: FastifyReply, initiativeId: string, scope: ShiftScope): Promise<string | null> {
     const member = await memberParticipantId(app.db, request.auth, initiativeId);
     const allowed = member !== null && (scope === 'group' || (await canReadVerified(app.db, km, request.auth, initiativeId)));
@@ -101,6 +104,9 @@ export async function registerStrikeShiftRoutes(app: FastifyInstance, config: Co
     return dekRef;
   }
 
+  // Each shift with its total and the reader's own sign-ups. Totals are five-minute snapshots where the
+  // group's counts are split and for a verified-only strike, and live otherwise. Nobody is told who signed
+  // up.
   app.get<{ Params: { id: string }; Querystring: { scope?: ShiftScope } }>(
     '/initiatives/:id/strike/shifts',
     { schema: { querystring: scopeQuery }, preHandler: requireAuth(config) },
@@ -141,6 +147,8 @@ export async function registerStrikeShiftRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // One of the organizers adds a shift inside the strike, before it starts, with its note plain or sealed,
+  // never both.
   app.post<{ Params: { id: string }; Body: { scope: ShiftScope; startsAt: string; endsAt: string; note?: string; noteSealed?: string } }>(
     '/initiatives/:id/strike/shifts',
     { schema: createSchema, preHandler: [requireAuth(config), writeRateLimit] },
@@ -219,13 +227,13 @@ export async function registerStrikeShiftRoutes(app: FastifyInstance, config: Co
     if (scope === 'group') {
       const initiative = await findInitiativeById(client, initiativeId, km);
       if (!initiative || initiative.status !== 'strike_scheduled' || !initiative.strikeDate || initiative.strikeDate.getTime() <= Date.now()) return false;
-      await commitToStrike(client, initiativeId, participantId);
+      await commitToStrike(client, initiativeId, participantId, km);
       return true;
     }
     const dekRef = await contentDekRef(client, initiativeId);
     const event = dekRef ? ((await readVerifiedEvent(client, km, initiativeId, 'strike', dekRef)) as VerifiedTimedEvent | null) : null;
     if (!event || new Date(event.at).getTime() <= Date.now()) return false;
-    await setVerifiedAnswer(client, { initiativeId, kind: 'strike', participantId, step: 'committed', value: true, countsFrom: countsFrom(config.rosterVisibilityWindowMs) });
+    await setVerifiedAnswer(client, { initiativeId, kind: 'strike', participantId, step: 'committed', value: true, countsFrom: countsFrom(config.rosterVisibilityWindowMs) }, km);
     return true;
   }
 
@@ -240,6 +248,7 @@ export async function registerStrikeShiftRoutes(app: FastifyInstance, config: Co
     return shift;
   }
 
+  // One of the organizers removes a shift, and its sign-ups go with it.
   app.post<{ Params: { shiftId: string } }>(
     '/strike/shifts/:shiftId/remove',
     { schema: { params: shiftParams }, preHandler: [requireAuth(config), writeRateLimit] },
@@ -265,6 +274,8 @@ export async function registerStrikeShiftRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // A member signs up until the shift starts, which also commits them to its strike if that has not
+  // started.
   app.post<{ Params: { shiftId: string } }>(
     '/strike/shifts/:shiftId/signup',
     { schema: { params: shiftParams }, preHandler: [requireAuth(config), writeRateLimit] },
@@ -307,6 +318,7 @@ export async function registerStrikeShiftRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // A member takes back a sign-up at any time, unless the group is frozen, under a legal hold or closing.
   app.post<{ Params: { shiftId: string } }>(
     '/strike/shifts/:shiftId/withdraw',
     { schema: { params: shiftParams }, preHandler: [requireAuth(config), writeRateLimit] },

@@ -1,5 +1,8 @@
+-- End-to-end encryption, the organizers' room key: a key of its own for the organizers' room, held only by
+-- the organizer and co-organizers. It is made in an organizer's app, and the server holds it only sealed.
 -- Up Migration
 
+-- One row per epoch of the room key, never the key itself: who made it, and from when the next one is due.
 create table room_key_epochs (
   initiative_id text not null references initiatives(id) on delete cascade,
   epoch integer not null check (epoch >= 1),
@@ -9,6 +12,8 @@ create table room_key_epochs (
   primary key (initiative_id, epoch)
 );
 
+-- An organizer's own copy of the room key, sealed so only their private key opens it, one per person per
+-- epoch, with the public key it is under.
 create table room_key_grants (
   initiative_id text not null,
   epoch integer not null,
@@ -21,6 +26,9 @@ create table room_key_grants (
 );
 create index room_key_grants_participant_idx on room_key_grants (participant_id);
 
+-- A copy one organizer's app left for another member after the two compared words worked out from the
+-- receiver's public key. Sealed to that key and tagged under a key from the group key, which the server
+-- does not hold.
 create table room_key_hand_overs (
   initiative_id text not null,
   epoch integer not null,
@@ -35,10 +43,13 @@ create table room_key_hand_overs (
 create index room_key_hand_overs_to_idx on room_key_hand_overs (to_participant_id);
 create index room_key_hand_overs_from_idx on room_key_hand_overs (from_participant_id);
 
+-- Only the web server may read and write these tables. The operator console and the other processes get no
+-- access.
 grant select, insert, update, delete on room_key_epochs to cva_api;
 grant select, insert, update, delete on room_key_grants to cva_api;
 grant select, insert, update, delete on room_key_hand_overs to cva_api;
 
+-- When a member's public key changes, deletes room key copies sealed to any other key.
 create function cva_room_keys_follow_public_key() returns trigger
 language plpgsql
 security definer
@@ -56,6 +67,9 @@ create trigger room_keys_follow_public_key
   for each row when (old.public_key is distinct from new.public_key)
   execute function cva_room_keys_follow_public_key();
 
+-- When someone stops being the organizer or an accepted co-organizer, deletes their room key copies and
+-- any left for them, and makes the next room key due at once. A declined or withdrawn invitee loses the
+-- copy left for them.
 create function cva_room_keys_follow_standing() returns trigger
 language plpgsql
 security definer
@@ -84,6 +98,8 @@ create trigger room_keys_follow_standing
   for each row when ((old.is_organizer, old.co_organizer_state) is distinct from (new.is_organizer, new.co_organizer_state))
   execute function cva_room_keys_follow_standing();
 
+-- When an organizer's or co-organizer's record is deleted, their copies go with it and the next room key
+-- is due at once.
 create function cva_room_key_renewal_after_leave() returns trigger
 language plpgsql
 security definer

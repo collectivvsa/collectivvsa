@@ -1,3 +1,5 @@
+// Remembers in this browser's local storage which reporter replies this operator has seen, per report
+// case. It holds only the case reference and the time of the latest reply seen.
 import { useCallback, useState } from 'react';
 
 const KEY = 'reports-followup-seen';

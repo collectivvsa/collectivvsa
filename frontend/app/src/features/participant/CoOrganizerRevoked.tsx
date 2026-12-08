@@ -1,3 +1,5 @@
+// The notice telling a member their co-organizer role was removed, shown until dismissed. Dismissing
+// clears the flag on the server, so it does not return on another device. It gives no reason.
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../auth/AuthContext';

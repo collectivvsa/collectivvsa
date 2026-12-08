@@ -1,3 +1,6 @@
+// The organizers' Feed tab, in channels: the general feed every member reads, the organizers' room, the
+// verified chat when this reader is in it, and each member's private conversation with the organizers.
+// Each tab says who reads it.
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tabs, TabPanel } from '../../components/ui';

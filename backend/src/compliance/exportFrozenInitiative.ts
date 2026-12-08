@@ -1,3 +1,6 @@
+// Builds the export of one group under a legal hold, in answer to legal process. It needs a hold for the
+// same case and two approvals, and records its start and finish in the legal-request log. Text that was
+// end-to-end encrypted is exported in the sealed form the server holds and cannot read.
 import type { Pool } from 'pg';
 import { hasActiveHoldForCase } from './legalHold.js';
 import { createHash, randomUUID } from 'node:crypto';
@@ -7,12 +10,15 @@ import { consumeApprovals, countDistinctApprovals, InsufficientApprovalsError, R
 import type { InitiativeDetailMeta } from '../initiatives/repository.js';
 import { decodeReportMeta } from '../reports/repository.js';
 import { epochStartMs } from '../vouch/epoch.js';
+import { answerLink, answerLinkKey, VERIFIED_KINDS, type AnswerTable } from '../participants/answerLink.js';
 
 export interface DekUnwrapper {
   unwrapDek(kmsDekId: string, wrapped: Buffer): Promise<string>;
   decryptBytes(kmsDekId: string, wrapped: Buffer): Promise<Buffer>;
+  deriveDekSubkey(dekRef: string, info: string): Promise<Buffer>;
 }
 
+// Records, as its own log entry, that an export's file reached its final path.
 export async function finalizeExport(
   db: Pool,
   entry: { initiativeId: string; caseRef: string; runBy: string; generatedAt: string; manifest: LawfulExportManifest },
@@ -155,6 +161,8 @@ interface ParticipantSignupMeta {
   termsLanguage?: string | null;
 }
 
+// First step, before anything is decrypted: checks that the group exists and is held for this case, uses
+// the two approvals and records the attempt in the log, in one committed transaction.
 async function recordExportAttempt(
   db: Pool,
   opts: { initiativeId: string; caseRef: string; runBy: string; generatedAt: string },
@@ -200,6 +208,9 @@ async function recordExportAttempt(
   }
 }
 
+// Second step: reads the whole group in one consistent snapshot with its row locked, decrypts it and
+// writes it out a page at a time. A value that fails to decrypt or to parse stops the export, so nothing
+// is left out silently.
 export async function exportFrozenInitiative(
   db: Pool,
   unwrapper: DekUnwrapper,
@@ -247,6 +258,41 @@ export async function exportFrozenInitiative(
   const decrypt = decryptUnder(contactDekRef);
   const decryptContentField = decryptUnder(contentDekRef);
 
+  // Each answer row names its member by a fingerprint, so the export works out whose it is from the
+  // roster, and exports the member id as before.
+  const answerKey = await answerLinkKey(unwrapper, contentDekRef);
+  const rosterIds = (await client.query<{ id: string }>(
+    'select id from participants where initiative_id = $1 order by id',
+    [initiativeId],
+  )).rows.map((r) => r.id);
+  const ownersFor = (table: AnswerTable, scope: string): Map<string, string> =>
+    new Map(rosterIds.map((id) => [answerLink(answerKey, table, scope, id), id]));
+  const fixedOwners = new Map<string, Map<string, string>>([
+    ['strike', ownersFor('strike', '')],
+    ['meeting', ownersFor('meeting', '')],
+    ['pledge', ownersFor('pledge', '')],
+    ['test', ownersFor('test', '')],
+    ...VERIFIED_KINDS.map((kind) => [`verified:${kind}`, ownersFor('verified', kind)] as [string, Map<string, string>]),
+  ]);
+  let pollOwners: { pollId: string; owners: Map<string, string> } | null = null;
+  let unmatchedAnswers = 0;
+  const answerOwner = (row: { participant_id: string | null; member_link: string | null }, owners: Map<string, string> | undefined): string | null => {
+    if (row.participant_id) return row.participant_id;
+    const owner = row.member_link ? owners?.get(row.member_link) : undefined;
+    if (owner) return owner;
+    unmatchedAnswers += 1;
+    return null;
+  };
+  const pollOwner = (row: { poll_id: string; participant_id: string | null; member_link: string | null }): string | null => {
+    if (!row.participant_id && pollOwners?.pollId !== row.poll_id) {
+      pollOwners = { pollId: row.poll_id, owners: ownersFor('poll', row.poll_id) };
+    }
+    return answerOwner(row, pollOwners?.owners);
+  };
+
+  // The group's own record with its encrypted fields decrypted: title, description, employer domain,
+  // event details and settings, and the organizer's display name, avatar and mark. The freeze reference
+  // shown to members is left out.
   initiative.strike_details = await decryptContentField('strike details', (initiative.strike_details_enc as Buffer | null) ?? null);
   initiative.meeting_details = await decryptContentField('meeting details', (initiative.meeting_details_enc as Buffer | null) ?? null);
   delete initiative.strike_details_enc;
@@ -297,6 +343,9 @@ export async function exportFrozenInitiative(
   delete initiative.description_enc;
   delete initiative.detail_meta_enc;
 
+  // Each member's row: handle, username, organizer and co-organizer history, how they verified, what they
+  // attested and accepted, identity fingerprint, decrypted notification contacts, avatar, mark, join and
+  // check-in times, posting and confirmation status, and organizing level.
   type ExportParticipantRow = {
     id: string;
     handle: string;
@@ -340,6 +389,9 @@ export async function exportFrozenInitiative(
      limit $2`,
       last ? [initiativeId, size, last.ks, last.id] : [initiativeId, size],
     ).then((r) => r.rows);
+  // Left out of each member's row: password hashes, read positions, notification language and digest
+  // choice, earlier terms acceptances, the app's own hash of the username, and copies of the Verified
+  // chat's key.
   const mapParticipant = async (p: ExportParticipantRow) => {
     const signupMetaRaw = await decryptContentField(`participant ${p.id} signup_meta`, p.signup_meta_enc);
     let signupMeta: ParticipantSignupMeta = {};
@@ -388,6 +440,8 @@ export async function exportFrozenInitiative(
     };
   };
 
+  // Every post in every channel, withheld ones included, decrypted, with its audience, author, editor,
+  // poll details and event markers. End-to-end encrypted text is exported as stored and marked as such.
   type ExportPostRow = Record<string, unknown> & {
     id: string;
     ks: string;
@@ -442,25 +496,31 @@ export async function exportFrozenInitiative(
       };
   };
 
+  // Each member's response to each poll.
   type ExportPollRow = {
     poll_id: string;
-    participant_id: string;
+    participant_id: string | null;
     option_index: number | null;
     responded_at: Date;
     choices: number[] | null;
     ratings: number[] | null;
+    member_link: string | null;
+    ks: string;
   };
   const pollResponsePage = (last: ExportPollRow | null, size: number) =>
     client.query<ExportPollRow>(
-      `select pr.poll_id, pr.participant_id, pr.option_index, pr.responded_at, pr.choices, pr.ratings
+      `select pr.poll_id, pr.participant_id, pr.option_index, pr.responded_at, pr.choices, pr.ratings, pr.member_link,
+              coalesce(pr.member_link, pr.participant_id::text) as ks
        from poll_responses pr
        where exists (select 1 from posts p where p.id = pr.poll_id and p.initiative_id = $1)
-         ${last ? 'and (pr.poll_id, pr.participant_id) > ($3, $4)' : ''}
-       order by pr.poll_id, pr.participant_id
+         ${last ? 'and (pr.poll_id, coalesce(pr.member_link, pr.participant_id::text)) > ($3, $4)' : ''}
+       order by pr.poll_id, coalesce(pr.member_link, pr.participant_id::text)
        limit $2`,
-      last ? [initiativeId, size, last.poll_id, last.participant_id] : [initiativeId, size],
+      last ? [initiativeId, size, last.poll_id, last.ks] : [initiativeId, size],
     ).then((r) => r.rows);
 
+  // Reports: who reported which post and why, the reporter's note, the preserved copy of the reported
+  // post, and the operator's note and resolution.
   type ExportReportRow = Record<string, unknown> & {
     handle: string;
     ks: string;
@@ -469,6 +529,8 @@ export async function exportFrozenInitiative(
     admin_note_enc: Buffer | null;
     meta_enc: Buffer | null;
   };
+  // Copyright takedown cases: when a post was withheld, whether its author contested it, and whether it
+  // was restored. No content.
   type ExportWithheldCaseRow = {
     post_ref: string;
     post_id: string | null;
@@ -517,32 +579,36 @@ export async function exportFrozenInitiative(
       };
   };
 
-  type ExportMeetingRow = { participant_id: string; committed_at_enc: Buffer | null };
+  // Each member's commitments to a strike or a meeting, and pledges, with their times.
+  type ExportMeetingRow = { participant_id: string | null; member_link: string | null; committed_at_enc: Buffer | null; rk: string };
   const meetingPage = (last: ExportMeetingRow | null, size: number) =>
     client.query<ExportMeetingRow>(
-      `select participant_id, committed_at_enc from meeting_commitments
-       where initiative_id = $1 ${last ? 'and participant_id > $3' : ''}
-       order by participant_id limit $2`,
-      last ? [initiativeId, size, last.participant_id] : [initiativeId, size],
+      `select participant_id, member_link, committed_at_enc, coalesce(member_link, participant_id::text) as rk from meeting_commitments
+       where initiative_id = $1 ${last ? 'and coalesce(member_link, participant_id::text) > $3' : ''}
+       order by rk limit $2`,
+      last ? [initiativeId, size, last.rk] : [initiativeId, size],
     ).then((r) => r.rows);
-  type ExportPledgeRow = { participant_id: string; pledged_at_enc: Buffer | null };
+  type ExportPledgeRow = { participant_id: string | null; member_link: string | null; pledged_at_enc: Buffer | null; rk: string };
   const pledgePage = (last: ExportPledgeRow | null, size: number) =>
     client.query<ExportPledgeRow>(
-      `select participant_id, pledged_at_enc from authorization_pledges
-       where initiative_id = $1 ${last ? 'and participant_id > $3' : ''}
-       order by participant_id limit $2`,
-      last ? [initiativeId, size, last.participant_id] : [initiativeId, size],
+      `select participant_id, member_link, pledged_at_enc, coalesce(member_link, participant_id::text) as rk from authorization_pledges
+       where initiative_id = $1 ${last ? 'and coalesce(member_link, participant_id::text) > $3' : ''}
+       order by rk limit $2`,
+      last ? [initiativeId, size, last.rk] : [initiativeId, size],
     ).then((r) => r.rows);
-  type ExportStrikeRow = { participant_id: string; committed_at: Date; ks: string };
+  type ExportStrikeRow = { participant_id: string | null; member_link: string | null; committed_at: Date; ks: string; rk: string };
   const strikePage = (last: ExportStrikeRow | null, size: number) =>
     client.query<ExportStrikeRow>(
-      `select participant_id, committed_at, committed_at::text as ks from strike_commitments
-       where initiative_id = $1 ${last ? 'and (committed_at, participant_id) > ($3::timestamptz, $4)' : ''}
-       order by committed_at, participant_id limit $2`,
-      last ? [initiativeId, size, last.ks, last.participant_id] : [initiativeId, size],
+      `select participant_id, member_link, committed_at, committed_at::text as ks, coalesce(member_link, participant_id::text) as rk
+       from strike_commitments
+       where initiative_id = $1 ${last ? 'and (committed_at, coalesce(member_link, participant_id::text)) > ($3::timestamptz, $4)' : ''}
+       order by committed_at, rk limit $2`,
+      last ? [initiativeId, size, last.ks, last.rk] : [initiativeId, size],
     ).then((r) => r.rows);
-  const mapStrike = (r: ExportStrikeRow) => ({ participant_id: r.participant_id, committed_at: r.committed_at });
+  const mapStrike = (r: ExportStrikeRow) => ({ participant_id: answerOwner(r, fixedOwners.get('strike')), committed_at: r.committed_at });
 
+  // The organizer's notification contacts and every device's push subscription, decrypted. The language a
+  // device is notified in is left out.
   const organizerContactRows = (await client.query<{
     notify_email: boolean;
     notify_email_enc: Buffer | null;
@@ -591,6 +657,8 @@ export async function exportFrozenInitiative(
       subscription: await decrypt(`push ${ps.id} subscription`, ps.subscription_enc),
   });
 
+  // Documents and members' suggested edits, decrypted, with who could read each. End-to-end encrypted
+  // ones are exported in their sealed form.
   type ExportDocumentRow = {
     id: string; title_enc: Buffer | null; body_enc: Buffer | null; version: number; created_at: Date; updated_at: Date; audience: string; ks: string;
     text_sealed: boolean;
@@ -646,6 +714,8 @@ export async function exportFrozenInitiative(
       })(),
   });
 
+  // Contact-us conversations between the group's members and the operators, every message decrypted, and
+  // the operators' private case notes, labeled as operator work product.
   type ExportConversationRow = { handle: string; owner_role: string; author_participant_id: string | null; created_at_enc: Buffer | null };
   const conversationPage = (last: ExportConversationRow | null, size: number) =>
     client.query<ExportConversationRow>(
@@ -694,6 +764,7 @@ export async function exportFrozenInitiative(
       note: await decryptContentField(`support note ${n.handle}`, n.note_enc),
   });
 
+  // Post images and files, decrypted and written as separate files, each listed with its SHA-256.
   const attachments: LawfulExportAttachment[] = [];
   const attachmentIndex: Array<Record<string, unknown>> = [];
   const keepAttachment = async (a: LawfulExportAttachment): Promise<void> => {
@@ -746,6 +817,8 @@ export async function exportFrozenInitiative(
     if (bytes) await keepAttachment({ file, bytes });
   }
 
+  // Which member removed a post, and when it was written and removed, never what it said. A removal is
+  // kept only until it is dismissed, so this list is partial.
   type ExportDeletionRow = {
     id: string; deleted_by_participant_id: string | null; post_created_at: Date; created_at: Date; ks: string;
   };
@@ -764,6 +837,7 @@ export async function exportFrozenInitiative(
     created_at: r.created_at,
   });
 
+  // Who agreed with which post, and the names members gave their bookmarks, decrypted.
   type ExportAgreementRow = { post_id: string; participant_id: string; created_at_enc: Buffer | null };
   const agreementPage = (last: ExportAgreementRow | null, size: number) =>
     client.query<ExportAgreementRow>(
@@ -806,6 +880,7 @@ export async function exportFrozenInitiative(
       name_sealed: b.name_sealed,
   });
 
+  // Which member each post named.
   type ExportMentionRow = { post_id: string; participant_id: string };
   const mentionPage = (last: ExportMentionRow | null, size: number) =>
     client.query<ExportMentionRow>(
@@ -817,6 +892,8 @@ export async function exportFrozenInitiative(
       last ? [initiativeId, size, last.post_id, last.participant_id] : [initiativeId, size],
     ).then((r) => r.rows);
 
+  // Attempts to replace the organizer and offers to hand the seat over: who asked, who agreed or stopped
+  // it, and what happened. The outgoing organizer's password hash is left out.
   type ExportReissueRow = {
     id: string;
     requested_by_participant_id: string;
@@ -863,6 +940,9 @@ export async function exportFrozenInitiative(
       last ? [initiativeId, size, last.ks, last.id] : [initiativeId, size],
     ).then((r) => r.rows);
 
+  // The fingerprints of work identities that confirmed a membership, never linked to a member, and the
+  // weekly count of in-person vouches by each organizer and co-organizer, never who. Signing keys and
+  // spent vouch and join records are left out.
   type ExportConfirmedIdentityRow = { digest: string };
   const confirmedIdentityPage = (last: ExportConfirmedIdentityRow | null, size: number) =>
     client.query<ExportConfirmedIdentityRow>(
@@ -881,6 +961,8 @@ export async function exportFrozenInitiative(
       last ? [initiativeId, size, last.participant_id, last.week] : [initiativeId, size],
     ).then((r) => r.rows);
 
+  // Participation over time, with totals and never a member, and each member's two answers to a running
+  // majority check and from when each counts.
   type ExportParticipationRow = { id: string; created_at: Date; entry_enc: Buffer; audience: string; ks: string };
   const participationPage = (last: ExportParticipationRow | null, size: number) =>
     client.query<ExportParticipationRow>(
@@ -890,15 +972,18 @@ export async function exportFrozenInitiative(
       last ? [initiativeId, size, last.ks, last.id] : [initiativeId, size],
     ).then((r) => r.rows);
 
-  type ExportTestRow = { participant_id: string; committed_from: Date | null; took_part_from: Date | null };
+  type ExportTestRow = { participant_id: string | null; member_link: string | null; committed_from: Date | null; took_part_from: Date | null; rk: string };
   const testPage = (last: ExportTestRow | null, size: number) =>
     client.query<ExportTestRow>(
-      `select participant_id, committed_from, took_part_from from test_commitments
-       where initiative_id = $1 ${last ? 'and participant_id > $3::uuid' : ''}
-       order by participant_id limit $2`,
-      last ? [initiativeId, size, last.participant_id] : [initiativeId, size],
+      `select participant_id, member_link, committed_from, took_part_from, coalesce(member_link, participant_id::text) as rk
+       from test_commitments
+       where initiative_id = $1 ${last ? 'and coalesce(member_link, participant_id::text) > $3' : ''}
+       order by rk limit $2`,
+      last ? [initiativeId, size, last.rk] : [initiativeId, size],
     ).then((r) => r.rows);
 
+  // Members' conversations with the organizing team, decrypted, with meeting invitations, and the weekly
+  // totals of those conversations. End-to-end encrypted messages are exported as stored.
   type ExportTeamMessageRow = { id: string; member_id: string; author_id: string; created_at: Date; edited_at: Date | null; body_enc: Buffer; meeting_enc: Buffer | null; trust_share_enc: Buffer | null; answered_at: Date | null; body_sealed: boolean; franking_tag_enc: Buffer | null; ks: string };
   const teamMessagePage = (last: ExportTeamMessageRow | null, size: number) =>
     client.query<ExportTeamMessageRow>(
@@ -917,6 +1002,8 @@ export async function exportFrozenInitiative(
       last ? [initiativeId, size, last.week] : [initiativeId, size],
     ).then((r) => r.rows);
 
+  // Answers to meetings of the organizing team, events for verified members only with their answers, and
+  // strike shifts with their sign-ups, decrypted.
   type ExportRoomAnswerRow = { post_id: string; participant_id: string; answer: string; answered_at: Date };
   const roomAnswerPage = (last: ExportRoomAnswerRow | null, size: number) =>
     client.query<ExportRoomAnswerRow>(
@@ -934,13 +1021,18 @@ export async function exportFrozenInitiative(
        order by kind limit $2`,
       last ? [initiativeId, size, last.kind] : [initiativeId, size],
     ).then((r) => r.rows);
-  type ExportVerifiedAnswerRow = { kind: string; participant_id: string; committed_from: Date | null; took_part_from: Date | null; checked_in_at: Date | null };
+  type ExportVerifiedAnswerRow = {
+    kind: string; participant_id: string | null; member_link: string | null;
+    committed_from: Date | null; took_part_from: Date | null; checked_in_at: Date | null; rk: string;
+  };
   const verifiedAnswerPage = (last: ExportVerifiedAnswerRow | null, size: number) =>
     client.query<ExportVerifiedAnswerRow>(
-      `select kind, participant_id, committed_from, took_part_from, checked_in_at from verified_event_answers
-       where initiative_id = $1 ${last ? 'and (kind, participant_id) > ($3, $4::uuid)' : ''}
-       order by kind, participant_id limit $2`,
-      last ? [initiativeId, size, last.kind, last.participant_id] : [initiativeId, size],
+      `select kind, participant_id, member_link, committed_from, took_part_from, checked_in_at,
+              coalesce(member_link, participant_id::text) as rk
+       from verified_event_answers
+       where initiative_id = $1 ${last ? 'and (kind, coalesce(member_link, participant_id::text)) > ($3, $4)' : ''}
+       order by kind, rk limit $2`,
+      last ? [initiativeId, size, last.kind, last.rk] : [initiativeId, size],
     ).then((r) => r.rows);
 
   type ExportShiftRow = { id: string; scope: string; shift_enc: Buffer; created_at: Date };
@@ -960,6 +1052,8 @@ export async function exportFrozenInitiative(
       last ? [initiativeId, size, last.shift_id, last.participant_id] : [initiativeId, size],
     ).then((r) => r.rows);
 
+  // Nominations of someone a member would go to: the pair, decrypted, and when each was made and expires.
+  // The fingerprints that let the server count them are left out.
   type ExportTrustRow = { id: string; pair_enc: Buffer; created_at: Date; expires_at: Date; ks: string };
   const trustPage = (last: ExportTrustRow | null, size: number) =>
     client.query<ExportTrustRow>(
@@ -969,6 +1063,8 @@ export async function exportFrozenInitiative(
       last ? [initiativeId, size, last.ks, last.id] : [initiativeId, size],
     ).then((r) => r.rows);
 
+  // Addresses barred from joining the group, as a one-way keyed hash with a decrypted label. The address
+  // itself is not stored.
   type ExportBlocklistRow = { email_digest: string; label_enc: Buffer | null; created_at_enc: Buffer | null };
   const blocklistPage = (last: ExportBlocklistRow | null, size: number) =>
     client.query<ExportBlocklistRow>(
@@ -983,6 +1079,8 @@ export async function exportFrozenInitiative(
       created_at: await decryptContentField('email blocklist created_at', b.created_at_enc),
   });
 
+  // The organizer's sign-in records: when each was created and revoked, and what was attested and
+  // accepted. The key hash is left out.
   type ExportCredentialRow = {
     id: string;
     participant_id: string | null;
@@ -1016,6 +1114,8 @@ export async function exportFrozenInitiative(
       };
   };
 
+  // The payload is written in a fixed key order, and its SHA-256 is computed over exactly the bytes
+  // written. Each table's count in the manifest comes from the rows written.
   const counts: Record<string, number> = {};
   const walk = <T,>(
     page: (last: T | null, size: number) => Promise<T[]>,
@@ -1040,7 +1140,14 @@ export async function exportFrozenInitiative(
   );
   counts.pollResponses = await payloadWriter.rows('pollResponses', (emit) =>
     walk(pollResponsePage, (row) => {
-      emit(row);
+      emit({
+        poll_id: row.poll_id,
+        participant_id: pollOwner(row),
+        option_index: row.option_index,
+        responded_at: row.responded_at,
+        choices: row.choices,
+        ratings: row.ratings,
+      });
     }),
   );
   counts.postAgreements = await payloadWriter.rows('postAgreements', (emit) =>
@@ -1069,20 +1176,22 @@ export async function exportFrozenInitiative(
       }),
     );
     counts.meetingCommitments = await nested.rows('meeting', (emit) =>
-      walk(meetingPage, async (r) =>
+      walk(meetingPage, async (r) => {
+        const owner = answerOwner(r, fixedOwners.get('meeting'));
         emit({
-          participant_id: r.participant_id,
-          committed_at: await decryptContentField(`meeting commitment ${r.participant_id}`, r.committed_at_enc),
-        }),
-      ),
+          participant_id: owner,
+          committed_at: await decryptContentField(`meeting commitment ${owner ?? r.rk}`, r.committed_at_enc),
+        });
+      }),
     );
     counts.authorizationPledges = await nested.rows('pledges', (emit) =>
-      walk(pledgePage, async (r) =>
+      walk(pledgePage, async (r) => {
+        const owner = answerOwner(r, fixedOwners.get('pledge'));
         emit({
-          participant_id: r.participant_id,
-          pledged_at: await decryptContentField(`pledge ${r.participant_id}`, r.pledged_at_enc),
-        }),
-      ),
+          participant_id: owner,
+          pledged_at: await decryptContentField(`pledge ${owner ?? r.rk}`, r.pledged_at_enc),
+        });
+      }),
     );
   });
   counts.organizerContacts = await payloadWriter.rows('organizerContacts', async (emit) => {
@@ -1169,7 +1278,7 @@ export async function exportFrozenInitiative(
   );
   counts.testCommitments = await payloadWriter.rows('testCommitments', (emit) =>
     walk(testPage, (row) => {
-      emit({ participant_id: row.participant_id, committed_from: row.committed_from, took_part_from: row.took_part_from });
+      emit({ participant_id: answerOwner(row, fixedOwners.get('test')), committed_from: row.committed_from, took_part_from: row.took_part_from });
     }),
   );
   counts.teamMessages = await payloadWriter.rows('teamMessages', (emit) =>
@@ -1220,7 +1329,7 @@ export async function exportFrozenInitiative(
   );
   counts.verifiedEventAnswers = await payloadWriter.rows('verifiedEventAnswers', (emit) =>
     walk(verifiedAnswerPage, (row) => {
-      emit({ kind: row.kind, participant_id: row.participant_id, committed_from: row.committed_from, took_part_from: row.took_part_from, checked_in_at: row.checked_in_at });
+      emit({ kind: row.kind, participant_id: answerOwner(row, fixedOwners.get(`verified:${row.kind}`)), committed_from: row.committed_from, took_part_from: row.took_part_from, checked_in_at: row.checked_in_at });
     }),
   );
   counts.strikeShifts = await payloadWriter.rows('strikeShifts', (emit) =>
@@ -1235,9 +1344,14 @@ export async function exportFrozenInitiative(
     }),
   );
   payloadWriter.end();
+  if (unmatchedAnswers > 0) {
+    warnings.push(`${unmatchedAnswers} answer row(s) are stored under a fingerprint that matches no member on the roster, exported with a null participant_id`);
+  }
 
   const payloadSha256 = payloadWriter.digest();
 
+  // The archive hash covers the manifest (case, who ran it, approvers, counts) and the payload hash, and
+  // is the value the legal-request log records for this export.
   const envelope = {
     schemaVersion: EXPORT_SCHEMA_VERSION,
     tool: 'frozen-initiative-export' as const,
@@ -1262,6 +1376,8 @@ export async function exportFrozenInitiative(
 
   if (publish) await publish(bundle);
 
+  // An export written to a temporary path is recorded as staged, and as finished only once its file is in
+  // its final place. Until then it is listed as incomplete.
   const completedAction = publish ? 'export-staged' : 'export';
   await appendLawfulAccessLog(client, {
     initiativeId,

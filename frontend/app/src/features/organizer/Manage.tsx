@@ -1,3 +1,5 @@
+// On the Manage tab, for the organizer alone: closing the group, after a confirmation. A group held for
+// review cannot be closed.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -19,6 +21,8 @@ export function Manage({ initiativeId }: { initiativeId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
+  // Closing sends the request, then signs out and empties the data the app fetched on this device. The
+  // server then destroys the group's keys and deletes its records.
   async function confirmClose() {
     setBusy(true);
     setError('');

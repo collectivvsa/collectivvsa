@@ -1,3 +1,6 @@
+// Stepping forward: each member chooses how known they are willing to be, and everyone sees the totals per
+// level. Level 1 shows them to the organizers only, levels 2 and 3 to the whole group. The organizer sees
+// the totals only.
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -24,6 +27,8 @@ export function LadderCard({ initiativeId, chooser }: { initiativeId: string; ch
   const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
+  // Saving sends the chosen level. Choosing level 2 or 3 needs the ticked confirmation, which goes with
+  // the request.
   const save = useMutation({
     mutationFn: (level: LadderLevel) => setLadderLevel(authFetch, initiativeId, level, level >= 2 && confirmed),
     onSuccess: () => {

@@ -1,3 +1,6 @@
+// Asks the organizer, who signs in with the organizer key and never types a username, to type their name
+// once so their app can seal it. The name is checked here against the hash the server holds and kept in
+// memory. This card writes nothing.
 import { useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';

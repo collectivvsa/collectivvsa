@@ -1,3 +1,5 @@
+// The plain theme's member avatars: each stored avatar key drawn in the browser as emoji on its colour,
+// with no image files.
 import { EMBLEM_COLOR_HEX, type EmblemColor } from '../../components/emblemKeys';
 import { AVATAR_ANIMALS, AVATAR_COLORS, AVATAR_OCCUPATIONS, HIDDEN_USER_AVATAR, parseAvatar } from '../../components/avatarKeys';
 

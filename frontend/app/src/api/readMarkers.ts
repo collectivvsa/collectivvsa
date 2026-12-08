@@ -1,3 +1,5 @@
+// How far a member has read in each chat, as one time per chat, and the unread counts. Served only to that
+// member, and moved only forward.
 import type { Fetcher } from './client';
 
 export type ReadChannel = 'feed' | 'room' | 'support' | 'reportThreads' | 'team' | 'verified';

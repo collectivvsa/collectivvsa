@@ -1,3 +1,5 @@
+// The operators' own chat: messages between operators, stored in plain text and linked to no group or
+// member, with replies, mentions and search.
 import type { Pool } from 'pg';
 import { adminAvatarRef } from './avatarRef.js';
 import {
@@ -125,6 +127,7 @@ function mapMessage(r: MessageRow, viewerAdminId: string): OperatorChatMessage {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// Posts a message as the signed-in operator, and records which operators it names.
 export async function postOperatorChatMessage(pool: Pool, adminId: string, body: string, replyToMessageId?: string | null): Promise<string> {
   const replyTo = replyToMessageId && UUID_RE.test(replyToMessageId) ? replyToMessageId : null;
   try {
@@ -159,6 +162,8 @@ export async function postOperatorChatMessage(pool: Pool, adminId: string, body:
   }
 }
 
+// An operator can change or delete only their own messages. A change also updates which operators the
+// message names.
 export async function editOperatorChatMessage(pool: Pool, id: string, adminId: string, body: string): Promise<boolean> {
   if (!UUID_RE.test(id)) return false;
   const result = await pool.query('update operator_chat_messages set body = $3 where id = $1 and admin_id = $2', [id, adminId, body]);
@@ -220,6 +225,8 @@ export async function listRepliesToOperatorChatMessage(pool: Pool, parentId: str
   return rows.map((r) => mapMessage(r, viewerAdminId));
 }
 
+// Search reads up to 5,000 messages per request and matches them in memory. No search index is kept,
+// and the search words are not stored.
 export const OPERATOR_CHAT_SEARCH_BATCH = 5000;
 
 export async function searchOperatorChatMessages(

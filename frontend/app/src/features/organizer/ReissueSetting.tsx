@@ -1,3 +1,6 @@
+// For a co-organizer, on the Manage tab: the card that asks for the organizer seat to be moved, through a
+// waiting period the organizers can all see, when the organizer has gone quiet. It needs at least two
+// co-organizers, and the button sends only the request.
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card } from '../../components/ui';

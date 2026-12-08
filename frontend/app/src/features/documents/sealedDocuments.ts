@@ -1,3 +1,6 @@
+// Seals and opens documents in the browser. A title and body are sealed with the key of the document's
+// channel, the group key or the Verified chat's, and a suggestion is sealed to the team key and to its
+// writer's own key.
 import { ApiError, type Fetcher } from '../../api/client';
 import { listDocuments } from '../../api/documents';
 import type { SearchMatch, SearchPage } from '../../api/search';
@@ -53,6 +56,8 @@ function ownKeys(initiativeId: string): OwnKeys | null {
   return privateKey && publicKey ? { initiativeId, subjectId: held.subjectId, privateKey, publicKey } : null;
 }
 
+// Reads the team keys a suggestion is sealed to when this app holds none, when its room keys have changed,
+// or when its last read is a minute old.
 export const TEAM_KEYS_FRESH_MS = 60_000;
 let lastTeamRead: { who: string; at: number; room: string } | null = null;
 let lastRoomRead: { who: string; at: number } | null = null;
@@ -88,6 +93,9 @@ function envelopeParts(content: string): [string, string, string | null] | null 
 
 const OUR_FLAGS = ['historySealed', 'opened', 'documentNonce'] as const;
 
+// Opens a document's title, then its body under the random identifier sealed inside the title, so a body
+// moved under another title opens for no one. Marks only this app may set are dropped from what the server
+// sends.
 export async function openDocument<T extends DocumentSummary & { body?: string }>(initiativeId: string, wire: T): Promise<T & Opened> {
   const doc = withoutOurFlags(wire, OUR_FLAGS);
   if (!doc.textSealed) return doc;
@@ -105,6 +113,7 @@ export async function listOpenedDocuments(fetcher: Fetcher, initiativeId: string
   return Promise.all((await listDocuments(fetcher, initiativeId)).map((d) => openDocument(initiativeId, d)));
 }
 
+// Waits up to 20 seconds for the group key, for a document made just after its group.
 export async function untilGroupKeyHeld(initiativeId: string, timeoutMs = 20_000, everyMs = 500): Promise<boolean> {
   for (let waited = 0; waited <= timeoutMs; waited += everyMs) {
     if (keysFor(initiativeId, 'all')) return true;
@@ -113,6 +122,8 @@ export async function untilGroupKeyHeld(initiativeId: string, timeoutMs = 20_000
   return false;
 }
 
+// Search over sealed documents is matched on this device: the server returns them as stored and does not
+// learn which matched. One that does not open is counted apart, never called searched.
 export async function withSealedDocumentMatches(initiativeId: string, page: SearchPage, query: string): Promise<SearchPage> {
   const sealed = (page.sealed ?? []).filter((e) => e.titleSealed !== undefined);
   if (sealed.length === 0) return page;
@@ -134,6 +145,9 @@ export async function withSealedDocumentMatches(initiativeId: string, page: Sear
   return { ...page, matches, unopened: (page.unopened ?? 0) + unopened };
 }
 
+// A suggestion opens from one envelope, with the team's key or the writer's own, under the handle and key
+// the server lists for its writer. Its proposal, base and note then open only for this document's
+// identifier.
 export async function openSuggestion(
   initiativeId: string,
   doc: Document & Opened,
@@ -177,6 +191,8 @@ async function seal(initiativeId: string, channel: DocumentChannel, purpose: Tex
   return sealText(keys, { initiativeId, purpose, channel, binding: { author, parent, place: '' } }, text);
 }
 
+// A new document's title and body are sealed under a fresh random identifier, in the channel it is made
+// in.
 export async function newDocumentText(
   initiativeId: string,
   channel: DocumentChannel,
@@ -193,6 +209,8 @@ export async function newDocumentText(
 
 type Target = Pick<DocumentSummary, 'verifiedOnly' | 'textSealed'> & Opened & { title?: string; body?: string };
 
+// Nothing plain is written over a document whose stored text is sealed, and nothing at all over a sealed
+// document this app could not open.
 function refusePlainOverSealed(doc: Target): void {
   if ([doc.title, doc.body].some((t) => typeof t === 'string' && SEALED_TEXT.test(t))) throw new ApiError(409, SEALING_LOCKED);
 }
@@ -202,6 +220,8 @@ function nonceOf(doc: Target): string {
   return doc.documentNonce;
 }
 
+// An edit is sent sealed: a sealed document's under its identifier, and a plain document's with its title
+// under a fresh identifier. Without a title to seal it under, the edit is refused.
 export async function editDocumentText(
   initiativeId: string,
   doc: Target,
@@ -223,6 +243,9 @@ export async function editDocumentText(
   };
 }
 
+// Each of a suggestion's texts is sealed under the document's identifier and this app's own handle and
+// key, then all three in one envelope to the newest team key and the writer's own key. On a plain document
+// it is refused.
 export async function suggestionText(
   initiativeId: string,
   doc: Target,
@@ -256,6 +279,7 @@ export async function suggestionText(
   };
 }
 
+// When the server says a newer team key exists, the newest is read and the suggestion sealed again, once.
 export async function sendSuggestion<T>(
   initiativeId: string,
   doc: Target,
@@ -272,6 +296,8 @@ export async function sendSuggestion<T>(
   }
 }
 
+// An accepted suggestion's merged body is sealed as the document's body. On a plain document it is sealed
+// with the title under a fresh identifier, and refused when no title was served.
 export async function mergedBodyText(
   initiativeId: string,
   doc: Target,
@@ -279,7 +305,7 @@ export async function mergedBodyText(
 ): Promise<{ mergedBody: string } | { mergedBodySealed: string; titleSealed?: string }> {
   if (!doc.textSealed) {
     refusePlainOverSealed(doc);
-    if (doc.title === undefined) return { mergedBody };
+    if (doc.title === undefined) throw new ApiError(409, SEALING_LOCKED);
     const sealed = await newDocumentText(initiativeId, documentChannel(doc), { title: doc.title, body: mergedBody });
     return { mergedBodySealed: sealed.bodySealed, titleSealed: sealed.titleSealed };
   }

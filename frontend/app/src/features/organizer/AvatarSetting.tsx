@@ -1,3 +1,6 @@
+// In the organizer's Settings: their display name, avatar and emblem, with a preview of their badge. The
+// avatar and the emblem are each sent only when their Save is pressed, and members see them on the
+// organizer's badge and posts.
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AvatarPicker } from '../../components/avatars';

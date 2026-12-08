@@ -1,3 +1,6 @@
+// Sessions. A sign-in gives a 15-minute access token and a refresh token that the database keeps only as a
+// SHA-256 hash. Each use replaces the refresh token, one unused for 30 minutes is refused and revoked, and
+// none lasts more than 30 days.
 import { decodeOrganizingMeta, isVerifiedMeta } from '../noShortcuts/common.js';
 import { createHash, randomBytes } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
@@ -8,11 +11,15 @@ type Db = Pool | PoolClient;
 
 const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
+// The server refuses a session unused for 30 minutes, without relying on the browser. Each use writes a
+// new row, so a row's creation time is the session's last use.
 export const REFRESH_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 
 export const REFRESH_ROTATION_LOCK_NS = 991_001;
 const LOCK_NOT_AVAILABLE = '55P03';
 
+// Each session also holds a random 32-byte unlock value, which opens the copy of the account's private key
+// kept on that device. It moves to each new row and is erased from every revoked one.
 export interface IssuedSession {
   accessToken: string;
   refreshToken: string;
@@ -77,6 +84,8 @@ export class CredentialChangedDuringLoginError extends Error {
   }
 }
 
+// Issues a session. A sign-in states the credential generation it proved, and is refused if the credential
+// has changed or been retired since.
 export async function issueSession(
   db: Db,
   config: Config,
@@ -112,6 +121,9 @@ export async function issueSession(
   return { accessToken, refreshToken, refreshExpiresAt: expiresAt, unlockSecret: unlockSecret ? unlockSecret.toString('base64url') : null };
 }
 
+// Uses a refresh token, under a per-account lock: the presented row is checked and replaced by a new one
+// in one transaction. A token presented again after it was replaced is taken as theft, and every session
+// of the account is revoked.
 export async function rotateRefreshToken(
   pool: Pool,
   config: Config,
@@ -159,6 +171,10 @@ export async function rotateRefreshToken(
     }
 
     if (row.revoked_at) {
+      if (row.expires_at.getTime() <= row.revoked_at.getTime()) {
+        await client.query('rollback');
+        throw new Error('Refresh token expired');
+      }
       await revokeAllForSubject(client, row.subject_type, row.subject_id);
       await client.query('commit');
       throw new Error('Refresh token reuse detected — all sessions for this subject revoked');
@@ -169,13 +185,20 @@ export async function rotateRefreshToken(
       throw new Error('Refresh token expired');
     }
 
+    // A token unused for over 30 minutes is ended and refused, and presented again it is only expired. The
+    // account stays signed in on its other devices.
     const idleMs = Date.now() - row.created_at.getTime();
     if (idleMs > REFRESH_IDLE_TIMEOUT_MS) {
-      await revokeSession(client, row.id);
+      await client.query(
+        'update refresh_tokens set revoked_at = now(), expires_at = now(), unlock_secret = null where id = $1 and revoked_at is null',
+        [row.id],
+      );
       await client.query('commit');
       throw new Error('Refresh token idle-expired');
     }
 
+    // Also refused, with every session of the account revoked, when the member row is gone, when the
+    // organizer credential was retired, or when the credential was replaced since this session began.
     if (row.subject_type === 'participant') {
       await client.query('savepoint seat_check');
       let seatExists: boolean;
@@ -235,6 +258,9 @@ export interface SubjectAuthority {
   verified: boolean;
 }
 
+// For re-checking live connections: each account's current generation, whether it holds organizing
+// authority, and when asked, whether it is verified in person. An account missing from the answer was
+// deleted or retired.
 export async function currentSubjectAuthority(
   db: Db,
   subjects: Array<{ subjectId: string; role: SubjectRole }>,
@@ -272,6 +298,8 @@ export async function currentSubjectAuthority(
   return out;
 }
 
+// Re-checks, when a slow request is about to write, that the credential it signed in with is still the
+// current one.
 export async function sessionStillCurrent(
   db: Db,
   role: SubjectRole,
@@ -297,6 +325,8 @@ export async function sessionStillCurrentLocked(
   return rows[0]?.auth_generation === provedGeneration;
 }
 
+// Every member and organizer sign-in goes through here: the generation check and the new session are
+// written in one transaction, under the same lock a recovery takes.
 export async function issueProvedSession(
   pool: Pool,
   config: Config,
@@ -310,6 +340,8 @@ export async function issueProvedSession(
   });
 }
 
+// Runs a credential change and the revoking of its sessions in one transaction, under the token rotation
+// lock.
 export async function withSubjectRevocationLock<T>(
   pool: Pool,
   role: SubjectRole,
@@ -337,12 +369,15 @@ export function unlockOf(session: Pick<IssuedSession, 'unlockSecret'>): { unlock
   return session.unlockSecret ? { unlockSecret: session.unlockSecret } : {};
 }
 
+// Ends one session, the row presented, and erases its unlock value. The account's other devices stay
+// signed in.
 export async function revokeSession(db: Db, tokenId: string): Promise<void> {
   await db.query('update refresh_tokens set revoked_at = now(), unlock_secret = null where id = $1 and revoked_at is null', [
     tokenId,
   ]);
 }
 
+// Ends every session of an account and erases their unlock values.
 export async function revokeAllForSubject(db: Db, role: SubjectRole, subjectId: string): Promise<void> {
   await db.query(
     `update refresh_tokens set revoked_at = now(), unlock_secret = null
@@ -351,6 +386,7 @@ export async function revokeAllForSubject(db: Db, role: SubjectRole, subjectId: 
   );
 }
 
+// Sign-out ends every session of the account, on all its devices, under the token rotation lock.
 export async function revokeRefreshToken(pool: Pool, presentedToken: string): Promise<void> {
   const tokenHash = hashToken(presentedToken);
   const client = await pool.connect();
@@ -376,6 +412,8 @@ export async function revokeRefreshToken(pool: Pool, presentedToken: string): Pr
   }
 }
 
+// When a browser signs in to a different account, the account it replaces is signed out everywhere, as at
+// a sign-out. Signing in again to the same account ends nothing.
 export async function revokeReplacedSession(
   pool: Pool,
   presentedToken: string | undefined,
@@ -394,6 +432,8 @@ export async function revokeReplacedSession(
   }
 }
 
+// Deletes refresh-token rows that can never be used again: those past their 30 days, and unrevoked ones
+// unused for over 30 minutes. The closing process runs it.
 export async function sweepDeadRefreshTokens(
   db: Pick<Pool, 'query'>,
   idleTimeoutMs: number = REFRESH_IDLE_TIMEOUT_MS,

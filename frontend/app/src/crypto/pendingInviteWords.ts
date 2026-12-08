@@ -1,3 +1,5 @@
+// Holds the invite words a join link carried after its "#", a part a browser does not send to any server.
+// Kept in this tab's session storage for at most an hour until used, and removed at sign-out.
 import { parseInviteWords, signerInFragment } from './inviteWords';
 
 const PREFIX = 'cva-invite-words:';
@@ -16,6 +18,8 @@ export function forgetPendingInviteWords(): void {
   }
 }
 
+// Reads the words, and any fingerprint of the flyer's maker, from the link, keeps them, and takes them out
+// of the address bar.
 export function captureInviteWordsFromLocation(initiativeId: string): void {
   const hash = typeof window === 'undefined' ? '' : window.location.hash;
   if (!hash || hash.length < 2) return;
@@ -32,6 +36,8 @@ export function captureInviteWordsFromLocation(initiativeId: string): void {
   }
 }
 
+// Reading leaves the words in place until they are dropped after use. Words past their hour are removed
+// when read.
 export function peekPendingInviteWords(initiativeId: string, now = Date.now()): number[] | null {
   try {
     const stored = window.sessionStorage.getItem(KEY(initiativeId));

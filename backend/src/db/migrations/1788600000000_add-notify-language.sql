@@ -1,3 +1,5 @@
+-- Adds the language of a member's or organizer's notifications, stored in plain text beside the
+-- notification flags.
 -- Up Migration
 
 alter table participants
@@ -6,6 +8,8 @@ alter table participants
 alter table organizer_contacts
   add column notify_lang text;
 
+-- The web server may write and read the language, and the notification sender may read it. The operator
+-- console is given no access.
 grant insert (notify_lang) on participants to cva_api;
 grant update (notify_lang) on participants to cva_api;
 grant select (notify_lang) on participants to cva_api, cva_notification_worker;

@@ -1,3 +1,8 @@
+// The quiet window around an anonymous request from a signed-in tab, such as an in-app vouch scan: every
+// request that carries the account is held, not dropped, and sent when the window ends. Holds live in this
+// tab's memory only.
+
+// A hold ends after five minutes at most, even if it is never released.
 export const MAX_HOLD_MS = 5 * 60 * 1000;
 
 let openHolds = 0;
@@ -62,6 +67,8 @@ export function randomBetween(min: number, max: number): number {
   return min + Math.floor(r * (max - min));
 }
 
+// Around each anonymous request: first a random 3 to 6 seconds since this tab's last request carrying the
+// account, then a random 15 to 45 seconds more of holding, so the next request does not land beside it.
 export const GAP_BEFORE_MS: readonly [number, number] = [3_000, 6_000];
 export const HOLD_AFTER_MS: readonly [number, number] = [15_000, 45_000];
 

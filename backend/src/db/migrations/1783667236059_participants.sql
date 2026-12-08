@@ -1,3 +1,6 @@
+-- Creates the members table: one row per member of a group, under a username, with an argon2id password
+-- hash and an identity fingerprint in place of an email address. The contact for notifications is stored
+-- encrypted.
 -- Up Migration
 
 create table participants (

@@ -1,3 +1,5 @@
+// Strike check-in. One of the organizers starts it and gets a five-digit code and its QR image. A member
+// who enters the code is recorded as checked in, with the time. Attendance is shown only as a count.
 import { timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.js';
@@ -24,6 +26,8 @@ import { rateLimit } from '../lib/rateLimitHook.js';
 import { consumeToken } from '../lib/rateLimiter.js';
 import { WRITE_LIMITS, CHECKIN_ROTATE_LIMITS } from '../lib/rateLimits.js';
 
+// Issuing a fresh code, by rotation or after a code was cleared, draws on one budget per group, shared by
+// all the organizers.
 const NEW_CODE_BUCKET_PREFIX = 'checkin-rotate';
 const newCheckinCodeBucket = (initiativeId: string): string => `ratelimit:${NEW_CODE_BUCKET_PREFIX}:${initiativeId}`;
 
@@ -42,6 +46,7 @@ interface ConfirmBody {
   code: string;
 }
 
+// Codes are compared in constant time.
 function codesMatch(a: string, b: string): boolean {
   const bufA = Buffer.from(a);
   const bufB = Buffer.from(b);
@@ -60,6 +65,9 @@ export async function registerCheckinRoutes(app: FastifyInstance, config: Config
     { keyPrefix: 'checkin-confirm', limits: WRITE_LIMITS, identify: (request) => request.auth?.subjectId ?? null },
   ]);
 
+  // Start hands back the strike's code, resuming a pause, or issues one, only within the strike's window,
+  // checked again under the group's lock, and refused while the group is frozen, under a legal hold or
+  // closing.
   app.post<{ Params: { id: string } }>(
     '/initiatives/:id/checkin/start',
     { preHandler: requireAuth(config) },
@@ -117,6 +125,8 @@ export async function registerCheckinRoutes(app: FastifyInstance, config: Config
     },
   );
 
+  // Rotation replaces the code while check-in runs, charged to the group's budget after the caller's
+  // standing is checked.
   app.post<{ Params: { id: string } }>(
     '/initiatives/:id/checkin/rotate',
     { preHandler: requireAuth(config) },
@@ -158,6 +168,7 @@ export async function registerCheckinRoutes(app: FastifyInstance, config: Config
     },
   );
 
+  // One of the organizers sees the running code again, from any device.
   app.get<{ Params: { id: string } }>(
     '/initiatives/:id/checkin/code',
     { preHandler: requireAuth(config) },
@@ -176,6 +187,7 @@ export async function registerCheckinRoutes(app: FastifyInstance, config: Config
     },
   );
 
+  // Stopping pauses check-in and keeps the code.
   app.post<{ Params: { id: string } }>(
     '/initiatives/:id/checkin/stop',
     { preHandler: requireAuth(config) },
@@ -202,6 +214,8 @@ export async function registerCheckinRoutes(app: FastifyInstance, config: Config
     },
   );
 
+  // A member checks in with the code. Each attempt is counted before the code is compared, and the
+  // check-in is recorded under the group's lock.
   app.post<{ Body: ConfirmBody }>(
     '/participants/checkin/confirm',
     { schema: confirmSchema, preHandler: [requireAuth(config), confirmRateLimit] },
@@ -214,6 +228,8 @@ export async function registerCheckinRoutes(app: FastifyInstance, config: Config
       }
 
       const pre = await findInitiativeById(app.db, initiativeId, app.keyManager);
+      // For a reader of the Verified chat the code may be the verified-only strike's. Anyone else is
+      // answered as if no such check-in runs.
       const verifiedOpenFor = async (db: Parameters<typeof canReadVerified>[0]): Promise<string | null> => {
         if (!(await canReadVerified(db, app.keyManager, request.auth, initiativeId))) return null;
         const dekRef = await contentDekRef(db, initiativeId);
@@ -241,7 +257,7 @@ export async function registerCheckinRoutes(app: FastifyInstance, config: Config
         }
         const verifiedCode = await verifiedOpenFor(client);
         if (verifiedCode !== null && codesMatch(verifiedCode, request.body.code)) {
-          const checkedInAt = await markVerifiedCheckedIn(client, initiativeId, participantId);
+          const checkedInAt = await markVerifiedCheckedIn(client, initiativeId, participantId, app.keyManager);
           return { kind: 'ok' as const, checkedInAt, group: false };
         }
         if (!groupOpen && verifiedCode === null) return { kind: 'not_active' as const };

@@ -1,3 +1,5 @@
+// The group key's calls. Every key sent is sealed or locked in a member's browser so the server cannot
+// open it, and an ask for the key carries a proof made from the invite words.
 import type { Fetcher } from './client';
 
 export interface GroupKeyAnswer {
@@ -23,6 +25,8 @@ export function restartGroupKey(fetcher: Fetcher, initiativeId: string, body: { 
   return fetcher<{ epoch: number }>(`/initiatives/${initiativeId}/group-keys/restart`, { body });
 }
 
+// A renewal: the same invite words locked under the new key, its maker's own copy, and copies for members
+// who asked in advance.
 export function createNextGroupKey(
   fetcher: Fetcher,
   initiativeId: string,
@@ -47,6 +51,7 @@ export function createFirstGroupKey(fetcher: Fetcher, initiativeId: string, body
   return fetcher<{ epoch: number }>(`/initiatives/${initiativeId}/group-keys`, { body });
 }
 
+// A newcomer's ask: the proof, and the words locked to their own key. The words themselves are not sent.
 export function askForGroupKey(fetcher: Fetcher, initiativeId: string, body: { proof: string; wordsLocked: string }) {
   return fetcher<{ status: 'waiting' }>(`/initiatives/${initiativeId}/group-keys/request`, { body });
 }
@@ -59,6 +64,7 @@ export function getGroupKeyRequests(fetcher: Fetcher, initiativeId: string) {
   return fetcher<{ requests: Array<{ id: string; publicKey: string; proof: string; lacks?: number[] }>; nextMarkInMs?: number | null }>(`/initiatives/${initiativeId}/group-keys/requests`);
 }
 
+// A member's app answers an ask by handing over the keys sealed to the asker's public key, or refuses it.
 export function answerGroupKeyRequest(
   fetcher: Fetcher,
   initiativeId: string,

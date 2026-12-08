@@ -1,3 +1,5 @@
+// The line a composer shows when a post was not sent: a paused group, a mute, an edit someone else saved
+// first, or a text this device cannot seal yet, which is never sent plain instead.
 import type { TFunction } from 'i18next';
 import { ApiError, describeError } from '../../api/client';
 import { SEALING_LOCKED } from './sealedComposer';

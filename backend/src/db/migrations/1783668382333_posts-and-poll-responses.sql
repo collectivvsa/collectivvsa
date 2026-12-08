@@ -1,5 +1,7 @@
+-- Creates the feed tables: posts (updates and polls) and poll answers.
 -- Up Migration
 
+-- One row per post in a group's feed.
 create table posts (
   id            uuid primary key default gen_random_uuid(),
   initiative_id text not null references initiatives(id) on delete cascade,
@@ -11,6 +13,7 @@ create table posts (
   created_at    timestamptz not null default now()
 );
 
+-- One row per member's answer to a poll. A member has at most one answer per poll.
 create table poll_responses (
   poll_id        uuid not null references posts(id) on delete cascade,
   participant_id uuid not null references participants(id) on delete cascade,

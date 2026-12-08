@@ -1,3 +1,5 @@
+// Verifying a code-only membership from Settings: by email code, by sending words from the work address,
+// or by a Google or Microsoft sign-in. The blinded request is made on this device.
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -55,6 +57,9 @@ export function VerifyMembership({
         : t('verifyAndJoin.errorGeneric', { code: err instanceof ApiError ? err.code : 'unknown_error' }),
     );
 
+  // The email and sent-words requests carry no session, keep a random distance from the account's last
+  // request and are followed by a random hold. While this screen is open, for up to five minutes, requests
+  // carrying the account are held.
   async function blindRequest(): Promise<MembershipRequest> {
     if (request.current) return request.current;
     await keepDistance();
@@ -62,6 +67,7 @@ export function VerifyMembership({
     return request.current;
   }
 
+  // A Google or Microsoft sign-in leaves the page. The blinded request waits in this tab until it returns.
   async function continueWithProvider() {
     setError('');
     setBusy(true);

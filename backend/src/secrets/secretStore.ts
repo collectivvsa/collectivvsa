@@ -1,3 +1,5 @@
+// Each group key is its own secret in Google Cloud Secret Manager. This file creates, reads and destroys
+// those secrets.
 import { randomUUID } from 'node:crypto';
 
 export type DekPurpose = 'content' | 'contact';
@@ -8,6 +10,7 @@ export interface SecretStore {
   destroy(ref: string): Promise<void>;
 }
 
+// A read-only view of the store for the legal-request tools: creating or destroying a key throws.
 export function readOnlySecretStore(store: SecretStore): SecretStore {
   return {
     access: (ref) => store.access(ref),
@@ -22,12 +25,15 @@ export function readOnlySecretStore(store: SecretStore): SecretStore {
   };
 }
 
+// When a key is destroyed, only "already gone" counts as success. Any other error is passed on, so a
+// failed destruction is never taken for a completed one.
 function isAlreadyGoneError(err: unknown): boolean {
   const code = (err as { code?: number } | null | undefined)?.code;
   return code === 5
     || code === 9 ;
 }
 
+// New keys are stored in a single US region.
 export const DEK_LOCATION = 'us-central1';
 
 interface GcpSecretManagerClient {
@@ -38,6 +44,8 @@ interface GcpSecretManagerClient {
   deleteSecret(req: unknown): Promise<unknown>;
 }
 
+// Each secret's name carries this deployment's name and the key's purpose, so access can be granted per
+// deployment and per purpose.
 export async function createGcpSecretManagerStore(
   projectId: string,
   namespace: string,
@@ -69,6 +77,8 @@ export async function createGcpSecretManagerStore(
       if (data == null) throw new Error(`Secret ${ref} has no payload (destroyed or absent)`);
       return typeof data === 'string' ? Buffer.from(data, 'base64') : Buffer.from(data);
     },
+    // Destroying a key destroys its secret version, which holds the key itself, then deletes the empty
+    // secret. If that last step fails, it is logged and the close goes on.
     async destroy(ref) {
       try {
         await client.destroySecretVersion({ name: ref });

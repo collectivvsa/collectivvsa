@@ -1,3 +1,5 @@
+// The Data tab's search, run on this device: it walks a section's pages through the requests the tab makes
+// anyway and matches what the tab shows. The query is never sent.
 import type { TFunction } from 'i18next';
 import type { Fetcher } from '../../api/client';
 import { getInitiativeDataCategory } from '../../api/initiatives';
@@ -14,6 +16,7 @@ const OPEN_POLL_MS = 40;
 
 type Shown = { label: string; text: string };
 
+// Withheld values are never matched, and a sealed value only once it has opened on this device.
 function shownNow(record: DataRecord, initiativeId: string, t: TFunction): Shown[] | 'pending' {
   const shown: Shown[] = [];
   for (const field of record.fields) {

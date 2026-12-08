@@ -1,3 +1,5 @@
+// Sends email through Amazon SES, with a 20-second deadline on every send. A failed send reports only
+// the error name and HTTP status, never the address.
 import type { Config } from '../config.js';
 import { digestEmailBody, seatRequestEmail, type EmailSender, type SeatRequestNotice } from './emailSender.js';
 import type { Locale } from '../i18n/locale.js';
@@ -65,6 +67,9 @@ export class SesEmailSender implements EmailSender {
     return this.transport;
   }
 
+  // Sign-in codes, reset and rejoin links and the rejoin notice are written in English. A notification
+  // email has an English subject over a body in the recipient's language. The seat notice is all in
+  // their language.
   async sendVerificationCode(params: { to: string; code: string }): Promise<void> {
     const transport = await this.getTransport();
     await withDeadline(transport.sendEmail({

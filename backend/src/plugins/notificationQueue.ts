@@ -1,3 +1,4 @@
+// The queue of notification digests, under this deployment's prefix. The web server only adds jobs to it.
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.js';
 import { createBullMqRedisClient } from '../lib/redis.js';

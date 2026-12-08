@@ -1,3 +1,6 @@
+// On the report case of a withheld post: the conversation with that post's author, which operators read
+// and answer. It is kept apart from the reporters' conversation, and the author's messages are labelled as
+// theirs.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';

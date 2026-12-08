@@ -1,5 +1,10 @@
+-- Keeps the sweep of withheld posts from deleting anything in a group that is frozen or under a legal
+-- hold. The sweep becomes a function that checks each group under a lock, and the legal-hold guard also
+-- covers the closing process.
 -- Up Migration
 
+-- Deletes withheld posts past the retention window that have no counter-notice. It locks each group's row
+-- first and skips any group that is frozen, under a legal hold or already gone.
 create or replace function cva_purge_expired_withheld_posts(retention_days integer)
 returns integer
 language plpgsql
@@ -46,9 +51,13 @@ begin
 end;
 $$;
 
+-- Only the closing process may call it.
 revoke all on function cva_purge_expired_withheld_posts(integer) from public;
 grant execute on function cva_purge_expired_withheld_posts(integer) to cva_close_worker;
 
+-- The legal-hold guard on a group's records covers the closing process as well as the web server. For them
+-- it refuses moving a row to another group, and under a hold any write except a change to sign-in
+-- credentials alone.
 create or replace function cva_reject_write_under_legal_hold() returns trigger
   language plpgsql
   set search_path = pg_catalog, public, pg_temp

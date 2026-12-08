@@ -1,3 +1,4 @@
+// The section for writing to the team by email or leaving it a tip, through links that leave the app.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../components/marks';
@@ -18,6 +19,8 @@ const linkBtn =
   'border-2 border-border shadow-[3px_3px_0_var(--color-border)] hover:-translate-x-px hover:-translate-y-px ' +
   'hover:shadow-[4px_4px_0_var(--color-border)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer';
 
+// The ads choice appears only in a build with the ads page switched on. Its steps (warning shown,
+// declined, accepted) are each sent to the server as just the name of the step.
 export function SupportTheTeam({ className = '' }: { className?: string }) {
   const { t } = useTranslation();
   const [showAdsWarning, setShowAdsWarning] = useState(false);

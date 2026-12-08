@@ -1,3 +1,6 @@
+// The strike card on both dashboards: its time, how many committed but never who, and the organizers'
+// details, opened on this device when sealed. After its day it becomes a short wrap-up card, unless a
+// check-in is open.
 import type { CSSProperties, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card } from '../../components/ui';

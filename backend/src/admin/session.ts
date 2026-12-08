@@ -1,3 +1,5 @@
+// Operator console sessions: a refresh token of 32 random bytes, stored only as a SHA-256 hash and valid
+// for at most 30 days, and 15-minute access tokens. Each refresh replaces the refresh token.
 import { createHash, randomBytes } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { AdminConfig } from '../config.js';
@@ -43,6 +45,9 @@ export async function issueAdminSession(db: Db, admin: AdminConfig, adminId: str
   return { accessToken, refreshToken, refreshExpiresAt: expiresAt };
 }
 
+// A refresh token presented after it was replaced or revoked while still valid signs that operator out
+// everywhere. One unused for more than 30 minutes is ended, and presented again it is only expired. A
+// withdrawn account loses every session.
 export async function rotateAdminRefreshToken(
   pool: Pool,
   admin: AdminConfig,
@@ -82,6 +87,10 @@ export async function rotateAdminRefreshToken(
       throw new Error('Unknown admin refresh token');
     }
     if (row.revoked_at) {
+      if (row.expires_at.getTime() <= row.revoked_at.getTime()) {
+        await client.query('rollback');
+        throw new Error('Admin refresh token expired');
+      }
       await revokeAllForAdmin(client, row.admin_id);
       await client.query('commit');
       throw new Error('Admin refresh token reuse detected -- all sessions revoked');
@@ -93,7 +102,10 @@ export async function rotateAdminRefreshToken(
 
     const idleMs = Date.now() - row.created_at.getTime();
     if (idleMs > ADMIN_REFRESH_IDLE_TIMEOUT_MS) {
-      await revokeAdminSession(client, row.id);
+      await client.query(
+        'update admin_refresh_tokens set revoked_at = now(), expires_at = now() where id = $1 and revoked_at is null',
+        [row.id],
+      );
       await client.query('commit');
       throw new Error('Admin refresh token idle-expired');
     }
@@ -130,6 +142,7 @@ export async function revokeAllForAdmin(db: Db, adminId: string): Promise<void> 
   );
 }
 
+// Signing out revokes every session of that operator, on every device.
 export async function revokeAdminRefreshToken(pool: Pool, presentedToken: string): Promise<void> {
   const tokenHash = hashToken(presentedToken);
   const client = await pool.connect();

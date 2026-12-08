@@ -1,3 +1,5 @@
+// A link to the privacy page, which explains what the app stores and how it is protected, shown on the
+// dashboards.
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 

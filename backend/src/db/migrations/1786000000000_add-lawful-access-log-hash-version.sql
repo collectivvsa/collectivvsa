@@ -1,3 +1,5 @@
+-- Adds a hash version to each legal-request log row. Version 2 rows include the attempt id in their chain
+-- hash.
 -- Up Migration
 
 alter table lawful_access_log add column hash_version int not null default 1;

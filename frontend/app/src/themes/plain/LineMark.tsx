@@ -1,3 +1,4 @@
+// The plain theme's marks: line icons drawn in the text colour.
 import { createElement } from 'react';
 import type { MarkProps } from '../../components/marks';
 import type { NoteMarkProps } from '../../components/noteMarks';

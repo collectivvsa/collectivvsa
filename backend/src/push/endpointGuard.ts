@@ -1,3 +1,5 @@
+// Accepts a push endpoint only as an https address on a fixed list of browser push services, so a member
+// cannot point the server's push requests at any other address.
 const ALLOWED_ENDPOINT_HOSTS: readonly string[] = [
   'fcm.googleapis.com',
   'updates.push.services.mozilla.com',

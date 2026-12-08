@@ -1,3 +1,4 @@
+// Runs the join puzzle in a background worker: it receives the salt and difficulty and returns the nonce.
 /// <reference lib="webworker" />
 import { findNonce, type PuzzleInput } from './puzzleCore';
 

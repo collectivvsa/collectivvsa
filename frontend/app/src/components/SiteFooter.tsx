@@ -1,3 +1,5 @@
+// The footer at the end of the app's pages: a link to the public source code, where the service is hosted,
+// the four policies and the open-source licenses.
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -10,13 +12,13 @@ export function SiteFooter({ className = '', children }: { className?: string; c
       className={`border-t-2 border-border pt-6 font-mono text-[12px] text-text/70 ${className}`}
     >
       {children}
-      <p className="mt-2 first:mt-0">{t('privacyPage.hosting')}</p>
-      <p className="mt-1">
+      <p className="mt-2 first:mt-0">
         {t('siteFooter.openSource')}{' '}
         <a href={SOURCE_CODE_URL} target="_blank" rel="noopener noreferrer" className="text-teal underline underline-offset-2">
           {t('siteFooter.openSourceLink')}
         </a>
       </p>
+      <p className="mt-1">{t('privacyPage.hosting')}</p>
       <nav aria-label={t('legal.index.title')} className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1.5">
         <Link to="/terms" className="text-teal underline underline-offset-2">
           {t('legal.terms.title')}

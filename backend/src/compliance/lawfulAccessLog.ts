@@ -1,3 +1,6 @@
+// The legal-request log: an entry for each legal hold placed, renewed or released, each identifier check
+// and each step of an export, with the group, the case reference, who ran it and when. Entries are chained
+// by SHA-256 hashes, each to the one before, and the database refuses to change, delete or truncate them.
 import type { Pool, PoolClient } from 'pg';
 import { createHash } from 'node:crypto';
 
@@ -31,6 +34,9 @@ export function stableStringify(value: unknown): string {
 
 export const CURRENT_HASH_VERSION = 2;
 
+// An entry's hash covers what was done, to which group, under which case, by whom and when, its counts,
+// the export's archive hash and the previous entry's hash. Entries in the current format also cover the
+// export attempt's ID.
 export function computeEntryHash(entry: LawfulAccessLogEntry, prevHash: string | null, hashVersion: number = CURRENT_HASH_VERSION): string {
   const base: Record<string, unknown> = {
     action: entry.action,
@@ -59,6 +65,9 @@ export interface AppendedLawfulAccessRow {
   entryHash: string;
 }
 
+// Appends one entry in the caller's transaction, under an exclusive lock on the log, so appends happen
+// one at a time and no two link to the same previous entry. A transaction whose view is frozen reads the
+// last entry through a separate connection while it holds that lock.
 export async function appendLawfulAccessLog(
   client: PoolClient,
   entry: LawfulAccessLogEntry,
@@ -103,6 +112,8 @@ export interface IncompleteExport {
   staged: boolean;
 }
 
+// Lists exports recorded as started but never recorded as finished, and marks those that had already
+// written decrypted files to a temporary path, so each can be found and dealt with.
 export async function findIncompleteExports(db: Pool): Promise<IncompleteExport[]> {
   const { rows } = await db.query<{
     initiative_id: string;
@@ -156,6 +167,8 @@ export interface LawfulAccessLogRow {
   attemptId: string | null;
 }
 
+// Lists the log's entries in order, for one group or for all. The database roles of the web server and
+// the operator console have no access to this table.
 export async function listLawfulAccessLog(db: Pool, initiativeId?: string): Promise<LawfulAccessLogRow[]> {
   const { rows } = await db.query<{
     seq: string;

@@ -1,7 +1,12 @@
+-- Guards adding rows too while a group is under a legal hold, on every guarded table except reports,
+-- support threads and support messages, which members and the operator may still add to. Lets the
+-- notification sender read a group's status.
 -- Up Migration
 
+-- The notification sender may read a group's status, to stop sending once the group is closing.
 grant select (status) on initiatives to cva_notification_worker;
 
+-- Under a legal hold, the web server may not add, change or delete rows in these tables.
 drop trigger if exists cva_hold_guard on posts;
 create trigger cva_hold_guard before insert or update or delete on posts for each row execute function cva_reject_write_under_legal_hold();
 drop trigger if exists cva_hold_guard on participants;
@@ -39,6 +44,7 @@ create trigger cva_hold_guard before insert or update or delete on post_bookmark
 drop trigger if exists cva_hold_guard on support_notes;
 create trigger cva_hold_guard before insert or update or delete on support_notes for each row execute function cva_reject_support_child_write_under_legal_hold();
 
+-- Reports, support threads and support messages may be added to under a hold, but not changed or deleted.
 drop trigger if exists cva_hold_guard on reports;
 create trigger cva_hold_guard before update or delete on reports for each row execute function cva_reject_write_under_legal_hold();
 drop trigger if exists cva_hold_guard on support_conversations;

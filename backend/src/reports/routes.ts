@@ -1,3 +1,6 @@
+// Reporting a post, and the operators' review of reports. Members report through their session.
+// Operators act on a case by its opaque reference, and the web server finds the post, author and group
+// behind it without returning them.
 import type { PostAudience } from '../posts/repository.js';
 import type { FastifyInstance } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
@@ -177,6 +180,8 @@ const noteSchema = {
 type Queryable = Pool | PoolClient;
 type PostAttribution = Awaited<ReturnType<typeof getPostAttribution>>;
 
+// Who a report is about: whoever last edited the text, else the member behind an announcement, else
+// the post's author. A departed person resolves to nobody, never to someone else.
 function answerableFor(post: Post, attr: PostAttribution): { participantId: string | null; delegated: boolean } {
   if (attr.edited) {
     return { participantId: attr.editedByParticipantId, delegated: true };
@@ -185,6 +190,7 @@ function answerableFor(post: Post, attr: PostAttribution): { participantId: stri
   return { participantId: post.authorParticipantId, delegated: false };
 }
 
+// A member cannot report their own words.
 async function isOwnPost(db: Queryable, auth: MemberAuth, post: Post, attr: PostAttribution): Promise<boolean> {
   if (attr.edited) {
     return (
@@ -208,6 +214,9 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
     { keyPrefix: 'report', limits: REPORT_LIMITS, identify: (req) => req.auth?.subjectId ?? null },
   ]);
 
+  // The server cannot read an end-to-end encrypted post, so the reporter's app sends its own copy and a
+  // franking key. The server checks them against the tag the author's app stored, and records whether
+  // they matched.
   function copyFits(sealed: boolean, body: { reportedText?: string; frankingKey?: string }): boolean {
     return sealed ? body.reportedText !== undefined && body.frankingKey !== undefined : body.reportedText === undefined && body.frankingKey === undefined;
   }
@@ -230,6 +239,9 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
     });
   }
 
+  // A member reports a post in a channel they can read, even while muted, with at most 10 of their
+  // reports open or under review. Refused once the group's closing has begun. The server copies a plain
+  // post's text, and an end-to-end encrypted post's report must bring the reporter's own copy.
   app.post<{ Params: { postId: string }; Body: { reason: ReportReason; note?: string; reportedText?: string; frankingKey?: string } }>(
     '/posts/:postId/report',
     { schema: reportSchema, preHandler: [requireAuth(config), reportRateLimit] },
@@ -278,6 +290,8 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
           return { error: 'too_many_open_reports' };
         }
       }
+      // The report is written under the group's row lock, from one reading of the post, so the copied
+      // words and their author always come from the same version.
       const client = await app.db.connect();
       try {
         await client.query('begin');
@@ -351,6 +365,9 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
     { keyPrefix: 'admin-write', limits: WRITE_LIMITS, identify: (request) => request.admin?.adminId ?? null },
   ]);
 
+  // The review queue, read through the operator console's database role. The web server adds yes-or-no
+  // enforcement state, reply counts and the decrypted text and notes, keyed by the case reference.
+  // Each read is logged, and opening an author's or a group's cluster is logged as such.
   app.get<{
     Querystring: {
       limit?: number;
@@ -434,6 +451,7 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
     },
   );
 
+  // Report counts per author token or per group token. Each read is logged.
   app.get<{ Querystring: { by: 'author' | 'initiative' } }>(
     '/admin/reports/clusters',
     { schema: clustersQuerySchema, preHandler: authGate },
@@ -448,6 +466,7 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
     },
   );
 
+  // One case by its reference, with the same details as the queue. Each read is logged.
   app.get<{ Params: { ref: string } }>('/admin/reports/:ref', { preHandler: authGate }, async (request, reply) => {
     if (!UUID_RE.test(request.params.ref)) {
       reply.code(404);
@@ -502,6 +521,8 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
     };
   });
 
+  // Resolves a case: dismiss it, remove the post, withhold it, or mute its author. The target is found
+  // on the web server and never returned. A frozen group and one under a legal hold get the same refusal.
   app.post<{
     Params: { ref: string };
     Body: {
@@ -521,6 +542,8 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
       }
       const ref = request.params.ref;
       const { removePost, withholdPost: withhold, muteAuthor } = request.body;
+      // Withholding answers a copyright notice, and the operator must confirm one. A post someone
+      // reported for copyright can be withheld, which can be undone, but not removed.
       if (withhold === true && request.body.copyrightConfirmed !== true) {
         reply.code(400);
         return { error: 'copyright_confirmation_required' };
@@ -555,6 +578,9 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
           postDeleted = await deletePost(client, st.postId);
           actions.push('content_removed');
         }
+        // Withholding hides the post from every member and keeps it. On the first withhold the author is
+        // told in a thread about this case, in their language, with any notice the operator forwards. The
+        // operator learns only whether that worked.
         if (withhold === true && st.postId) {
           const channel = await client.query<{ audience: PostAudience }>(
             'select audience from posts where id = $1',
@@ -587,6 +613,7 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
             authorNotified = sent !== null;
           }
         }
+        // A mute set here cannot be lifted by the organizers, and carries the case reference.
         if (muteAuthor === true && st.muteTargetParticipantId) {
           await setOperatorMute(client, st.muteTargetParticipantId, { muted: true, caseRef: ref });
           actions.push('author_muted');
@@ -623,6 +650,7 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
         reply.code(400);
         return { error: 'conflicting_actions' };
       }
+      // Feeds are told to drop a removed or withheld post, only in the channel it was in.
       if ((outcome.postDeleted || outcome.postWithheld) && outcome.postId) {
         await publishRealtimeEvent(app.redis, outcome.initiativeId, { type: 'post_deleted', postId: outcome.postId }, audienceForPost(outcome.postAudience)).catch(
           (err: unknown) => request.log.error({ err }, 'report resolve: post_deleted broadcast failed after commit'),
@@ -635,6 +663,8 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
     },
   );
 
+  // Puts a withheld post back for members. Refused while the group is frozen or under a legal hold, or
+  // when the post has been destroyed. Logged.
   app.post<{ Params: { ref: string } }>(
     '/admin/reports/:ref/restore-post',
     { preHandler: [authGate, adminWriteRateLimit] },
@@ -678,6 +708,9 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
     },
   );
 
+  // Records that a counter-notification was filed, which keeps a withheld post from being deleted when
+  // its retention period ends. It cannot be undone here, and is refused while the group is frozen or
+  // under a legal hold. Logged.
   app.post<{ Params: { ref: string } }>(
     '/admin/reports/:ref/counter-notice',
     { preHandler: [authGate, adminWriteRateLimit] },
@@ -726,6 +759,7 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
     },
   );
 
+  // Lifts an operator mute. Refused while the group is frozen, under a legal hold or closing. Logged.
   app.post<{ Params: { ref: string } }>(
     '/admin/reports/:ref/unmute-author',
     { preHandler: [authGate, adminWriteRateLimit] },
@@ -756,6 +790,9 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
     },
   );
 
+  // Removes the reported author from the group, deleting their account as if they had left, and makes a
+  // new group key due. Never the organizer, and never while the group is frozen, held or closing. The
+  // operator learns only the outcome.
   app.post<{ Params: { ref: string } }>(
     '/admin/reports/:ref/remove-author',
     { preHandler: [authGate, adminWriteRateLimit] },
@@ -804,6 +841,9 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
     },
   );
 
+  // Freezes or unfreezes posting in the whole group, which cannot stop a close already under way. A freeze
+  // moves the case under review, except under a legal hold, when the answer says only it is preserved.
+  // Unfreezing resumes a requested close unless a legal hold is on.
   app.post<{ Params: { ref: string }; Body: { frozen: boolean } }>(
     '/admin/reports/:ref/freeze',
     { schema: freezeSchema, preHandler: [authGate, adminWriteRateLimit] },
@@ -856,11 +896,12 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
       if (request.admin) {
         await logAdminAccess(adminDb, request.admin.adminId, '/admin/reports/:ref/freeze', 200).catch(() => undefined);
       }
-      if (result === 'ok_hold_no_escalate') return { ok: true, reportEscalationSkipped: 'legal_hold' as const };
+      if (result === 'ok_hold_no_escalate') return { ok: true, reportEscalationSkipped: 'preserved' as const };
       return { ok: true };
     },
   );
 
+  // The case's enforcement state, for the console's controls. Not logged.
   app.get<{ Params: { ref: string } }>(
     '/admin/reports/:ref/status',
     { preHandler: authGate },
@@ -878,6 +919,8 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
     },
   );
 
+  // Saves the operator's private note on a case, encrypted with the group's content key. Refused while
+  // the group is frozen, under a legal hold or closing.
   app.patch<{ Params: { ref: string }; Body: { note: string } }>(
     '/admin/reports/:ref/note',
     { schema: noteSchema, preHandler: [authGate, adminWriteRateLimit] },
@@ -908,6 +951,9 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
       return { ok: true };
     },
   );
+
+  // Asking the reporters: one question goes to each reporter of the post, in their own report thread, and
+  // the operator learns only how many it reached. Refused once the group's closing has begun.
 
   app.post<{ Params: { ref: string }; Body: { body: string } }>(
     '/admin/reports/:ref/ask',
@@ -956,6 +1002,8 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
     },
   );
 
+  // The reporters' answers merged in time order, each marked only as from a member or an operator. Not
+  // logged.
   app.get<{ Params: { ref: string } }>(
     '/admin/reports/:ref/followup',
     { preHandler: authGate },
@@ -969,6 +1017,7 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
     },
   );
 
+  // The author's thread about the case, kept apart from the reporters'. Not logged.
   app.get<{ Params: { ref: string } }>(
     '/admin/reports/:ref/takedown',
     { preHandler: authGate },
@@ -982,6 +1031,8 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
     },
   );
 
+  // Answers the author in that thread. Refused once the group's closing has begun, or if the post was
+  // never withheld. Logged.
   app.post<{ Params: { ref: string }; Body: { body: string } }>(
     '/admin/reports/:ref/takedown',
     { schema: askSchema, preHandler: [authGate, adminWriteRateLimit] },

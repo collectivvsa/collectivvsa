@@ -1,5 +1,9 @@
+// Text sealed in members' browsers, which the server cannot read: the form and largest size it checks, the
+// franking check for reports, and the rule that new sealed text uses the newest key of its channel.
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
+// The sealed form: the key's epoch, a 12-byte IV and the ciphertext with its tag. Only the epoch and the
+// IV can be read without the key.
 export const SEALED_TEXT = '^e2\\.[1-9][0-9]{0,8}\\.[A-Za-z0-9_-]{16}\\.[A-Za-z0-9_-]{22,}$';
 
 export const PLAIN_LIMITS = { post: 5000, pollQuestion: 500, pollOption: 100, details: 2000, description: 2000 } as const;
@@ -44,10 +48,15 @@ export const SEALED_MEETING_WHERE_MAX = 1_345;
 export const SEALED_QUESTION_MAX = 2_145;
 export const SEALED_OPTION_MAX = 545;
 
+// Franking: the author's app sends a tag, an HMAC-SHA-256 under a key sealed inside the text. The server
+// keeps the tag with the post. A member who reports the text sends its words and the key to be checked.
 export const FRANKING_VALUE = '^[A-Za-z0-9_-]{43}$';
 
+// A member's sealed text names its author by handle and the fingerprint of the key that wrote it. Text in
+// the organizer's voice names only "organizer", so it does not show which of the organizers wrote it.
 export const AUTHOR_KEY = '^[A-Za-z0-9_-]{22}$';
 
+// A public key's fingerprint: the first 16 bytes of a SHA-256 over it, in base64url.
 export function keyFingerprint(publicKey: string): string {
   return createHash('sha256').update(`cva key fingerprint v1|${publicKey}`, 'utf8').digest().subarray(0, 16).toString('base64url');
 }
@@ -93,6 +102,8 @@ export function sealedEpoch(sealed: string): number | null {
   return Number(sealed.split('.')[1]);
 }
 
+// The additional data a text was sealed with: group, epoch, purpose, channel, author and place, and a date
+// for re-sealed history.
 export function frankingLabel(context: FrankingContext, epoch: number): string {
   const label = `cva text v3|${context.initiativeId}|${epoch}|${context.purpose}|${context.channel}|${context.author}|${context.place ?? ''}`;
   return context.history === undefined ? label : `${label}|history|${context.history}`;
@@ -102,6 +113,8 @@ export function frankingTagOf(frankingKey: Buffer, label: string, text: string):
   return createHmac('sha256', frankingKey).update(`cva frank v1|${label}|${text}`, 'utf8').digest('base64url');
 }
 
+// Checks a reported text and key against the stored tag, compared in constant time. Anything malformed
+// counts as not matching.
 export function frankingMatches(params: { context: FrankingContext; sealed: string; tag: string | null; text: string; frankingKey: string }): boolean {
   const value = new RegExp(FRANKING_VALUE);
   const epoch = sealedEpoch(params.sealed);
@@ -112,6 +125,9 @@ export function frankingMatches(params: { context: FrankingContext; sealed: stri
   return key.length === 32 && expected.length === 32 && timingSafeEqual(expected, actual);
 }
 
+// Whether any of the texts is sealed under a key other than the newest of its channel: the group key in
+// the feed, the room key in the organizers' room, the Verified chat's key there. Such text is refused, so
+// words written after a key is renewed are not sealed under a key someone who left still holds.
 export const KEY_NOT_NEWEST = 'key_not_newest';
 export type SealedChannel = 'all' | 'leads' | 'verified';
 const EPOCH_TABLE: Record<SealedChannel, string> = { all: 'group_key_epochs', leads: 'room_key_epochs', verified: 'verified_key_epochs' };

@@ -1,3 +1,6 @@
+// The two lists the invite words are drawn from: the BIP-39 English and Spanish lists of 2,048 words each,
+// unchanged apart from Unicode NFC. A word's position in its list is its value.
+
 export const INVITE_WORDS_EN: readonly string[] = [
   "abandon", "ability", "able", "about", "above", "absent", "absorb", "abstract", "absurd", "abuse", "access", "accident",
   "account", "accuse", "achieve", "acid", "acoustic", "acquire", "across", "act", "action", "actor", "actress", "actual",

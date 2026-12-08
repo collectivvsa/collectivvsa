@@ -1,3 +1,5 @@
+// A public endpoint, with no sign-in, that adds one to an ad-page event's count for the day.
+// Requests are limited per IP.
 import type { FastifyInstance } from 'fastify';
 import { byIp, rateLimit } from '../lib/rateLimitHook.js';
 import { ADS_EVENT_LIMITS } from '../lib/rateLimits.js';

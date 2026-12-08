@@ -1,3 +1,5 @@
+// The composer's control for attaching one photo, prepared on this device without its metadata. Once one
+// is attached, a warning says that what the picture shows can still identify someone.
 import { useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../../components/marks';

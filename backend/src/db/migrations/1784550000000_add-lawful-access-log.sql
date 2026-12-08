@@ -1,4 +1,8 @@
+-- Creates the legal-request log: one row per export of a group's data for a legal request, with the case
+-- reference, who ran it, record counts and a SHA-256 hash of the archive.
 -- Up Migration
+-- No grant is given to the web server or the operator console. The log has no link to the groups table, so
+-- its rows outlast the group.
 create table lawful_access_log (
   id             uuid primary key default gen_random_uuid(),
   initiative_id  text not null,

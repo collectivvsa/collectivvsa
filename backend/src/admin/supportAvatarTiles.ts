@@ -1,3 +1,5 @@
+// Turns an operator's uploaded picture into their support avatar: a black silhouette of it on a
+// coloured tile, one tile per colour. A tile keeps only the shape of the picture.
 import sharp from 'sharp';
 
 export const AVATAR_BLOCK_COLORS: Record<string, string> = {
@@ -108,6 +110,8 @@ export async function generateSilhouetteTiles(input: Buffer): Promise<SupportAva
   return tiles;
 }
 
+// On save, the chosen tile is made again on the server from the upload, rather than taken from the
+// browser.
 export async function generateSilhouetteTile(input: Buffer, color: string): Promise<Buffer> {
   if (!AVATAR_BLOCK_COLORS[color]) throw new Error('invalid_color');
   const sil = await toSilhouette(input);

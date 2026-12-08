@@ -1,3 +1,6 @@
+-- Separates keeping an email address on file, which allows a password reset link, from getting updates
+-- at it. Adds a yes or no switch for update emails, for members and the organizer's contact, on by
+-- default.
 -- Up Migration
 
 alter table participants
@@ -6,6 +9,8 @@ alter table participants
 alter table organizer_contacts
   add column notify_email_digests boolean not null default true;
 
+-- The web server may set and read the switch. The notification sender may only read it, to decide who
+-- gets updates. The operator console has no access.
 grant insert (notify_email_digests) on participants to cva_api;
 grant update (notify_email_digests) on participants to cva_api;
 grant select (notify_email_digests) on participants to cva_api, cva_notification_worker;

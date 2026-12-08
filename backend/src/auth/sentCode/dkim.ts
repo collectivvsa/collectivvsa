@@ -1,3 +1,5 @@
+// DKIM signature checking (RFC 6376, RFC 8463) for the send-a-code proof: parses the message headers and
+// checks the signature over them against the company's published key.
 import { createHash, createPublicKey, verify, type KeyObject } from 'node:crypto';
 
 export interface HeaderField {
@@ -93,6 +95,8 @@ export function isDnsName(name: string): boolean {
   return name.split('.').every((label) => DNS_LABEL.test(label));
 }
 
+// Accepts rsa-sha256 and ed25519-sha256 only, refuses an expired signature, and requires From and Subject
+// to be signed.
 export function parseSignature(field: HeaderField, nowSeconds: number): DkimSignature | null {
   const tags = parseTags(fieldValue(field));
   if (!tags) return null;
@@ -181,6 +185,7 @@ export type KeyRecordResult = { ok: true; key: DkimKey } | { ok: false; reason: 
 
 const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
 
+// Refuses a revoked key, a key record marked t=y, and an RSA key under 1024 bits.
 export function parseKeyRecord(txt: string): KeyRecordResult {
   const tags = parseTags(txt);
   if (!tags) return { ok: false, reason: 'unusable' };
@@ -233,6 +238,8 @@ export function verifySignature(fields: HeaderField[], sig: DkimSignature, key: 
   }
 }
 
+// Takes the single mailbox in a From header, lowercased, and refuses several mailboxes or a quoted part
+// before the @.
 export function fromAddress(value: string): string | null {
   const withoutQuoted = value.replace(/"(?:[^"\\]|\\.)*"/g, '""');
   const withoutComments = withoutQuoted.replace(/\((?:[^()\\]|\\.)*\)/g, '');

@@ -1,5 +1,8 @@
+-- Lets a member recover their sign-in while their group is under a legal hold: the web server may change a
+-- held member row only when nothing but sign-in credential columns change.
 -- Up Migration
 
+-- Every other column of the row must stay the same, so a column not in the list stays protected.
 create or replace function cva_reject_write_under_legal_hold() returns trigger
   language plpgsql
   set search_path = pg_catalog, public, pg_temp

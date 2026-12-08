@@ -1,3 +1,5 @@
+// Decides a post's kind (poll, label, reply, event record, update or message) from the post alone, so
+// every reader sees the same kind. A sealed label counts only once it opens on this device.
 import type { Post } from '../../api/types';
 import type { MessageKind } from './MessageRow';
 import { postLabelOf } from '../../crypto/postLabel';

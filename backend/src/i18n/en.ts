@@ -1,3 +1,8 @@
+// Every message the server writes for members: emails, push notifications, notification lines and the
+// copyright notice. The notifications name no group, workplace or person.
+
+// Emails. The sign-in code's email names no product, since it goes to a work address. The reset and rejoin
+// links name it in their subject, so a real one can be told from a fake.
 export const email = {
   verificationCode: {
     subject: 'Your sign-in code',
@@ -48,6 +53,8 @@ To stop it, open the app and sign in with your organizer key. The request is at 
   },
 } as const;
 
+// Push notification text, saying only what kind of thing happened. The test one goes only to the device
+// that asked.
 export const push = {
   title: 'CollectivvsA',
   testTitle: 'Notifications are working',
@@ -60,6 +67,7 @@ export const push = {
       : `A request to take over as organizer was approved and can take effect on ${when}. Open the app to stop it if you did not expect it.`,
 } as const;
 
+// One line per kind of notification, each saying only what kind of thing happened and to open the app.
 export const digest = {
   update: 'A new update was posted in your organizing initiative. Open the app to see it.',
   poll: 'A new poll was posted in your organizing initiative. Open the app to respond.',
@@ -89,6 +97,8 @@ export const digest = {
   emailFooter: 'You chose to get these. You can turn them off in the app at any time.',
 } as const;
 
+// The notice sent to a post's author when access to it is disabled over a copyright claim, with what
+// filing a counter-notification would disclose.
 export const support = {
   postWithheld: (reference: string, retentionDays: number, complainantNotice?: string) =>
     [

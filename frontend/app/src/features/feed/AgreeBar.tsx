@@ -1,3 +1,5 @@
+// A post's reactions: the agree count, which names no one, and the organizers' endorsement, one shared
+// mark that any of the organizers may set on a member's post.
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -28,6 +30,8 @@ export function AgreeBar({
   const iAgreed = post.iAgreed ?? false;
   const organizerAgreed = post.organizerAgreed ?? false;
 
+  // Agreeing and endorsing send only the post's ID. A post by one of the organizers is never offered for
+  // endorsement.
   const toggle = useMutation({
     mutationFn: () => (iAgreed ? unagreePost : agreePost)(authFetch, post.id),
     onSuccess: (result) => {

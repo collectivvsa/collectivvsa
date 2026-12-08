@@ -1,3 +1,5 @@
+// One message in a support conversation, in the member's app and in the operator console. A member always
+// shows as a hidden user, and an operator as the team, with a chosen display name if set.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDateTime } from '../../i18n/dates';

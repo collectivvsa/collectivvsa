@@ -1,3 +1,5 @@
+// A post's replies, opened one level at a time below it. Each level is fetched when it is opened, and its
+// sealed words are opened on this device.
 import { pollShown } from './sealedPoll';
 import { useEffect, useRef, useState } from 'react';
 import { useOpenedTexts } from '../../crypto/openedTexts';
@@ -115,6 +117,8 @@ function ReplyLevelList({
   useOpenedTexts();
   const { authFetch } = useAuth();
   const channel = useFeedChannel();
+  // A listed reply is kept only if it says it answers this post, and is read as a post of the channel on
+  // screen. Its sealed words then open only if they name this post.
   const q = useQuery({
     queryKey: ['post-replies', channel, nodeId],
     queryFn: () => getReplies(authFetch, nodeId).then((rs) => rs.filter((r) => r.replyTo?.id === nodeId).map((r) => inChannel(r, channel))),

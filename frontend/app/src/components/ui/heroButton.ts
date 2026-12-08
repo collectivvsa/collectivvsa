@@ -1,3 +1,4 @@
+// The style of the large buttons on the app's open pages. Purely visual.
 export const heroButton =
   'font-display font-bold text-[15px] px-6 py-3.5 border-2 border-border rounded-[10px] ' +
   'shadow-[5px_5px_0_var(--color-border)] transition-transform ' +

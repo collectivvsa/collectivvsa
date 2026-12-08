@@ -1,3 +1,5 @@
+// What a country supplies: its wording, date and number conventions, currency, the union gauge's
+// thresholds, a few starting points for reaching a union, and the organizer guide's reading list.
 import type { Language } from '../i18n/language';
 import type { NoteMarkName } from '../components/noteMarks';
 import type { Industry } from '../features/union/industries';

@@ -1,3 +1,5 @@
+// Which operators a team chat message names. Names are read from the text on the server and matched to
+// an operator's username or support name. The author and withdrawn accounts are never named.
 import type { Pool, PoolClient } from 'pg';
 
 type Queryable = Pool | PoolClient;
@@ -58,6 +60,8 @@ export interface OperatorReferenceEntry {
 
 export const MAX_OPERATOR_REFERENCES = 50;
 
+// Replies to an operator's messages and mentions of them since they last cleared them, oldest first,
+// at most 50 listed. Clearing moves that mark to now.
 export async function listOperatorReferences(
   client: Queryable,
   adminId: string,

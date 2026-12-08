@@ -1,3 +1,5 @@
+// The member's list of report follow-ups, asked every 20 seconds while enabled and shared by the screens
+// that read it.
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../auth/AuthContext';
 import { listReportThreads } from '../../api/support';

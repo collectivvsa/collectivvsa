@@ -1,3 +1,5 @@
+// Routes for a member's own display settings. Both read and write the caller's own member row in the
+// group, so no one, the organizers included, can read or change another member's settings.
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { Config } from '../config.js';
 import { requireAuth } from '../auth/authenticate.js';
@@ -52,6 +54,8 @@ export async function registerDisplaySettingsRoutes(app: FastifyInstance, config
     },
   );
 
+  // Replaces all three settings, rate limited per account. It stays open while terms are owed, and while
+  // the group is frozen, as these settings are not part of what the legal-request tools export.
   app.put<{ Params: { id: string }; Body: DisplaySettings }>(
     '/initiatives/:id/display-settings',
     { schema: settingsSchema, preHandler: [requireAuth(config), writeRateLimit] },

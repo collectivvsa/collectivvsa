@@ -1,3 +1,5 @@
+// The banner for the operators' notices to every group, asked for every 15 seconds. Dismissing a notice is
+// remembered on this device only and is not sent to the server.
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../../components/marks';
 import { useQuery } from '@tanstack/react-query';

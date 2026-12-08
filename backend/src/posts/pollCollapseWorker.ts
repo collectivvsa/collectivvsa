@@ -1,3 +1,5 @@
+// The job run at a poll's close time. Once that time has passed, each member's answer is deleted and only
+// the totals are kept, unless the group is frozen or under a legal hold. An early job waits out the rest.
 import { DelayedError } from 'bullmq';
 import type { Pool } from 'pg';
 import { collapsePollIfDue } from './repository.js';

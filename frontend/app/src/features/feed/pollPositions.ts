@@ -1,3 +1,5 @@
+// Reads a poll's tally and the member's own answers by option position, since the server cannot read
+// sealed options. When no position is sent, the option's text is matched instead.
 import type { PollTallyEntry, Post } from '../../api/types';
 
 export function tallyAt(tally: readonly PollTallyEntry[], index: number, option: string): PollTallyEntry | undefined {

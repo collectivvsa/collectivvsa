@@ -1,5 +1,9 @@
+-- Lets several members' apps answer one newcomer's request for the group key, each once, so one member's
+-- refusal or bad answer does not close it. The request stays open until the newcomer's app keeps a copy.
 -- Up Migration
 
+-- One answer per member's app per request: it handed the key over, or the words did not match. The
+-- answering member is kept only to stop a second answer, and is cleared if they leave.
 create table group_key_answers (
   id uuid primary key default gen_random_uuid(),
   initiative_id text not null references initiatives(id) on delete cascade,
@@ -11,6 +15,8 @@ create table group_key_answers (
 );
 create index group_key_answers_answered_by_idx on group_key_answers (answered_by_participant_id);
 
+-- The copies an answer hands over, one per epoch, each in the tagged hand-over form. Deleted with the
+-- answer.
 create table group_key_hand_overs (
   answer_id uuid not null references group_key_answers(id) on delete cascade,
   initiative_id text not null,
@@ -20,6 +26,7 @@ create table group_key_hand_overs (
   foreign key (initiative_id, epoch) references group_key_epochs (initiative_id, epoch) on delete cascade
 );
 
+-- Stored grants are members' own copies only, and a request is either waiting or granted.
 alter table group_key_grants drop constraint group_key_grants_sealed_key_check;
 alter table group_key_grants add constraint group_key_grants_sealed_key_check
   check (sealed_key ~ '^s1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$');
@@ -27,9 +34,12 @@ alter table group_key_grants add constraint group_key_grants_sealed_key_check
 alter table group_key_requests drop constraint group_key_requests_status_check;
 alter table group_key_requests add constraint group_key_requests_status_check check (status in ('waiting', 'granted'));
 
+-- Only the web server may read, add and delete answers and hand-overs. It cannot change them.
 grant select, insert, delete on group_key_answers to cva_api;
 grant select, insert, delete on group_key_hand_overs to cva_api;
 
+-- When a member's public key changes, deletes their copies of the group key and their requests made for
+-- any other public key, since only that key could open them.
 create function cva_group_keys_follow_public_key() returns trigger
 language plpgsql
 set search_path = public

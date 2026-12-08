@@ -1,3 +1,5 @@
+// Bookmarks on posts: a member's private ones and the organizers' shared ones, per channel. A name can be
+// sent sealed with its channel's key.
 import type { Fetcher } from './client';
 
 export type BookmarkScope = 'private' | 'global';

@@ -1,3 +1,6 @@
+-- Clears the organizer id stamped on organizer-voice announcements that a co-organizer wrote, so those
+-- announcements are not deleted when that organizer leaves the group. Groups under a legal hold are left
+-- unchanged.
 -- Up Migration
 
 update posts p

@@ -1,3 +1,6 @@
+// The shifts of a strike, on the group's strike card and on the verified-only one. Whoever sees the strike
+// sees each shift's times, note and number signed up, never who. Each member sees which shifts they signed
+// up for.
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -70,6 +73,8 @@ export function StrikeShifts({
   const [note, setNote] = useState('');
   const refresh = () => void queryClient.invalidateQueries({ queryKey: key });
   const onError = (err: unknown) => setError(describeError(t, err, 'organizerFeed.errorGeneric'));
+  // Signing up for a shift, or taking it back, until the shift starts. While a policy acceptance is owed,
+  // only taking back is open.
   const toggle = useMutation({
     mutationFn: async ({ id, on }: { id: string; on: boolean }): Promise<void> => {
       await (on ? signUpForShift(authFetch, id) : withdrawFromShift(authFetch, id));
@@ -86,6 +91,8 @@ export function StrikeShifts({
     onError,
   });
   const remove = useMutation({ mutationFn: (id: string) => removeStrikeShift(authFetch, id), onSuccess: refresh, onError });
+  // The organizers add shifts within the strike's own day. A note is sealed in the browser with the group
+  // key, or for a verified-only strike with the Verified chat key.
   const add = useMutation({
     mutationFn: async ({ note: written, ...shift }: { startsAt: string; endsAt: string; note: string }) =>
       addStrikeShift(authFetch, initiativeId, { scope, ...shift, ...(await shiftNoteBody(initiativeId, scope, written, shift)) }),
@@ -108,6 +115,7 @@ export function StrikeShifts({
 
   if (!query.data) return null;
   const { shifts, canManage } = query.data;
+  // Once the strike's day is over no shift is added or removed, and the list keeps its totals.
   const over = isEventOver(strikeStart, strikeEnd);
   const canAdd = canManage && !windingDown && !over;
   const canRemove = canManage && !over;

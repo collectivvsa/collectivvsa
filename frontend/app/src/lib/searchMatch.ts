@@ -1,3 +1,6 @@
+// The search matcher used in the browser: accents and case are ignored, and a hit shows only a short
+// window of text around it.
+
 const SNIPPET_RADIUS = 60;
 
 export function normaliseForSearch(text: string): string {

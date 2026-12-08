@@ -1,3 +1,4 @@
+// The accent colours the drawn bookshelf and folders cycle through.
 export const SKETCH_ACCENTS = [
   'var(--color-red)',
   'var(--color-gold)',

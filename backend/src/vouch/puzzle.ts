@@ -1,3 +1,5 @@
+// The join puzzle: a small proof of work a phone solves before a code-only join, harder while a group sees
+// a burst of such joins. It holds nothing about the person.
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Redis } from 'ioredis';
 
@@ -32,6 +34,7 @@ function macFor(secret: Buffer, initiativeId: string, p: Pick<JoinPuzzle, 'salt'
   return createHmac('sha256', secret).update(`${initiativeId}|${p.salt}|${p.difficulty}|${p.expires}`).digest('base64url');
 }
 
+// A puzzle is bound to one group and five minutes by an HMAC, and is spent once.
 export function issuePuzzle(secret: Buffer, initiativeId: string, difficulty: number, now: number = Date.now()): JoinPuzzle {
   const salt = randomBytes(16).toString('base64url');
   const expires = now + PUZZLE_TTL_MS;
@@ -81,6 +84,8 @@ export function solvePuzzle(p: JoinPuzzle): SolvedPuzzle {
 const slotOf = (now: number) => Math.floor(now / SLOT_MS);
 const slotKey = (initiativeId: string, slot: number) => `codejoin:count:${initiativeId}:${slot}`;
 
+// Code-only joins are counted per group in five-minute slots in Redis. The difficulty reads only slots
+// that have closed, so it changes only at a boundary.
 export async function recordCodeJoin(redis: Redis, initiativeId: string, now: number = Date.now()): Promise<void> {
   const key = slotKey(initiativeId, slotOf(now));
   const multi = redis.multi();
@@ -104,6 +109,7 @@ export function isBurst(joinsLastHour: number): boolean {
   return joinsLastHour >= BURST_THRESHOLD;
 }
 
+// The organizer is told of a burst once, then not again for six hours.
 export async function claimBurstNotice(redis: Redis, initiativeId: string): Promise<boolean> {
   const set = await redis.set(`codejoin:burst-notified:${initiativeId}`, '1', 'PX', BURST_NOTICE_QUIET_MS, 'NX');
   return set === 'OK';

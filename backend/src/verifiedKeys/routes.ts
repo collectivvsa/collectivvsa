@@ -1,3 +1,6 @@
+// The Verified chat key's routes, for the organizing team and the members it verified in person. Anyone
+// else is refused. A verified member's copies and requests are written into their encrypted organizing
+// record.
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { Config } from '../config.js';
 import { requireAuth } from '../auth/authenticate.js';
@@ -62,6 +65,8 @@ export async function registerVerifiedKeyRoutes(app: FastifyInstance, config: Co
     { keyPrefix: 'verified-key-write', limits: WRITE_LIMITS, identify: (req) => req.auth?.subjectId ?? null },
   ]);
   const km = app.keyManager;
+  // Standing is read from the database on each request: on the organizing team, verified in person, or
+  // neither.
   const standing = async (request: { auth?: Parameters<typeof memberParticipantId>[1] }, initiativeId: string, reply: FastifyReply) => {
     const me = await memberParticipantId(app.db, request.auth, initiativeId);
     if (me && (await isLeadRow(app.db, initiativeId, me))) return { me, lead: true as const };
@@ -72,6 +77,8 @@ export async function registerVerifiedKeyRoutes(app: FastifyInstance, config: Co
   const publicKeyOf = async (participantId: string): Promise<string | null> =>
     (await app.db.query<{ public_key: string | null }>('select public_key from participants where id = $1', [participantId])).rows[0]?.public_key ?? null;
 
+  // The caller's own view: for someone on the team, their copies from the tables, and for a verified
+  // member, those in their own record, written for the key now on it.
   app.get<{ Params: { id: string } }>('/initiatives/:id/verified-keys', { preHandler: requireAuth(config) }, async (request, reply) => {
     const initiativeId = request.params.id;
     const who = await standing(request, initiativeId, reply);
@@ -107,6 +114,9 @@ export async function registerVerifiedKeyRoutes(app: FastifyInstance, config: Co
     };
   });
 
+  // An advance request: from the team with a proof under a room key epoch they hold, from a verified
+  // member with a proof under a chat epoch they hold. A verified member's is refused while the group is
+  // frozen, held or closing.
   app.put<{ Params: { id: string }; Body: { roomEpoch?: number; proofEpoch?: number; proof: string } }>(
     '/initiatives/:id/verified-keys/advance-request',
     {
@@ -167,6 +177,8 @@ export async function registerVerifiedKeyRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // Both kinds of advance request, only to an app on the team holding the newest live epoch while a
+  // renewal is due.
   app.get<{ Params: { id: string } }>('/initiatives/:id/verified-keys/advance-requests', { preHandler: requireAuth(config) }, async (request, reply) => {
     const initiativeId = request.params.id;
     const who = await standing(request, initiativeId, reply);
@@ -189,6 +201,7 @@ export async function registerVerifiedKeyRoutes(app: FastifyInstance, config: Co
     };
   });
 
+  // The chat's first key, by someone on the organizing team, with their own copy.
   app.post<{ Params: { id: string }; Body: { sealedKey: string } }>(
     '/initiatives/:id/verified-keys',
     {
@@ -211,6 +224,8 @@ export async function registerVerifiedKeyRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // The next key, once due, with copies for those who asked in advance. Verified members' copies are
+  // written into their records afterwards, separately, so a refusal there does not undo the renewal.
   app.post<{ Params: { id: string }; Body: { epoch: number; sealedKey: string; copies?: Array<{ handle: string; sealedKey: string }> } }>(
     '/initiatives/:id/verified-keys/epochs',
     {
@@ -263,6 +278,7 @@ export async function registerVerifiedKeyRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // A fresh key, only while no one on the organizing team who can sign in holds any epoch.
   app.post<{ Params: { id: string }; Body: { epoch: number; sealedKey: string } }>(
     '/initiatives/:id/verified-keys/restart',
     { schema: nextSchema, preHandler: [requireAuth(config), writeRateLimit] },
@@ -282,6 +298,9 @@ export async function registerVerifiedKeyRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // A team member's request for the key, with a proof over their own public key under a room key epoch
+  // they hold. The answering app checks it with its own copy of that room key, which the server does not
+  // hold.
   app.post<{ Params: { id: string }; Body: { roomEpoch: number; proof: string } }>(
     '/initiatives/:id/verified-keys/lead-request',
     {
@@ -326,6 +345,8 @@ export async function registerVerifiedKeyRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // Copies an app on the team leaves for epochs it holds, in the tagged hand-over form: in a table for
+  // someone on the team, or in a verified member's encrypted record, under the key now on their record.
   app.post<{ Params: { id: string }; Body: { handle: string; copies: Copy[] } }>(
     '/initiatives/:id/verified-keys/hand-overs',
     {
@@ -420,6 +441,8 @@ export async function registerVerifiedKeyRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // The caller's own copies, only for epochs left for them or already held. A verified member's request is
+  // cleared once the newest epoch is kept.
   app.put<{ Params: { id: string }; Body: { copies: Copy[] } }>(
     '/initiatives/:id/verified-keys/mine',
     {
@@ -478,6 +501,8 @@ export async function registerVerifiedKeyRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // A verified member asks for newer keys with a proof under an epoch they hold, kept in their record with
+  // its time.
   app.post<{ Params: { id: string }; Body: { proofEpoch: number; proof: string } }>(
     '/initiatives/:id/verified-keys/request',
     {
@@ -532,6 +557,7 @@ export async function registerVerifiedKeyRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // The waiting requests of both kinds, only to an app on the team holding the newest live epoch.
   app.get<{ Params: { id: string } }>('/initiatives/:id/verified-keys/requests', { preHandler: requireAuth(config) }, async (request, reply) => {
     const initiativeId = request.params.id;
     const who = await standing(request, initiativeId, reply);

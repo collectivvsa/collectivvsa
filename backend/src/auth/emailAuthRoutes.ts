@@ -1,3 +1,6 @@
+// Joining a group by work email and a six-digit code. The address is normalized and fingerprinted at once,
+// and only the fingerprint is kept with the challenge. Whether the address has already joined is checked
+// only after the right code comes back.
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { findInitiativeById, isEmailBlocked } from '../initiatives/repository.js';
 import { decodeBlinded, membershipAlreadyVerified, membershipVerifyOpen, verifyMembershipAndSign } from '../vouch/membership.js';
@@ -87,6 +90,9 @@ export async function registerEmailAuthRoutes(app: FastifyInstance): Promise<voi
     },
   ]);
 
+  // Step one: the address must be on the group's domain, code requests are limited per address by a keyed
+  // hash of it, and the code is sent. An address the organizer blocked gets the same answer and no code,
+  // and the send is not awaited, so neither the answer nor its timing shows who is blocked.
   app.post<{ Body: EmailStartBody }>(
     '/auth/email/start',
     { schema: emailStartSchema, preHandler: emailStartRateLimit },
@@ -137,6 +143,9 @@ export async function registerEmailAuthRoutes(app: FastifyInstance): Promise<voi
     },
   );
 
+  // Step two: only once the code is proved is the fingerprint compared with the group's members. An
+  // address that has joined is told so, one that verified a code-only membership is refused, and a new one
+  // gets a signup token.
   app.post<{ Body: EmailConfirmBody }>(
     '/auth/email/confirm',
     { schema: emailConfirmSchema, preHandler: emailConfirmRateLimit },
@@ -181,6 +190,9 @@ export async function registerEmailAuthRoutes(app: FastifyInstance): Promise<voi
     },
   );
 
+  // Confirming a code-only membership with the work email, without a session. The start matches a join's:
+  // the same domain check, the same per-address limit, the same silent blocklist, and no comparison with
+  // members.
   app.post<{ Body: EmailStartBody }>(
     '/auth/membership/email/start',
     { schema: emailStartSchema, preHandler: emailStartRateLimit },
@@ -222,6 +234,8 @@ export async function registerEmailAuthRoutes(app: FastifyInstance): Promise<voi
     },
   );
 
+  // After the code is proved, signs the member's blinded request instead of issuing a signup token. An
+  // address already used for this in the group is refused.
   app.post<{ Body: MembershipCodeBody }>(
     '/auth/membership/email/code',
     { schema: membershipCodeSchema, preHandler: emailConfirmRateLimit },

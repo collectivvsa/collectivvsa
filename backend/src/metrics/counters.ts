@@ -1,3 +1,6 @@
+// Running totals across all groups, by dimension and key (such as sign-in method or industry), with no
+// group, member or content. A group's closing does not lower them. Each change is made inside the
+// caller's transaction, so a write that is rolled back does not count.
 import type { Pool, PoolClient } from 'pg';
 
 type Queryable = Pool | PoolClient;

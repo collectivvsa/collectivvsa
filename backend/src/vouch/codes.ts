@@ -1,3 +1,4 @@
+// A lead's 30-second vouch codes, 128 random bits each, kept in Redis only and never in the database.
 import { randomBytes } from 'node:crypto';
 import type { Redis } from 'ioredis';
 
@@ -31,6 +32,7 @@ export async function issueVouchCode(redis: Redis, record: VouchCodeRecord): Pro
   return { code, expiresAt: Date.now() + CODE_TTL_SECONDS * 1000 };
 }
 
+// Spending a code is an atomic get-and-delete, so it signs once.
 export async function spendVouchCode(redis: Redis, code: string): Promise<VouchCodeRecord | null> {
   const raw = await redis.getdel(codeKey(code));
   if (!raw) return null;
@@ -45,6 +47,7 @@ export async function spentOrExpired(redis: Redis, code: string): Promise<'used'
   return (await redis.exists(usedKey(code))) === 1 ? 'used' : 'expired';
 }
 
+// Only the lead who made a code can learn whether it was used.
 export async function vouchCodeStatus(
   redis: Redis,
   initiativeId: string,

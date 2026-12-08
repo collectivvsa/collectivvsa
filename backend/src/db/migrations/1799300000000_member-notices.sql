@@ -1,5 +1,10 @@
+-- A function the notification sender uses to notify one member when the organizing team writes to them or
+-- when their app has been handed the group key, returning nothing while the group is closing.
 -- Up Migration
 
+-- Answers only while the notice applies: an unread message from someone else to a member not on the
+-- organizing team, or a waiting key request a member's app has answered with the key. Returns encrypted
+-- contacts, never the member's id.
 create function member_notice_delivery(p_notice text, p_ref uuid)
 returns table (
   channel text,
@@ -55,6 +60,7 @@ begin
 end;
 $$;
 
+-- Only the notification sender may call it.
 revoke all on function member_notice_delivery(text, uuid) from public;
 grant execute on function member_notice_delivery(text, uuid) to cva_notification_worker;
 

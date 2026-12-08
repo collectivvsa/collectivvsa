@@ -1,3 +1,4 @@
+// The public list of the four policy documents, with a link to the plain-language privacy page.
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../components/marks';
 import { Link, useLocation, useNavigate } from 'react-router-dom';

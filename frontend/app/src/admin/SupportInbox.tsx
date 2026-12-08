@@ -1,3 +1,5 @@
+// The operator console's support inbox: members' Contact us threads, each known by an opaque handle with
+// no member or group named, and the open thread with a reply box and the operator's private note.
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -79,6 +81,8 @@ function ConversationRow({
   );
 }
 
+// One thread. Operators reply, and edit or delete only their own replies. Search covers this thread only.
+// A read mark per thread is kept in this browser's local storage to show where new member messages begin.
 function Thread({ handle }: { handle: string }) {
   const { t } = useTranslation();
   const { adminFetch } = useAdminAuth();
@@ -259,6 +263,8 @@ function Thread({ handle }: { handle: string }) {
   );
 }
 
+// The list shows threads awaiting a reply first, with a message count and the last time, polled every 15
+// seconds. A link pasted in the team chat opens a thread by its handle.
 export function SupportInbox({ deepLink }: { deepLink?: { handle?: string } }) {
   const { t } = useTranslation();
   const { adminFetch } = useAdminAuth();

@@ -1,3 +1,7 @@
+// The organizer's own member files, kept on their computer: a member file of handles, usernames, a status
+// and the date each was added, and for older folders a list and its sync file. Nothing here reaches the
+// server.
+
 export interface RosterMember {
   handle: string;
   username: string | null;
@@ -11,6 +15,7 @@ export interface RosterRow {
   change: RosterChange;
 }
 
+// The older sync file: the group's id and, per member handle, the username last written. Never a name.
 export interface RosterSync {
   app: 'CollectivvsA roster sync';
   version: 1;
@@ -31,6 +36,8 @@ export function csvField(value: string): string {
   return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
 
+// A cell starting with =, +, -, @, a tab or a carriage return gets a leading apostrophe, so a username
+// cannot run as a spreadsheet formula.
 export function inertCell(value: string): string {
   return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
 }
@@ -43,14 +50,14 @@ export function appendBlock(rows: RosterRow[], words: RosterFileWords, date: str
   return rows.map((r) => EOL + line([r.handle, r.username, '', words.change[r.change], date])).join('') + EOL;
 }
 
+// For an older folder: the rows to add at the end of its list, from what the sync file says was written.
 export function rowsSince(written: Record<string, string>, members: RosterMember[]): RosterRow[] {
   const rows: RosterRow[] = [];
   const now = new Set<string>();
   for (const m of members) {
     now.add(m.handle);
-    const username = m.username ?? '';
-    if (!(m.handle in written)) rows.push({ handle: m.handle, username, change: 'joined' });
-    else if (written[m.handle] !== username) rows.push({ handle: m.handle, username, change: 'renamed' });
+    if (!(m.handle in written)) rows.push({ handle: m.handle, username: m.username ?? m.handle, change: 'joined' });
+    else if (m.username !== null && written[m.handle] !== m.username) rows.push({ handle: m.handle, username: m.username, change: 'renamed' });
   }
   for (const [handle, username] of Object.entries(written)) {
     if (!now.has(handle)) rows.push({ handle, username, change: 'left' });
@@ -58,9 +65,9 @@ export function rowsSince(written: Record<string, string>, members: RosterMember
   return rows;
 }
 
-export function syncFor(initiativeId: string, members: RosterMember[], now: Date): RosterSync {
+export function syncFor(initiativeId: string, members: RosterMember[], now: Date, previous: Record<string, string> = {}): RosterSync {
   const written: Record<string, string> = {};
-  for (const m of members) written[m.handle] = m.username ?? '';
+  for (const m of members) written[m.handle] = m.username ?? previous[m.handle] ?? m.handle;
   return { app: 'CollectivvsA roster sync', version: 1, initiativeId, written, updatedAt: now.toISOString() };
 }
 
@@ -128,19 +135,24 @@ export function parseCsv(text: string): string[][] {
 
 const uninert = (value: string) => (/^'[=+\-@\t\r]/.test(value) ? value.slice(1) : value);
 
+// A member file whose rows do not have the app's four columns is refused, so nothing typed into it is
+// overwritten.
 export function parseMemberFile(text: string): MemberFileRow[] | 'foreign' {
   const [, ...body] = parseCsv(text);
   if (body.some((r) => r.length !== 4)) return 'foreign';
   return body.map(([handle, username, status, added]) => ({ handle: handle!, username: uninert(username!), status: status!, added: added! }));
 }
 
+// An update keeps every row in order, one per handle: a member who left stays, marked as left, a name not
+// opened here yet keeps the one the file holds, and new members follow, under their handle until their
+// name opens. A file that shares no member with this group is taken as another group's.
 export function mergeMemberFile(
   previous: MemberFileRow[],
   members: RosterMember[],
   words: MemberFileWords,
   date: string,
 ): { rows: MemberFileRow[]; changes: number } | 'otherGroup' {
-  const current = new Map(members.map((m) => [m.handle, m.username ?? '']));
+  const current = new Map(members.map((m) => [m.handle, m.username]));
   if (previous.length > 0 && members.length > 0 && !previous.some((r) => current.has(r.handle))) return 'otherGroup';
   let changes = 0;
   const seen = new Set<string>();
@@ -150,14 +162,14 @@ export function mergeMemberFile(
     seen.add(r.handle);
     const username = current.get(r.handle);
     const next =
-      username === undefined ? { ...r, status: words.status.left } : { ...r, username, status: words.status.inGroup };
+      username === undefined ? { ...r, status: words.status.left } : { ...r, username: username ?? r.username, status: words.status.inGroup };
     if (next.username !== r.username || next.status !== r.status) changes++;
     rows.push(next);
   }
   for (const m of members) {
     if (seen.has(m.handle)) continue;
     seen.add(m.handle);
-    rows.push({ handle: m.handle, username: m.username ?? '', status: words.status.inGroup, added: date });
+    rows.push({ handle: m.handle, username: m.username ?? m.handle, status: words.status.inGroup, added: date });
     changes++;
   }
   return { rows, changes };

@@ -1,8 +1,13 @@
+// Path C: one accepted co-organizer asks and a different one approves, and after a 7-day wait the one who
+// asked may take the organizer seat. The organizer or any co-organizer can stop it. The wait starts at the
+// second approval and is paused while the group is frozen or under a legal hold.
 import type { Pool, PoolClient } from 'pg';
 import { decryptUsername, sealedNameOf, type SealedName, type UsernameDecryptor } from '../participants/username.js';
 
 export const REISSUE_WINDOW_DAYS = 7;
 
+// For 30 minutes after a seat moves, the new organizer may install a fresh credential, in case the reply
+// was lost.
 export const RECLAIM_WINDOW_MS = 30 * 60 * 1000;
 
 export async function reclaimableByParticipant(
@@ -106,6 +111,8 @@ function stillAcceptedCoOrganizerSql(participantId: string, initiativeId: string
     )`;
 }
 
+// A request needs at least two accepted co-organizers and is refused if the requester's standing or
+// session changed. One made under a hold starts paused. One live request per group.
 export async function requestReissue(
   pool: Pool,
   initiativeId: string,
@@ -138,6 +145,8 @@ export type ApproveOutcome =
   | { ok: true; reissue: LiveReissue }
   | { ok: false; reason: 'nothing_pending' | 'already_approved' | 'same_person' | 'not_a_co_organizer' };
 
+// Approval must come from a co-organizer other than the requester, checked in the statement that records
+// it.
 export async function approveReissue(
   pool: Pool,
   initiativeId: string,
@@ -166,6 +175,7 @@ export async function approveReissue(
   return { ok: false, reason: 'not_a_co_organizer' };
 }
 
+// Stops a pending request before it is claimed, recording who stopped it.
 export async function cancelReissue(
   pool: Pool,
   initiativeId: string,
@@ -184,6 +194,8 @@ export type ClaimOutcome =
   | { ok: true; reissue: LiveReissue }
   | { ok: false; reason: 'nothing_pending' | 'not_yet' | 'not_the_requester' | 'frozen' };
 
+// The claim: only the requester, only once the wait has run out by the database clock, and never while the
+// group is frozen or under a legal hold.
 export async function claimReissue(
   pool: Pool | PoolClient,
   initiativeId: string,
@@ -219,6 +231,7 @@ export async function claimReissue(
   return { ok: false, reason: 'not_yet' };
 }
 
+// A legal hold pauses the wait, and lifting it resumes the wait with the time that was left.
 export async function freezeReissueClock(client: Pool | PoolClient, initiativeId: string): Promise<void> {
   await client.query(
     `update organizer_key_reissues set frozen_at = now()
@@ -241,6 +254,7 @@ export async function thawReissueClock(client: Pool | PoolClient, initiativeId: 
   );
 }
 
+// Path C is for accepted co-organizers only, read again on each request. The organizer cannot use it.
 export async function acceptedCoOrganizerId(
   client: Pool | PoolClient,
   auth: { role?: string; subjectId?: string; initiativeId?: string } | undefined,
@@ -255,6 +269,8 @@ export async function acceptedCoOrganizerId(
   return rows[0]?.id ?? null;
 }
 
+// Names a member by display name, or by handle when there is none, for the organizers deciding about a
+// transfer or a return.
 export async function displayNameForParticipant(
   client: Pool | PoolClient,
   participantId: string,

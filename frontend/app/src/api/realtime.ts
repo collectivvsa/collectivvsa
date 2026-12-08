@@ -1,3 +1,5 @@
+// The live-updates connection for a group. The access token travels as a WebSocket subprotocol, never in
+// the address, and a new connection waits out a vouch scan's quiet window.
 import { useEffect, useRef } from 'react';
 import { API_BASE_URL } from './client';
 import { noteRequestSent, requestsHeld, requestsResume } from './quiet';

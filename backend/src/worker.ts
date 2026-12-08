@@ -1,3 +1,6 @@
+// The notification sender: a separate process that sends notification digests, under its own database
+// role, with a key manager that may only decrypt, and without the token-signing secret or the identity
+// master secret.
 import { Worker } from 'bullmq';
 import { failToBoot } from './lib/bootFailure.js';
 import { loadConfig } from './config.js';
@@ -32,6 +35,7 @@ async function main(): Promise<void> {
   const smsSender = createSmsSender(config);
   const pushSender = createPushSender(config);
 
+  // Takes jobs only from this deployment's queue namespace.
   const worker = new Worker(
     NOTIFICATION_QUEUE_NAME,
     async (job) => {
@@ -50,6 +54,7 @@ async function main(): Promise<void> {
     handleJobFailure(log, NOTIFICATION_QUEUE_NAME, job, err, 'notification job failed');
   });
 
+  // Readiness is checked through this process's own database role and Redis connection.
   const health = await startWorkerHealthServer(
     { query: (sql) => db.query(sql), ping: () => connection.ping(), logger: log },
     HEALTH_PORT,

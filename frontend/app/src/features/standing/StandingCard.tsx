@@ -1,3 +1,5 @@
+// Where we stand: numbers this reader is already shown elsewhere, in one card, each against the estimated
+// workforce with a line at half. It reads the same queries as those cards and shows nothing new.
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -58,6 +60,7 @@ interface Row {
   meter?: number;
 }
 
+// The latest completed structure test of the whole group. Verified-only and cancelled ones are left out.
 export function lastTest(entries: ParticipationEntry[]): ParticipationEntry | null {
   let latest: ParticipationEntry | null = null;
   for (const e of entries) {

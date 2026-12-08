@@ -1,3 +1,5 @@
+// Runs the re-sealing of a group's plain history in an organizer's or co-organizer's app, and shows its
+// progress line. One run at a time per group in this tab.
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Fetcher } from '../../api/client';
@@ -42,6 +44,8 @@ function heldKeysOf(initiativeId: string): string | null {
   ].join('|');
 }
 
+// A run starts again only when the keys it seals with change. An unfinished run goes again at most three
+// times, 30 seconds apart.
 function startSealing(fetcher: Fetcher, initiativeId: string): void {
   const keys = heldKeysOf(initiativeId);
   const s = sealingOf(initiativeId);

@@ -1,3 +1,4 @@
+// The app's wording in each language: the shared text with the active country's wording filled in.
 import sharedEn from './locales/en.json';
 import sharedEs from './locales/es.json';
 import { fillCountry } from './countryCopy.mjs';

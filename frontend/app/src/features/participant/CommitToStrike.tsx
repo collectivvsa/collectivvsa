@@ -1,3 +1,5 @@
+// A member's commit or withdraw control for a strike, or for a strike only verified members see.
+// Withdrawing also takes the member off their strike shifts, and the card says so first.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -60,6 +62,7 @@ export function CommitToStrike({
     },
   });
 
+  // While a policy acceptance is owed, only withdrawing is offered.
   if (windingDown && !committed) return null;
 
   return (

@@ -1,3 +1,5 @@
+// The member's side of support: their own thread with the operators, and their report and takedown
+// threads. Who is asking always comes from the session. A member whose posting is off can still write.
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.js';
 import { requireAuth } from '../auth/authenticate.js';
@@ -65,6 +67,8 @@ interface SendBody {
   body: string;
 }
 
+// Members and organizers of the group only. Each person's sends and read marks are limited per
+// account.
 export async function registerSupportRoutes(app: FastifyInstance, config: Config): Promise<void> {
   const sendRateLimit = rateLimit(app.redis, [
     { keyPrefix: 'support-send', limits: WRITE_LIMITS, identify: (req) => req.auth?.subjectId ?? null },
@@ -74,6 +78,8 @@ export async function registerSupportRoutes(app: FastifyInstance, config: Config
     { keyPrefix: 'support-read-mark', limits: WRITE_LIMITS, identify: (req) => req.auth?.subjectId ?? null },
   ]);
 
+  // Sends a message in the caller's own thread. Refused once the group's closing has begun, and allowed
+  // while the group is frozen or under a legal hold.
   app.post<{ Body: SendBody }>(
     '/support/messages',
     { schema: sendSchema, preHandler: [requireAuth(config), sendRateLimit] },
@@ -117,6 +123,7 @@ export async function registerSupportRoutes(app: FastifyInstance, config: Config
     },
   );
 
+  // Pages of the caller's own thread, decrypted for them.
   app.get<{
     Querystring: { limit?: number; beforeCreatedAt?: string; beforeId?: string; afterCreatedAt?: string; afterId?: string };
   }>(
@@ -146,6 +153,8 @@ export async function registerSupportRoutes(app: FastifyInstance, config: Config
     },
   );
 
+  // A member may delete only their own messages. Deleting is refused while the group is frozen, under a
+  // legal hold or closing.
   app.post<{ Params: { id: string } }>(
     '/support/messages/:id/delete',
     { preHandler: [requireAuth(config), sendRateLimit] },
@@ -188,6 +197,7 @@ export async function registerSupportRoutes(app: FastifyInstance, config: Config
     },
   );
 
+  // Editing follows the same rules, and an edit is marked with its time.
   app.post<{ Params: { id: string }; Body: SendBody }>(
     '/support/messages/:id/edit',
     { schema: sendSchema, preHandler: [requireAuth(config), sendRateLimit] },
@@ -237,6 +247,8 @@ export async function registerSupportRoutes(app: FastifyInstance, config: Config
     },
   );
 
+  // A member's report and takedown threads. Every route that names a thread by handle first checks it
+  // is the caller's own, and answers someone else's handle as if it did not exist.
   app.get('/support/report-threads', { preHandler: requireAuth(config) }, async (request, reply) => {
     const auth = request.auth;
     if (!auth || (auth.role !== 'participant' && auth.role !== 'organizer')) {
@@ -288,6 +300,7 @@ export async function registerSupportRoutes(app: FastifyInstance, config: Config
     },
   );
 
+  // A reply in one of those threads is refused once the group's closing has begun.
   app.post<{ Params: { handle: string }; Body: SendBody }>(
     '/support/report-threads/:handle/messages',
     { schema: sendSchema, preHandler: [requireAuth(config), sendRateLimit] },
@@ -332,6 +345,7 @@ export async function registerSupportRoutes(app: FastifyInstance, config: Config
       return { message };
     },
   );
+  // Moves the member's read point in one of those threads forward.
   app.post<{ Params: { handle: string }; Body: { at: string } }>(
     '/support/report-threads/:handle/read',
     { schema: readSchema, preHandler: [requireAuth(config), readMarkRateLimit] },

@@ -1,3 +1,5 @@
+// Encrypts an operator's TOTP secret for storage, with AES-256-GCM under an operator key kept outside
+// the database. Each encryption uses a fresh random 12-byte IV, stored with the authentication tag.
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 
 const IV_BYTES = 12;

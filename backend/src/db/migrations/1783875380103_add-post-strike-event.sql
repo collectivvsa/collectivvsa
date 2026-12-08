@@ -1,3 +1,4 @@
+-- Marks an organizer post that announces a strike was cancelled or completed.
 -- Up Migration
 
 alter table posts add column strike_event text

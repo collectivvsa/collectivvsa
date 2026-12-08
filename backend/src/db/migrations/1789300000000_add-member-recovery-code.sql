@@ -1,3 +1,5 @@
+-- Adds a single-use recovery code for a member's password: a plain selector that finds the row and a
+-- verifier stored only as an argon2 hash, plus a flag for whether the member confirmed saving the code.
 -- Up Migration
 
 alter table participants
@@ -9,6 +11,8 @@ create unique index participants_recovery_selector_uniq
   on participants (recovery_selector)
   where recovery_selector is not null;
 
+-- The web server may read and write these columns. The notification sender and the operator console are
+-- given no access.
 grant select (recovery_selector, recovery_verifier_hash, recovery_code_acknowledged) on participants to cva_api;
 grant insert (recovery_selector, recovery_verifier_hash, recovery_code_acknowledged) on participants to cva_api;
 grant update (recovery_selector, recovery_verifier_hash, recovery_code_acknowledged) on participants to cva_api;

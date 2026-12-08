@@ -1,3 +1,5 @@
+// Documents the organizing team shares with the group, and the edits members suggest. Each document is
+// plain or sealed in the browser, and a plain one can move only to sealed.
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
 import { requireAuth } from '../auth/authenticate.js';
@@ -51,6 +53,7 @@ function hasConflictMarkers(s: string): boolean {
   return CONFLICT_MARKER_RE.test(s);
 }
 
+// Sealed texts are checked only for their form, their size and the newest key of the document's channel.
 const sealedField = (maxLength: number) => ({ type: 'string', pattern: SEALED_TEXT, maxLength }) as const;
 const SEALED_TITLE = sealedField(SEALED_DOCUMENT_TITLE_MAX);
 const SEALED_BODY = sealedField(SEALED_DOCUMENT_BODY_MAX);
@@ -155,6 +158,8 @@ export async function registerDocumentRoutes(app: FastifyInstance, config: Confi
     { keyPrefix: 'doc-create', limits: ORGANIZER_BROADCAST_LIMITS, identify: (request) => request.auth?.subjectId ?? null },
   ]);
 
+  // Every route for one document loads it through here: the same group, and for a document shared only
+  // with verified members, a reader of the Verified chat. Anyone else gets 404.
   async function visibleDocument(auth: NonNullable<FastifyRequest['auth']>, docId: string): Promise<Document | null> {
     const doc = await getDocument(app.db, docId, app.keyManager);
     if (!doc || doc.initiativeId !== auth.initiativeId) return null;
@@ -162,6 +167,9 @@ export async function registerDocumentRoutes(app: FastifyInstance, config: Confi
     return (await canReadVerified(app.db, app.keyManager, auth, doc.initiativeId)) ? doc : null;
   }
 
+  // An organizer or co-organizer who may write creates a document under the group's row lock, with a feed
+  // announcement quoting its title. One shared only with verified members is announced in the Verified
+  // chat and notifies no one.
   app.post<{ Body: { title?: string; body?: string; titleSealed?: string; bodySealed?: string; verifiedOnly?: boolean }; Params: { id: string } }>(
     '/initiatives/:id/documents',
     { schema: createDocumentSchema, preHandler: [requireAuth(config), createRateLimit] },
@@ -283,6 +291,7 @@ export async function registerDocumentRoutes(app: FastifyInstance, config: Confi
     },
   );
 
+  // Any member lists the documents, titles only. Open suggestion counts go only to organizer sessions.
   app.get<{ Params: { id: string } }>(
     '/initiatives/:id/documents',
     { preHandler: requireAuth(config) },
@@ -297,6 +306,7 @@ export async function registerDocumentRoutes(app: FastifyInstance, config: Confi
     },
   );
 
+  // One document with its body, to any member who may read it.
   app.get<{ Params: { docId: string } }>(
     '/documents/:docId',
     { preHandler: requireAuth(config) },
@@ -311,6 +321,8 @@ export async function registerDocumentRoutes(app: FastifyInstance, config: Confi
     },
   );
 
+  // An organizer or co-organizer who may write edits a document, at the version they loaded and in the
+  // document's kind, checked again under the group's row lock.
   app.post<{ Body: { body?: string; bodySealed?: string; expectedVersion: number; title?: string; titleSealed?: string }; Params: { docId: string } }>(
     '/documents/:docId/edit',
     { schema: editDocumentSchema, preHandler: [requireAuth(config), writeRateLimit] },
@@ -393,6 +405,8 @@ export async function registerDocumentRoutes(app: FastifyInstance, config: Confi
     },
   );
 
+  // An organizer or co-organizer deletes a document and its suggestions, even while muted, but not while
+  // the group is frozen, held or closing. Its announcement stays in the feed.
   app.delete<{ Params: { docId: string } }>(
     '/documents/:docId',
     { preHandler: [requireAuth(config), writeRateLimit] },
@@ -427,6 +441,8 @@ export async function registerDocumentRoutes(app: FastifyInstance, config: Confi
     },
   );
 
+  // Any member who is not muted suggests an edit, in the document's kind. A sealed suggestion is one
+  // envelope for the team and its writer, under the newest team key, naming the writer's own key.
   app.post<{
     Body: {
       proposedBody?: string;
@@ -553,6 +569,7 @@ export async function registerDocumentRoutes(app: FastifyInstance, config: Confi
     },
   );
 
+  // The organizing team sees every suggestion on a document. Any other member sees only their own.
   app.get<{ Params: { docId: string }; Querystring: { limit?: number; after?: string } }>(
     '/documents/:docId/suggestions',
     {
@@ -583,6 +600,8 @@ export async function registerDocumentRoutes(app: FastifyInstance, config: Confi
     },
   );
 
+  // An organizer or co-organizer resolves a suggestion, which deletes it. Refused while the group is
+  // frozen, held or closing.
   app.post<{ Body: { status: 'accepted' | 'dismissed' }; Params: { docId: string; sId: string } }>(
     '/documents/:docId/suggestions/:sId/resolve',
     { schema: resolveSchema, preHandler: [requireAuth(config), writeRateLimit] },
@@ -626,6 +645,9 @@ export async function registerDocumentRoutes(app: FastifyInstance, config: Confi
     },
   );
 
+  // Accepting applies the merged text and deletes the suggestion in one transaction. Refused to a muted
+  // organizer or co-organizer, while the group is frozen, held or closing, and, for a plain merge, once
+  // the group's history is marked sealed, read under the group's lock.
   const acceptSchema = {
     body: {
       type: 'object',
@@ -703,8 +725,8 @@ export async function registerDocumentRoutes(app: FastifyInstance, config: Confi
       const client = await app.db.connect();
       try {
         await client.query('begin');
-        const held = await client.query<{ frozen: boolean; legal_hold: boolean; close_requested_at: Date | null; status: string }>(
-          'select frozen, legal_hold, close_requested_at, status from initiatives where id = $1 for update',
+        const held = await client.query<{ frozen: boolean; legal_hold: boolean; close_requested_at: Date | null; status: string; history_sealed_at: Date | null }>(
+          'select frozen, legal_hold, close_requested_at, status, history_sealed_at from initiatives where id = $1 for update',
           [doc.initiativeId],
         );
         const g = held.rows[0];
@@ -712,6 +734,11 @@ export async function registerDocumentRoutes(app: FastifyInstance, config: Confi
           await client.query('rollback');
           reply.code(403);
           return { error: 'initiative_frozen' };
+        }
+        if (!sealed && g.history_sealed_at !== null) {
+          await client.query('rollback');
+          reply.code(409);
+          return { error: PLAIN_FORM_REFUSED };
         }
         const stillAllowed = await leadWriteRefusal(client, auth, doc.initiativeId);
         if (stillAllowed) {

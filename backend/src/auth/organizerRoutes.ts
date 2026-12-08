@@ -1,3 +1,5 @@
+// Organizer sign-in, refresh and sign-out, and the ways back in without the key: a recovery code, or a
+// reset link sent to the organizer's own notification email. No recovery route issues a session.
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.js';
 import {
@@ -91,6 +93,8 @@ export async function registerOrganizerAuthRoutes(app: FastifyInstance, config: 
     { keyPrefix: 'organizer-recovery-write', limits: WRITE_LIMITS, identify: (req) => req.auth?.subjectId ?? null },
   ]);
 
+  // Sign-in with the organizer key's sign-in value, never the key. Someone holding the exact key a
+  // handover retired is told the seat moved. Any other wrong key costs the same and gets the same refusal.
   app.post<{ Body: LoginBody }>(
     '/auth/organizer/login',
     { schema: loginSchema, preHandler: loginRateLimit },
@@ -168,6 +172,8 @@ export async function registerOrganizerAuthRoutes(app: FastifyInstance, config: 
     }
   });
 
+  // Sign-out ends the account's sessions and always clears the cookie, even when the revoke fails, which
+  // it then reports.
   app.post('/auth/organizer/logout', async (request, reply) => {
     const presented = request.cookies[ORGANIZER_REFRESH_COOKIE];
     let revoked = true;
@@ -183,6 +189,8 @@ export async function registerOrganizerAuthRoutes(app: FastifyInstance, config: 
     return revoked ? undefined : { error: 'revoke_failed' };
   });
 
+  // Recovery code, first step: proves the code and returns the private key it locks, so the browser can
+  // lock it again under a new organizer key. Nothing is spent.
   app.post<{ Body: { selector: string; signIn: string } }>(
     '/auth/organizer/recover/begin',
     {
@@ -210,6 +218,9 @@ export async function registerOrganizerAuthRoutes(app: FastifyInstance, config: 
     },
   );
 
+  // Second step: spends the code for the new key and code the browser made, ends every session of the
+  // credential and drops its pending reset links. A repeat of a completed request is confirmed, never
+  // redone.
   app.post<{
     Body: {
       selector?: string;
@@ -291,6 +302,7 @@ export async function registerOrganizerAuthRoutes(app: FastifyInstance, config: 
     },
   );
 
+  // Gives the organizer's own session their private key, locked by the organizer key.
   app.get<{ Params: { id: string } }>(
     '/initiatives/:id/organizer/keys',
     { preHandler: requireAuth(config) },
@@ -309,6 +321,7 @@ export async function registerOrganizerAuthRoutes(app: FastifyInstance, config: 
     },
   );
 
+  // A new recovery code from Settings needs the organizer key's sign-in value as well as the session.
   app.post<{ Params: { id: string }; Body: { signIn?: unknown; recovery?: unknown } | undefined }>(
     '/initiatives/:id/organizer-recovery-code',
     { preHandler: [requireAuth(config), organizerWriteRateLimit] },
@@ -363,6 +376,9 @@ export async function registerOrganizerAuthRoutes(app: FastifyInstance, config: 
     },
   );
 
+  // Asks for a reset link to the organizer's own notification email. The answer is the same whether or not
+  // the group or a contact exists, with a silent limit per credential. The notification sender reads the
+  // address and sends the link.
   app.post<{ Body: { initiativeId: string } }>(
     '/auth/organizer/recover/contact',
     {
@@ -409,6 +425,8 @@ export async function registerOrganizerAuthRoutes(app: FastifyInstance, config: 
     },
   );
 
+  // Redeems the emailed link once, for a new organizer key and key pair made in the browser, and ends
+  // every session of the credential and of the organizer's member row.
   app.post<{ Body: { token: string; credential?: OrganizerKeys } }>(
     '/auth/organizer/recover/link',
     {
@@ -471,6 +489,7 @@ export async function registerOrganizerAuthRoutes(app: FastifyInstance, config: 
     },
   );
 
+  // Says only whether a recovery code exists and whether the organizer said they saved it, never the code.
   app.get<{ Params: { id: string } }>(
     '/initiatives/:id/organizer-recovery-code',
     { preHandler: requireAuth(config) },

@@ -1,3 +1,6 @@
+// Legal holds, one per group and case. A held group cannot be closed or deleted. Placing or renewing a
+// hold needs one person, releasing one needs two approvals for that case, and every change is recorded in
+// the legal-request log.
 import type { Pool, PoolClient } from 'pg';
 import { appendLawfulAccessLog } from './lawfulAccessLog.js';
 import { consumeApprovals } from './authorizations.js';
@@ -29,6 +32,8 @@ export class DomainScanIncompleteError extends Error {
   }
 }
 
+// A hold cannot be placed once a group's close has begun, because its keys are being destroyed. The
+// refusal changes nothing and logs nothing.
 export class CloseAlreadyInProgressError extends Error {
   constructor(readonly initiativeId: string) {
     super(
@@ -91,6 +96,9 @@ async function decryptDomain(
   }
 }
 
+// Finds the groups a legal request points to, by group ID, exact email domain, or a search over domains
+// and titles, decrypting each to compare. An exact domain lookup refuses to answer while any group not
+// closing cannot be decrypted, and a search lists such groups.
 export async function findInitiativesForLegalHold(
   db: Pool,
   sel: { domain?: string; code?: string; domainLike?: string; all?: boolean },
@@ -193,6 +201,9 @@ export interface LegalHoldResult {
   now: boolean;
 }
 
+// Places or releases one case's hold and records it in the log, in one transaction. Placing a hold
+// cancels any pending close request. Releasing an active hold uses two approvals for that case, and once
+// no case holds the group, its inactivity clock restarts from the release.
 export async function applyLegalHold(
   db: Pool,
   opts: { initiativeId: string; frozen: boolean; caseRef: string; runBy: string; generatedAt: string; expiresAt?: string | null },
@@ -270,6 +281,8 @@ export interface RenewLegalHoldResult {
   renewals: number;
 }
 
+// Extends an active hold's review date. One person may do it, and it is recorded in the log with the
+// number of renewals so far. A review date only prompts a review: nothing releases a hold by itself.
 export async function renewLegalHold(
   db: Pool,
   opts: { initiativeId: string; caseRef: string; runBy: string; generatedAt: string; expiresAt: string },
@@ -321,6 +334,7 @@ export interface ActiveLegalHold {
   overdue: boolean;
 }
 
+// Whether this case holds the group. An export needs a hold for its own case, not just any hold.
 export async function hasActiveHoldForCase(
   db: Pool | PoolClient,
   initiativeId: string,
@@ -333,6 +347,8 @@ export async function hasActiveHoldForCase(
   return (rowCount ?? 0) > 0;
 }
 
+// Lists every active hold, one per group and case, with its review date. A hold without a review date
+// counts as due.
 export async function listActiveLegalHolds(db: Pool): Promise<ActiveLegalHold[]> {
   const { rows } = await db.query<{
     initiative_id: string;
@@ -357,6 +373,8 @@ export async function listActiveLegalHolds(db: Pool): Promise<ActiveLegalHold[]>
   }));
 }
 
+// Counts the holds past their review date, for the closing process, which logs only the number. Its
+// database role can read the review dates and not the case references.
 export async function countOverdueLegalHolds(db: Pool): Promise<number> {
   const { rows } = await db.query<{ count: string }>(
     'select count(*)::int as count from legal_holds where expires_at is null or expires_at < now()',

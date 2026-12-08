@@ -1,17 +1,27 @@
+-- Gives each person on the organizing team a signing key, and every team key its maker's signature, so
+-- members' apps take a team key only from someone they checked by comparing words.
 -- Up Migration
 
+-- The public half of the person's ECDSA P-256 signing key, and its private half locked in the browser
+-- under their own key, which the server cannot open.
 alter table participants add column sign_public_key text;
 alter table participants add column sign_private_locked text;
+-- Checks the shape of both halves, and that neither is stored without the other.
 alter table participants add constraint participants_sign_public_key_shape
   check (sign_public_key is null or sign_public_key ~ '^[A-Za-z0-9_-]{40,200}$');
 alter table participants add constraint participants_sign_private_locked_shape
   check (sign_private_locked is null or (sign_private_locked ~ '^k1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$' and length(sign_private_locked) <= 1000));
 alter table participants add constraint participants_sign_key_whole
   check ((sign_public_key is null) = (sign_private_locked is null));
+-- Only the web server may read them.
 grant select (sign_public_key, sign_private_locked) on participants to cva_api;
 
+-- The maker's signature over the group, the epoch and the team key's public halves. The maker is not
+-- stored.
 alter table team_key_epochs add column maker_signature text check (maker_signature ~ '^[A-Za-z0-9_-]{40,200}$');
 
+-- Clears both halves of the signing key in the same change that ends a person's place on the organizing
+-- team or replaces their own key pair.
 create function cva_clear_sign_key() returns trigger
 language plpgsql
 set search_path = pg_catalog, public, pg_temp
@@ -33,6 +43,8 @@ create trigger cva_clear_sign_key
   )
   execute function cva_clear_sign_key();
 
+-- Under a legal hold, the signing key may also be made, replaced or cleared, when nothing else on the
+-- record changes.
 create or replace function cva_reject_write_under_legal_hold() returns trigger
   language plpgsql
   set search_path = pg_catalog, public, pg_temp

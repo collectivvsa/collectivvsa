@@ -1,3 +1,5 @@
+-- Adds the ad counters of the support page: one row per day and event with a count, and one row per day of
+-- revenue entered by an operator. Neither is linked to a group or member.
 -- Up Migration
 
 create table ads_events_daily (
@@ -16,6 +18,7 @@ create table ads_revenue_daily (
   updated_at    timestamptz not null default now()
 );
 
+-- The web server and the operator console may read, add and change both tables.
 grant select, insert, update on ads_events_daily to cva_api;
 grant select, insert, update on ads_events_daily to cva_admin;
 grant select, insert, update on ads_revenue_daily to cva_api;

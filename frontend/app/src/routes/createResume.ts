@@ -1,3 +1,6 @@
+// Keeps the create form in this tab's session storage while the organizer is away at Google or Microsoft:
+// the title, employer domain and the other answers and boxes. It is cleared once read back or once the
+// group is created, and ignored after 15 minutes.
 const KEY = 'collectivvsa-create-resume';
 const MAX_AGE_MS = 15 * 60 * 1000;
 

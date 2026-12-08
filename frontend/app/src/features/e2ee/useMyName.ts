@@ -1,3 +1,5 @@
+// The signed-in member's own name for the screen, and the copy of a new name sealed to their own key for a
+// rename.
 import { useCallback } from 'react';
 import { useAuth } from '../../auth/AuthContext';
 import { heldPrivateKey, heldPublicKey } from '../../crypto/memberKeys';
@@ -16,6 +18,8 @@ export function useMyName(self: ParticipantSelf | null | undefined, initiativeId
 export const KEY_WAIT_MS = 250;
 export const KEY_WAIT_TRIES = 40;
 
+// A rename seals the new name to the member's own key, and the typed name becomes the one this app seals.
+// Without the key pair after about ten seconds, nothing is sealed.
 export function useSealOwnName(initiativeId: string): (name: string) => Promise<string | undefined> {
   const { session } = useAuth();
   const subjectId = session ? (decodeTokenClaims(session.accessToken)?.sub ?? null) : null;

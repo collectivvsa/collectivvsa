@@ -1,3 +1,6 @@
+// Keeps the organizer's dashboard current from the live connection: new, edited and deleted posts, poll
+// tallies, agreement counts, the check-in count and commitment counts. Each post goes to its own channel's
+// list, so a room message never shows in the general feed.
 import { useCallback, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRealtimeChannel } from '../../api/realtime';

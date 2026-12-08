@@ -1,3 +1,5 @@
+// Which operator notices this browser dismissed, by notice id, in local storage only. Never sent to the
+// server, and removed at every sign-in and sign-out.
 import { useCallback, useState } from 'react';
 
 const STORAGE_KEY = 'dismissed:broadcasts';

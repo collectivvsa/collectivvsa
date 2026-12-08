@@ -1,3 +1,5 @@
+// The realtime socket. A connection needs a valid access token for an account that is not revoked, is
+// limited to ten at once per account on each web server, and closes when its token expires.
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.js';
 import { verifyAccessToken, type SubjectRole } from '../auth/jwt.js';
@@ -10,6 +12,7 @@ const socketCountBySubject = new Map<string, number>();
 
 const WS_TOKEN_PROTOCOL = 'cva-access-token';
 
+// The access token is read from the subprotocol the browser offers, or from a token query value.
 function tokenFromHandshake(request: { headers: Record<string, unknown>; url: string }): string | null {
   const proto = request.headers['sec-websocket-protocol'];
   const offered = (Array.isArray(proto) ? proto.join(',') : typeof proto === 'string' ? proto : '')
@@ -42,6 +45,7 @@ export async function registerRealtimeGateway(app: FastifyInstance, config: Conf
       return;
     }
 
+    // A revoked account is refused, and so is any connection whose revocation state cannot be read.
     let revoked: boolean;
     try {
       revoked = await isSubjectRevoked(app.redis, { subjectId, role, gen }, app.db);
@@ -86,6 +90,8 @@ export async function registerRealtimeGateway(app: FastifyInstance, config: Conf
       });
     });
 
+    // Whether the member is one of the organizers, or verified in person, is read here once, and a failed
+    // lookup refuses the connection. Closing the socket is what brings it up to date.
     let lead: boolean;
     let verified = false;
     try {

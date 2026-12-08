@@ -1,3 +1,5 @@
+// The three sub-tabs of the organizer's Roster tab and of everyone else's Members tab: the member list,
+// the organizing cards and the participation history. All three stay mounted, the inactive ones hidden.
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tabs, TabPanel } from '../../components/ui';

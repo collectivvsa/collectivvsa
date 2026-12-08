@@ -1,3 +1,5 @@
+// The service worker: keeps the app's built files for offline use, sends the offline check-in queue on a
+// background sync, and shows push notifications. It never caches the API's responses.
 /// <reference lib="webworker" />
 import { precacheAndRoute } from 'workbox-precaching';
 import { registerRoute } from 'workbox-routing';
@@ -13,13 +15,16 @@ interface SyncEvent extends ExtendableEvent {
   readonly tag: string;
 }
 
+// The app's own built files are stored in the browser's cache and served from it.
 precacheAndRoute(self.__WB_MANIFEST);
 
+// Every request to another origin, such as the API, goes to the network and is never stored in the cache.
 registerRoute(
   ({ url }) => url.origin !== self.location.origin,
   new NetworkOnly(),
 );
 
+// The tutorial's pictures are cached when first viewed, at most 30 of them, each for at most 30 days.
 registerRoute(
   ({ url, request }) =>
     url.origin === self.location.origin && request.destination === 'image' && url.pathname.startsWith('/tutorial/'),
@@ -47,6 +52,8 @@ self.addEventListener('sync', (event) => {
   }
 });
 
+// Shows each push with the title, text and link its payload carries, or a generic line when the payload is
+// missing or unreadable. A tap focuses an open app window and opens the link there.
 interface PushPayload {
   title: string;
   body: string;

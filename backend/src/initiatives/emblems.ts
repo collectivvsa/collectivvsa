@@ -1,3 +1,5 @@
+// The mark on the badges of the organizers: a shape and a color, each from a fixed list. Every organizer
+// and co-organizer carries one, a lemon star until they choose another.
 export const ORGANIZER_EMBLEMS = [
   'fist',
   'megaphone',
@@ -39,6 +41,8 @@ export function parseEmblem(stored: string | null | undefined): ParsedEmblem | n
   return { shape: shapePart as OrganizerEmblem, color };
 }
 
+// A mark is saved only when both its shape and its color are on the lists, so no other color can be put
+// on a badge.
 export function isValidEmblem(value: unknown): value is string {
   if (typeof value !== 'string') return false;
   const [shape, color] = value.split(':');

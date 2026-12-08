@@ -1,3 +1,5 @@
+// Matches a search batch's end-to-end encrypted messages on this device. The server returns them
+// unmatched, whatever the term, and this app opens each with the keys it holds and matches it here.
 import type { SearchMatch, SearchPage } from '../../api/search';
 import { heldSession } from '../../crypto/groupKeyStore';
 import { heldRoomKeys } from '../../crypto/roomKeyStore';
@@ -6,6 +8,9 @@ import { postBinding, postWords, type PostWordsPurpose } from '../../crypto/post
 import { openText, type TextBinding, type TextChannel } from '../../crypto/postText';
 import { matchesNeedle, snippetAround } from '../../lib/searchMatch';
 
+// Each opens with the key of the channel searched, under its own author and place, as the feed opens it.
+// One that does not open is counted as not searched. A poll's options are matched only once its question
+// opens.
 export async function withSealedMatches(initiativeId: string, page: SearchPage, query: string, channel: TextChannel = 'all'): Promise<SearchPage> {
   const sealed = page.sealed ?? [];
   if (sealed.length === 0) return page;

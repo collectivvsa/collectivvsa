@@ -1,3 +1,5 @@
+// Which reply marks this member dismissed, by reply ID per group, kept only in this browser's local
+// storage and never sent. Every session change removes them.
 import { useCallback, useState } from 'react';
 
 const storageKey = (initiativeId: string) => `dismissed:reply-alerts:${initiativeId}`;

@@ -1,3 +1,5 @@
+-- Adds who a post is for: the whole group, or only the organizers' room of the main organizer and the
+-- co-organizers. The operator console is given no access to it.
 -- Up Migration
 
 alter table posts add column audience text not null default 'all'

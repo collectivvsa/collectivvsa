@@ -1,3 +1,6 @@
+// Routes for posts in the feed, the organizers' room and the Verified chat: writing, reading, replies,
+// agreeing, endorsing, voting, editing, deleting and muting. A route on one post checks that the caller
+// may read that post's channel, and writes are rate limited per account.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
 import { requireAuth } from '../auth/authenticate.js';
@@ -295,6 +298,8 @@ async function replyToWithheld(db: Queryable, postId: string, post: { replyTo?: 
   return rows[0]?.reply_to_post_id != null;
 }
 
+// A post sent to any client leaves out the author's internal member ID, and a closed poll's kept result,
+// which is sent only as its tally.
 function toWirePost<T extends { authorParticipantId?: string | null; frozenResult?: unknown }>(post: T): Omit<T, 'authorParticipantId' | 'frozenResult'> {
   const clone: Partial<T> = { ...post };
   delete clone.authorParticipantId;
@@ -302,6 +307,8 @@ function toWirePost<T extends { authorParticipantId?: string | null; frozenResul
   return clone as Omit<T, 'authorParticipantId' | 'frozenResult'>;
 }
 
+// A room message carries text, plain or sealed, and may be a reply or a meeting. It has no field for a
+// poll, a notification or an attachment.
 const createRoomPostSchema = {
   body: {
     type: 'object',
@@ -357,6 +364,8 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
     { keyPrefix: 'post-replies-read', limits: WRITE_LIMITS, identify: (request) => request.auth?.subjectId ?? null },
   ]);
 
+  // Writes a post in the feed or the Verified chat, the channel taken from the route. The Verified chat
+  // answers not found to anyone outside it, and takes no notification, management label or attachment.
   const createChannelPost = async (
     request: FastifyRequest<{ Body: CreatePostBody; Params: { id: string } }>,
     reply: FastifyReply,
@@ -387,6 +396,8 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
         reply.code(400);
         return { error: 'sealed_text_required' };
       }
+      // Sealed text comes without an attachment, with its franking tag and, from a member, their key
+      // fingerprint, and under the newest key of the channel.
       if (textSealed) {
         const fitsMessage = type === 'update' && contentSealed !== undefined && !pollSealed;
         const fitsPoll = type === 'poll' && questionSealed !== undefined && optionsSealed !== undefined && contentSealed === undefined;
@@ -427,6 +438,8 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
 
       const lead = isParticipant && (await isLead(app.db, auth, initiativeId));
 
+      // A member who is not one of the organizers posts messages only, and never notifies. A muted member
+      // cannot post, nor an unconfirmed one while the organizer lets only confirmed members post.
       if (isParticipant) {
         if (type !== 'update' && !lead) {
           reply.code(403);
@@ -482,6 +495,8 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
             return { error: 'duplicate_options' };
           }
         }
+        // The organizer posts in the organizer's voice, with no member ID on the post, and an operator's
+        // mute stops them too.
         if (await isPublishingBlocked(app.db, auth, initiativeId)) {
           reply.code(403);
           return { error: 'chat_disabled' };
@@ -491,6 +506,8 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
         willNotify = notify;
       }
 
+      // A reply must be a message answering a visible post in the same group and channel, and a post has
+      // at most 500 replies.
       if (replyToId !== undefined) {
         if (type !== 'update') {
           reply.code(400);
@@ -569,6 +586,8 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
         }
       }
 
+      // Photos and PDFs are refused unless uploads are turned on. Then each file is cleaned and passes the
+      // content check before anything is stored.
       if (!config.mediaUploadsEnabled && (request.body.image || request.body.file)) {
         reply.code(403);
         return { error: 'uploads_disabled' };
@@ -628,6 +647,8 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
       let shouldNotify = false;
       try {
         await client.query('begin');
+        // Under the group's lock the post is refused while the group is frozen, under a legal hold or
+        // closing, and the caller's standing, mute and access to the channel are read again.
         const held = await client.query<{ frozen: boolean; legal_hold: boolean; close_requested_at: Date | null; status: string }>(
           'select frozen, legal_hold, close_requested_at, status from initiatives where id = $1 for update',
           [initiativeId],
@@ -658,7 +679,7 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
           return { error: 'chat_disabled' };
         }
         const freshLead = isParticipant ? await isLead(client, auth, initiativeId) : true;
-        shouldNotify = isParticipant ? (freshLead ? notify : false) : willNotify;
+        shouldNotify = isParticipant ? (freshLead ? willNotify : false) : willNotify;
         if (isParticipant && !freshLead && type !== 'update') {
           await client.query('rollback');
           reply.code(403);
@@ -720,6 +741,8 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
           app.log.warn({ err }, `post created but a post-commit side effect failed: ${label}`);
         }
       };
+      // The new post is broadcast to its channel's readers only. A notification is queued only from the
+      // feed, for a poll or an update sent with notify, and a poll's closing is scheduled.
       await bestEffort('realtime publish', () =>
         publishRealtimeEvent(app.redis, initiativeId, { type: 'post_created', post: wirePost }, audienceForPost(audience)));
       if (isOrganizer) {
@@ -749,6 +772,7 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
     (request, reply) => createChannelPost(request, reply, 'verified'),
   );
 
+  // Serves a post's photo to a caller who may read the post, and it is never cached.
   app.get<{ Params: { postId: string } }>(
     '/posts/:postId/image',
     { preHandler: requireAuth(config) },
@@ -771,6 +795,8 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
     },
   );
 
+  // Serves a post's PDF to a caller who may read the post, as a download only, never cached, under a
+  // policy that lets it load nothing and run nothing.
   app.get<{ Params: { postId: string } }>(
     '/posts/:postId/file',
     { preHandler: requireAuth(config) },
@@ -799,6 +825,8 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
     },
   );
 
+  // One post, or its direct replies, for a caller who may read the post, without a live poll's running
+  // counts. Reading replies is rate limited per account.
   app.get<{ Params: { postId: string } }>(
     '/posts/:postId',
     { preHandler: requireAuth(config) },
@@ -828,6 +856,8 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
     },
   );
 
+  // A page of one channel's posts, the channel taken from the route, with agreement counts, the caller's
+  // own agreements, votes and reports, and in the room the organizers' answers to team meetings.
   const listChannelPage = async (
     request: FastifyRequest<{ Params: { id: string }; Querystring: ListPostsQuery }>,
     reply: FastifyReply,
@@ -905,13 +935,15 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
       if (request.auth.role === 'participant') {
         const [agreedIds, ownResponses] = await Promise.all([
           agreedPostIdsForParticipant(app.db, initiativeId, request.auth.subjectId),
-          ownPollAnswersForPosts(app.db, livePollIds, request.auth.subjectId),
+          ownPollAnswersForPosts(app.db, livePollIds, request.auth.subjectId, app.keyManager),
         ]);
         const withMyResponse = posts.map((post) => {
           const entry = attachTally(post);
           if (entry.type !== 'poll') {
             return entry;
           }
+          // Anyone signed in as a member, co-organizers included, sees a poll's counts only once it has
+          // closed. Only the organizer's page carries them while it is open.
           const myResponse = ownAnswerOnWire(entry.pollAnswers ?? 'one', entry.options, ownResponses.get(entry.id));
           if (!isPollClosed(entry)) {
             return { ...withoutTally(entry), ...myResponse };
@@ -926,7 +958,7 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
       const ownAgreed = organizerSeat
         ? await agreedPostIdsForParticipant(app.db, initiativeId, organizerSeat)
         : new Set<string>();
-      const ownResponses = organizerSeat ? await ownPollAnswersForPosts(app.db, livePollIds, organizerSeat) : new Map();
+      const ownResponses = organizerSeat ? await ownPollAnswersForPosts(app.db, livePollIds, organizerSeat, app.keyManager) : new Map();
       scheduleCollapse();
       return posts.map((post) => {
         const entry = attachTally(post);
@@ -935,6 +967,9 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
       });
   };
 
+  // The check every route on one post goes through: the post must be in the caller's group and not
+  // withheld, a room post needs organizer standing and a Verified chat post a reader of that chat.
+  // Anything else reads as not found.
   async function visiblePost(
     auth: { initiativeId?: string; role?: string; subjectId?: string } | undefined,
     postId: string,
@@ -955,6 +990,8 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
     (request, reply) => listChannelPage(request, reply, 'all'),
   );
 
+  // The organizers' room, read only by the organizer and accepted co-organizers, checked in the database
+  // on each request. Anyone else gets not found.
   app.get<{ Params: { id: string }; Querystring: ListPostsQuery }>(
     '/initiatives/:id/room/posts',
     { schema: listPostsSchema, preHandler: requireAuth(config) },
@@ -972,6 +1009,8 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
     },
   );
 
+  // The Verified chat, read only by the organizers and the members verified in person, checked on each
+  // request. Anyone else gets not found.
   app.get<{ Params: { id: string }; Querystring: ListPostsQuery }>(
     '/initiatives/:id/verified/posts',
     { schema: listPostsSchema, preHandler: requireAuth(config) },
@@ -989,6 +1028,9 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
     },
   );
 
+  // Writes in the organizers' room, for the organizers only. Refused while frozen or muted, sealed text
+  // needs the room key's newest epoch, standing is read again in the transaction, and the message is
+  // broadcast to the organizers alone. It never notifies.
   app.post<{ Body: CreateRoomPostBody; Params: { id: string } }>(
     '/initiatives/:id/room/posts',
     { schema: createRoomPostSchema, preHandler: [requireAuth(config), writeRateLimit] },
@@ -1143,6 +1185,8 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
     },
   );
 
+  // One of the organizers answers a team meeting before it starts. Standing is read again under the
+  // group's lock, and nothing is written while the group is frozen.
   app.post<{ Body: { answer: RoomAnswer }; Params: { postId: string } }>(
     '/posts/:postId/room-meeting/answer',
     { schema: roomAnswerSchema, preHandler: [requireAuth(config), writeRateLimit] },
@@ -1180,6 +1224,9 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
     },
   );
 
+  // Votes. Any member may vote, the organizer included, on a poll in the feed, or in the Verified chat
+  // for its readers. Refused while the group is frozen, under a legal hold or closing, and once the poll
+  // closes.
   app.post<{ Body: SubmitResponseBody; Params: { postId: string } }>(
     '/posts/:postId/responses',
     { schema: submitResponseSchema, preHandler: [requireAuth(config), writeRateLimit] },
@@ -1239,6 +1286,8 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
         return { error: 'poll_locked' };
       }
 
+      // The live tally after a vote is broadcast to the organizer alone, and the voter's reply carries
+      // no counts.
       try {
         const totals = totalsFrom(await tallyPoll(app.db, postId), post.options.length, post.pollAnswers ?? 'one');
         const tally = wireTally(totals, post.options, false);
@@ -1258,6 +1307,9 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
     },
   );
 
+  // Deletes a post. Any of the organizers may delete any post they can read, a member only their own while
+  // not muted. Refused while frozen, checked again under the lock, and the removal is broadcast to the
+  // post's channel only.
   app.post<{ Params: { postId: string } }>(
     '/posts/:postId/delete',
     { preHandler: [requireAuth(config), writeRateLimit] },
@@ -1317,6 +1369,8 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
     },
   );
 
+  // The records of co-organizers' deletions are read and cleared by the organizer alone, never by a
+  // co-organizer. Reads are capped at 50, with the total.
   app.get<{ Params: { id: string } }>(
     '/initiatives/:id/post-deletions',
     { preHandler: requireAuth(config) },
@@ -1332,6 +1386,7 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
           id: m.id,
           deletedByName: m.deletedByName,
           deletedBy: m.deletedBy,
+          deletedByHandle: m.deletedByHandle,
           postCreatedAt: m.postCreatedAt.toISOString(),
           audience: m.audience,
         })),
@@ -1368,6 +1423,9 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
     },
   );
 
+  // Edits a post's text. A member edits their own messages, the organizer their own posts in the
+  // organizer's voice, and any of the organizers an event record's own words. Text the server wrote stays
+  // as it is.
   app.post<{ Body: { content?: string; contentSealed?: string; mentions?: string[]; frankingTag?: string; authorKey?: string; sealedParent?: string; expectedEditedAt?: string | null }; Params: { postId: string } }>(
     '/posts/:postId/edit',
     { schema: editSchema, preHandler: [requireAuth(config), writeRateLimit] },
@@ -1379,6 +1437,8 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
         reply.code(404);
         return { error: 'post_not_found' };
       }
+      // A sealed post takes only sealed text, and a plain post's edit may seal it, so a post never goes
+      // from sealed back to plain.
       const sealing = post.textSealed !== true && request.body.contentSealed !== undefined && request.body.content === undefined;
       if (sealing) {
         if (post.hasImage || post.hasFile || post.roomMeeting || (await replyToWithheld(app.db, postId, post))) {
@@ -1474,6 +1534,8 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
         reply.code(400);
         return { error: 'not_editable' };
       }
+      // Under the group's lock the edit checks the mute, the caller's standing and that nobody saved in
+      // between. The new text is broadcast to the post's channel only.
       const updated = await mutateUnlessInitiativeFrozen(app.db, post.initiativeId, async (client) => {
         if (await isPublishingBlocked(client, auth, post.initiativeId)) return { refused: 'chat_disabled' } as const;
         if (!editableRecord && auth.role === 'organizer' && !(await organizerCredentialStillLive(client, auth, post.initiativeId))) {
@@ -1520,6 +1582,8 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
     },
   );
 
+  // Agreeing counts for any member, the organizer included, never on one's own post or while muted. The
+  // new count goes to the post's channel, in a small group after a random delay.
   async function setAgreement(
     request: { auth?: { role?: string; initiativeId?: string; subjectId?: string }; params: { postId: string } },
     reply: { code(status: number): void },
@@ -1577,6 +1641,9 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
     return { error: 'forbidden' };
   }
 
+  // Endorsing is one shared flag that any of the organizers may set on a member's post, never on a post by
+  // one of the organizers. Refused while muted or frozen, checked again under the group's lock, and
+  // announced only to the post's own audience.
   async function setEndorsement(
     request: { auth?: MemberAuth; params: { postId: string } },
     reply: { code(status: number): void },
@@ -1628,7 +1695,7 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
       app.log,
       post.initiativeId,
       { type: 'post_organizer_agreement_updated', postId, organizerAgreed: endorsed },
-      'all',
+      audienceForPost(post.audience),
       'endorsement',
     );
     return { organizerAgreed: endorsed };
@@ -1658,6 +1725,8 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
     (request, reply) => setAgreement(request, reply, false),
   );
 
+  // Any of the organizers may turn a member's posting off or on, naming them by handle. Standing is read
+  // again under the group's lock, and nothing changes while the group is frozen.
   async function moderateChat(
     request: { auth?: { role?: string; initiativeId?: string }; params: { id: string }; body: ModerateBody },
     reply: { code(status: number): void },
@@ -1699,6 +1768,8 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
     (request, reply) => moderateChat(request, reply, true),
   );
 
+  // The references note, served only to the member it is about. Asking about the room needs organizer
+  // standing, and about the Verified chat, being one of its readers. Dismissing moves only one's own mark.
   function referenceChannelAudience(channel: string | undefined): PostAudience {
     return channel === 'room' ? 'leads' : channel === 'verified' ? 'verified' : 'all';
   }

@@ -1,3 +1,5 @@
+// The vouching card for the organizers in a group without work-account verification, with how many people
+// each of them vouched for this week, by handle, never who.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -72,6 +74,8 @@ export function VouchCard({ initiativeId, windingDown }: { initiativeId: string;
   );
 }
 
+// The vouching screen: a QR code that works once and lasts 30 seconds, replaced when it expires or is
+// used, and how many vouches remain. It names nobody and keeps the screen awake while open.
 function VouchScreen({ initiativeId, onClose }: { initiativeId: string; onClose: () => void }) {
   const { t } = useTranslation();
   const { authFetch } = useAuth();

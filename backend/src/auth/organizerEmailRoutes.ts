@@ -1,3 +1,6 @@
+// Creating a group by work email and a six-digit code. The organizer's address must be on the group's
+// domain and travels sealed in the challenge. The group is created only after the code is confirmed, and
+// the address becomes the organizer's identity fingerprint.
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.js';
 import { consumeInitiativeDraft, peekInitiativeDraft } from '../initiatives/draft.js';
@@ -60,6 +63,8 @@ export async function registerOrganizerEmailRoutes(app: FastifyInstance, config:
     },
   ]);
 
+  // Checks the domain, limits code requests per address by a keyed hash of it, seals the address and sends
+  // the code.
   app.post<{ Body: StartBody }>(
     '/auth/organizer/email/start',
     { schema: startSchema, preHandler: startRateLimit },
@@ -105,6 +110,8 @@ export async function registerOrganizerEmailRoutes(app: FastifyInstance, config:
     },
   );
 
+  // Checks the browser-made organizer credential, then the code. If the sealed address cannot be opened,
+  // the group is not created. Only then is the draft used.
   app.post<{ Body: ConfirmBody }>(
     '/auth/organizer/email/confirm',
     { schema: confirmSchema, preHandler: confirmRateLimit },

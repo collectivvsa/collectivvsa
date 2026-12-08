@@ -1,3 +1,5 @@
+// The line under an edited strike or meeting record: when it was edited and, when the server names an
+// editor, who, shown once that person's sealed name opens and checks.
 import { useTranslation } from 'react-i18next';
 import type { Post } from '../../api/types';
 import { formatDateTime } from '../../i18n/dates';

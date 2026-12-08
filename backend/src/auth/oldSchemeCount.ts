@@ -1,3 +1,5 @@
+// Counts the accounts still on the old sign-in scheme, and those that would have no way back to the new
+// one, in one read-only snapshot. It reports totals only and names no group, member or credential.
 import type { Pool, PoolClient } from 'pg';
 
 export interface OldSchemeCount {
@@ -11,6 +13,8 @@ export interface OldSchemeCount {
   inFlight: { handoverOffers: number; returnRequests: number };
 }
 
+// Runs in a read-only transaction that is always rolled back, so the database refuses any write made
+// through it.
 export async function withReadOnlySnapshot<T>(pool: Pool, use: (client: PoolClient) => Promise<T>): Promise<T> {
   const client = await pool.connect();
   try {

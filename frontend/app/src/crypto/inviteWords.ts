@@ -1,3 +1,5 @@
+// The invite words: five words printed on the flyer and carried after the "#" of its QR link. With them a
+// newcomer's app proves to members' apps that it saw the invite, before those apps hand it the group key.
 import { randomBytes, utf8, b64urlEncode } from './bytes';
 import { INVITE_WORDS_EN, INVITE_WORDS_ES } from './inviteWordLists';
 
@@ -12,6 +14,8 @@ const ES_INDEX = new Map(INVITE_WORDS_ES.map((w, i) => [foldWord(w), i] as const
 export const OVERLAP: ReadonlySet<string> = new Set([...EN_INDEX.keys()].filter((k) => ES_INDEX.has(k)));
 const drawable = (i: number) => !OVERLAP.has(foldWord(INVITE_WORDS_EN[i]!)) && !OVERLAP.has(foldWord(INVITE_WORDS_ES[i]!));
 
+// The secret is five positions in a 2,048-word list (55 bits), drawn uniformly. English and Spanish flyers
+// print different words for the same positions, and words found in both lists are never drawn.
 export function newInviteSecret(): number[] {
   const out: number[] = [];
   while (out.length < INVITE_WORD_COUNT) {
@@ -34,6 +38,8 @@ export function inviteFragment(secret: readonly number[], language: InviteLangua
   return signerFingerprint && FINGERPRINT.test(signerFingerprint) ? `${words}${SIGNER_MARK}${signerFingerprint}` : words;
 }
 
+// A link can also carry, after a "~", the fingerprint of the signing key of whoever on the organizing team
+// made the flyer, so the app can take that person as checked.
 const SIGNER_MARK = '~';
 const FINGERPRINT = /^[A-Za-z0-9_-]{22}$/;
 
@@ -68,6 +74,8 @@ export function parseInviteWords(text: string): number[] | null {
 
 export const inviteSecretText = (secret: readonly number[]): string => secret.join('.');
 
+// The text locked under each epoch: the words' secret, and a mark when the group was created with sealed
+// messages on. The server cannot change it without the group key.
 const CREATED_SEALED = 'created-sealed';
 
 export const inviteLockText = (secret: readonly number[], createdSealed: boolean): string =>
@@ -80,6 +88,8 @@ export function inviteSecretFromText(text: string): number[] | null {
   return parts.length === INVITE_WORD_COUNT && parts.every((p) => Number.isInteger(p) && p >= 0 && p < LIST_SIZE) ? parts : null;
 }
 
+// The proof key: PBKDF2-SHA-256 with 600,000 rounds over the words, salted with the group's id, used as an
+// HMAC-SHA-256 key.
 export async function inviteProofKey(secret: readonly number[], initiativeId: string, iterations = INVITE_ITERATIONS): Promise<CryptoKey> {
   const material = await crypto.subtle.importKey('raw', utf8(`cva invite words v1|${inviteSecretText(secret)}`), 'PBKDF2', false, ['deriveBits']);
   const stretched = await crypto.subtle.deriveBits(
@@ -90,6 +100,8 @@ export async function inviteProofKey(secret: readonly number[], initiativeId: st
   return crypto.subtle.importKey('raw', stretched, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
 }
 
+// The newcomer's proof: an HMAC over the group and the public key the group key will be sealed to.
+// Members' apps check it with the browser's own verify.
 export async function inviteProof(key: CryptoKey, initiativeId: string, publicKey: string): Promise<string> {
   const mac = await crypto.subtle.sign('HMAC', key, utf8(`cva invite proof v1|${initiativeId}|${publicKey}`));
   return b64urlEncode(new Uint8Array(mac));

@@ -1,3 +1,5 @@
+// The operator console's database pool, under the operator role, registered only when the console is
+// configured.
 import type { FastifyInstance } from 'fastify';
 import { createPool } from '../db/pool.js';
 

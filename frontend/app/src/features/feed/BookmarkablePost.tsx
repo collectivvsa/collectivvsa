@@ -1,3 +1,5 @@
+// Wraps a post so it can be bookmarked from the margin: a clip for each bookmark the reader can see, and
+// the box to add, rename or remove one. Only the organizers can make the shared bookmark.
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, TextInput } from '../../components/ui';
@@ -56,6 +58,8 @@ export function BookmarkablePost({
     setHighPriority(false);
     setMode('add');
   }
+  // A sealed name that did not open is left out of the box, so saving cannot store its placeholder. A
+  // member's bookmark is always sent as private, and only a shared one may be the high-priority pin.
   function openExisting(b: Bookmark) {
     setActive(b);
     if (b.mine) {

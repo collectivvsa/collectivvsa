@@ -1,3 +1,5 @@
+// Applies rate-limit rules to a route. A limit per IP address uses a keyed hash of it, never the address
+// itself.
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Redis } from 'ioredis';
 import { consumeToken, type TokenBucketLimits } from './rateLimiter.js';

@@ -1,3 +1,5 @@
+// The plain theme's organizer guide: the board, its heading, the phases and each step. The steps and their
+// wording come from the shared guide.
 import type {
   GuideAccent,
   GuideBoardProps,

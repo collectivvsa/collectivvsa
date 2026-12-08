@@ -1,3 +1,5 @@
+// Creates a group after its organizer has proved they belong to the workplace. The group, the organizer's
+// member seat, their sign-in credential and their first session are saved in one transaction.
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { Config } from '../config.js';
 import { insertOrganizerCredential, organizerRecoverySelectorTaken } from '../auth/organizerCredentials.js';
@@ -18,6 +20,8 @@ export interface CreatedInitiativeResult {
   unlockSecret?: string;
 }
 
+// Checks the credential the organizer's browser made before the proof of workplace membership is used up,
+// so a refusal leaves that proof usable for another try.
 export async function organizerCredentialRefusal(
   app: FastifyInstance,
   credential: OrganizerKeys | undefined,
@@ -30,6 +34,9 @@ export async function organizerCredentialRefusal(
   return null;
 }
 
+// The organizer key and its recovery code are made in the organizer's browser and are not sent here. The
+// server stores argon2id hashes of the sign-in values derived from them, and the organizer's private key
+// in the two locked forms the browser sent. Their policy acceptance is encrypted with the content key.
 export async function createInitiativeWithOrganizer(
   app: FastifyInstance,
   config: Config,
@@ -39,6 +46,8 @@ export async function createInitiativeWithOrganizer(
   identity: { value: string } | undefined,
   organizerCredential: OrganizerKeys,
 ): Promise<CreatedInitiativeResult> {
+  // The group's two keys are made first, and each stays on the cleanup list until this transaction claims
+  // it, so the keys of a creation that fails are destroyed later by the closing process.
   const { contentDekRef, contactDekRef } = await app.keyManager.generateInitiativeDeks();
   const browserMade = organizerCredential;
   const keyHash = await hashSignIn(browserMade.signIn);
@@ -50,6 +59,8 @@ export async function createInitiativeWithOrganizer(
     await client.query('begin');
     const initiative = await insertInitiative(client, { ...params, contentDekRef, contactDekRef }, app.keyManager);
 
+    // The organizer's member seat has no display name, and it carries the identity fingerprint of what
+    // they proved, so the same person cannot also join the group as a second member.
     const identityDigest = identity
       ? computeIdentityDigest(await app.keyManager.deriveIdentityKey(contentDekRef, initiative.id), identity.value)
       : null;
@@ -59,6 +70,7 @@ export async function createInitiativeWithOrganizer(
       app.keyManager,
     );
 
+    // A group created with joining by the code alone gets a feed notice saying so as its first post.
     if (initiative.codeIsEnough && initiative.verificationMethod !== 'in_person') {
       await insertCodeIsEnoughOnNotice(client, initiative.id, app.keyManager);
     }

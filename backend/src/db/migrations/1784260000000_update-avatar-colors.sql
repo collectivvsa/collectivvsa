@@ -1,3 +1,4 @@
+-- Moves stored avatar names to a new set of colors, keeping the animal and occupation.
 -- Up Migration
 
 update participants set avatar =

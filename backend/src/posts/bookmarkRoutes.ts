@@ -1,3 +1,5 @@
+// Routes for bookmarks, per channel: the feed, the organizers' room and the Verified chat. Only the
+// organizers may set or remove the group's shared bookmark. Writes are rate limited per account.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
 import { requireAuth } from '../auth/authenticate.js';
@@ -38,6 +40,8 @@ export async function registerBookmarkRoutes(app: FastifyInstance, config: Confi
     return row ? { initiativeId: row.initiative_id, audience: row.audience, withheld: row.withheld } : null;
   }
 
+  // Lists the caller's bookmarks in one channel of their own group. The room's list answers only the
+  // organizers, and the Verified chat's only its readers. Others get not found.
   const verifiedReaderOf = async (auth: NonNullable<FastifyRequest['auth']>): Promise<boolean> =>
     canReadVerified(app.db, app.keyManager, auth, auth.initiativeId);
 
@@ -89,6 +93,8 @@ export async function registerBookmarkRoutes(app: FastifyInstance, config: Confi
     (request, reply) => listChannelBookmarks(request, reply, 'verified'),
   );
 
+  // Adds or renames a bookmark. A post in another group, in a channel the caller cannot read, or withheld
+  // gets not found. Nothing is written while the group is frozen.
   app.post<{ Params: { postId: string }; Body: { name?: string; nameSealed?: string; scope?: BookmarkScope; highPriority?: boolean } }>(
     '/posts/:postId/bookmark',
     { schema: { body: bookmarkBodySchema }, preHandler: [requireAuth(config), writeRateLimit] },
@@ -124,6 +130,9 @@ export async function registerBookmarkRoutes(app: FastifyInstance, config: Confi
         reply.code(400);
         return { error: 'name_required' };
       }
+      // A sealed private name must be in the form sealed to its maker's own key, and a sealed shared
+      // name under the newest key of its channel. A plain name is refused once the group's history is
+      // sealed.
       const ownForm = sealed && new RegExp(OWN_SEALED_BOOKMARK_NAME).test(name);
       if (sealed && ownForm !== (scope === 'private')) {
         reply.code(400);
@@ -138,6 +147,8 @@ export async function registerBookmarkRoutes(app: FastifyInstance, config: Confi
         return { error: PLAIN_FORM_REFUSED };
       }
       const outcome = await mutateUnlessInitiativeFrozen(app.db, initiativeId, async (client) => {
+        // Under the group's lock, a shared bookmark needs the caller to still be one of the organizers and
+        // not muted.
         const freshLead = await isLead(client, auth, auth.initiativeId);
         if (scope === 'global' && !freshLead) return 'revoked' as const;
         if (scope === 'global' && (await isPublishingBlocked(client, auth, auth.initiativeId))) return 'muted' as const;
@@ -182,6 +193,8 @@ export async function registerBookmarkRoutes(app: FastifyInstance, config: Confi
     },
   );
 
+  // Removes a bookmark. Removing the shared one needs organizer standing, checked again under the group's
+  // lock, and nothing is removed while the group is frozen.
   app.post<{ Params: { postId: string }; Body: { scope?: BookmarkScope } }>(
     '/posts/:postId/bookmark/delete',
     { preHandler: [requireAuth(config), writeRateLimit] },

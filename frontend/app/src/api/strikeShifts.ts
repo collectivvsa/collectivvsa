@@ -1,3 +1,5 @@
+// Strike shifts: the organizers add and remove them, and members sign up. Each shift comes with how many
+// signed up and whether the reader did, never who.
 import type { Fetcher } from './client';
 import type { SplitCount } from './types';
 

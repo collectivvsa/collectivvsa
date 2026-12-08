@@ -1,3 +1,5 @@
+-- Stores the group's current check-in code itself in place of its argon2 hash, so the organizer can show
+-- the same code again.
 -- Up Migration
 
 alter table initiatives add column checkin_code text;

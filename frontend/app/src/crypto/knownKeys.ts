@@ -1,3 +1,6 @@
+// Remembers, for each member's handle, the key their first opened text was written with, so a later change
+// of key shows a notice. Kept on the server sealed to this member's own key, and held in memory while
+// signed in.
 import { boundToSession, onSessionEnd } from './sessionEnd';
 import { ApiError, type Fetcher } from '../api/client';
 import { getKnownKeys, putKnownKeys } from '../api/knownKeys';
@@ -60,6 +63,8 @@ subscribeGroupKeys(() => {
 
 const label = (initiativeId: string, ownPublicKey: string) => utf8(`cva known keys v1|${initiativeId}|${ownPublicKey}`);
 
+// A key only this member's private key can compute: ECDH of their private key with their own public key,
+// then HKDF-SHA-256 under a label naming what it seals, giving an AES-256-GCM key.
 export async function ownSealingKey(privateKey: CryptoKey, ownPublicKey: string, info: Uint8Array<ArrayBuffer>): Promise<CryptoKey> {
   const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: await importPublicKey(ownPublicKey) }, privateKey, 256);
   const base = await crypto.subtle.importKey('raw', shared, 'HKDF', false, ['deriveKey']);
@@ -69,6 +74,8 @@ export async function ownSealingKey(privateKey: CryptoKey, ownPublicKey: string,
   ]);
 }
 
+// The memory is sealed with that key, its JSON padded with spaces to a power of two from 1 KB, so its size
+// shows only a size range, not how many handles it holds.
 export async function lockKnownKeys(memory: Readonly<KnownMemory>, privateKey: CryptoKey, ownPublicKey: string, initiativeId: string): Promise<string> {
   const what = label(initiativeId, ownPublicKey);
   const key = await ownSealingKey(privateKey, ownPublicKey, what);
@@ -114,6 +121,7 @@ export interface MemberKeys {
   publicKey: string;
 }
 
+// Fetches and opens the memory. When there is none, or it does not open, an empty one is started.
 export async function loadKnownKeys(fetcher: Fetcher, params: MemberKeys): Promise<void> {
   fetcher = boundToSession(fetcher);
   const mine = generation;
@@ -135,6 +143,8 @@ export async function loadKnownKeys(fetcher: Fetcher, params: MemberKeys): Promi
   changed();
 }
 
+// A mark that this app saw the group's history marked sealed. Once it is set, this app does not re-seal
+// the group's fields again. Only this member's app can write it.
 export function historyDoneHere(initiativeId: string, subjectId: string): boolean | null {
   const memory = loadedFor(initiativeId, subjectId);
   return memory ? memory.historyDone : null;
@@ -148,6 +158,8 @@ export function rememberHistoryDone(initiativeId: string, subjectId: string): vo
   changed();
 }
 
+// The people on the organizing team this member checked by comparing words, each with their signing key's
+// fingerprint. Recorded only by a word check, never on sight.
 export function signerChecked(initiativeId: string, subjectId: string, handle: string, fingerprint: string): boolean | null {
   const memory = loadedFor(initiativeId, subjectId);
   if (!memory) return null;
@@ -183,6 +195,9 @@ export function knownSignersMark(initiativeId: string, subjectId: string): numbe
   return loadedFor(initiativeId, subjectId)?.signersVersion ?? null;
 }
 
+// Saves the sealed memory to the server when it changed, keeping at most 6,000 handles by dropping the
+// oldest first sights the member never confirmed. A save that fails on the way is tried again after a
+// growing pause.
 export const KNOWN_ENTRIES_KEPT = 6000;
 function prune(memory: Held): void {
   if (memory.entries.size <= KNOWN_ENTRIES_KEPT) return;
@@ -229,6 +244,8 @@ function loadedFor(initiativeId: string, subjectId: string): Held | null {
 
 export type KeyStatus = 'unknown' | 'known' | 'changed';
 
+// For a text that opened: a handle's first key is remembered, and any key that is neither that one nor one
+// the member confirmed reads as changed.
 export function keyStatus(initiativeId: string, subjectId: string, handle: string, fingerprint: string): KeyStatus {
   const memory = loadedFor(initiativeId, subjectId);
   if (!memory) return 'unknown';
@@ -250,6 +267,8 @@ export function keyStatus(initiativeId: string, subjectId: string, handle: strin
   return entry.first === fingerprint || entry.confirmed.includes(fingerprint) ? 'known' : 'changed';
 }
 
+// For a key the server names: taken for a handle not yet seen, but marked as named, so the first text of
+// theirs that opens, or a word check, replaces it.
 export function namedKeyStatus(initiativeId: string, subjectId: string, handle: string, fingerprint: string): KeyStatus {
   const memory = loadedFor(initiativeId, subjectId);
   if (!memory) return 'unknown';
@@ -273,6 +292,7 @@ export function wouldBeChanged(initiativeId: string, subjectId: string, handle: 
   return entry.first !== fingerprint && !entry.confirmed.includes(fingerprint);
 }
 
+// After a matching word check, the key becomes a confirmed key for that handle.
 export function confirmKey(initiativeId: string, subjectId: string, handle: string, fingerprint: string): void {
   if (!held || held.initiativeId !== initiativeId || held.subjectId !== subjectId || !isHandle(handle)) return;
   const entry = held.entries.get(handle);

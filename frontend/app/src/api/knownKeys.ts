@@ -1,3 +1,5 @@
+// Stores and fetches this member's memory of which key each handle writes with, sealed to their own key so
+// the server cannot open it. Also fetches a member's public key for comparing words.
 import type { Fetcher } from './client';
 
 export function getKnownKeys(fetcher: Fetcher, initiativeId: string) {

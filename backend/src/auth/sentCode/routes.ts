@@ -1,3 +1,6 @@
+// Proving a work address by sending a message with four words, to join, to confirm a code-only membership,
+// or to create a group. The message is checked in memory and not stored or logged here. Whether the
+// address has already joined is checked only after the message is proved.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../../config.js';
 import { findInitiativeById, isEmailBlocked, type Initiative } from '../../initiatives/repository.js';
@@ -185,6 +188,9 @@ export async function registerSentCodeRoutes(app: FastifyInstance, config: Confi
     return { challengeId, words };
   }
 
+  // Checks the message, then fingerprints its address. A blocked address gets the same answer as a message
+  // that could not be confirmed, with the challenge kept and the try counted, so the answer does not show
+  // who is blocked.
   async function prove(body: ConfirmBody, purpose: MemberPurpose): Promise<Proof> {
     const claim = await claimSentAttempt(app.redis, body.challengeId);
     if (claim.outcome === 'not_found') return { ok: false, status: 400, error: 'invalid_or_expired_challenge' };
@@ -250,6 +256,8 @@ export async function registerSentCodeRoutes(app: FastifyInstance, config: Confi
     return { words: changed.words };
   });
 
+  // Only after the message is proved is the fingerprint compared with the group's members. A new address
+  // gets a signup token recorded exactly as an email code join.
   app.post<{ Body: ConfirmBody }>(
     '/auth/email/sent/confirm',
     { schema: confirmSchema, preHandler: confirmRateLimit, bodyLimit: CONFIRM_BODY_LIMIT },
@@ -277,6 +285,8 @@ export async function registerSentCodeRoutes(app: FastifyInstance, config: Confi
     (request, reply) => start(request, reply, 'membership_verify'),
   );
 
+  // After the message is proved, signs the member's blinded request. An address already used for this is
+  // refused.
   app.post<{ Body: MembershipConfirmBody }>(
     '/auth/membership/email/sent/confirm',
     { schema: membershipConfirmSchema, preHandler: confirmRateLimit, bodyLimit: CONFIRM_BODY_LIMIT },
@@ -308,6 +318,8 @@ export async function registerSentCodeRoutes(app: FastifyInstance, config: Confi
     },
   );
 
+  // Creating a group: the address comes from the signed message, and the group is created only after it is
+  // proved, with the address as the organizer's identity fingerprint.
   const organizerStartRateLimit = rateLimit(app.redis, [
     { keyPrefix: 'organizer-sent-start:ip', limits: EMAIL_START_LIMITS, identify: byIp },
   ]);

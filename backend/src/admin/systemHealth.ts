@@ -1,3 +1,6 @@
+// The operator console's system panel: whether the database and Redis answer, job counts for the
+// closing and notification queues, response counts by route, uptime and the build serving. Nothing
+// about any group or member.
 import type { FastifyInstance } from 'fastify';
 import type { Queue } from 'bullmq';
 import { CLOSE_INITIATIVE_QUEUE_NAME } from '../deletion/queue.js';

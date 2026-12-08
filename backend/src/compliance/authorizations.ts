@@ -1,9 +1,14 @@
+// Approvals for the actions that need two people: exporting a group, releasing a legal hold and checking
+// an identifier. Each action needs unexpired approvals from two different approvers who are not revoked,
+// for the same group and case, and uses them up.
 import type { Pool, PoolClient } from 'pg';
 
 export type DualControlAction = 'export' | 'unfreeze' | 'confirm-identity';
 
 export const REQUIRED_APPROVALS = 2;
 
+// An approval expires within seven days. When it is made with an approver's secret, the database itself
+// refuses a later expiry.
 export const MAX_APPROVAL_TTL_HOURS = 7 * 24;
 
 export const APPROVAL_TTL_TOO_LONG_CODE = '22023';
@@ -32,6 +37,8 @@ export interface RecordAuthorizationInput {
   expiresAt: string;
 }
 
+// Records one approval through a database function that checks the approver's secret and records the
+// approval under that approver's ID only, so one approver cannot record another's.
 export async function recordAuthorization(db: Pool, input: RecordAuthorizationInput): Promise<string> {
   const { rows } = await db.query<{ id: string }>(
     `select record_authorization($1, $2, $3, $4, $5, $6) as id`,
@@ -40,6 +47,8 @@ export async function recordAuthorization(db: Pool, input: RecordAuthorizationIn
   return rows[0]!.id;
 }
 
+// Records one approval for an approver signed in to the operator console. The approver is found from the
+// signed-in account, and a revoked approver is refused.
 export async function recordAuthorizationByAccount(
   db: Pool,
   input: {
@@ -57,6 +66,9 @@ export async function recordAuthorizationByAccount(
   return rows[0]!.id;
 }
 
+// Gives an approver the number of approvals recorded for one matter, through a database function. The
+// approver's database role cannot read the approvals themselves, so it cannot see other matters or who
+// else approved.
 export async function countDistinctApprovalsAsApprover(
   db: Pool,
   sel: { action: DualControlAction; target: string; caseRef: string },
@@ -83,6 +95,9 @@ export async function countDistinctApprovals(
   return Number(rows[0]?.count ?? 0);
 }
 
+// Inside the action's own transaction, locks the matching approvals, takes one from each of two different
+// approvers and marks them used. With fewer than two, the action is refused and its transaction rolls
+// back.
 export async function consumeApprovals(
   client: PoolClient,
   sel: { action: DualControlAction; target: string; caseRef: string; need?: number },

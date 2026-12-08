@@ -1,5 +1,10 @@
+-- Ties every support thread, an organizer's included, to the member who owns it, so threads are found by
+-- person rather than by role. Fills in the owner on existing organizer threads.
 -- Up Migration
 
+-- Gives each unowned organizer thread to the group's sitting organizer. If they already have a thread of
+-- their own, the messages move into it and the emptied thread is deleted. Groups with no organizer are
+-- left as they are.
 do $$
 declare
   conv record;

@@ -1,3 +1,5 @@
+// The join page: one invite code typed in, which opens that group's join page with the code in its
+// address. Nothing is sent from here.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';

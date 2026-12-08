@@ -1,3 +1,6 @@
+// The web app's build: removes editors' notes from the wording files, bundles the themes, writes the
+// third-party notices, builds the service worker, and refuses a release build without a published policy
+// version.
 import { defineConfig } from 'vite';
 import { loadEnv, searchForWorkspaceRoot, type PluginOption } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -7,6 +10,7 @@ import { createReadStream, existsSync, readdirSync, readFileSync, realpathSync }
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { serviceWorkerShipsOnlyProduction, thirdPartyNotices } from './scripts/third-party-notices.ts';
 
+// Every wording file loses its "_" notes for editors, so only the app's wording ships.
 export const isLocaleFile = (id: string): boolean =>
   /src\/(?:i18n\/locales|countries\/[a-z]+)\/[A-Za-z0-9_-]+\.json$/.test(id.replace(/\\/g, '/'));
 
@@ -26,6 +30,8 @@ const stripCopyDocs = (): PluginOption => ({
   },
 });
 
+// Every theme folder present is bundled. A configured list decides which themes a member may choose, the
+// first being the default.
 export const THEME_ID = /^[a-z0-9-]+$/;
 
 export function discoverThemes(root: string): string[] {
@@ -82,6 +88,7 @@ export function themePublicFiles(root: string, carried: readonly string[]): Arra
   return out;
 }
 
+// The browser and home-screen icons are the default theme's, the same whatever theme a member picks.
 export const SITE_ICONS = [
   'favicon.ico',
   'icon.svg',
@@ -117,6 +124,8 @@ export function readThemeChrome(root: string, theme: string): { dark: string; li
   return { dark: match[1]!, light: match[2]! };
 }
 
+// The operator console's install manifest, with its own start address and identity, so it installs as a
+// separate app.
 export function adminManifest(chrome: { light: string }): string {
   return `${JSON.stringify(
     {
@@ -254,6 +263,8 @@ export default defineConfig(({ command, mode }) => {
     process.cwd(),
     resolveThemes(loadEnv(mode, process.cwd(), '').VITE_THEMES, discoverThemes(process.cwd())).offered[0]!,
   );
+  // A release build is refused unless it names a published policy version, because the app blocks joining
+  // and creating groups when its version differs from the server's.
   if (command === 'build') {
     const env = loadEnv(mode, process.cwd(), '');
     if (env.VITE_ALLOW_DRAFT_POLICY !== '1') {
@@ -275,6 +286,8 @@ export default defineConfig(({ command, mode }) => {
     react(),
     tailwindcss(),
     thirdPartyNotices(),
+    // The service worker stores the app's built files for offline use, but not avatars, tutorial pictures
+    // or the operator console's files.
     VitePWA({
       registerType: 'autoUpdate',
       strategies: 'injectManifest',
@@ -309,6 +322,7 @@ export default defineConfig(({ command, mode }) => {
       },
     }),
   ],
+  // Two entry pages: the member app and the operator console.
   build: {
     rollupOptions: {
       input: {

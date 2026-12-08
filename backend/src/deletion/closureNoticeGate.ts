@@ -1,3 +1,5 @@
+// Decides whether destroying a group's keys should wait for its closure notice to go out. The wait is a
+// courtesy with a limit: five minutes at most, and only while a notice is still queued or sending.
 import type { Pool } from 'pg';
 import type { Queue } from 'bullmq';
 import type { NotificationDigestJobData } from '../notifications/queue.js';
@@ -27,6 +29,8 @@ async function closureNoticePending(
   return jobs.some((job) => job?.data && job.data.kind === 'closure' && job.data.initiativeId === initiativeId);
 }
 
+// For an organizer's close the five minutes run from the request, and for an automatic close from when
+// its notice was queued, once the close is committed. A notice that failed part way is not waited for.
 export async function shouldWaitForClosureNotice(
   db: Pool,
   queue: Queue<NotificationDigestJobData>,

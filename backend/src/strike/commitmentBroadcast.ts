@@ -1,3 +1,5 @@
+// Sends the strike commitment total to the whole group after any change. In a group of fewer than five
+// members it goes after a random delay, and where counts are snapshotted it is not sent.
 import type { FastifyInstance } from 'fastify';
 import { countStrikeCommitments } from '../initiatives/repository.js';
 import { countParticipants } from '../participants/repository.js';

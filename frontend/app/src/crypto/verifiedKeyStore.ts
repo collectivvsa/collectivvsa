@@ -1,3 +1,6 @@
+// The Verified chat keys in this browser, held in memory only for one member of one group. They work as
+// the room keys do, with every seal, tag and proof made for the Verified chat, so nothing made for one is
+// taken for the other.
 import { boundToSession, onSessionEnd } from './sessionEnd';
 import type { Fetcher } from '../api/client';
 import {
@@ -53,6 +56,8 @@ export function heldVerifiedKeys(initiativeId: string, subjectId: string): Reado
   return held && held.initiativeId === initiativeId && held.subjectId === subjectId ? held.keys : null;
 }
 
+// Forgotten at every session's end, and whenever the group keys held belong to another member or to
+// nobody.
 export function forgetVerifiedKeys(): void {
   generation += 1;
   if (held) {
@@ -97,6 +102,7 @@ export interface LoadedVerifiedKeys {
 const newest = (epochs: readonly number[]) => (epochs.length ? Math.max(...epochs) : 0);
 const byEpoch = <T>(m: ReadonlyMap<number, T>) => [...m].sort((a, b) => a[0] - b[0]);
 
+// Opens this member's own copies, the only kind trusted without a further check.
 export async function loadVerifiedKeys(fetcher: Fetcher, params: OwnKeys): Promise<LoadedVerifiedKeys> {
   fetcher = boundToSession(fetcher);
   const mine = generation;
@@ -121,6 +127,7 @@ async function lockAll(params: OwnKeys, keys: ReadonlyMap<number, CryptoKey>) {
   return copies;
 }
 
+// Keeps keys as this member's own sealed copies, saved to the server and held in memory.
 export async function keepCopies(fetcher: Fetcher, params: OwnKeys, trusted: ReadonlyMap<number, CryptoKey>): Promise<void> {
   fetcher = boundToSession(fetcher);
   const mine = generation;
@@ -128,6 +135,8 @@ export async function keepCopies(fetcher: Fetcher, params: OwnKeys, trusted: Rea
   hold(params, trusted, mine);
 }
 
+// The chat's first key, made in the browser and sent only as the maker's own sealed copy. Never made while
+// this tab holds one.
 export async function makeFirstVerifiedKey(fetcher: Fetcher, params: OwnKeys): Promise<boolean> {
   fetcher = boundToSession(fetcher);
   const mine = generation;
@@ -147,6 +156,8 @@ export function holdsNewestLive(loaded: LoadedVerifiedKeys): boolean {
   return live.length > 0 && loaded.held.includes(newest(live));
 }
 
+// Renewal, by an organizer's or co-organizer's app holding the newest live key when the server says one is
+// due, with copies for those whose advance request checked.
 export async function renewVerifiedKey(fetcher: Fetcher, params: OwnKeys, loaded: LoadedVerifiedKeys): Promise<boolean> {
   fetcher = boundToSession(fetcher);
   if (!loaded.state.lead || !loaded.state.renewDue || !holdsNewestLive(loaded)) return false;
@@ -167,6 +178,8 @@ export async function renewVerifiedKey(fetcher: Fetcher, params: OwnKeys, loaded
   return true;
 }
 
+// Advance requests: someone on the organizing team must prove the newest room key held here, and a
+// verified member an epoch of this chat held here. A proof that does not check gets nothing.
 async function copiesForAdvanceRequests(fetcher: Fetcher, params: OwnKeys, key: CryptoKey, epoch: number): Promise<Array<{ handle: string; sealedKey: string }>> {
   let listed: Awaited<ReturnType<typeof getVerifiedKeyAdvanceRequests>>;
   try {
@@ -192,6 +205,8 @@ async function copiesForAdvanceRequests(fetcher: Fetcher, params: OwnKeys, key: 
   return copies;
 }
 
+// Asks in advance for the chat's next key: the organizers' apps with a proof under the newest room key
+// held, a verified member under the newest chat key held.
 export async function askNextVerifiedKeyInAdvance(fetcher: Fetcher, params: OwnKeys, loaded: LoadedVerifiedKeys): Promise<boolean> {
   fetcher = boundToSession(fetcher);
   if (!('advanceRequest' in loaded.state)) return false;
@@ -219,6 +234,8 @@ export async function askNextVerifiedKeyInAdvance(fetcher: Fetcher, params: OwnK
   return true;
 }
 
+// A fresh key when nobody on the organizing team who can sign in holds the chat's, made by an organizer's
+// or co-organizer's app. Never made while this tab holds one.
 export async function startFreshVerifiedKey(fetcher: Fetcher, params: OwnKeys, loaded: LoadedVerifiedKeys): Promise<boolean> {
   fetcher = boundToSession(fetcher);
   if (!loaded.state.lead || !loaded.state.canRestart) return false;
@@ -235,6 +252,8 @@ export async function startFreshVerifiedKey(fetcher: Fetcher, params: OwnKeys, l
   return true;
 }
 
+// An organizer's or co-organizer's app without the newest key asks for it with a proof under the newest
+// room key it holds.
 export async function askAsTeam(fetcher: Fetcher, params: OwnKeys, loaded: LoadedVerifiedKeys): Promise<boolean> {
   fetcher = boundToSession(fetcher);
   if (!loaded.state.lead || holdsNewestLive(loaded) || loaded.state.epochs.length === 0) return false;
@@ -249,6 +268,8 @@ export async function askAsTeam(fetcher: Fetcher, params: OwnKeys, loaded: Loade
   return true;
 }
 
+// Keeps, without asking the person, only copies tagged under a key from the newest room key this app
+// holds.
 export async function keepLeadCopies(fetcher: Fetcher, params: OwnKeys, handOvers: VerifiedKeyState['handOvers']): Promise<number> {
   fetcher = boundToSession(fetcher);
   const own = heldVerifiedKeys(params.initiativeId, params.subjectId) ?? new Map<number, CryptoKey>();
@@ -268,6 +289,8 @@ export async function keepLeadCopies(fetcher: Fetcher, params: OwnKeys, handOver
   return opened.size;
 }
 
+// At a verification meeting: a copy of every epoch held for the member, sealed to the public key the eight
+// words came from and tagged under the newest group key held.
 export async function leaveForMember(
   fetcher: Fetcher,
   params: OwnKeys,
@@ -288,6 +311,8 @@ export async function leaveForMember(
   return keys;
 }
 
+// Copies left for a verified member whose tag checks under a group key held, opened as candidates only.
+// Nothing is kept until the person confirms the three words.
 export async function memberCandidates(handOvers: VerifiedKeyState['handOvers'], params: OwnKeys): Promise<Map<number, CryptoKey>> {
   const groupKeys = heldGroupKeys(params.initiativeId, params.subjectId);
   const out = new Map<number, CryptoKey>();
@@ -302,6 +327,8 @@ export async function memberCandidates(handOvers: VerifiedKeyState['handOvers'],
   return out;
 }
 
+// A verified member's app keeps a renewal's copies without asking only when they are tagged under the
+// newest chat key it holds.
 export async function keepRenewedCopies(fetcher: Fetcher, params: OwnKeys, handOvers: VerifiedKeyState['handOvers']): Promise<number> {
   fetcher = boundToSession(fetcher);
   const keys = heldVerifiedKeys(params.initiativeId, params.subjectId);
@@ -320,6 +347,7 @@ export async function keepRenewedCopies(fetcher: Fetcher, params: OwnKeys, handO
   return opened.size;
 }
 
+// A verified member asks for the live epochs it lacks, with a proof under the newest chat key it holds.
 export async function askForNewerVerifiedKeys(fetcher: Fetcher, params: OwnKeys, loaded: LoadedVerifiedKeys): Promise<boolean> {
   fetcher = boundToSession(fetcher);
   const keys = heldVerifiedKeys(params.initiativeId, params.subjectId);
@@ -333,6 +361,8 @@ export async function askForNewerVerifiedKeys(fetcher: Fetcher, params: OwnKeys,
   return true;
 }
 
+// Answers asks whose proof checks: someone on the organizing team, under the newest room key, gets every
+// epoch held, and a verified member, under a chat epoch, gets the newer ones.
 export async function answerVerifiedKeyRequests(fetcher: Fetcher, params: OwnKeys): Promise<number> {
   fetcher = boundToSession(fetcher);
   const keys = heldVerifiedKeys(params.initiativeId, params.subjectId);

@@ -1,3 +1,6 @@
+// Whether a member's app can write to the organizing team yet, as the app reports it. Kept encrypted under
+// the content key with no time, the newest only, never for the organizers, and refused while the group is
+// frozen, held or closing.
 import type { Pool } from 'pg';
 import { mutateUnlessInitiativeFrozen } from '../initiatives/repository.js';
 import { contentDekRef } from '../noShortcuts/common.js';
@@ -22,6 +25,7 @@ export async function setTeamCanWrite(pool: Pool, initiativeId: string, particip
   return outcome;
 }
 
+// What a member's app last reported, or nothing when it never reported or the value does not open.
 export async function teamCanWriteOf(km: Pick<CanWriteKeyManager, 'unwrapDek'>, dekRef: string, sealed: Buffer | null): Promise<boolean | null> {
   if (!sealed) return null;
   try {

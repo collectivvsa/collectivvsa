@@ -1,3 +1,4 @@
+// The industry choices a group can set, kept the same as the server's list.
 export const INDUSTRIES = [
   'healthcare',
   'education',

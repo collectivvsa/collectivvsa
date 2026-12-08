@@ -1,3 +1,5 @@
+// The room key panel at the top of the organizers' room: the hand-over by comparing eight words and then
+// three, in person or on a call, and the upkeep done with nothing shown while the room is open.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, TextInput } from '../../components/ui';
@@ -100,6 +102,8 @@ export function LanguageChoice({ language, onChange }: { language: InviteLanguag
 
 export type RoomKeyFocus = { kind: 'compare'; nonce: number } | { kind: 'give'; handle: string; nonce: number };
 
+// A copy is left for someone only after the person confirms the eight words match, and a copy received is
+// kept only after the three words match. Copies said not to match are not offered again.
 export function RoomKeyPanel({ initiativeId, myHandle, focus }: { initiativeId: string; myHandle: string | null; focus?: RoomKeyFocus | null }) {
   const { t, i18n } = useTranslation();
   const { authFetch, session } = useAuth();

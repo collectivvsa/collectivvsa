@@ -1,3 +1,6 @@
+// Asks Microsoft's public discovery endpoint, from the server, whether a domain belongs to a Microsoft
+// tenant, to help an organizer pick a sign-in method. Advisory only. A clear answer is cached in Redis for
+// a day by domain.
 import type { Redis } from 'ioredis';
 
 const DISCOVERY_TIMEOUT_MS = 4000;

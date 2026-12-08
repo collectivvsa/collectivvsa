@@ -1,3 +1,4 @@
+// The badge-size marks on notes, cards and feed posts, drawn by the active theme. Decorative.
 import type { CSSProperties } from 'react';
 import type { CardMarkName } from './cardMark';
 import { useActiveTheme } from '../themes/store';

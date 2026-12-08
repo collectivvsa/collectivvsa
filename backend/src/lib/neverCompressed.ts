@@ -1,3 +1,7 @@
+// Responses that carry a credential, such as sign-in tokens, check-in and invite codes, recovery codes
+// and organizer keys, are never compressed, nor is anything under /auth/ or a request no route matched. A
+// secret compressed beside text an attacker controls could leak through the response size.
+
 const CREDENTIAL_ROUTES: ReadonlySet<string> = new Set([
   'POST /admin/login',
   'POST /admin/refresh',

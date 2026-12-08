@@ -1,3 +1,5 @@
+-- Adds revoked_at to operator accounts, which withdraws an operator's access while keeping the account, so
+-- its access-log rows still name it.
 -- Up Migration
 
 alter table admin_accounts add column revoked_at timestamptz;

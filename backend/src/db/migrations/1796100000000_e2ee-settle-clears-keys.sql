@@ -1,5 +1,9 @@
+-- When the timed sweeps end a lapsed handover offer or return request, they also clear the salt and the
+-- locked private key kept with its password hash.
 -- Up Migration
 
+-- Ends return requests whose proof window or available period has run out, clearing the password hash, its
+-- salt and locked key, and the link secrets. In a frozen or held group only the secrets are cleared.
 create or replace function cva_settle_lapsed_return_requests(p_pending_days integer, p_initiative_id text default null)
 returns integer
 language plpgsql
@@ -60,6 +64,9 @@ begin
 end;
 $$;
 
+-- Ends handover offers past their deadline, or whose maker's credential was retired or its key changed,
+-- clearing the password hash, its salt and the locked key. In a frozen or held group only these are
+-- cleared.
 create or replace function cva_settle_dead_handover_offers(p_initiative_id text default null)
 returns integer
 language plpgsql

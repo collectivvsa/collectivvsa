@@ -1,3 +1,5 @@
+// Finds the member row behind a session, since an organizer signs in with a separate credential linked to
+// their member row, and says whether that member is muted.
 import type { Pool, PoolClient } from 'pg';
 
 type Queryable = Pool | PoolClient;
@@ -36,6 +38,8 @@ export async function memberParticipantId(
   return null;
 }
 
+// A member is muted by the operators, or by the organizer turning off their posting. The organizer's own
+// posting switch never mutes them.
 export async function isPublishingBlocked(
   db: Queryable,
   auth: MemberAuth | undefined,

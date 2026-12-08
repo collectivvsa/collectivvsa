@@ -1,3 +1,6 @@
+// The send-a-code challenge: four words a person sends in a message from their work address. Kept in Redis
+// for 30 minutes with the words, when they were made and what they are for, never an address. At most five
+// tries.
 import { randomBytes } from 'node:crypto';
 import type { Redis } from 'ioredis';
 import { WORD_COUNT, generateWord, generateWords, type SentCodeLanguage, type WordCategory } from './words.js';
@@ -37,6 +40,8 @@ redis.call('EXPIRE', KEYS[1], tonumber(ARGV[5]))
 return changes
 `;
 
+// The words are drawn with a cryptographic random number generator, and kept as shown, since they are not
+// secret.
 export async function createSentChallenge(
   redis: Redis,
   params: { lang: SentCodeLanguage; category?: WordCategory; context: SentChallengeContext; nowSeconds?: number },
@@ -70,6 +75,7 @@ export type ClaimResult =
       draws: number[];
     };
 
+// Each try is counted before the message is checked, so parallel tries cannot pass five.
 export async function claimSentAttempt(redis: Redis, challengeId: string): Promise<ClaimResult> {
   const claimed = (await redis.eval(CLAIM_ATTEMPT_SCRIPT, 1, key(challengeId))) as [number, string?, string?, string?, string?];
   const attempts = Number(claimed[0]);
@@ -104,6 +110,8 @@ export type ChangeResult =
   | { outcome: 'too_many_changes' }
   | { outcome: 'changed'; words: string[]; context: SentChallengeContext };
 
+// New words replace the old ones at once, up to 30 changes, each with a fresh 30 minutes and a new time
+// the message must be signed after, allowing ten minutes of clock difference.
 export async function changeSentWords(
   redis: Redis,
   params: { challengeId: string; lang: SentCodeLanguage; category: WordCategory; index: number | null; nowSeconds?: number },

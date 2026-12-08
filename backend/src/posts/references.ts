@@ -1,3 +1,5 @@
+// The note of messages that reference a member in one channel: replies to their posts and mentions of
+// them, newer than their last dismissal. Withheld posts and the member's own posts are left out.
 import type { Pool, PoolClient } from 'pg';
 import type { PostAudience } from './repository.js';
 
@@ -21,6 +23,8 @@ export type ReferenceQuery = {
   since: Date | null;
 };
 
+// At most 50 entries, oldest first, with the full count. Each entry is a post ID, its time and whether it
+// is a reply or a mention.
 export async function listReferences(
   client: Queryable,
   q: ReferenceQuery,
@@ -68,6 +72,8 @@ export async function listReferences(
   };
 }
 
+// Each member has one dismissal time per channel, on their own member row. Dismissing sets it to now, and
+// it never moves back.
 export function referenceMarkColumn(audience: PostAudience): 'refs_feed_at' | 'refs_room_at' | 'refs_verified_at' {
   switch (audience) {
     case 'all':

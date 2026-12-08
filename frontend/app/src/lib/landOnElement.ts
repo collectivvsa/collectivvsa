@@ -1,3 +1,5 @@
+// Scrolls a chosen element into view, then centres it again once the layout has settled.
+
 const CORRECTION_MS = 60;
 
 export type LandingBehavior = 'instant' | 'smooth';

@@ -1,7 +1,11 @@
+// The legal-request tool that exports one group under a legal hold. It refuses without confirmation, a
+// case reference and a name, decrypts with a key manager that cannot destroy keys, and every run is
+// recorded in the legal-request log.
 import { basename } from 'node:path';
 import { openStagedArchive, assertExportDestinationFree, type OpenStagedArchive, type StagedArchive } from '../src/compliance/publishExportArchive.js';
 import { loadConfig } from '../src/config.js';
 import { createPool } from '../src/db/pool.js';
+import { copyAfterAction, requireCopyStore } from '../src/compliance/lawfulLogCopies.js';
 import { createComplianceKeyManager } from '../src/secrets/keyManagerFactory.js';
 import { exportFrozenInitiative } from '../src/compliance/exportFrozenInitiative.js';
 import { findIncompleteExports } from '../src/compliance/lawfulAccessLog.js';
@@ -47,8 +51,10 @@ async function main(): Promise<void> {
     return;
   }
 
+  const copyStore = await requireCopyStore();
   const pool = createPool(url);
   try {
+    // Warns first about earlier exports that were started and never finished.
     const incomplete = await findIncompleteExports(pool);
     if (incomplete.length > 0) {
       console.warn('\nWARNING: incomplete prior export attempt(s) in lawful_access_log (recorded but never completed -- likely crashed):');
@@ -72,6 +78,8 @@ async function main(): Promise<void> {
   let attachmentCount = 0;
   let committed = false;
   try {
+    // Attachments and the payload go to a temporary path as they are decrypted. Once the export is
+    // recorded as staged, the files are moved into place and the move is recorded too.
     open = openStagedArchive(out);
     const { manifest } = await exportFrozenInitiative(
       pool,
@@ -103,9 +111,12 @@ async function main(): Promise<void> {
     if (manifest.warnings.length) console.log(`  warnings:   ${JSON.stringify(manifest.warnings)}`);
     console.log('\nRecorded in lawful_access_log. Handle per docs/lawful-access-and-csam-response.md (minimize copies; chain of custody).');
   } catch (err) {
+    // If the export fails before it is recorded as staged, every file written so far is removed. After
+    // that point they are kept, so the recorded export can be reconciled.
     if (!committed) (staged ?? open)?.discard();
     throw err;
   } finally {
+    await copyAfterAction(pool, copyStore);
     await pool.end();
   }
 }

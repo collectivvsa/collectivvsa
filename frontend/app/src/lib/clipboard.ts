@@ -1,3 +1,6 @@
+// Copies a secret (an organizer key, a recovery code or invite words) to the clipboard and clears it after
+// a minute, when it can tell the clipboard still holds it. It reads the clipboard only where that is
+// already allowed, never asking.
 export const CLIPBOARD_CLEAR_MS = 60_000;
 
 interface Pending {
@@ -25,6 +28,8 @@ async function readAllowed(): Promise<boolean> {
   }
 }
 
+// Clears only if the page kept the focus: after checking the clipboard where reading is allowed, or else
+// when nothing else was copied on the page in that minute.
 async function clearIfStill(entry: Pending): Promise<void> {
   try {
     if (!document.hasFocus()) return;

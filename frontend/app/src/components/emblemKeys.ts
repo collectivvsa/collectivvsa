@@ -1,3 +1,6 @@
+// The emblems an organizer or co-organizer may wear, a shape and a color, and the operators' own mark,
+// which no member can choose. The server accepts a member's choice only from the organizers' list.
+
 export const ORGANIZER_EMBLEMS = [
   'fist',
   'megaphone',

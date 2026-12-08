@@ -1,3 +1,6 @@
+// Withdraws or restores an operator console account. Revoking keeps the account's record of actions,
+// refuses its sign-in and refresh, and revokes its sessions. An access token already issued stays valid
+// up to 15 minutes.
 import { loadConfig } from '../dist/config.js';
 import { createPool } from '../dist/db/pool.js';
 import { setAdminRevoked } from '../dist/admin/repository.js';

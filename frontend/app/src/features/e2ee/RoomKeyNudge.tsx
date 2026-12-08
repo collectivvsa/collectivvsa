@@ -1,3 +1,5 @@
+// Cards on the organizers' dashboards saying the room key still has to be handed over, which take each
+// person to the word check. Each card goes once the key has been handed over.
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Button, Card } from '../../components/ui';
@@ -58,6 +60,8 @@ export function RoomKeyNudge({
 
 export type Seat = 'organizer' | 'coOrganizer';
 
+// A card for oneself when one's app holds no copy of the room key while someone can hand it over, and one
+// per co-organizer still waiting, shown only to an app holding a live key.
 export function nudges(s: Awaited<ReturnType<typeof getRoomKeys>>) {
   const holds = s.grants.some((g) => s.liveEpochs.includes(g.epoch));
   const mine = s.grants.length === 0 && s.liveEpochs.length > 0;

@@ -1,3 +1,6 @@
+// The server side of the Verified chat's own key. The organizing team's copies are in tables. A verified
+// member's copies, copies left for them and requests are inside their organizing record, encrypted under
+// the content key, so no table lists who was verified. The server cannot open any copy.
 import type { Pool, PoolClient } from 'pg';
 import { firstPerHandle } from '../lib/firstPerHandle.js';
 import { decodeOrganizingMeta, isVerifiedMeta, type NoShortcutsKeyManager, type OrganizingMeta, type VerifiedKeyMaterial } from '../noShortcuts/common.js';
@@ -5,6 +8,8 @@ import { decodeOrganizingMeta, isVerifiedMeta, type NoShortcutsKeyManager, type 
 type Queryable = Pool | PoolClient;
 
 const LEAD = `(p.is_organizer or p.co_organizer_state = 'accepted')`;
+// Holding this key means an own copy under the public key now on the record of the organizer or an
+// accepted co-organizer who can still sign in. A live epoch is one such a person holds.
 const OWN_LEAD_COPIES = `
   select g.participant_id, g.epoch
     from verified_key_lead_grants g join participants p on p.id = g.participant_id
@@ -54,6 +59,8 @@ export async function leadVerifiedHandOvers(db: Queryable, initiativeId: string,
   return rows.map((r) => ({ epoch: r.epoch, sealedKey: r.sealed_key }));
 }
 
+// Due from the time set on the newest epoch, read as of the member lists' boundary, or at once when the
+// newest epoch is held by no one on the organizing team who can sign in while an older one still is.
 export async function verifiedRenewalDue(db: Queryable, initiativeId: string, asOf: Date | null): Promise<boolean> {
   const { rows } = await db.query(
     `select 1 from verified_key_epochs
@@ -71,6 +78,7 @@ export async function newestVerifiedEpochLost(db: Queryable, initiativeId: strin
   return newest !== null && live.length > 0 && !live.includes(newest);
 }
 
+// A verified member's material counts only when it was written for the public key now on their record.
 export function currentMaterial(meta: OrganizingMeta, publicKey: string | null): VerifiedKeyMaterial | null {
   return publicKey && meta.verifiedKey && meta.verifiedKey.publicKey === publicKey ? meta.verifiedKey : null;
 }
@@ -92,6 +100,7 @@ async function inTransaction<T>(pool: Pool, work: (client: PoolClient) => Promis
 
 export type MadeOutcome = 'made' | 'not_a_lead' | 'exists' | 'none' | 'held' | 'not_next' | 'not_due' | 'no_standing' | 'no_public_key';
 
+// The chat's first key, by the organizer or a co-organizer, stored once with the maker's own copy.
 export async function createFirstVerifiedEpoch(pool: Pool, initiativeId: string, participantId: string, sealedKey: string): Promise<MadeOutcome> {
   const result = await inTransaction<MadeOutcome>(pool, async (client) => {
     const { rows: me } = await client.query<{ public_key: string | null; lead: boolean }>(
@@ -121,6 +130,9 @@ export async function createFirstVerifiedEpoch(pool: Pool, initiativeId: string,
   return !rows[0]?.lead ? 'not_a_lead' : !rows[0].public_key ? 'no_public_key' : 'exists';
 }
 
+// The next epoch, by an app on the organizing team holding the newest live one, once due, only as the
+// epoch right after the newest. Stored with the maker's own copy and copies for the others on the team who
+// asked in advance.
 export async function makeNextVerifiedEpoch(
   pool: Pool,
   initiativeId: string,
@@ -167,6 +179,8 @@ export async function makeNextVerifiedEpoch(
   return result === 'rollback' ? outcome : 'made';
 }
 
+// Someone on the organizing team keeps their own copies, each for an epoch left for them or already held.
+// The copies left for those epochs are then deleted, and their request once the newest epoch is kept.
 export async function storeLeadVerifiedCopies(
   pool: Pool,
   initiativeId: string,
@@ -196,6 +210,9 @@ export async function storeLeadVerifiedCopies(
   return result === 'rollback' ? 'no_copy' : 'stored';
 }
 
+// A fresh key, by someone on the organizing team, only while no one on it who can sign in holds any epoch.
+// The team's copies and hand-overs of older epochs and every team advance request are deleted. Verified
+// members' records are not changed.
 export async function restartVerifiedKey(pool: Pool, initiativeId: string, participantId: string, next: { epoch: number; sealedKey: string }): Promise<MadeOutcome> {
   let outcome: MadeOutcome = 'made';
   const result = await inTransaction<MadeOutcome>(pool, async (client) => {
@@ -232,6 +249,9 @@ export async function restartVerifiedKey(pool: Pool, initiativeId: string, parti
   return result === 'rollback' ? outcome : 'made';
 }
 
+// The organizing team's requests: a public key with a proof under a room key epoch, which the answering
+// app checks. Listed only under the key now on the asker's record, while they are on the team, made before
+// the boundary, and while they hold neither the given epoch nor a copy of it left for them.
 export async function waitingLeadRequests(
   db: Queryable,
   initiativeId: string,
@@ -260,6 +280,9 @@ export async function ownLeadRequest(db: Queryable, initiativeId: string, partic
   return rows[0] ? { roomEpoch: rows[0].room_epoch, createdAt: rows[0].created_at } : null;
 }
 
+// Verified members' requests, read by decrypting each member's organizing record: only one under the key
+// now on their record, made before the boundary, from a member still marked verified, and still lacking a
+// live epoch newer than the one its proof is made under.
 export async function waitingVerifiedRequests(
   db: Queryable,
   km: Pick<NoShortcutsKeyManager, 'unwrapDek'>,
@@ -292,6 +315,7 @@ export async function waitingVerifiedRequests(
   return out;
 }
 
+// Makes the newest epoch due at once, never moving an earlier due time later.
 export async function makeVerifiedRenewalDue(db: Queryable, initiativeId: string): Promise<void> {
   await db.query(
     `update verified_key_epochs e set renew_due_at = least(coalesce(e.renew_due_at, 'infinity'::timestamptz), now())
@@ -309,6 +333,8 @@ export async function leadVerifiedAdvanceRequest(db: Queryable, initiativeId: st
   return rows[0] ? { roomEpoch: rows[0].room_epoch } : null;
 }
 
+// An advance request from someone on the organizing team, with its proof under a room key epoch they hold
+// now. One per person, the newest kept, with no time stored.
 export async function storeLeadVerifiedAdvanceRequest(
   pool: Pool,
   initiativeId: string,
@@ -334,6 +360,8 @@ export async function storeLeadVerifiedAdvanceRequest(
   return result === 'rollback' ? outcome : 'stored';
 }
 
+// Advance requests from the rest of the team, for the app about to renew: under their current key, from
+// people who can still sign in.
 export async function leadVerifiedAdvanceRequestsForRenewal(
   db: Queryable,
   initiativeId: string,
@@ -351,6 +379,8 @@ export async function leadVerifiedAdvanceRequestsForRenewal(
   return rows.map((r) => ({ handle: r.handle, publicKey: r.public_key, roomEpoch: r.room_epoch, proof: r.proof }));
 }
 
+// Verified members' advance requests, read from their encrypted records: each under the key now on their
+// record, from a member still marked verified.
 export async function memberVerifiedAdvanceRequests(
   db: Queryable,
   km: Pick<NoShortcutsKeyManager, 'unwrapDek'>,
@@ -378,6 +408,8 @@ export async function memberVerifiedAdvanceRequests(
   return out;
 }
 
+// A renewed key's copies, written into the records of verified members who asked in advance, each only
+// under the key they asked with. Each record is encrypted again under the content key.
 export async function leaveRenewalCopiesForMembers(
   client: PoolClient,
   km: NoShortcutsKeyManager,

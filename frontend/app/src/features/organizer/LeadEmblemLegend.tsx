@@ -1,3 +1,6 @@
+// A line on the member lists saying that the emblem on a badge marks an organizer or co-organizer, drawn
+// with up to five of this group's own emblems. Every member already sees those emblems on the organizers'
+// badges.
 import { useTranslation } from 'react-i18next';
 import { DEFAULT_EMBLEM, DEFAULT_EMBLEM_COLOR, Emblem, formatEmblem, parseEmblem } from '../../components/emblems';
 

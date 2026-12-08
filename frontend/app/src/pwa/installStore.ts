@@ -1,3 +1,5 @@
+// Whether this browser offers to install the app, and the member's "Not now", kept in local storage as the
+// time it was chosen and honoured for 60 days.
 import { useSyncExternalStore } from 'react';
 
 const STORAGE_KEY = 'collectivvsa-install-dismissed';

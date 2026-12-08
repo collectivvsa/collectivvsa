@@ -1,3 +1,6 @@
+// Support threads between members and the operators: each member's own thread, report threads that
+// ask reporters a follow-up question, and takedown threads that tell an author their post was withheld.
+// Every message, and the operator's note on a thread, is encrypted with the group's content key.
 import type { Pool, PoolClient } from 'pg';
 import { adminAvatarRefSql } from '../admin/avatarRef.js';
 import type { ReportReason } from '../reports/repository.js';
@@ -25,6 +28,9 @@ async function contentDekRefForInitiative(client: Queryable, initiativeId: strin
   return ref;
 }
 
+// Finds a thread's group, or the group's content key, from the thread's handle. The operator routes
+// run these on the web server's database role, since the operator console's role cannot link a handle
+// to a group.
 export async function getContentDekRefByHandle(client: Queryable, handle: string): Promise<string | null> {
   const { rows } = await client.query<{ content_dek_ref: string }>(
     'select i.content_dek_ref from support_conversations c join initiatives i on i.id = c.initiative_id where c.handle = $1',
@@ -126,6 +132,8 @@ interface ConversationKey {
   viewerParticipantId?: string | null;
 }
 
+// A member's own thread is found from their session, by the member row that owns it, never from a
+// handle the browser sends. A session that resolves to no member owns no thread.
 export async function handleForViewer(client: Queryable, key: ConversationKey): Promise<string | null> {
   return findConversationHandle(client, key);
 }
@@ -148,6 +156,7 @@ async function findConversationHandle(client: Queryable, key: ConversationKey): 
   return rows[0]?.handle ?? null;
 }
 
+// A member's own thread is made at their first message and always names the member who owns it.
 export async function findOrCreateConversation(
   client: Queryable,
   key: ConversationKey,
@@ -176,6 +185,7 @@ export async function findOrCreateConversation(
   }
 }
 
+// A member's message is encrypted with the group's content key before it is stored.
 export async function sendMemberMessage(
   client: Queryable,
   key: ConversationKey,
@@ -203,6 +213,7 @@ export async function sendMemberMessage(
   };
 }
 
+// A member may delete only their own messages in their own thread, never an operator's reply.
 export async function deleteMemberMessage(client: Queryable, key: ConversationKey, messageId: string): Promise<boolean> {
   const handle = await findConversationHandle(client, key);
   if (!handle) return false;
@@ -215,6 +226,8 @@ export async function deleteMemberMessage(client: Queryable, key: ConversationKe
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// One page of a thread, its messages still encrypted. An operator's reply carries that operator's
+// current support name, avatar and emblem colour.
 async function queryThreadPageEnc(
   client: Queryable,
   handle: string,
@@ -247,6 +260,7 @@ async function queryThreadPageEnc(
   return after ? page : page.reverse();
 }
 
+// A member may edit only their own messages, and an edit is marked with its time.
 export async function editMemberMessage(
   client: Queryable,
   key: ConversationKey,
@@ -278,6 +292,8 @@ export async function editMemberMessage(
   };
 }
 
+// An operator may edit or delete only the replies they wrote. These run on the web server, which
+// re-encrypts an edit, and the operator console's database role cannot change messages.
 export async function editAdminReply(
   client: Queryable,
   handle: string,
@@ -311,6 +327,7 @@ export async function deleteAdminReply(
   return (rowCount ?? 0) > 0;
 }
 
+// A member's own thread, decrypted for them, without any operator's account ID.
 export async function getThreadForMember(
   client: Queryable,
   key: ConversationKey,
@@ -337,6 +354,8 @@ export async function getThreadForMember(
   );
 }
 
+// The operator inbox: members' own threads by handle, with message counts, the last time and whether
+// a reply is awaited. Report and takedown threads are read on their case instead.
 export async function listConversationsForAdmin(
   client: Queryable,
   opts?: { limit?: number; offset?: number },
@@ -369,6 +388,7 @@ export async function listConversationsForAdmin(
   };
 }
 
+// A thread for the operator, by handle, with its messages still encrypted.
 export async function getThreadByHandle(
   client: Queryable,
   handle: string,
@@ -389,6 +409,8 @@ export async function countConversationsAwaitingReply(client: Queryable): Promis
   return Number(rows[0]?.count ?? 0);
 }
 
+// The operator's private note on a thread, encrypted with the group's content key. A member's Data tab
+// says whether one exists, never its text. An empty note is stored as none.
 export async function getSupportNote(client: Queryable, handle: string, km: SupportKeyManager): Promise<string> {
   const { rows } = await client.query<{ note_enc: Buffer | null }>('select note_enc from support_notes where handle = $1', [handle]);
   const enc = rows[0]?.note_enc;
@@ -418,6 +440,8 @@ export async function setSupportNote(client: Queryable, handle: string, note: st
   }
 }
 
+// An operator's reply is encrypted with the group's content key and stored with the operator's
+// account ID.
 export async function insertAdminReply(
   client: Queryable,
   handle: string,
@@ -452,6 +476,10 @@ export async function insertAdminReply(
     throw err;
   }
 }
+
+// Report threads: an operator's question about a reported post goes to every member who reported it,
+// each in a thread about that report alone, apart from their own support thread. The operator reads
+// the answers merged into one log that does not say which reporter wrote which.
 
 interface ReportReporter {
   reportHandle: string;
@@ -518,6 +546,8 @@ async function findOrCreateReportConversation(
   }
 }
 
+// Sends one question to every reporter of a post who can still be reached, and returns only how many
+// it reached.
 export async function askReportersOfGroup(
   client: Queryable,
   groupRef: string,
@@ -535,6 +565,8 @@ export async function askReportersOfGroup(
   return { delivered };
 }
 
+// Writes an operator's message into one member's own thread, making the thread if needed. A key that
+// names no member gets nothing.
 export async function notifyMember(
   client: Queryable,
   key: { initiativeId: string; ownerRole: SupportOwnerRole; participantId: string | null },
@@ -547,6 +579,9 @@ export async function notifyMember(
   return insertAdminReply(client, handle, body, admin, km);
 }
 
+// Tells the author of a withheld post, in a thread about that case alone, never in their own support
+// thread. The thread belongs to the author as a person and stays with them if the organizer seat
+// moves.
 export async function notifyAuthorOfTakedown(
   client: Queryable,
   key: { initiativeId: string; participantId: string; ownerRole: SupportOwnerRole; groupRef: string },
@@ -587,6 +622,8 @@ export async function notifyAuthorOfTakedown(
   return insertAdminReply(client, handle, body, admin, km);
 }
 
+// The language for a notice written to a member: their notification language, which is set only if
+// they turned notifications on.
 export async function memberLocaleFor(client: Queryable, participantId: string | null): Promise<string | null> {
   if (!participantId) return null;
   const { rows } = await client.query<{ notify_lang: string | null }>(
@@ -602,6 +639,8 @@ export interface ReportFollowupActivity {
   asked: boolean;
 }
 
+// For the report queue: how many replies the reporters have sent and when the last came, per reported
+// post. No handle, member or group is returned.
 export async function getReportFollowupActivity(
   db: Queryable,
   refs: string[],
@@ -630,6 +669,8 @@ export async function getReportFollowupActivity(
   return out;
 }
 
+// All reporters' threads about one post, merged in time order and decrypted. Each message says only
+// whether a member or an operator wrote it.
 export async function getMergedReportLogForGroup(
   client: Queryable,
   groupRef: string,
@@ -674,6 +715,8 @@ export interface TakedownActivity {
   awaitingTeam: boolean;
 }
 
+// What the author of a withheld post has said back, per case, and which cases the author wrote in
+// last. Only case references, counts and times are returned.
 export async function getTakedownActivity(db: Queryable, refs: string[]): Promise<Map<string, TakedownActivity>> {
   const out = new Map<string, TakedownActivity>();
   if (refs.length === 0) return out;
@@ -710,6 +753,7 @@ export async function refsAwaitingAuthorReply(db: Queryable): Promise<string[]> 
   return rows.map((r) => r.ref);
 }
 
+// The author's thread about one case, decrypted for the operator, kept apart from the reporters' log.
 export async function getTakedownLogForGroup(
   client: Queryable,
   groupRef: string,
@@ -747,6 +791,7 @@ export async function getTakedownLogForGroup(
   );
 }
 
+// Answers the author in their case thread. It never makes one, since only the withhold notice does.
 export async function replyToAuthorOfTakedown(
   client: Queryable,
   groupRef: string,
@@ -775,6 +820,8 @@ export interface MemberReportThread {
   readAt: string | null;
 }
 
+// A member's own report and takedown threads, at most 50, found by the member who owns them and never
+// by the organizer seat. Each shows the reason they gave, counts, times and unread replies.
 export const MAX_MEMBER_REPORT_THREADS = 50;
 
 export async function listReportThreadsForMember(
@@ -833,6 +880,8 @@ export async function listReportThreadsForMember(
   return { threads, hasMore };
 }
 
+// Moves a member's read point in one of their threads forward, never back. The operator console's
+// database role cannot read it.
 export async function advanceReportThreadRead(
   client: Queryable,
   handle: string,
@@ -850,6 +899,7 @@ export async function advanceReportThreadRead(
   return rows[0]?.member_read_at ? rows[0].member_read_at.toISOString() : null;
 }
 
+// Checks that a thread handle sent by the browser is one of the caller's own report or takedown threads.
 export async function reportThreadBelongsTo(
   client: Queryable,
   handle: string,
@@ -864,6 +914,7 @@ export async function reportThreadBelongsTo(
   return rows.length > 0;
 }
 
+// A member's reply in one of their case threads, encrypted with the group's content key.
 export async function sendReportThreadMessage(
   client: Queryable,
   handle: string,
@@ -891,6 +942,7 @@ export async function sendReportThreadMessage(
   };
 }
 
+// One of a member's case threads, decrypted, once the caller has checked it is theirs.
 export async function getReportThreadForMember(
   client: Queryable,
   handle: string,

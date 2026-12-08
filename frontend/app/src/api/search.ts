@@ -1,3 +1,5 @@
+// Search. In the feed, the organizers' room, the Verified chat, documents and the team conversations, the
+// search words stay on the device: the app asks for batches and matches them itself.
 import type { Fetcher } from './client';
 import type { PostAuthorType } from './types';
 import { withoutOurFlags } from '../features/e2ee/ourFlags';
@@ -46,12 +48,15 @@ export interface SearchPage {
   plain?: Array<{ id: string; createdAt: string; field: SearchMatch['field']; text: string }>;
 }
 
+// Support threads are conversations with the operators, and their searches do send the words.
 const SEALED_SCOPES: ReadonlySet<SearchScope> = new Set<SearchScope>(['feed', 'room', 'verified', 'documents', 'team', 'teamThread']);
 
 export function queryStaysHere(scope: SearchScope): boolean {
   return SEALED_SCOPES.has(scope);
 }
 
+// One batch per call, as a POST: words that are sent go in the body, never the address. When the words
+// stay here, a plain text the server returns is matched only if it is one of the app's own announcements.
 export function searchInitiative(
   fetcher: Fetcher,
   initiativeId: string,

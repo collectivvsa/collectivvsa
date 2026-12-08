@@ -1,3 +1,6 @@
+// The push notification switch for this device. Turning it on asks the browser's permission, subscribes
+// this browser and sends the server the subscription and this device's language. Turning it off removes
+// both.
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -93,6 +96,7 @@ export function PushToggle() {
     }
   }, [authFetch, publicKeyQuery.data, t]);
 
+  // Shows a sample notification from this device's own service worker. Nothing is sent.
   const showHere = useCallback(async () => {
     setBusy(true);
     setError('');
@@ -108,6 +112,7 @@ export function PushToggle() {
     }
   }, [t]);
 
+  // Asks the server to push one sample notification to this device's subscription alone.
   const sendTest = useCallback(async () => {
     setBusy(true);
     setError('');

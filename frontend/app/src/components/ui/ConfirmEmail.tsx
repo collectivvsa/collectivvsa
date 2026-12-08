@@ -1,3 +1,5 @@
+// The second box for typing an email address again, and the check that the two agree, ignoring only letter
+// case and surrounding spaces. It sends nothing.
 import { useTranslation } from 'react-i18next';
 import { Field } from './Field';
 import { TextInput } from './TextInput';

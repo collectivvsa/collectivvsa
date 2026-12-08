@@ -1,3 +1,5 @@
+// The banner asking a member to accept or decline the organizer's invitation to become a co-organizer,
+// shown while the invitation is pending. Declining is a recorded answer, and there is no dismiss.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -12,6 +14,8 @@ export function CoOrganizerInvite({ initiativeId }: { initiativeId: string }) {
   const queryClient = useQueryClient();
   const [error, setError] = useState('');
 
+  // Accepting puts the member's name on the members wall and the co-organizer tag on their posts, so both
+  // are asked for again.
   const answer = useMutation({
     mutationFn: (accept: boolean) => answerCoOrganizerInvite(authFetch, accept),
     onSuccess: (result) => {

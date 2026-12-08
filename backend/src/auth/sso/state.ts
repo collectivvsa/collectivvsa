@@ -1,3 +1,6 @@
+// The sign-in flow's state, kept in Redis for ten minutes and usable once: what the flow is for, the
+// provider, the PKCE verifier, the nonce and the redirect address. A membership confirmation also holds
+// the blinded request.
 import { randomBytes } from 'node:crypto';
 import type { Redis } from 'ioredis';
 import type { SsoProvider } from './providerEndpoints.js';

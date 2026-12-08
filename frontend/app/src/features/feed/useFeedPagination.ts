@@ -1,3 +1,5 @@
+// Loads one channel's posts in pages of 40 as the reader scrolls, or the stretch around a post being
+// jumped to. They are held in this page's memory, at most 150 at a time.
 import { useCallback, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';

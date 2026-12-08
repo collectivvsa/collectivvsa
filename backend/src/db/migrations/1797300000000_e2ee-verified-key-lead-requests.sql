@@ -1,5 +1,10 @@
+-- Adds the organizing team's requests for the Verified chat's key. An organizer's app asks with a proof
+-- made under the room key over its own public key, and a holder's app hands the key only to a proof that
+-- checks.
 -- Up Migration
 
+-- One request per organizer or co-organizer, under the public key on their record, with the room key epoch
+-- its proof is made under.
 create table verified_key_lead_requests (
   initiative_id text not null references initiatives(id) on delete cascade,
   participant_id uuid not null references participants(id) on delete cascade,
@@ -10,8 +15,11 @@ create table verified_key_lead_requests (
   primary key (initiative_id, participant_id)
 );
 
+-- Only the web server may read and write requests.
 grant select, insert, update, delete on verified_key_lead_requests to cva_api;
 
+-- Deletes a request when its maker's public key changes or they stop being the organizer or an accepted
+-- co-organizer.
 create function cva_verified_key_lead_requests_follow() returns trigger
 language plpgsql
 security definer

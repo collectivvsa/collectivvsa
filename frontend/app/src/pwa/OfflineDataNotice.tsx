@@ -1,3 +1,5 @@
+// A warning on every page that signing out did not finish deleting the offline check-in data on this
+// device, with a retry. It stays until a retry confirms the deletion.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/AuthContext';

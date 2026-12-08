@@ -1,3 +1,5 @@
+// The date and time pickers of the forms that schedule an event. They hand the chosen time to the form and
+// send nothing themselves.
 import { forwardRef, useEffect, useImperativeHandle, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 

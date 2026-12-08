@@ -1,3 +1,4 @@
+// How many Data tab folders sit in each row, by screen width. Layout only.
 import { useEffect, useState } from 'react';
 
 export interface ShelfGrid {

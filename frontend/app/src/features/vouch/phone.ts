@@ -1,3 +1,6 @@
+// The phone's side of a vouch, with RSA blind signatures (RSABSSA, SHA-384, PSS). It blinds two random
+// messages, trades the vouch code for their signatures with no session, and checks them before keeping
+// them on this device.
 import { ApiError } from '../../api/client';
 import { getVouchKeys, signVouch, type PhoneToken } from '../../api/vouch';
 import { saveVouch } from './tokenStore';
@@ -27,10 +30,14 @@ export function parseVouchFragment(fragment: string): { initiativeId: string; co
   return { initiativeId, code, epoch };
 }
 
+// The code sits in the link's fragment, after the #, so opening the link does not send it to the server.
 export function vouchLink(origin: string, initiativeId: string, code: string, epoch: number): string {
   return `${origin}/v#${initiativeId}.${code}.${epoch}`;
 }
 
+// Fetches the group's published keys for the code's epoch without a session. The finished signatures are
+// checked against those keys before anything is saved, so a server signing with a key of its own is
+// refused.
 export async function receiveVouch(initiativeId: string, code: string, epoch: number): Promise<ScanOutcome> {
   try {
     const { RSABSSA } = await import('@cloudflare/blindrsa-ts');

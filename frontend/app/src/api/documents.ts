@@ -1,3 +1,5 @@
+// Group documents: listing and reading for members, writing for the organizers, and edit suggestions.
+// Titles, bodies and suggestions can be sent sealed in the browser.
 import type { Fetcher } from './client';
 import type { Document, DocumentSummary, DocumentSuggestion, SuggestionStatus } from './types';
 
@@ -42,6 +44,7 @@ export function suggestEdit(
   return fetcher<DocumentSuggestion>(`/documents/${documentId}/suggestions`, { body: params });
 }
 
+// Suggestions come a page at a time: the organizers see all of them, a member only their own.
 export function listSuggestions(fetcher: Fetcher, documentId: string, after?: string | null) {
   const qs = after ? `?after=${encodeURIComponent(after)}` : '';
   return fetcher<{ suggestions: DocumentSuggestion[]; hasMore: boolean; cursor: string | null; total: number }>(

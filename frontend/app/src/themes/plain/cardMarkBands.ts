@@ -1,3 +1,4 @@
+// Measured empty space above each plain icon, so the icons on cards line up.
 import type { CardMarkBands } from '../../components/cardMark';
 
 export const CARD_MARK_BANDS: CardMarkBands = {

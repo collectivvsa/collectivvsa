@@ -1,3 +1,5 @@
+// Sets up translation: English and Spanish, with English for any text not yet translated. The starting
+// language comes from the language store.
 import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { en, es } from './appCopy';

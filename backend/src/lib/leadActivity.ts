@@ -1,5 +1,9 @@
+// Decides which writes by an organizer or co-organizer reset the group's inactivity clock. Reading does
+// not count, and nor do the writes the app makes by itself while open, such as fetching or renewing keys.
 import { isReadArrivingAsPost } from './policyAcceptanceGate.js';
 
+// The writes an organizer's app makes by itself (keys asked for, kept, made, renewed or answered, its
+// memory of keys and its sealed name, and old history sealed again), which never reset the clock.
 const APP_UPKEEP: Readonly<Record<string, string>> = {
   'PUT /initiatives/:id/group-keys/advance-request': 'asking ahead for the next group key, on every load (v3.17)',
   'PUT /initiatives/:id/group-keys/mine': "the lead's app keeping its own copies of the group keys",
@@ -33,6 +37,8 @@ const APP_UPKEEP: Readonly<Record<string, string>> = {
   'POST /initiatives/:id/history/done': 'saying the history is all sealed',
 };
 
+// Key routes that do count, because a person's own step goes through them, such as starting a key afresh
+// or confirming that a key's words match.
 const COUNTED_ON_PURPOSE: Readonly<Record<string, string>> = {
   'POST /initiatives/:id/group-keys/restart': 'a lead pressing "start fresh" when nobody holds the group key',
   'POST /initiatives/:id/room-keys/restart': 'a lead pressing "start fresh" when nobody holds the room key',
@@ -44,6 +50,7 @@ const COUNTED_ON_PURPOSE: Readonly<Record<string, string>> = {
   'PUT /initiatives/:id/verified-keys/mine': "keeping the verified key after checking its words, and also the app's own copies",
 };
 
+// Any write counts, even to an unknown route, unless it is a read sent as POST or on the upkeep list.
 export function countsAsLeadActivity(method: string, routePattern: string | undefined): boolean {
   if (isReadArrivingAsPost(method, routePattern)) return false;
   if (routePattern === undefined) return true;

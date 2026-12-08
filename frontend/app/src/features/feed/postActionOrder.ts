@@ -1,3 +1,4 @@
+// The fixed order of a post's menu actions: edit, write, mute, report, delete. Visual only.
 export const POST_ACTION_ORDER = {
   edit: 'order-1',
   write: 'order-2',

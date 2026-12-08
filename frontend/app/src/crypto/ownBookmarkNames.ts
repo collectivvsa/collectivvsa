@@ -1,3 +1,5 @@
+// A private bookmark's name, sealed to its maker's own key so only the maker's app can open it, and bound
+// to the group, the maker's public key, the post and its channel.
 import { useSyncExternalStore } from 'react';
 import { b64urlDecode, b64urlEncode, randomBytes, utf8 } from './bytes';
 import { padded, unpadded } from './padding';
@@ -14,9 +16,12 @@ export interface OwnPair {
   publicKey: string;
 }
 
+// A name converted from the plain history is sealed under a label of its own, so it opens only as history.
 const label = (initiativeId: string, ownPublicKey: string, postId: string, channel: TextChannel, history = false) =>
   utf8(`cva own bookmark name v1${history ? ' history' : ''}|${initiativeId}|${ownPublicKey}|${channel}|${postId}`);
 
+// AES-256-GCM under a key only the maker's private key can compute, with the name padded to the longest a
+// name can be.
 export async function sealOwnBookmarkName(name: string, own: OwnPair, initiativeId: string, postId: string, channel: TextChannel, opts: { history?: true } = {}): Promise<string> {
   const what = label(initiativeId, own.publicKey, postId, channel, opts.history === true);
   const key = await ownSealingKey(own.privateKey, own.publicKey, what);
@@ -47,6 +52,7 @@ export function heldOwnPair(initiativeId: string): (OwnPair & { subjectId: strin
   return privateKey && publicKey ? { privateKey, publicKey, subjectId: held.subjectId } : null;
 }
 
+// Opened names are kept in memory only, and dropped whenever the session's keys change.
 export type OpenedOwnName = { state: 'pending' } | { state: 'open'; text: string; history?: true } | { state: 'locked' } | { state: 'unreadable' };
 const opened = new Map<string, OpenedOwnName>();
 const listeners = new Set<() => void>();

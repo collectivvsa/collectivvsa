@@ -1,3 +1,6 @@
+// The page for creating a group: its title, the employer's domain, how members verify, whether a union
+// already exists, and the three statements. A group with work-account verification is saved only once the
+// organizer proves that domain.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AttestationFields, attestationsComplete, EMPTY_ATTESTATIONS, type AttestationState } from '../components/AttestationFields';
@@ -142,6 +145,8 @@ export default function CreateInitiative() {
     return (m === 'sso_google' ? ssoQuery.data?.google : ssoQuery.data?.microsoft) !== false;
   };
   const lookupDomain = isDomain(normalizeDomain(domain)) ? normalizeDomain(domain) : null;
+  // Once the domain field holds a domain, the server is asked whether that employer appears to use
+  // Microsoft. The answer only adds a hint and never removes a method.
   const providersQuery = useQuery({
     queryKey: ['workplace-providers', lookupDomain],
     queryFn: () => getWorkplaceProviders(lookupDomain!),
@@ -184,6 +189,8 @@ export default function CreateInitiative() {
       <ConfirmEmailField id="create-email-confirm" value={emailAgain} onChange={setEmailAgain} email={email} />
     </div>
   );
+  // The success screen's organizer key and recovery code, kept in this page's memory. When a Google or
+  // Microsoft sign-in hands them over, they are then removed from the history entry.
   const [notice, setNotice] = useState<CreatedNotice | null>(
     (location.state as CreateLocationState | null)?.createdNotice ?? null,
   );
@@ -197,6 +204,8 @@ export default function CreateInitiative() {
     if (notice) forgetCreateForm();
   }, [notice]);
 
+  // Each new group gets one starter document in the organizer's language, sealed with the group key once
+  // this browser holds it. It is never written unsealed.
   const seededFor = useRef<string | null>(null);
   useEffect(() => {
     const initiativeId = notice?.initiativeId;
@@ -221,6 +230,9 @@ export default function CreateInitiative() {
     })();
   }, [notice?.initiativeId, session?.accessToken, authFetch, t]);
 
+  // Every method but in person first saves a draft: title, domain, method, union answer, the code-alone
+  // choice, the three statements and the policy version, digest and language shown. The organizer then
+  // proves the domain.
   async function submit() {
     setError('');
     if (hasUnion === 'unset') return;
@@ -316,6 +328,8 @@ export default function CreateInitiative() {
     }
   }
 
+  // A group without work-account verification is created in one step, with the organizer key and recovery
+  // code made in this browser.
   async function submitInPerson(cleanTitle: string) {
     if (!cleanTitle) {
       setError(t('createInitiative.errorMissingFields'));
@@ -363,6 +377,8 @@ export default function CreateInitiative() {
 
   const inPerson = method === 'in_person';
 
+  // Once the group exists, its first group key and invite words are made in this browser and shown with
+  // the organizer key and code.
   const noticeId = notice?.initiativeId ?? null;
   const noticeHasWords = Boolean(notice?.inviteWords);
   useEffect(() => {
@@ -804,6 +820,8 @@ function GroupedMethods({
   );
 }
 
+// Entering the code sent to the organizer's work email finishes the create. It goes to the server with the
+// organizer credential made in this browser.
 function OrganizerEmailVerify({
   email,
   challengeId,
@@ -875,6 +893,8 @@ function OrganizerEmailVerify({
   );
 }
 
+// Or the organizer sends an everyday email from the work address with the words shown. The saved message
+// is read on this device, and the check of it finishes the create.
 function OrganizerSentVerify({
   draftToken,
   domain,

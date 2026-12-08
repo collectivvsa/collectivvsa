@@ -1,3 +1,5 @@
+// Whether a group's history is marked sealed. From then on, routes that take members' words refuse the
+// plain form and take them only sealed.
 import type { Pool, PoolClient } from 'pg';
 
 type Queryable = Pool | PoolClient;

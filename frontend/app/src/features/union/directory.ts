@@ -1,3 +1,5 @@
+// The union directory: the country's union locator and a few example unions for the group's industry, as
+// names and links.
 import type { Industry } from './industries';
 import { COUNTRY, type UnionLink } from '../../countries';
 

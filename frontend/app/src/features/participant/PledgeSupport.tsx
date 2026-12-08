@@ -1,3 +1,5 @@
+// A member's pledge of support, or its withdrawal. The screen shows the group's total and the member's own
+// choice, never who else pledged.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -41,6 +43,7 @@ export function PledgeSupport({
     },
   });
 
+  // While a policy acceptance is owed, only withdrawing is offered.
   if (windingDown && !pledged) return null;
 
   return (

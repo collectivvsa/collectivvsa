@@ -1,3 +1,5 @@
+// Re-sealing the group's own plain fields by an organizing-team app. Unlike members' words, these carry no
+// franking check.
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.js';
 import { requireAuth } from '../auth/authenticate.js';
@@ -74,6 +76,7 @@ export async function registerHistoryFieldRoutes(app: FastifyInstance, config: C
     return null;
   };
 
+  // Lists every plain field with its digest, to the organizing team only.
   app.get<{ Params: { id: string } }>('/initiatives/:id/history/fields', { preHandler: [requireAuth(config), readRateLimit] }, async (request, reply) => {
     const refused = await gate(request.auth, request.params.id);
     if (refused) {
@@ -83,6 +86,9 @@ export async function registerHistoryFieldRoutes(app: FastifyInstance, config: C
     return { items: await plainFieldsForHistory(app.db, request.params.id, km) };
   });
 
+  // Takes a field only from an organizer or co-organizer who may write, under the group's row lock, while
+  // it is still plain with the same digest, within its sealed length and under the newest key of its
+  // channel.
   app.post<{ Params: { id: string }; Body: { items: SealedField[] } }>(
     '/initiatives/:id/history/fields',
     { schema: sealSchema, preHandler: [requireAuth(config), sealRateLimit] },

@@ -1,3 +1,5 @@
+// Fetches a company's public DKIM key from the server, by DNS over HTTPS through Cloudflare. Lookups are
+// not cached.
 import { isDnsName } from './dkim.js';
 import type { KeyLookup, KeyLookupResult } from './verifySentMessage.js';
 
@@ -17,6 +19,7 @@ export function joinTxtChunks(data: string): string {
   return chunks.length > 0 ? chunks.join('') : data;
 }
 
+// Several key records at one name count as no key.
 export function parseDohResponse(body: unknown): KeyLookupResult {
   const answers = (body as { Status?: number; Answer?: DohAnswer[] } | null)?.Answer;
   if ((body as { Status?: number } | null)?.Status !== 0 || !Array.isArray(answers)) return { txt: null, cnames: [] };

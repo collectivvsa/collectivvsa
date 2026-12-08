@@ -1,3 +1,5 @@
+// A "last read" time per chat for the operator console's chats, kept only in this browser's local storage
+// and never sent.
 import { useCallback, useState } from 'react';
 
 const EPOCH = '1970-01-01T00:00:00.000Z';

@@ -1,5 +1,9 @@
+-- Lets the legal-hold guard accept clearing the salt and locked key kept with a pending password, and has
+-- the return-request sweep clear them and record a stop made during a hold once the hold lifts.
 -- Up Migration
 
+-- For every app role: no moving a row to another group, and in a frozen or held group no write except
+-- emptying a held secret, which includes the salt and locked key kept with each pending password.
 create or replace function cva_reject_held_write_except_secret_clear() returns trigger
   language plpgsql
   set search_path = pg_catalog, public, pg_temp
@@ -48,6 +52,8 @@ begin
 end;
 $$;
 
+-- Ends lapsed return requests, and records as stopped a pending request left with no password hash,
+-- clearing every secret each holds. In a frozen or held group only the secrets are cleared.
 create or replace function cva_settle_lapsed_return_requests(p_pending_days integer, p_initiative_id text default null)
 returns integer
 language plpgsql

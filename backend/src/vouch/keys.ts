@@ -1,3 +1,4 @@
+// The signing keys for vouches and join passes.
 import type { Pool, PoolClient } from 'pg';
 import type { ApiKeyManager, NotificationWorkerKeyManager } from '../secrets/keyManager.js';
 import { generateBlindKeyPair } from './blind.js';
@@ -13,6 +14,8 @@ export interface EpochKeyPair {
   privateKeyDer: Buffer;
 }
 
+// One key pair per group, week and purpose, made on first use. The private key is stored encrypted with
+// the group's content key, so it is unreadable once the group's keys are destroyed.
 export async function getOrCreateEpochKey(
   db: Queryable,
   initiative: { id: string; contentDekRef: string },
@@ -65,6 +68,8 @@ export interface PublishedEpochKeys {
   joinPass: string | null;
 }
 
+// Every caller gets the same list of public keys, so no one can be handed a key of their own and
+// recognized by it later.
 export async function publishedKeys(db: Queryable, initiativeId: string, now: number = Date.now()): Promise<PublishedEpochKeys[]> {
   const { rows } = await db.query<{ epoch: number; purpose: KeyPurpose; public_key: Buffer }>(
     `select epoch, purpose, public_key from vouch_keys

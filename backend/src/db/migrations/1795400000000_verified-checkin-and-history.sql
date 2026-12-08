@@ -1,3 +1,5 @@
+-- Adds when a member checked in to a verified-only strike, which the web server may set, and who may read
+-- each participation history entry: every member, or only the organizing team and verified members.
 -- Up Migration
 
 alter table verified_event_answers add column checked_in_at timestamptz;

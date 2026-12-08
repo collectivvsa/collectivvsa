@@ -1,3 +1,6 @@
+// Builds the paper sheets as HTML for printing: blank tables, boxes and ruled lines to fill in by hand.
+// All text is escaped.
+
 function escapeHtml(value: string): string {
   return value.replace(
     /[&<>"']/g,

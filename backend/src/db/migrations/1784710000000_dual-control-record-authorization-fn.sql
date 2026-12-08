@@ -1,6 +1,10 @@
+-- Makes approvals of legal actions go through a database function that checks the approver's secret, so
+-- the approvers' role can record an approval only with the secret of the approver it names.
 -- Up Migration
 create extension if not exists pgcrypto;
 
+-- Checks the presented secret against the approver's bcrypt hash (pgcrypto) inside the database, then
+-- records the approval under that approver. It runs with its owner's rights.
 create or replace function record_authorization(
   p_approver_id uuid,
   p_secret      text,
@@ -31,6 +35,8 @@ begin
 end;
 $$;
 
+-- Takes away the approvers' role's direct insert and its read of secret hashes, and lets it call only the
+-- function.
 revoke insert on compliance_authorizations from cva_compliance_approver;
 revoke select (secret_hash) on compliance_approvers from cva_compliance_approver;
 revoke execute on function record_authorization(uuid, text, text, text, text, timestamptz) from public;

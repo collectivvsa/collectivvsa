@@ -1,3 +1,7 @@
+// Reads a saved email on the device for the send-a-code proof and keeps only what the server checks: the
+// header lines the work domain's DKIM signatures cover, and the body only when the words are not in the
+// subject.
+
 export const READ_BYTES = 8 * 1024 * 1024;
 const MAX_SIGNATURES = 5;
 const MAX_HEADER_OUTPUT = 64 * 1024;
@@ -49,6 +53,9 @@ function tag(field: Field, name: string): string {
   return '';
 }
 
+// Lines the receiving mail service adds on delivery (Received, Return-Path, Delivered-To,
+// Authentication-Results, ARC and the like) are never sent. A signature that covers one of them is dropped
+// instead.
 const DELIVERY_LINE = /^(?:received|x-received|return-path|delivered-to|authentication-results|received-spf|arc-[a-z-]+|x-original-to|x-forwarded-to|x-forwarded-for)$/;
 
 const signedNames = (sig: Field) =>
@@ -57,6 +64,9 @@ const signedNames = (sig: Field) =>
     .map((h) => h.toLowerCase())
     .filter((h) => h !== '');
 
+// The header lines sent: at most five DKIM signatures by the group's domain or an onmicrosoft.com name,
+// and exactly the lines each one covers. With no such signature, only the From line. When the body goes
+// too, its last Content-Type and Content-Transfer-Encoding lines go with it.
 export function signedHeaderText(messageText: string, domain: string, extra: readonly string[] = []): string | null {
   const fields = headerFields(messageText);
   if (!fields || !fields.some((f) => f.lowerName === 'from')) return null;
@@ -155,6 +165,8 @@ export interface SentMessage {
   body?: string;
 }
 
+// Reads at most the first 8 MB of the file. With all the words in the subject, in order, only header lines
+// are sent. Otherwise the body goes too, as base64 of its exact bytes.
 export async function prepareSentMessage(file: Blob, domain: string, words: readonly string[]): Promise<SentMessage | null> {
   const binary = bytesToBinary(new Uint8Array(await file.slice(0, READ_BYTES).arrayBuffer()));
   const split = /\r?\n\r?\n/.exec(binary);

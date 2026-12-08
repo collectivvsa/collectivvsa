@@ -1,3 +1,5 @@
+-- Adds post files: one row per post with an attached PDF, holding its display name, size and bytes. They
+-- are kept in the database, so they are deleted with their post and with the group.
 -- Up Migration
 
 create table post_files (
@@ -8,6 +10,7 @@ create table post_files (
   created_at timestamptz not null default now()
 );
 
+-- The web server may read, add and delete files, but not change one.
 grant select, insert, delete on post_files to cva_api;
 
 -- Down Migration

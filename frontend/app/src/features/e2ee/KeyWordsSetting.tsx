@@ -1,3 +1,5 @@
+// Shows, in Settings, the eight words of the member's own key, worked out on this device from the key it
+// holds.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card } from '../../components/ui';

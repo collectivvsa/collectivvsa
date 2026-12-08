@@ -1,3 +1,6 @@
+// One message in a member's conversation with the organizing team, under its author's name, avatar and
+// role. The member and the team are named to each other here. Edit and Delete appear only on one's own
+// messages.
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDateTime } from '../../i18n/dates';

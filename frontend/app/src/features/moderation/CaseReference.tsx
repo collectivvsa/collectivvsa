@@ -1,3 +1,4 @@
+// A case reference on a moderation banner, for a member to quote when writing to the operators.
 export function CaseReference({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
     <div className="text-sm mb-2">

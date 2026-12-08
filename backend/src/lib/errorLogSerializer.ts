@@ -1,3 +1,6 @@
+// How errors are logged: the standard error fields, minus those a database error carries that can quote
+// stored values, such as the conflicting key on a duplicate. The web server and both background processes
+// use it.
 import { stdSerializers } from 'pino';
 
 const PG_ERROR_FIELDS = [

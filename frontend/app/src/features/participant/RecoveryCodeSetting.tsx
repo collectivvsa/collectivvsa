@@ -1,3 +1,5 @@
+// The recovery code card in a member's Settings: whether a code exists and was confirmed as saved, and a
+// way to replace it. The code itself is never shown again.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -28,6 +30,9 @@ export function RecoveryCodeSetting({ initiativeId, self }: { initiativeId: stri
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
 
+  // A new code is made on this device. The password opens the member's key here, and only that key locked
+  // under the new code, with values derived from both, is sent. The code is kept in this screen's memory
+  // only.
   const regenerate = useMutation({
     mutationFn: () => newCodeFromSettings(authFetch, initiativeId, askPassword ? password : undefined),
     onSuccess: (code) => {

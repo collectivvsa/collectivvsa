@@ -25,7 +25,8 @@
     "compliance-approver-revoke": "node --env-file=.env dist-cli/scripts/compliance-approver-revoke.js",
     "compliance-request-add": "node --env-file=.env dist-cli/scripts/compliance-request-add.js",
     "reset-metric-counters": "node --env-file=.env dist-cli/scripts/reset-metric-counters.js",
-    "find-shredded-initiatives": "node --env-file=.env dist-cli/scripts/find-shredded-initiatives.js"
+    "find-shredded-initiatives": "node --env-file=.env dist-cli/scripts/find-shredded-initiatives.js",
+    "copy-lawful-access-log": "node --env-file=.env dist-cli/scripts/copy-lawful-access-log.js"
   },
   "dependencies": {
     "@aws-sdk/client-sesv2": "^3.1091.0",
@@ -39,6 +40,7 @@
     "argon2": "^0.44.0",
     "bullmq": "^5.80.0",
     "fastify": "^5.12.8",
+    "google-auth-library": "^11.3.4",
     "ioredis": "5.10.1",
     "jose": "^6.2.3",
     "nanoid": "^5.1.16",

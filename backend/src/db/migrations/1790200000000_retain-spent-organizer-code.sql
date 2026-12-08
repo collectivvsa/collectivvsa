@@ -1,3 +1,5 @@
+-- Keeps an organizer's just-used recovery code for a short time, as its selector and argon2 hash, never
+-- the code, so a recovery whose answer was lost can be retried.
 -- Up Migration
 
 alter table organizer_credentials

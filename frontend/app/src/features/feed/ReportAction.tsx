@@ -1,3 +1,5 @@
+// Report, in the menu of a post that is not the reader's own: a reason and an optional note, sent for the
+// operators to review.
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -14,6 +16,8 @@ import type { Post } from '../../api/types';
 
 const REASONS: ReportReason[] = ['illegal_csam', 'illegal_other', 'harassment', 'copyright', 'spam', 'other'];
 
+// A sealed post is reported with its words as this app opened them, and the key that lets the server check
+// them against the post's franking tag. A post that has not opened here offers no Report.
 export interface SealedContent {
   text: string;
   purpose: TextPurpose;
@@ -75,6 +79,8 @@ export function ReportAction({
     : null;
   const reportedText = opened?.state === 'open' ? opened.text : undefined;
   const frankingKey = opened?.state === 'open' ? opened.frankingKey : undefined;
+  // What is sent is the text as it read when the dialog opened, so words swapped in later are never sent
+  // as this reader's copy.
   const [reportedAtOpen, setReportedAtOpen] = useState<{ text: string; frankingKey?: string } | undefined>(undefined);
   const { authFetch } = useAuth();
   const queryClient = useQueryClient();

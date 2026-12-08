@@ -1,3 +1,5 @@
+-- Redefines the approval function with each table named with its schema and the session's temporary tables
+-- searched last, so a temporary table cannot stand in for the approver list.
 -- Up Migration
 create or replace function record_authorization(
   p_approver_id uuid,

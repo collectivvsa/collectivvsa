@@ -1,3 +1,5 @@
+// Holds one support or team conversation on screen: at most 150 messages at a time, paged both ways, and
+// polled every 15 seconds unless the reader is in older messages.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import type { SupportMessage } from '../../api/types';
@@ -34,6 +36,7 @@ export function capMessages<T extends ThreadMessage>(list: T[], keep: 'newest' |
   return keep === 'newest' ? list.slice(list.length - MAX_HELD_MESSAGES) : list.slice(0, MAX_HELD_MESSAGES);
 }
 
+// A message the sender deleted drops out on the next poll instead of staying on screen.
 export function reconcileLatestPage<T extends ThreadMessage>(existing: T[], latest: T[]): T[] {
   if (latest.length === 0) return [];
   const windowStart = latest[0];
@@ -49,6 +52,8 @@ export interface SupportThreadWrite<T extends ThreadMessage = SupportMessage> {
   set: (update: (existing: T[] | undefined) => T[] | undefined) => boolean;
 }
 
+// An answer is written only into the conversation that asked for it, so a late answer cannot land in the
+// next member's thread on a shared device.
 export function useSupportThread<T extends ThreadMessage = SupportMessage>(
   queryKey: QueryKey,
   fetchPage: SupportThreadFetcher<T>,

@@ -1,3 +1,6 @@
+// A former organizer's rejoin message, to the personal email on their own member row: a single-use
+// proof link, or the notice that someone asked to rejoin with their old organizer key. A database
+// function finds it by request and answers nothing once the request is decided.
 import type { NotificationWorkerDeps } from './processDigest.js';
 import { EmailSendError } from './emailSender.js';
 import { markAddressUndeliverable } from './undeliverable.js';
@@ -14,6 +17,8 @@ function returnUrl(frontendOrigin: string, token: string): string {
   return `${frontendOrigin}/organizer/return?token=${encodeURIComponent(token)}`;
 }
 
+// The address is decrypted with the group's contact key just before sending. A permanent refusal by
+// the provider is recorded, and the log holds no address or ID.
 export async function processOrganizerReturn(
   deps: NotificationWorkerDeps & { frontendOrigin: string },
   returnId: string,

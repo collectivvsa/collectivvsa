@@ -1,3 +1,5 @@
+// The labels on a member's own history messages, sealed by the author's own app. Only the caller's own
+// messages are listed or written.
 import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.js';
@@ -77,6 +79,8 @@ export async function registerOwnLabelHistoryRoutes(app: FastifyInstance, config
     };
   });
 
+  // Refused whole if any label is not under the newest group key. Under the group's row lock, each must
+  // still be the caller's plain label, written before the server's moment, with the same digest.
   app.post<{ Params: { id: string }; Body: { items: SealedOwnLabel[] } }>(
     '/initiatives/:id/history/own-labels',
     { schema: sealSchema, preHandler: [requireAuth(config), sealRateLimit] },

@@ -1,3 +1,6 @@
+// A member's dashboard for one group, also used by co-organizers: the feed, documents, union tools,
+// members, the Data tab, Contact us, and settings with Leave. A co-organizer also gets the organizers'
+// room and a Manage tab, without closing.
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
@@ -243,6 +246,8 @@ export default function ParticipantDashboard() {
     queryFn: () => fetchNewestPage(queryClient, initiativeId, 'feed', () => listPosts(authFetch, initiativeId)),
   });
   const selfQuery = useQuery({ queryKey: ['participant-self'], queryFn: () => getSelf(authFetch) });
+  // A vouch waiting on this device is attached to the member's seat at its random moment, while the group
+  // is open.
   const waitingVouchList = useAttachVouches(initiativeId, authFetch, selfQuery.data != null);
   const postingLimit = (() => {
     const summary = initiativeQuery.data;
@@ -252,6 +257,8 @@ export default function ParticipantDashboard() {
       ? { blocked: true, text: t(inPerson ? 'postingLimited.inPerson' : 'postingLimited.verified') }
       : { blocked: false, text: t(inPerson ? 'postingLimited.youShowInPerson' : 'postingLimited.youShowVerified') };
   })();
+  // While a policy acceptance is owed, only the Data, Settings, Manage and Contact us tabs are offered.
+  // The server applies its own refusal to other writes.
   const mustAcceptPolicy = selfQuery.data?.policy?.mustAccept === true;
   const WIND_DOWN_TABS: Tab[] = ['data', 'settings', 'manage', 'support'];
   const tabAllowed = (key: Tab) => !mustAcceptPolicy || WIND_DOWN_TABS.includes(key);
@@ -259,6 +266,7 @@ export default function ParticipantDashboard() {
 
   const feedPagination = useFeedPagination(initiativeId);
 
+  // Organizing controls appear only for an accepted co-organizer. The server checks that standing itself.
   const isLead = selfQuery.data?.coOrganizerState === 'accepted';
   const coOrganizerState = selfQuery.data?.coOrganizerState;
   const [lastCoOrganizerState, setLastCoOrganizerState] = useState(coOrganizerState);
@@ -325,6 +333,7 @@ export default function ParticipantDashboard() {
       }
     });
   }, [nav]);
+  // For a co-organizer only: the handles of muted members, polled every 15 seconds.
   const leadContextQuery = useQuery({
     queryKey: ['lead-context', initiativeId],
     queryFn: () => getLeadContext(authFetch, initiativeId),
@@ -333,6 +342,8 @@ export default function ParticipantDashboard() {
   });
   const mutedHandles = new Set(leadContextQuery.data?.mutedHandles ?? []);
 
+  // Dismissing the notice that a committed strike changed is kept in this browser's local storage under
+  // the group's code, and removed at sign-out.
   const strikeChangedAt = selfQuery.data?.strikeChangedAt ?? null;
   const strikeDismissKey = `strike-change-dismissed:${initiativeId}`;
   const [strikeChangeDismissedAt, setStrikeChangeDismissedAt] = useState<string | null>(() => {
@@ -352,6 +363,8 @@ export default function ParticipantDashboard() {
     setStrikeChangeDismissedAt(strikeChangedAt);
   };
 
+  // Unread counts come from read marks kept on the server for this account, with a copy in this browser's
+  // local storage that sign-out removes.
   const markers = useInitiativeReadMarkers(initiativeId);
   const saveNotifyLanguage = async (language: string) => {
     const result = await updateNotifyPreference(authFetch, { notifyLang: language });

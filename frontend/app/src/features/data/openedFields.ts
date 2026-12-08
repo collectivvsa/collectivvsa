@@ -1,3 +1,5 @@
+// Opens, on this device, the sealed values the Data tab sends to a viewer who may read them, with the same
+// keys, purposes and bindings as the screens that show them. What does not open stays withheld.
 import { useSyncExternalStore } from 'react';
 import type { Document, DocumentSuggestion, SealedOpening } from '../../api/types';
 import type { Copy } from '../../i18n/copy';
@@ -29,6 +31,8 @@ function firstNotOpen(all: OpenedField[]): OpenedField | null {
   return null;
 }
 
+// Opened suggestions are kept in memory only. Those not yet open are asked again when the team or Verified
+// chat keys change, and all are dropped when the group's keys do.
 const suggestions = new Map<string, OpenedField>();
 const suggestionListeners = new Set<() => void>();
 let suggestionVersion = 0;
@@ -84,6 +88,8 @@ function anyHistory(all: readonly OpenedField[]): { history?: true } {
   return all.some((a) => a.state === 'open' && a.history === true) ? { history: true } : {};
 }
 
+// Each form opens as the screen showing it would. A display name counts only if it opens and matches the
+// hash kept with it.
 export function openedField(o: SealedOpening, initiativeId: string): OpenedField {
   switch (o.form) {
     case 'text': {

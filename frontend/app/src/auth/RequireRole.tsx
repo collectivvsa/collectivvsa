@@ -1,3 +1,6 @@
+// Guards the organizer and member dashboards: shown only when the session's role and group match the
+// address. With no session in memory it first tries the refresh cookie, and otherwise sends the visitor to
+// the sign-in page.
 import { PolicyReacceptanceGate } from '../features/participant/PolicyReacceptanceGate';
 import { Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';

@@ -1,3 +1,5 @@
+// The steps of the public tutorial, for organizers and for members, and where each step's picture is
+// served from. The pictures show an invented workplace.
 import type { Language } from '../../i18n/language';
 
 export type TutorialRole = 'public' | 'participant' | 'organizer';

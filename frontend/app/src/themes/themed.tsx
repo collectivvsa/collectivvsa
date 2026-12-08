@@ -1,3 +1,4 @@
+// Draws one piece of the app's artwork in whichever theme is showing.
 import type { ComponentProps, ComponentType } from 'react';
 import type { ThemeArt } from './art';
 import { useActiveTheme } from './store';

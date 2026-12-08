@@ -1,3 +1,6 @@
+// For the organizers while a move of the organizer seat is pending: who asked and who seconded, when it
+// can be claimed, and each reader's own part. It cannot be dismissed, any of them can stop it, and the
+// buttons follow the server's answer on who may second or claim.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -52,6 +55,8 @@ export function ReissueNotice({
   });
   const seatReady = needsPassword.isSuccess;
   const seatPassword = needsPassword.data ? password : undefined;
+  // Claiming makes the new organizer key and recovery code in this browser and shows them once, held only
+  // in this screen's memory. If the answer was lost, they can be asked for again.
   const claim = useMutation({
     mutationFn: () => takeSeat(authFetch, initiativeId, seatPassword, (organizerCredential) =>
       claimOrganizerReissue(authFetch, initiativeId, organizerCredential)),

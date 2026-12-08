@@ -1,3 +1,5 @@
+// The team key kept current, and the team check: a member whose app takes no team key scans the flyer of,
+// or compares words with, someone on the organizing team.
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -70,6 +72,8 @@ function useTeamNames(initiativeId: string): (handle: string) => string {
 
 type Step = 'intro' | 'compare' | 'different';
 
+// The check, in place of the composer: scan the flyer's QR code alone, or compare the eight words of a
+// signing key with that person, in person or on a call.
 export function TeamCheckCard({ initiativeId, onChecked }: { initiativeId: string; onChecked?: () => void }) {
   const { t } = useTranslation();
   const subjectId = useSubject();
@@ -184,6 +188,8 @@ export function TeamCheckedNote() {
   );
 }
 
+// In Settings, for someone on the organizing team: the eight words of their own signing key, worked out
+// from the key their app opened or made.
 export function TeamCheckWordsSetting({ initiativeId }: { initiativeId: string }) {
   const { t } = useTranslation();
   const { authFetch } = useAuth();
@@ -223,6 +229,8 @@ export function TeamCheckWordsSetting({ initiativeId }: { initiativeId: string }
   );
 }
 
+// Every minute and when keys change: reads the team keys, applies the team's key confirmations, reports
+// whether this app can write to the team, and on the team's side keeps the keys current.
 export function TeamKeySync({ initiativeId }: { initiativeId: string }) {
   const { authFetch } = useAuth();
   const subjectId = useSubject();

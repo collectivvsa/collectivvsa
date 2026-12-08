@@ -1,3 +1,5 @@
+// The header's sign-in menu for visitors who are not signed in: links to the organizer's and the member's
+// sign-in pages.
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';

@@ -1,3 +1,5 @@
+// The team chat's list of replies to the signed-in operator's messages and mentions of them. Clearing it
+// moves a mark kept on the server with the operator's account, so it holds after signing out.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAdminAuth } from './AdminAuthContext';
 import { dismissOperatorChatReferences, listOperatorChatReferences } from '../api/admin';

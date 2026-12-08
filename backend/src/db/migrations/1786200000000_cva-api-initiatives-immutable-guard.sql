@@ -1,5 +1,8 @@
+-- Adds a trigger that stops the web server from changing a group's legal hold or its key references, or
+-- from setting its status to closing.
 -- Up Migration
 
+-- Applies only when the database user is cva_api. Other roles pass through.
 create or replace function cva_guard_initiatives_api_immutable() returns trigger as $$
 begin
   if current_user = 'cva_api' then

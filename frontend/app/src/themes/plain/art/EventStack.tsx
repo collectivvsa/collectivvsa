@@ -1,3 +1,5 @@
+// The plain theme's event stack on the dashboard: each folded event as one row of a list, opened by a
+// press.
 import type { EventStackItemProps } from '../../art';
 
 export function PlainEventStackItem({ folded, afterFolded, beforeFolded, onOpen, children }: EventStackItemProps) {

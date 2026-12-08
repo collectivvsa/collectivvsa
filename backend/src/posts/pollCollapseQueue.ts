@@ -1,3 +1,5 @@
+// The queue that runs each poll's closing step at its close time. A job holds only the poll's post ID, is
+// tried up to six times, and a job that keeps failing stays in the queue where it can be seen.
 import { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
 

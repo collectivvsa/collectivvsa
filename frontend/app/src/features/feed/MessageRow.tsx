@@ -1,3 +1,6 @@
+// One message in a chat: its author's name and avatar, their Stepping forward level and verified check as
+// the server lists them for this reader, the body, any photo or PDF, and the post's menu. It sends nothing
+// itself.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Avatar } from '../../components/avatars';

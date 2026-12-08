@@ -1,3 +1,5 @@
+// The color of a badge for each standing: organizer, co-organizer, member, or operator inside the
+// operator console.
 export type BadgeRole = 'organizer' | 'coOrganizer' | 'member' | 'operator';
 
 export function badgeFill(standing: BadgeRole): { fill: string; ink: string } {

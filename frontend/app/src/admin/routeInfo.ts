@@ -1,3 +1,5 @@
+// Picks the description shown for a row of the operator console's responses-by-route table. The key is
+// made from the row's method and route pattern.
 export function routeInfoSlug(label: string): string {
   return label
     .toLowerCase()

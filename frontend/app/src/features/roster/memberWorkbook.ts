@@ -1,3 +1,6 @@
+// Fills the organizer's names workbook once, when it is made: a row per member with handle, username,
+// status and date added. The real name and notes columns start empty, and the app never opens the workbook
+// again.
 import JSZip from 'jszip';
 import { WORKBOOK_TEMPLATES } from './memberWorkbookTemplates';
 import type { MemberFileRow } from './rosterFile';

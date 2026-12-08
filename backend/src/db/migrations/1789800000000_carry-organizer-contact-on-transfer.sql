@@ -1,5 +1,9 @@
+-- Adds a database function that copies a former organizer's encrypted email contact onto their member row,
+-- so the web server can move the ciphertext without being able to read it.
 -- Up Migration
 
+-- It copies only within one group, only when the organizer chose email, and only into a member row with no
+-- email contact of its own. It returns nothing.
 create or replace function cva_carry_organizer_contact_to_member(
   p_participant_id uuid,
   p_initiative_id text
@@ -21,6 +25,7 @@ as $$
      and p.notify_email_enc is null;
 $$;
 
+-- Only the web server's role is granted the right to run it.
 revoke all on function cva_carry_organizer_contact_to_member(uuid, text) from public;
 grant execute on function cva_carry_organizer_contact_to_member(uuid, text) to cva_api;
 

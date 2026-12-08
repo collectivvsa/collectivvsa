@@ -1,3 +1,5 @@
+// Strike check-in: the organizers start, show, rotate and stop the check-in code, and a member confirms
+// with it.
 import { ApiError, type ApiFetchOptions, type Fetcher } from './client';
 import type { TokenClaims } from './accessTokenClaims';
 import type { CheckinCodeResult, CheckinConfirmResult, CheckinStartResult } from './types';
@@ -22,6 +24,8 @@ export function confirmCheckin(fetcher: Fetcher, code: string) {
   return fetcher<CheckinConfirmResult>('/participants/checkin/confirm', { body: { code } });
 }
 
+// For the offline queue: a saved code is sent only while the account that saved it is still the one signed
+// in.
 export function confirmCheckinAs(
   fetchAs: (expected: TokenClaims, path: string, options?: ApiFetchOptions) => Promise<unknown>,
   owner: TokenClaims | null,

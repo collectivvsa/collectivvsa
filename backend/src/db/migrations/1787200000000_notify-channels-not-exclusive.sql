@@ -1,3 +1,5 @@
+-- Lets members and organizers choose email, phone, both or neither for notifications: a flag and an
+-- encrypted value per channel replace the single method and value.
 -- Up Migration
 
 alter table participants
@@ -12,6 +14,7 @@ alter table organizer_contacts
   add column notify_email_enc bytea,
   add column notify_phone_enc bytea;
 
+-- Moves each existing contact to its channel's column unchanged.
 update participants
    set notify_email = true, notify_email_enc = notify_value_enc
  where notify_method = 'email' and notify_value_enc is not null;
@@ -26,6 +29,8 @@ update organizer_contacts
    set notify_phone = true, notify_phone_enc = notify_value_enc
  where notify_method = 'phone' and notify_value_enc is not null;
 
+-- The web server may write the flags and encrypted values but read only the flags. The operator console
+-- may read only the members' flags. The notification sender may read flags and values.
 grant insert (notify_email, notify_phone, notify_email_enc, notify_phone_enc) on participants to cva_api;
 grant update (notify_email, notify_phone, notify_email_enc, notify_phone_enc) on participants to cva_api;
 grant select (notify_email, notify_phone) on participants to cva_api;

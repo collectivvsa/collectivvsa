@@ -1,3 +1,5 @@
+// The scrolling log every chat is shown in, which loads older or newer posts at its edges and reports the
+// newest message that has actually been on screen.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../../components/marks';
@@ -62,6 +64,8 @@ export function ChatLog({
   const reportedSeen = useRef('');
   const pendingSeen = useRef('');
 
+  // A row counts as seen once any of it is inside the log while the tab is visible. What was on screen
+  // while the tab was hidden counts only when the tab is shown again.
   useEffect(() => {
     const el = containerRef.current;
     if (!el || !onSeen || typeof IntersectionObserver === 'undefined') return;

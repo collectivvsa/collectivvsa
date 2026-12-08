@@ -1,3 +1,5 @@
+// The formatted document editor. Each block is edited in place, and only the blocks the author changed are
+// written back as markdown. It sends nothing itself.
 import { createElement, memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Token } from 'marked';
@@ -642,6 +644,8 @@ export function RichTextEditor({
     }
   };
 
+  // Pasted markup is parsed into a separate, inert document that loads and runs nothing, and only markdown
+  // is kept from it. Pasted plain text is kept as literal text.
   const onPaste = (e: React.ClipboardEvent<HTMLElement>, id: string) => {
     const el = hostOf(id);
     if (!el) return;
@@ -652,8 +656,7 @@ export function RichTextEditor({
 
     let md: string;
     if (html) {
-      const holder = document.createElement('div');
-      holder.innerHTML = html;
+      const holder = new DOMParser().parseFromString(html, 'text/html').body;
       md = markdownFromDom(holder);
     } else {
       md = text

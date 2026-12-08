@@ -1,3 +1,4 @@
+// The size and placement of the mark that titles a card. Layout arithmetic only.
 import type { NoteMarkName } from './noteMarks';
 
 export const CARD_MARK_NAMES = [

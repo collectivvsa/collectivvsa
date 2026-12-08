@@ -1,3 +1,5 @@
+// A card on a member's dashboard while a meeting invitation from the organizing team waits for their
+// answer. It shows no time, place or name, and stores nothing.
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';

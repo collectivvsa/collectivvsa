@@ -1,6 +1,9 @@
+// The legal-request tool that checks the legal-request log's hash chain, can print the log's entries, and
+// lists exports started and never finished. It exits with an error if the chain is broken.
 import { createPool } from '../src/db/pool.js';
 import { verifyLawfulAccessLog } from '../src/compliance/verifyLawfulAccessLog.js';
 import { findIncompleteExports, listLawfulAccessLog } from '../src/compliance/lawfulAccessLog.js';
+import { checkCopies, copyStoreFromEnv } from '../src/compliance/lawfulLogCopies.js';
 import { arg, hasFlag } from './cliArg.js';
 
 async function main(): Promise<void> {
@@ -50,6 +53,29 @@ async function main(): Promise<void> {
       console.warn('Investigate each: secure/remove any leftover ".staging" or final artifact and confirm chain of custody.');
     } else {
       console.log('No incomplete export attempts.');
+    }
+
+    // The log against its copies outside the database. A rewritten entry, or a copy whose entry is gone,
+    // fails the check; an entry not copied yet is a warning.
+    const store = await copyStoreFromEnv();
+    if (!store) {
+      console.warn('\nWARNING: no copy store is set (LAWFUL_LOG_COPY_BUCKET), so the log was NOT compared with its copies.');
+      if (process.env.NODE_ENV === 'production' || process.env.CLOUD_RUN_JOB) process.exitCode = 1;
+    } else {
+      const copies = await checkCopies(pool, store);
+      if (copies.rewritten.length > 0 || copies.missingFromLog.length > 0) {
+        console.error(
+          `\nCOPIES DISAGREE WITH THE LOG -- entries changed after they were copied: ${JSON.stringify(copies.rewritten)}; `
+            + `copies of entries the log no longer has: ${JSON.stringify(copies.missingFromLog)}.`,
+        );
+        process.exitCode = 1;
+      } else {
+        console.log('\nCopies AGREE with the log -- no entry rewritten or removed since it was copied.');
+      }
+      if (copies.notCopied.length > 0) {
+        console.warn(`WARNING: ${copies.notCopied.length} entr${copies.notCopied.length === 1 ? 'y has' : 'ies have'} no copy yet `
+          + `(${JSON.stringify(copies.notCopied)}). Run copy-lawful-access-log.`);
+      }
     }
   } finally {
     await pool.end();

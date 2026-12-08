@@ -1,3 +1,5 @@
+// Checks the legal-request log's hash chain, oldest entry first: each entry's stored hash must recompute
+// from its own fields, and its link must equal the hash of the entry before it.
 import type { Pool } from 'pg';
 import { computeEntryHash, type LawfulAccessAction } from './lawfulAccessLog.js';
 
@@ -24,6 +26,8 @@ interface Row {
   hash_version: number;
 }
 
+// Stops at the first entry that fails either check and says which. Entries written before the chain
+// existed carry no hash: they are counted, and allowed only ahead of the first chained entry.
 export async function verifyLawfulAccessLog(db: Pool): Promise<LawfulAccessLogVerification> {
   const { rows } = await db.query<Row>(
     `select seq, initiative_id, case_ref, run_by, generated_at, action,

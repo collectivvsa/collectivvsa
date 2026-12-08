@@ -10,7 +10,8 @@ how the app handles members' information.
 
 Every release that goes live is published here shortly after, exactly as it runs, with two differences:
 
-- **The comments are removed.** Nothing else in the code is changed.
+- **Our internal working notes are removed.** They hold the history of how each decision was made. In their place,
+  short notes say what each part of the code does. Nothing else in the code is changed.
 - **The CollectivvsA look is not included:** the logo, the drawings and the avatars. A build from this code runs in
   a plain theme.
 

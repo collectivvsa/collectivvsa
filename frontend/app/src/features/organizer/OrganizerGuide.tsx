@@ -1,3 +1,6 @@
+// The guide on the organizers' dashboards: a note per step of organizing with the app, each a shortcut to
+// the part it names, and links to outside reading. A co-organizer's guide leaves out promoting
+// co-organizers and closing the group.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../../components/marks';
@@ -36,6 +39,8 @@ const learnUrl = linkFor;
 const COLLAPSE_KEY = 'collectivvsa-guide-collapsed';
 const GUIDE_COLLAPSE_AFTER_MS = 3000;
 
+// Whether the guide is folded is kept in this device's local storage, which every sign-in and sign-out
+// clears.
 function persistCollapsed(next: boolean) {
   try {
     localStorage.setItem(COLLAPSE_KEY, next ? '1' : '0');

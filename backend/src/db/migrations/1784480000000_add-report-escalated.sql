@@ -1,3 +1,4 @@
+-- Adds a third report status, escalated, for reports the operator is still following up.
 -- Up Migration
 
 alter table reports drop constraint reports_status_check;

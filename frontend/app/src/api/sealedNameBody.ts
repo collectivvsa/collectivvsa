@@ -1,3 +1,5 @@
+// A rename's request body: the new name's hash and its copy sealed to the member's own key. A name that
+// breaks the name rule, or a rename before the member's key is held, is refused before anything is sent.
 import { ApiError } from './client';
 import { NAME_RULE, usernameHash } from '../crypto/usernameHash';
 import { SEALING_LOCKED } from '../features/feed/sealedComposer';

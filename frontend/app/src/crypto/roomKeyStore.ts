@@ -1,3 +1,6 @@
+// The room keys in this browser, held in memory only for one of the organizers of one group. A key is kept
+// from the person's own copies, from a hand-over confirmed by the three words, or from a renewal tagged
+// under a key already held.
 import { boundToSession, onSessionEnd } from './sessionEnd';
 import type { Fetcher } from '../api/client';
 import {
@@ -49,6 +52,8 @@ export function heldRoomKeys(initiativeId: string, subjectId: string): ReadonlyM
   return held && held.initiativeId === initiativeId && held.subjectId === subjectId ? held.keys : null;
 }
 
+// Forgotten at every session's end, and whenever the group keys held belong to another member or to
+// nobody.
 export function forgetRoomKeys(): void {
   generation += 1;
   if (held) {
@@ -70,6 +75,7 @@ export interface LeadKeys {
   publicKey: string;
 }
 
+// An epoch held is never replaced by a second key under the same number.
 function hold(params: LeadKeys, keys: ReadonlyMap<number, CryptoKey>, mine: number): void {
   if (mine !== generation) return;
   let added = false;
@@ -91,6 +97,7 @@ export interface LoadedRoomKeys {
   holdsLive: boolean;
 }
 
+// Opens the person's own copies, the only kind trusted without a further check.
 export async function loadRoomKeys(fetcher: Fetcher, params: LeadKeys): Promise<LoadedRoomKeys> {
   fetcher = boundToSession(fetcher);
   const mine = generation;
@@ -107,6 +114,8 @@ export async function loadRoomKeys(fetcher: Fetcher, params: LeadKeys): Promise<
   return { state, held: heldEpochs, holdsLive: heldEpochs.some((e) => state.liveEpochs.includes(e)) };
 }
 
+// The room's first key, made in the browser and sent only as the maker's own sealed copy. Never made while
+// this tab holds a room key.
 export async function makeFirstRoomKey(fetcher: Fetcher, params: LeadKeys): Promise<boolean> {
   fetcher = boundToSession(fetcher);
   const mine = generation;
@@ -135,11 +144,14 @@ async function everyTagKey(initiativeId: string, subjectId: string): Promise<Cry
   return Promise.all([...groupKeys].map(([epoch, key]) => roomTagKey(key, initiativeId, epoch)));
 }
 
+// The public key the server names for a handle, which the giver's eight words are worked out from.
 export async function findReceiver(fetcher: Fetcher, initiativeId: string, handle: string): Promise<string> {
   fetcher = boundToSession(fetcher);
   return (await getRoomKeyPublicKey(fetcher, initiativeId, handle)).publicKey;
 }
 
+// After the eight words matched: a copy of every epoch held, sealed to that public key and tagged under
+// the newest group key held.
 export async function leaveCopies(
   fetcher: Fetcher,
   params: LeadKeys,
@@ -158,6 +170,8 @@ export async function leaveCopies(
   return keys;
 }
 
+// Copies left for this person whose tag checks under a group key held, opened as candidates only. Nothing
+// is kept until the person confirms the three words.
 export async function candidateCopies(handOvers: RoomKeyState['handOvers'], params: LeadKeys): Promise<Map<number, CryptoKey>> {
   const tagKeys = await everyTagKey(params.initiativeId, params.subjectId);
   const out = new Map<number, CryptoKey>();
@@ -178,6 +192,8 @@ export function holdsNewestLive(loaded: LoadedRoomKeys): boolean {
   return live.length > 0 && loaded.held.includes(newest(live));
 }
 
+// Renewal, when the server says one is due and this app holds the newest live key: a new key, this app's
+// own copy of it, and copies for those whose advance request checked.
 export async function renewRoomKey(fetcher: Fetcher, params: LeadKeys, loaded: LoadedRoomKeys): Promise<boolean> {
   fetcher = boundToSession(fetcher);
   if (!loaded.state.renewDue || !holdsNewestLive(loaded)) return false;
@@ -198,6 +214,8 @@ export async function renewRoomKey(fetcher: Fetcher, params: LeadKeys, loaded: L
   return true;
 }
 
+// An advance request gets a copy only if its proof checks under this app's own copy of the epoch it names,
+// and the copy is tagged under that epoch.
 async function copiesForAdvanceRequests(fetcher: Fetcher, params: LeadKeys, key: CryptoKey, epoch: number): Promise<Array<{ handle: string; sealedKey: string }>> {
   const keys = heldRoomKeys(params.initiativeId, params.subjectId);
   if (!keys) return [];
@@ -217,6 +235,8 @@ async function copiesForAdvanceRequests(fetcher: Fetcher, params: LeadKeys, key:
   return copies;
 }
 
+// Asks in advance for the next room key, with a proof under the newest key held, once this app holds every
+// live epoch.
 export async function askNextRoomKeyInAdvance(fetcher: Fetcher, params: LeadKeys, loaded: LoadedRoomKeys): Promise<boolean> {
   fetcher = boundToSession(fetcher);
   if (!('advanceRequest' in loaded.state)) return false;
@@ -232,6 +252,8 @@ export async function askNextRoomKeyInAdvance(fetcher: Fetcher, params: LeadKeys
   return true;
 }
 
+// A fresh room key when nobody holds the room's, at the person's request. Never made while this tab holds
+// one.
 export async function startFreshRoomKey(fetcher: Fetcher, params: LeadKeys, loaded: LoadedRoomKeys): Promise<void> {
   fetcher = boundToSession(fetcher);
   const mine = generation;
@@ -242,6 +264,8 @@ export async function startFreshRoomKey(fetcher: Fetcher, params: LeadKeys, load
   hold(params, new Map([[epoch, key]]), mine);
 }
 
+// Keeps, without asking the person, only copies tagged under the newest room key this app holds. A first
+// hand-over is never kept here.
 export async function keepRenewedCopies(fetcher: Fetcher, params: LeadKeys, handOvers: RoomKeyState['handOvers']): Promise<number> {
   fetcher = boundToSession(fetcher);
   const keys = heldRoomKeys(params.initiativeId, params.subjectId);
@@ -260,6 +284,7 @@ export async function keepRenewedCopies(fetcher: Fetcher, params: LeadKeys, hand
   return opened.size;
 }
 
+// Asks for the live epochs this app lacks, with a proof under the newest key it holds.
 export async function askForNewerRoomKeys(fetcher: Fetcher, params: LeadKeys, loaded: LoadedRoomKeys): Promise<boolean> {
   fetcher = boundToSession(fetcher);
   const keys = heldRoomKeys(params.initiativeId, params.subjectId);
@@ -273,6 +298,8 @@ export async function askForNewerRoomKeys(fetcher: Fetcher, params: LeadKeys, lo
   return true;
 }
 
+// Answers asks whose proof checks under this app's own copy of the epoch named, with copies of every newer
+// epoch tagged under that epoch.
 export async function answerRoomKeyRequests(fetcher: Fetcher, params: LeadKeys): Promise<number> {
   fetcher = boundToSession(fetcher);
   const keys = heldRoomKeys(params.initiativeId, params.subjectId);
@@ -297,6 +324,7 @@ export async function answerRoomKeyRequests(fetcher: Fetcher, params: LeadKeys):
   return answered;
 }
 
+// Keeps keys as the person's own sealed copies, saved to the server and held in memory.
 export async function keepCopies(fetcher: Fetcher, params: LeadKeys, confirmed: ReadonlyMap<number, CryptoKey>): Promise<void> {
   fetcher = boundToSession(fetcher);
   const mine = generation;

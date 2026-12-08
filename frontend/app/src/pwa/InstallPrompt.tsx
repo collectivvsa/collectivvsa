@@ -1,3 +1,4 @@
+// The install offer at the bottom of the screen. "Not now" is remembered on this device for 60 days.
 import { useTranslation } from 'react-i18next';
 import { Button } from '../components/ui';
 import { dismissInstall, promptInstall, useShowInstallBanner } from './installStore';

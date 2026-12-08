@@ -1,3 +1,5 @@
+// A chat window: the general feed on a member's dashboard, and the organizers' room and the Verified chat
+// on both dashboards, with messages, replies, polls, agreeing, bookmarks, reports and search.
 import { pollShown } from '../feed/sealedPoll';
 import { tallyAt } from '../feed/pollPositions';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -162,15 +164,21 @@ export function Feed({
     candidates: mentionCandidates(posts, myUsername, leadNames),
     textareaRef: messageRef,
   });
+  // Which reply and mention marks were dismissed is kept only in this browser's local storage.
   const { isDismissed: replyAlertDismissed, dismiss: dismissReplyAlert } = useDismissedReplyAlerts(initiativeId);
 
   const feed = [...posts].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
 
+  // The New line uses the reader's read marker from the server, which moves forward only as messages are
+  // seen on screen. Own messages are told by handle, never by name.
   const isOwn = (p: Post) => (isOwnPost ? isOwnPost(p) : isMine(p, myHandle));
   const openMarker = useOpenMarker(readAt, markerReady);
   const firstUnreadId =
     openMarker === null ? null : (feed.find((p) => p.createdAt > openMarker && !isOwn(p))?.id ?? null);
 
+  // A message is sealed on this device before it is sent: with the group key in the general feed, the room
+  // key in the organizers' room, and the Verified chat key there. A general-feed message's label is sealed
+  // with it.
   const send = useMutation({
     mutationFn: () =>
       channel === 'room'
@@ -369,6 +377,8 @@ export function Feed({
     );
   }
 
+  // Search sends the query to the server, which matches what it can read and returns sealed messages as
+  // stored. They are opened and matched on this device.
   return (
     <AnchoredChat
       className="flex flex-col gap-4"
@@ -585,6 +595,8 @@ export function Feed({
   );
 }
 
+// An open poll shows no tally. The server sends the tally only once the poll has closed, and this asks
+// again when the close time passes. A vote is sent by option position.
 function PollMessage({ initiativeId, post: stored, actions, onReply }: { initiativeId: string; post: Post; actions?: ReactNode; onReply?: () => void }) {
   const { t } = useTranslation();
   useOpenedTexts();

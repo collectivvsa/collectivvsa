@@ -1,3 +1,4 @@
+// Shown when a chat could not be loaded, with a retry, so a failed load does not read as an empty chat.
 import { useTranslation } from 'react-i18next';
 import { Button, Card } from '../../components/ui';
 

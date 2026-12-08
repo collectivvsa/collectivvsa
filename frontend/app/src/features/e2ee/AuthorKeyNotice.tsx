@@ -1,3 +1,5 @@
+// The notice under a member's text when it, or their name, names a key other than the one this app
+// remembers for their handle. Only the organizing team compares words and confirms the new key.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/ui';
@@ -52,6 +54,8 @@ export function KeyChangeNotice(props: KeyChangeProps) {
   return mounted.current ? <KeyChangeNoticeBody {...props} /> : null;
 }
 
+// On the team's side: the eight words of the key the server lists for the handle, shown only if it is the
+// key the text or the name names. A match is kept here, and the team's apps also sign it for the group.
 function KeyChangeNoticeBody({ initiativeId, handle, authorKey, name, mine = false }: KeyChangeProps) {
   const { t, i18n } = useTranslation();
   const { authFetch, session } = useAuth();

@@ -1,3 +1,6 @@
+// How far this member has read in each chat, which sets the unread badges and the "New messages" line.
+// Kept on the server for this member, with a copy in this browser's local storage that every session
+// change clears.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../auth/AuthContext';
@@ -42,6 +45,8 @@ export function useInitiativeReadMarkers(initiativeId: string): Record<
     verified: readLocal('verified', initiativeId),
   }));
 
+  // The server's read times and unread counts are asked for every 15 seconds. For each chat, the later of
+  // the server's time and this browser's counts.
   const server = useQuery({
     queryKey: ['read-markers', initiativeId],
     queryFn: () => getReadMarkers(authFetch, initiativeId),
@@ -70,6 +75,8 @@ export function useInitiativeReadMarkers(initiativeId: string): Record<
     if (server.data?.unread) setUnread(server.data.unread);
   }, [server.data]);
 
+  // Reading only ever moves a time forward. The newest time per chat is sent after a short pause, and at
+  // once when the tab is hidden or closed.
   const pending = useRef<Partial<Record<ReadChannel, string>>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 

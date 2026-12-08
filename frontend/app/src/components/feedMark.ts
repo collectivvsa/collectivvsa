@@ -1,3 +1,4 @@
+// Places the category mark under a post's author avatar in the feed. Layout arithmetic only.
 import type { NoteMarkName } from './noteMarks';
 
 export const FEED_MARK_NAMES = [

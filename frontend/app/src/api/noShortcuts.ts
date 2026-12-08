@@ -1,3 +1,5 @@
+// Organizing features: the stepping-forward ladder, members' conversations with the organizing team, the
+// structure test, areas and coverage, and naming a coworker someone would go to.
 import type { Fetcher } from './client';
 import { usernameHash } from '../crypto/usernameHash';
 import { HANDLE_SHAPE as HANDLE_FORM } from '../crypto/handles';
@@ -6,6 +8,8 @@ import type { MajorityTestSummary, Post } from './types';
 import { supportThreadQuery, type SupportThreadPageOpts } from './support';
 import type { SealedName } from './types';
 
+// Stepping forward: totals per level, and names by level. Level 1 names go to the organizing team only,
+// levels 2 and 3 to every member.
 export type LadderLevel = 0 | 1 | 2 | 3;
 export interface LadderView {
   totals: [number, number, number, number];
@@ -27,6 +31,8 @@ export function setLadderLevel(fetcher: Fetcher, initiativeId: string, level: La
   return fetcher<{ level: LadderLevel }>(`/initiatives/${initiativeId}/ladder`, { method: 'PUT', body: { level, confirmed } });
 }
 
+// A member's conversation with the organizing team. Text and a meeting's place can be sent sealed in the
+// browser.
 export interface TeamMessage {
   id: string;
   fromMember: boolean;
@@ -112,6 +118,7 @@ export function getMeetingReminders(fetcher: Fetcher, initiativeId: string) {
   return fetcher<{ reminders: MeetingReminder[] }>(`/initiatives/${initiativeId}/meeting-reminders`);
 }
 
+// The structure test: each answer returns the member's own state and the public count.
 export interface MajorityTest {
   action: string;
   date: string;
@@ -137,6 +144,7 @@ export function cancelMajorityTest(fetcher: Fetcher, initiativeId: string, reaso
   return fetcher<{ post: Post }>(`/initiatives/${initiativeId}/test/cancel`, { method: 'POST', body: leadWordsBody('reason', reason) });
 }
 
+// Areas: coverage per area as of a five-minute step, withheld under five, and the area the reader chose.
 export interface Area {
   id: string;
   name: string;
@@ -168,6 +176,8 @@ export function chooseMyArea(fetcher: Fetcher, initiativeId: string, areaId: str
   return fetcher<{ mine: string | null }>(`/initiatives/${initiativeId}/areas/mine`, { method: 'PUT', body: { areaId } });
 }
 
+// Someone you'd go to: a member sees how many named them only from two up, and the organizing team sees
+// how many members two or more coworkers named, never who.
 export interface TrustView {
   mine: { handle: string; name: string; sealedName?: SealedName | null; createdAt: string }[];
   namedCount: number | null;
@@ -180,6 +190,7 @@ export interface VerifiedView {
 export function getVerified(fetcher: Fetcher, initiativeId: string) {
   return fetcher<VerifiedView>(`/initiatives/${initiativeId}/verified`);
 }
+// The organizing team marks a member verified in person, by handle.
 export function setVerified(fetcher: Fetcher, initiativeId: string, handle: string, verified: boolean) {
   return fetcher<{ verified: boolean; verifiedAt: string | null }>(`/initiatives/${initiativeId}/members/${encodeURIComponent(handle)}/verified`, {
     method: 'POST',
@@ -192,6 +203,8 @@ export function getTrust(fetcher: Fetcher, initiativeId: string) {
 export function shareTrustCount(fetcher: Fetcher, initiativeId: string) {
   return fetcher<{ message: TeamMessage }>(`/initiatives/${initiativeId}/trust/share`, { method: 'POST', body: {} });
 }
+// Naming someone sends the hash of what was typed, and the text itself only when it has a handle's exact
+// form, since handles are public.
 
 export async function nameTrusted(fetcher: Fetcher, initiativeId: string, name: string) {
   const typed = name.trim().replace(/^@/, '');

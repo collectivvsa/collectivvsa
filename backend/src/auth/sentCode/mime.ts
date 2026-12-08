@@ -1,3 +1,5 @@
+// Reads a message body when the words are in it: checks it against the signature's body hash, decodes it,
+// and keeps the person's own text apart from any quoted earlier message.
 import { createHash } from 'node:crypto';
 
 export function canonicalizeBody(body: Buffer, canon: 'simple' | 'relaxed'): Buffer {
@@ -197,6 +199,8 @@ function sniffMime(body: Buffer, declaredType: string | undefined): { contentTyp
   return { contentType: charset ? `${type}; charset="${charset}"` : type, transfer };
 }
 
+// Gives the declared reading, and when the signature does not cover the message type, a second reading by
+// what the bytes show.
 export function bodyReadings(
   body: Buffer,
   contentType: string | undefined,

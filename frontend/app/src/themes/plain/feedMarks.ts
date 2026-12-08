@@ -1,3 +1,4 @@
+// The size and measured placement of the plain theme's category icons in the feed.
 import type { FeedMarkGeometry } from '../../components/feedMark';
 
 export const FEED_MARKS: FeedMarkGeometry = {

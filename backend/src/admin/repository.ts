@@ -1,3 +1,5 @@
+// The operator console's account data: operator and approver accounts, failed sign-in counts, the
+// access log, and each operator's profile.
 import type { Pool } from 'pg';
 import { adminAvatarRef } from './avatarRef.js';
 
@@ -20,6 +22,8 @@ export async function findAdminByUsername(pool: Pool, username: string): Promise
   return rows[0] ?? null;
 }
 
+// Sets or clears the date an operator's access was withdrawn. The account row is kept, so the access
+// log still names that operator.
 export async function setAdminRevoked(pool: Pool, username: string, revoked: boolean): Promise<string | null> {
   const { rows } = await pool.query<{ id: string }>(
     `update admin_accounts set revoked_at = ${revoked ? 'now()' : 'null'} where username = $1 returning id`,
@@ -37,6 +41,8 @@ export interface AdminStanding {
   role: string | undefined;
 }
 
+// Whether an account is withdrawn, and its role (operator or approver), read from the database. A
+// missing account counts as withdrawn.
 export async function adminStanding(
   db: Pool | { query: Pool['query'] },
   adminId: string,
@@ -50,6 +56,8 @@ export async function adminStanding(
   return { revoked: row.revoked_at !== null, role: row.role };
 }
 
+// Counts failed sign-ins and sets a lock time once the count reaches the limit. After a lock has
+// passed, counting starts again from one.
 export async function recordFailedLogin(
   pool: Pool,
   adminId: string,
@@ -84,6 +92,7 @@ export async function recordSuccessfulLogin(pool: Pool, adminId: string): Promis
   );
 }
 
+// Logs one operator request: the operator, the route pattern and the response status.
 export async function logAdminAccess(pool: Pool, adminId: string, route: string, status: number): Promise<void> {
   await pool.query(`insert into admin_access_log (admin_id, route, status) values ($1, $2, $3)`, [
     adminId,
@@ -92,6 +101,8 @@ export async function logAdminAccess(pool: Pool, adminId: string, route: string,
   ]);
 }
 
+// A profile holds the support name, avatar and emblem colour members see on replies, and a real name
+// and contact email shown only inside the operator console.
 export interface AdminProfile {
   username: string;
   supportDisplayName: string | null;
@@ -137,6 +148,8 @@ export interface TeamMember {
   role: 'operator' | 'approver';
 }
 
+// Every operator and approver account for the Team tab, with support name, avatar, role, real name and
+// contact email.
 export async function listTeamMembers(pool: Pool): Promise<TeamMember[]> {
   const { rows } = await pool.query<{
     id: string;
@@ -166,6 +179,7 @@ export async function listTeamMembers(pool: Pool): Promise<TeamMember[]> {
   }));
 }
 
+// An operator's uploaded avatar tile, stored by their account ID. Anyone may fetch it by that ID.
 export async function storeSupportAvatarImage(pool: Pool, adminId: string, mimeType: string, bytes: Buffer): Promise<void> {
   await pool.query(
     `insert into admin_support_avatars (admin_id, mime_type, bytes, updated_at)
@@ -217,6 +231,7 @@ export interface NewAdminAccount {
   role?: 'operator' | 'approver';
 }
 
+// Creates an account as an operator, or directly as an approver.
 export async function insertAdminAccount(pool: Pool, account: NewAdminAccount): Promise<string> {
   const { rows } = await pool.query<{ id: string }>(
     `insert into admin_accounts (username, password_hash, totp_secret_enc, role)

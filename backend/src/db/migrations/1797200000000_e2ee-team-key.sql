@@ -1,5 +1,9 @@
+-- End-to-end encryption, the team key: a member's team conversation is sealed in the browser to the team's
+-- public key and to the member's own. The team's private halves are stored sealed under the room key.
 -- Up Migration
 
+-- One row per team key epoch: two public halves (to seal to, and to check the next signature), both
+-- private halves sealed under a room key, an HMAC under a key from the group key, and a signature.
 create table team_key_epochs (
   initiative_id text not null references initiatives(id) on delete cascade,
   epoch integer not null check (epoch >= 1),
@@ -14,10 +18,14 @@ create table team_key_epochs (
   primary key (initiative_id, epoch)
 );
 
+-- Only the web server may read and write it.
 grant select, insert, update, delete on team_key_epochs to cva_api;
 
+-- Whether a team message was sealed in the browser. The stored body is also encrypted under the content
+-- key, which the server holds, but the sealed text inside needs the team's or the member's private key.
 alter table team_messages add column body_sealed boolean not null default false;
 
+-- When someone stops being the organizer or an accepted co-organizer, the next team key is due at once.
 create function cva_team_key_due_after_standing() returns trigger
 language plpgsql
 security definer
@@ -39,6 +47,7 @@ create trigger team_key_due_after_standing
   for each row when ((old.is_organizer, old.co_organizer_state) is distinct from (new.is_organizer, new.co_organizer_state))
   execute function cva_team_key_due_after_standing();
 
+-- When an organizer's or co-organizer's record is deleted, the next team key is due at once.
 create function cva_team_key_due_after_leave() returns trigger
 language plpgsql
 security definer

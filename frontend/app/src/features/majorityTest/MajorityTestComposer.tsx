@@ -1,3 +1,5 @@
+// The organizers' form to start a structure test: the action, a date within 90 days and the target share.
+// The action is sealed in the browser before it is sent. It needs a workforce estimate.
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';

@@ -1,3 +1,5 @@
+// Holds an avatar or emblem choice on the screen until Save is pressed, so trying choices out sends
+// nothing. Save and Discard appear only once there is a change.
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from './ui';

@@ -1,3 +1,5 @@
+// Scans a flyer's QR code to check someone on the organizing team: the join link carries, after the "#",
+// the fingerprint of the signing key of whoever made the flyer.
 import { Suspense, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { IDetectedBarcode, IScannerError } from '@yudiel/react-qr-scanner';
@@ -9,6 +11,8 @@ import { checkSignerFromFlyer } from '../../crypto/teamKeyStore';
 
 const NO_CAMERA = new Set(['no-camera', 'unsupported', 'insecure-context']);
 
+// Reads only the path and the part after the "#" of a scanned link. Only this group's own join link
+// counts.
 export function flyerSignerIn(raw: string, initiativeId: string): { fingerprint: string | null } | null {
   let url: URL;
   try {
@@ -27,6 +31,7 @@ export function flyerSignerIn(raw: string, initiativeId: string): { fingerprint:
   return { fingerprint: code === initiativeId ? signerInFragment(url.hash.replace(/^#/, '')) : null };
 }
 
+// The fingerprint itself is not sent. A match is kept in the member's sealed memory of keys.
 export function TeamFlyerScanner({ initiativeId, subjectId, onClose, onChecked }: { initiativeId: string; subjectId: string; onClose: () => void; onChecked: () => void }) {
   const { t } = useTranslation();
   const { authFetch } = useAuth();

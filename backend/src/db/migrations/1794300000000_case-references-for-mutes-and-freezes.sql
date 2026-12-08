@@ -1,11 +1,18 @@
+-- Adds the case reference behind an operator's mute of a member and behind a safety freeze of a group, so
+-- members can quote it when they contact the operators. It is the report case's existing random reference
+-- and names nobody.
 -- Up Migration
 
 alter table participants add column operator_mute_ref uuid;
 alter table initiatives add column frozen_ref uuid;
 
+-- The web server may read and set both. The operator console and the notification sender cannot read them.
 grant select (operator_mute_ref), update (operator_mute_ref) on participants to cva_api;
 grant select (frozen_ref), update (frozen_ref) on initiatives to cva_api;
 
+-- For the web server, the guard on a group's own record refuses changing its legal hold, key references or
+-- closing state, any change once closing has begun, and under a hold any change but the freeze and its
+-- case reference.
 create or replace function cva_guard_initiatives_api_immutable() returns trigger
 language plpgsql
 set search_path to 'pg_catalog', 'public', 'pg_temp'

@@ -1,3 +1,5 @@
+// The shape and color picker for an organizer's or co-organizer's emblem, in their Settings. It hands the
+// choice to the screen around it and sends nothing itself.
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../components/marks';
 import {

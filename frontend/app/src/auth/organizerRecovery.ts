@@ -1,3 +1,5 @@
+// An organizer's recovery, in the browser. An organizer has no password, so every way back ends with a new
+// organizer key and recovery code made here. Only derived values and locked keys are sent.
 import { ApiError, isNetworkFailure, type Fetcher } from '../api/client';
 import {
   beginOrganizerRecovery,
@@ -18,6 +20,8 @@ export interface OrganizerRecovered {
 
 export const ORGANIZER_KEY_INCORRECT = 'organizer_key_incorrect';
 
+// A recovery whose answer was lost is kept in this tab's memory with its new key and code, so entering the
+// same code again resends the same recovery. It is forgotten once the server answers.
 interface PendingRedemption {
   signIn: string;
   body: Parameters<typeof organizerRecoverKeepingKey>[0];
@@ -37,6 +41,8 @@ async function sendKept(selector: string, pending: PendingRedemption): Promise<O
   }
 }
 
+// With the recovery code: the organizer's private key is opened with the code and locked under a new
+// organizer key and a new code made here, so the key pair stays the same.
 export async function recoverOrganizerWithCode(code: string): Promise<OrganizerRecovered> {
   const parsed = parseRecoveryCode(code);
   if (!parsed) throw new ApiError(401, 'invalid_code');
@@ -63,6 +69,7 @@ export function forgetPendingRedemptionsForTests(): void {
   pendingRedemptions.clear();
 }
 
+// With the email reset link: a new key pair, organizer key and recovery code are all made here.
 export async function resetOrganizerWithLink(token: string): Promise<OrganizerRecovered> {
   return withFreshSelector(async () => {
     const fresh = await newOrganizerKeys();
@@ -81,6 +88,8 @@ export async function organizerCodeNeedsKey(fetcher: Fetcher, initiativeId: stri
   }
 }
 
+// A new code from Settings: the key is opened with the organizer key and locked under a new code made
+// here.
 export async function newOrganizerCodeFromSettings(fetcher: Fetcher, initiativeId: string, organizerKey?: string): Promise<string> {
   if (organizerKey === undefined) throw new ApiError(409, 'not_on_new_scheme');
 
@@ -107,6 +116,8 @@ export async function newOrganizerCodeFromSettings(fetcher: Fetcher, initiativeI
   });
 }
 
+// To change the notification contact, the organizer key is proved by its derived sign-in value, and
+// nothing is sent if the server says the organizer has no stored key.
 export async function organizerStepUpProof(fetcher: Fetcher, initiativeId: string, organizerKey: string): Promise<{ signIn: string }> {
   if (!(await organizerCodeNeedsKey(fetcher, initiativeId))) throw new ApiError(409, 'not_on_new_scheme');
   return { signIn: (await deriveFromSecret(organizerKey, 'organizer-key')).signIn };

@@ -1,3 +1,5 @@
+// An open poll's answer controls: one answer, several up to a limit, or a score for each option. Each tap
+// sends the member's whole answer by option position, never the options' words.
 import { useTranslation } from 'react-i18next';
 import type { Post } from '../../api/types';
 import type { PollAnswer } from '../../api/posts';

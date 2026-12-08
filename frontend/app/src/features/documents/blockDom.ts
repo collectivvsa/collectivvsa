@@ -1,3 +1,5 @@
+// Fills an editable block of the document editor with page elements built from the markdown's tokens, with
+// no HTML string on the way. Only web and mail links are kept as links.
 import { type Token, type Tokens } from 'marked';
 import type { BlockKind } from './documentModel';
 

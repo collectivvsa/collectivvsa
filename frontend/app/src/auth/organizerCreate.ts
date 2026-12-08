@@ -1,3 +1,5 @@
+// Creating a group: the organizer key, the recovery code and the organizer's key pair are made in this
+// browser, and the server is sent only what it stores. The key and code shown are the ones made here.
 import { decodeTokenClaims } from '../api/accessTokenClaims';
 import type { CreatedInitiativeResult, OrganizerKeysBody } from '../api/types';
 import { heldPrivateKey, heldPublicKey, holdAfterSignIn } from '../crypto/memberKeys';
@@ -14,6 +16,7 @@ function isCreate(result: unknown): result is CreatedInitiativeResult {
   return typeof result === 'object' && result !== null && 'organizerKey' in result && 'accessToken' in result && 'initiativeId' in result;
 }
 
+// An answer that carries an organizer key or recovery code of the server's own is refused, never shown.
 export class ServerMadeOrganizerSecretError extends Error {
   constructor() {
     super('the server answered with an organizer key or recovery code of its own');
@@ -21,6 +24,8 @@ export class ServerMadeOrganizerSecretError extends Error {
   }
 }
 
+// Sends the request with a credential made here. After a create, the organizer's private key is opened
+// with the new organizer key and held once the session is in place.
 export async function withBrowserOrganizerKey<T>(
   send: (organizerCredential: OrganizerKeysBody) => Promise<T>,
 ): Promise<{ result: T; holdKeys: () => Promise<void> }> {
@@ -54,6 +59,8 @@ export async function createWithBrowserKey(
   return { result: result as CreatedWithKey, holdKeys };
 }
 
+// Right after the create, makes the group's first key and invite words in this browser, waiting up to ten
+// seconds for the organizer's key to be held. Otherwise the dashboard makes them.
 export async function startGroupKey(fetcher: Fetcher, initiativeId: string, accessToken: string): Promise<number[] | null> {
   noteGroupCreatedSealed(initiativeId);
   const subjectId = decodeTokenClaims(accessToken)?.sub;

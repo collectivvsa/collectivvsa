@@ -1,3 +1,4 @@
+// An operator's private note on a report case or a support thread. It is never shown to members.
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation } from '@tanstack/react-query';

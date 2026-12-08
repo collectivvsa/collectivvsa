@@ -1,9 +1,14 @@
+// While a member or organizer has not accepted the terms in force, the server refuses their writes except
+// a listed few: accepting, leaving, stepping down or closing, their own account and settings, stopping
+// what already runs, reporting abuse, writing to support, and reads sent as POST.
 import type { Pool, PoolClient } from 'pg';
 import type { Config } from '../config.js';
 import type { MemberAuth } from '../auth/memberSeat.js';
 import { acceptedMemberPolicyVersion } from '../participants/repository.js';
 import { acceptedOrganizerPolicyVersion } from '../auth/organizerCredentials.js';
 
+// Reads that arrive as POST: the two searches and the read markers. They stay open while terms are owed,
+// and they never count as the organizers' activity.
 const READS_AS_POST: Readonly<Record<string, string>> = {
   'POST /initiatives/:id/search': 'a READ. The term is a body rather than a query string so it stays out of history, proxy logs and Referer, and nothing about a search is stored',
   'POST /initiatives/:id/data/search': 'a READ of the reader\'s own data, POSTed for the same reason',
@@ -20,6 +25,7 @@ export function readsArrivingAsPostRoutes(): string[] {
   return Object.keys(READS_AS_POST);
 }
 
+// The writes that stay open while terms are owed, each with its reason.
 const OPEN_WHILE_OWED: Readonly<Record<string, string>> = {
   'POST /participants/me/accept-policy': 'the way out of the obligation',
   'DELETE /participants/me': 'leaving, which is the alternative the prompt itself offers',
@@ -83,6 +89,7 @@ const OPEN_WHILE_OWED: Readonly<Record<string, string>> = {
   ...READS_AS_POST,
 };
 
+// Routes that both start and stop something are open only when every field in the body asks to stop.
 const OPEN_WHILE_OWED_TO_STOP: Readonly<Record<string, { reason: string; stopValues: Readonly<Record<string, unknown>> }>> = {
   'PATCH /initiatives/:id/joining': {
     reason: 'narrowing who can join or post, Manage: code alone turned off, code-only joins paused, posting limited to confirmed members',
@@ -165,6 +172,8 @@ interface GateDeps {
   config: Pick<Config, 'policyVersion'>;
 }
 
+// Compares the version a caller accepted, read from their encrypted signup record or organizer
+// credential, with the version in force. A missing record counts as not accepted.
 export async function policyAcceptanceOwed(deps: GateDeps, auth: MemberAuth): Promise<boolean> {
   const { subjectId, role } = auth;
   if (subjectId === undefined) return true;

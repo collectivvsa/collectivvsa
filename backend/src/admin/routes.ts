@@ -1,3 +1,6 @@
+// The operator console's routes: sign-in, usage figures, system health, settings, the support inbox,
+// the operators' own chat and the Team tab. All but sign-in, refresh, sign-out and the public avatar
+// picture need a signed-in operator.
 import { randomBytes } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import argon2 from 'argon2';
@@ -93,6 +96,8 @@ interface LoginBody {
   totp: string;
 }
 
+// An unknown username still costs a full argon2 check, so the response time does not show which
+// usernames exist.
 let dummyHashCache: string | null = null;
 async function dummyHash(): Promise<string> {
   if (!dummyHashCache) {
@@ -123,6 +128,9 @@ export async function registerAdminRoutes(app: FastifyInstance, config: Config):
     if (fails >= LOCK_THRESHOLD) await app.redis.set(adminIpLockKey(id, ip), '1', 'PX', LOCK_MS);
   };
 
+  // Sign-in needs the username, the password (checked against its argon2 hash) and a TOTP code not
+  // yet spent on a sign-in. Every failure gets the same answer. Ten failures for one account from one
+  // IP within 15 minutes lock that IP out of it for 15 minutes, recorded under a keyed hash of the IP.
   app.post<{ Body: LoginBody }>(
     '/admin/login',
     { schema: loginSchema, preHandler: loginRateLimit },
@@ -184,6 +192,7 @@ export async function registerAdminRoutes(app: FastifyInstance, config: Config):
     },
   );
 
+  // Refresh swaps the refresh cookie for a new one and a 15-minute access token.
   app.post('/admin/refresh', async (request, reply) => {
     const presented = request.cookies[ADMIN_REFRESH_COOKIE];
     if (!presented) {
@@ -202,6 +211,8 @@ export async function registerAdminRoutes(app: FastifyInstance, config: Config):
     }
   });
 
+  // Sign-out revokes every session of the operator and clears the cookie, even when the revoke fails,
+  // and then says it failed.
   app.post('/admin/logout', async (request, reply) => {
     const presented = request.cookies[ADMIN_REFRESH_COOKIE];
     let revoked = true;
@@ -219,6 +230,8 @@ export async function registerAdminRoutes(app: FastifyInstance, config: Config):
 
   const authGate = requireAdmin(admin);
 
+  // Usage figures: counts across all groups, cached in Redis for a set number of seconds and shared by
+  // every operator. Each read is logged.
   const METRICS_CACHE_KEY = 'admin:metrics';
 
   app.get('/admin/metrics', { preHandler: authGate }, async (request) => {
@@ -248,6 +261,8 @@ export async function registerAdminRoutes(app: FastifyInstance, config: Config):
     return metrics;
   });
 
+  // How often each avatar and emblem has been picked, through the console's database role. Each read is
+  // logged.
   app.get('/admin/metrics/appearance', { preHandler: authGate }, async (request) => {
     const counts = await readAppearanceCounts(adminDb, app.redis);
     if (request.admin) {
@@ -256,6 +271,7 @@ export async function registerAdminRoutes(app: FastifyInstance, config: Config):
     return counts;
   });
 
+  // System health, with nothing about any group or member. Each read is logged.
   app.get('/admin/system', { preHandler: authGate }, async (request) => {
     const health = await getSystemHealth(app);
     if (request.admin) {
@@ -264,6 +280,9 @@ export async function registerAdminRoutes(app: FastifyInstance, config: Config):
     return health;
   });
 
+  // Badge counts for the tabs: reported posts with an open report, member threads awaiting a reply,
+  // groups frozen by an operator (legal holds are not counted) and withheld posts whose author wrote
+  // last. Only the totals leave the server.
   app.get('/admin/queue-counts', { preHandler: authGate }, async () => {
     const [openReports, awaitingSupport, frozenInitiatives, awaitingAuthorReply] = await Promise.all([
       countOpenReports(adminDb),
@@ -274,6 +293,8 @@ export async function registerAdminRoutes(app: FastifyInstance, config: Config):
     return { openReports, awaitingSupport, frozenInitiatives, awaitingAuthorReply };
   });
 
+  // Ad counters for the last 30 days: event counts and the revenue an operator enters by hand per day,
+  // linked to no group or member. Entering revenue is logged.
   const ADS_METRICS_DAYS = 30;
 
   app.get('/admin/ads', { preHandler: authGate }, async () => {
@@ -355,6 +376,8 @@ export async function registerAdminRoutes(app: FastifyInstance, config: Config):
   };
   const clean = (v: string | null | undefined): string | null => (typeof v === 'string' && v.trim().length > 0 ? v.trim() : null);
 
+  // The signed-in operator's own profile, read and changed for their session's account only. Reads and
+  // changes are logged.
   app.get('/admin/profile', { preHandler: authGate }, async (request) => {
     const profile = request.admin ? await getAdminProfile(adminDb, request.admin.adminId) : null;
     if (request.admin) {
@@ -363,6 +386,8 @@ export async function registerAdminRoutes(app: FastifyInstance, config: Config):
     return profile ?? emptyProfile;
   });
 
+  // Changes only the fields sent. An avatar must be from the app's set or the operator's stored tile,
+  // and emblem colours from the app's list.
   app.patch<{
     Body: {
       supportDisplayName?: string | null;
@@ -431,6 +456,7 @@ export async function registerAdminRoutes(app: FastifyInstance, config: Config):
     },
   } as const;
 
+  // Makes the coloured tiles from an uploaded picture and returns them. Nothing is stored.
   app.post<{ Body: { imageBase64: string } }>(
     '/admin/support-avatar/preview',
     { schema: avatarUploadSchema, preHandler: authGate },
@@ -463,6 +489,8 @@ export async function registerAdminRoutes(app: FastifyInstance, config: Config):
     },
   } as const;
 
+  // Saving makes the chosen colour's tile again on the server from the upload, stores only that tile,
+  // and sets it as the operator's avatar.
   app.post<{ Body: { imageBase64: string; color: string } }>(
     '/admin/support-avatar',
     { schema: avatarSaveSchema, preHandler: authGate },
@@ -491,6 +519,8 @@ export async function registerAdminRoutes(app: FastifyInstance, config: Config):
     },
   );
 
+  // Anyone may fetch an operator's stored avatar tile by account ID, so members' apps can show it beside
+  // replies. Requests are limited per IP.
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const supportAvatarRateLimit = rateLimit(app.redis, [
     { keyPrefix: 'support-avatar:ip', limits: SUPPORT_AVATAR_LIMITS, identify: byIp },
@@ -535,6 +565,9 @@ export async function registerAdminRoutes(app: FastifyInstance, config: Config):
     },
   } as const;
 
+  // The support inbox: members' own threads by handle, with message counts, the last time and whether
+  // a reply is awaited. The console's database role can read a thread's handle and kind, not its group
+  // or member. Each read is logged.
   app.get<{ Querystring: { limit?: number; offset?: number } }>(
     '/admin/support',
     { schema: conversationsQuerySchema, preHandler: authGate },
@@ -550,6 +583,9 @@ export async function registerAdminRoutes(app: FastifyInstance, config: Config):
     },
   );
 
+  // One thread by handle. Its messages are read as ciphertext through the console's database role and
+  // decrypted by the web server with the group's content key, found from the handle. The answer carries
+  // no member or group ID and no operator's account ID, only whether the reader wrote each reply.
   app.get<{
     Params: { handle: string };
     Querystring: { limit?: number; beforeCreatedAt?: string; beforeId?: string; afterCreatedAt?: string; afterId?: string };
@@ -584,6 +620,8 @@ export async function registerAdminRoutes(app: FastifyInstance, config: Config):
     },
   );
 
+  // Searches the one thread named by its handle, decrypting it in batches in memory. There is no search
+  // across threads, and the search words travel in the request body.
   app.post<{ Params: { handle: string }; Body: { query: string; cursor?: { createdAt: string; id: string } } }>(
     '/admin/support/:handle/search',
     {
@@ -627,6 +665,8 @@ export async function registerAdminRoutes(app: FastifyInstance, config: Config):
     },
   );
 
+  // The operator's private note on a thread, never shown to the member and kept encrypted with the
+  // group's content key. A change is refused while the group is frozen, under a legal hold or closing.
   const noteSchema = {
     body: {
       type: 'object',
@@ -679,6 +719,8 @@ export async function registerAdminRoutes(app: FastifyInstance, config: Config):
     },
   );
 
+  // A reply is encrypted with the group's content key and stored with the operator's account ID, so it
+  // shows their current support name and avatar. It is refused once the group's closing has begun.
   app.post<{ Params: { handle: string }; Body: { body: string } }>(
     '/admin/support/:handle/reply',
     { schema: supportReplySchema, preHandler: [authGate, adminWriteRateLimit] },
@@ -732,6 +774,8 @@ export async function registerAdminRoutes(app: FastifyInstance, config: Config):
     },
   );
 
+  // An operator may edit or delete only their own replies. An edit is marked as edited for the member,
+  // and is refused once the group's closing has begun.
   app.post<{ Params: { handle: string; id: string }; Body: { body: string } }>(
     '/admin/support/:handle/messages/:id/edit',
     { schema: supportEditSchema, preHandler: [authGate, adminWriteRateLimit] },
@@ -804,6 +848,8 @@ export async function registerAdminRoutes(app: FastifyInstance, config: Config):
     },
   );
 
+  // The operators' own chat, through the console's database role. Reading it is not logged. Posting,
+  // editing and deleting are.
   const operatorChatQuerySchema = {
     querystring: {
       type: 'object',
@@ -840,6 +886,8 @@ export async function registerAdminRoutes(app: FastifyInstance, config: Config):
     },
   );
 
+  // Searches the team chat. The search words travel in the request body, and nothing about a search is
+  // stored or logged.
   const operatorChatSearchSchema = {
     body: {
       type: 'object',
@@ -948,6 +996,8 @@ export async function registerAdminRoutes(app: FastifyInstance, config: Config):
     },
   );
 
+  // Replies to the signed-in operator's messages and mentions of them. There is no way to ask about
+  // another operator's.
   app.get(
     '/admin/operator-chat/references',
     { preHandler: authGate },
@@ -1014,6 +1064,7 @@ export async function registerAdminRoutes(app: FastifyInstance, config: Config):
     },
   );
 
+  // Bookmarks on team chat messages: each operator gets the shared ones and their own private ones.
   app.get('/admin/operator-chat/bookmarks', { preHandler: authGate }, async (request, reply) => {
     if (!request.admin) {
       reply.code(401);
@@ -1082,6 +1133,8 @@ export async function registerAdminRoutes(app: FastifyInstance, config: Config):
     },
   );
 
+  // The Team tab: every operator and approver account, with support name, avatar, role, real name and
+  // contact email. Each read is logged.
   app.get('/admin/team', { preHandler: authGate }, async (request) => {
     const members = await listTeamMembers(adminDb);
     if (request.admin) {

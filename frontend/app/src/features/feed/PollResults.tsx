@@ -1,3 +1,6 @@
+// A poll's results: the chart, what its numbers mean for the kind of answer, and in a group whose counts
+// are split, each option's confirmed part, as the server sends it with the small-number rule already
+// applied.
 import { tallyAt } from './pollPositions';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';

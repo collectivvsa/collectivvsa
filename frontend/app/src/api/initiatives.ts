@@ -1,3 +1,6 @@
+// The group calls: the summary and the public preview, the Data tab, creating a group, events and their
+// records, pledges, the organizer's settings and recovery, moving the organizer seat, and the join
+// blocklist.
 import { API_BASE_URL, apiFetch, type Fetcher } from './client';
 import { withRefreshLock } from './refreshLock';
 import type { WordKind } from './auth';
@@ -40,14 +43,19 @@ export interface EndMeetingResult {
   post: Post;
 }
 
+// The full summary, for a signed-in member of the group.
 export function getInitiative(initiativeId: string, fetcher: Fetcher) {
   return fetcher<InitiativeSummary>(`/initiatives/${initiativeId}`);
 }
 
+// The public preview for the join screen, asked for with no access token: the work domain, the sign-in
+// method and the title.
 export function getInitiativePreview(initiativeId: string) {
   return apiFetch<InitiativePreview>(`/initiatives/${initiativeId}`);
 }
 
+// The Data tab: what is stored about the group and its members, prepared by the server for the viewer, in
+// pages.
 export function getInitiativeData(fetcher: Fetcher, initiativeId: string) {
   return fetcher<DataInventory>(`/initiatives/${initiativeId}/data`);
 }
@@ -57,6 +65,8 @@ export function getInitiativeDataCategory(fetcher: Fetcher, initiativeId: string
   return fetcher<DataCategoryPage>(`/initiatives/${initiativeId}/data/category/${key}${qs}`);
 }
 
+// Creating a group starts with a draft: the title, work domain and sign-in method, the attestations and
+// the policy version shown. The group is made only once the organizer proves a work address or account.
 export function createInitiativeDraft(params: {
   title: string;
   domain: string;
@@ -73,6 +83,7 @@ export function createInitiativeDraft(params: {
   return apiFetch<{ draftToken: string }>('/initiatives/draft', { body: params });
 }
 
+// The policy version in force and the SHA-256 of each language's text, asked for with no access token.
 export function getPolicyVersion() {
   return apiFetch<{
     version: string;
@@ -83,6 +94,8 @@ export function getPolicyVersion() {
   }>('/policy');
 }
 
+// Proving a work address for a new group: the address is sent to get a code, then the code with the
+// credential made in the browser.
 export function startOrganizerEmail(params: { draftToken: string; email: string }) {
   return apiFetch<EmailStartResult>('/auth/organizer/email/start', { body: params });
 }
@@ -91,6 +104,8 @@ export function confirmOrganizerEmail(params: { challengeId: string; code: strin
   return withRefreshLock(() => apiFetch<CreatedInitiativeResult>('/auth/organizer/email/confirm', { body: params }));
 }
 
+// Or by sending four words from the work address: no address is sent, the server reads it from the signed
+// message.
 export function startOrganizerSent(params: { draftToken: string; lang: 'en' | 'es'; category: WordKind }) {
   return apiFetch<{ challengeId: string; words: string[] }>('/auth/organizer/email/sent/start', { body: params });
 }
@@ -99,6 +114,8 @@ export function confirmOrganizerSent(params: { challengeId: string; headers: str
   return withRefreshLock(() => apiFetch<CreatedInitiativeResult>('/auth/organizer/email/sent/confirm', { body: params }));
 }
 
+// The single sign-on start address. To verify a membership it carries the phone's blinded request, which
+// names no member.
 export function buildSsoStartUrl(params: {
   provider: SsoProvider;
   initiativeId?: string;
@@ -119,6 +136,7 @@ export function buildSsoStartUrl(params: {
   return url.toString();
 }
 
+// An event's details are sent plain, or sealed in this browser.
 export type EventDetailsBody<K extends 'strike' | 'meeting'> =
   | { [F in `${K}Details`]?: string }
   | { [F in `${K}DetailsSealed`]: string };
@@ -131,6 +149,7 @@ export function scheduleStrike(
   return fetcher<ScheduleStrikeResult>(`/initiatives/${initiativeId}/schedule`, { body: params });
 }
 
+// A member's own commitments and pledges. Each answer carries the member's own state and the public count.
 export function commitToStrike(fetcher: Fetcher, initiativeId: string) {
   return fetcher<StrikeCommitmentResult>(`/initiatives/${initiativeId}/strike/commit`, { method: 'POST' });
 }
@@ -165,6 +184,8 @@ export function startUnionDrive(fetcher: Fetcher, initiativeId: string) {
   return fetcher<StartUnionDriveResult>(`/initiatives/${initiativeId}/union-drive/start`, { method: 'POST' });
 }
 
+// An organizer's words for an event's record, plain or sealed in the browser, with the names mentioned and
+// the tag that lets a report of it be checked.
 export type LeadWordsInput = string | { contentSealed: string; mentions: string[]; frankingTag: string };
 export function leadWordsBody(field: 'reason' | 'summary', words: LeadWordsInput): Record<string, unknown> {
   return typeof words === 'string'
@@ -213,6 +234,7 @@ export function completeMeeting(fetcher: Fetcher, initiativeId: string, summary:
   return fetcher<EndMeetingResult>(`/initiatives/${initiativeId}/meeting/complete`, { body: leadWordsBody('summary', summary) });
 }
 
+// Asks the server to close the group, which deletes it.
 export function closeInitiative(fetcher: Fetcher, initiativeId: string) {
   return fetcher<CloseInitiativeResult>(`/initiatives/${initiativeId}/close`, { body: {} });
 }
@@ -238,6 +260,8 @@ export function updateOrganizerEmblem(fetcher: Fetcher, initiativeId: string, em
   });
 }
 
+// The join blocklist. Adding sends the address itself with the organizer's label, plain or sealed. Only
+// labels and dates come back, never an address.
 export function getEmailBlocklist(fetcher: Fetcher, initiativeId: string) {
   return fetcher<{ entries: BlockedEmailEntry[] }>(`/initiatives/${initiativeId}/email-blocklist`);
 }
@@ -253,6 +277,8 @@ export function removeBlockedEmail(fetcher: Fetcher, initiativeId: string, entry
   return fetcher<{ removed: boolean }>(`/initiatives/${initiativeId}/email-blocklist/${entryId}`, { method: 'DELETE' });
 }
 
+// The organizer's public name is sent as its hash with a copy sealed to their own key. An empty name
+// clears it.
 export async function updateOrganizerUsername(fetcher: Fetcher, initiativeId: string, username: string, usernameSelf?: string) {
   const body = username.trim() !== ''
     ? await sealedNameBody(initiativeId, username.trim(), usernameSelf)
@@ -263,10 +289,13 @@ export async function updateOrganizerUsername(fetcher: Fetcher, initiativeId: st
   });
 }
 
+// The organizer's notification settings come back as on or off per channel, never the address.
 export function getOrganizerNotifyPreference(fetcher: Fetcher, initiativeId: string) {
   return fetcher<NotifyChannels>(`/initiatives/${initiativeId}/organizer-notify-preference`);
 }
 
+// Taking over from an organizer who lost access: two co-organizers act, a waiting period runs in front of
+// every lead, and any lead can cancel it.
 export interface ReissueState {
   coOrganizerCount: number;
   windowDays: number;
@@ -304,6 +333,8 @@ export function cancelOrganizerReissue(fetcher: Fetcher, initiativeId: string) {
   return fetcher<{ cancelled: true }>(`/initiatives/${initiativeId}/organizer-reissue/cancel`, { body: {} });
 }
 
+// A claim carries the credential made in the claimant's browser, and then the answer carries no key or
+// code.
 export function claimOrganizerReissue(fetcher: Fetcher, initiativeId: string, organizerCredential?: OrganizerKeysBody) {
   return fetcher<{ organizerKey: string | null; recoveryCode: string | null }>(
     `/initiatives/${initiativeId}/organizer-reissue/claim`,
@@ -318,6 +349,8 @@ export function reclaimOrganizerReissue(fetcher: Fetcher, initiativeId: string, 
   );
 }
 
+// The direct handover: the organizer offers the seat to a named co-organizer, who takes it by accepting.
+// Every lead can see the offer.
 export interface HandoverOffer {
   from: string | null;
   to: string | null;
@@ -341,6 +374,8 @@ export function getOrganizerHandover(fetcher: Fetcher, initiativeId: string) {
   return fetcher<HandoverState>(`/initiatives/${initiativeId}/organizer-handover`);
 }
 
+// The offer carries the outgoing organizer's new member password as its sign-in value, with their key
+// locked under it, never the password.
 export function offerOrganizerHandover(
   fetcher: Fetcher,
   initiativeId: string,
@@ -368,6 +403,7 @@ export function acceptOrganizerHandover(fetcher: Fetcher, initiativeId: string, 
   );
 }
 
+// A former organizer's requests to rejoin, which every lead can see and stop while the wait runs.
 export interface OrganizerReturnRequest {
   id: string;
   name: string | null;
@@ -398,6 +434,7 @@ export function acknowledgeOrganizerRecoveryCode(fetcher: Fetcher, initiativeId:
   );
 }
 
+// The organizer's own private key, locked by the organizer key, for their browser to open.
 export function getOrganizerKeys(fetcher: Fetcher, initiativeId: string) {
   return fetcher<{ publicKey: string; privateKeyByKey: string }>(`/initiatives/${initiativeId}/organizer/keys`);
 }
@@ -410,6 +447,7 @@ export function regenerateOrganizerRecoveryCodeWithKey(
   return fetcher<{ ok: true }>(`/initiatives/${initiativeId}/organizer-recovery-code`, { body });
 }
 
+// Changing a contact address needs the organizer key's sign-in value.
 export function updateOrganizerNotifyPreference(
   fetcher: Fetcher,
   initiativeId: string,
@@ -426,14 +464,17 @@ export function updateOrganizerNotifyPreference(
   });
 }
 
+// Finished polls, strikes, meetings and structure tests, each with how many took part, never who.
 export function getParticipation(fetcher: Fetcher, initiativeId: string) {
   return fetcher<{ entries: ParticipationEntry[]; conversationsThisWeek: number }>(`/initiatives/${initiativeId}/participation`);
 }
 
+// For the organizers: the muted members, by handle, and the check-in count.
 export function getLeadContext(fetcher: Fetcher, initiativeId: string) {
   return fetcher<{ mutedHandles: string[]; checkedInCount: number; checkinSplit?: SplitCount }>(`/initiatives/${initiativeId}/lead-context`);
 }
 
+// The Data tab's key view: every stored field one key protects, in pages.
 export function getDataKeyView(fetcher: Fetcher, initiativeId: string, keyNum: DataKeyNum, cursor?: string | null) {
   const qs = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
   return fetcher<DataKeyViewPage>(`/initiatives/${initiativeId}/data/key/${keyNum}${qs}`);

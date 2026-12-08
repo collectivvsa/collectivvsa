@@ -1,3 +1,5 @@
+// The organizers' names for the @ picker, so they can be mentioned before they have posted. When the
+// server lists their sealed names, each is offered once it opens and checks.
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../auth/AuthContext';

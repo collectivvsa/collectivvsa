@@ -1,3 +1,6 @@
+// Formats a date in a notification. The server knows no reader's time zone, so it gives the weekday and
+// date alone, in the country's westernmost time zone, so the date shown is never later than the reader's
+// own.
 import type { Locale } from './locale.js';
 import { COUNTRY } from '../countries/index.js';
 

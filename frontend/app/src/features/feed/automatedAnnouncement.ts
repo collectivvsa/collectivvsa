@@ -1,3 +1,5 @@
+// The text a reader sees for a post: sealed words opened on this device, and the server's own
+// announcements shown in the reader's language when their stored text matches one the app knows.
 import type { TFunction } from 'i18next';
 import type { Post } from '../../api/types';
 import { openedFieldText, openedPostWords } from '../../crypto/openedTexts';
@@ -12,7 +14,7 @@ export type AnnouncementKey =
 
 const SERVER_TEXT: ReadonlyArray<readonly [text: string, key: AnnouncementKey]> = [
   [
-    "Pledges for a union are open here. If you'd support forming a union, add your anonymous pledge in the Union tab. Only the total is ever shown, never who pledged.",
+    "Pledges for a union are open here. If you'd support forming a union, add your pledge in the Union tab. Only the total is ever shown, never who pledged.",
     'unionDriveStarted',
   ],
   ['A strike is scheduled. See the date and details on the strike card above, and commit to join if you can.', 'strikeScheduled'],
@@ -27,6 +29,10 @@ const SERVER_TEXT: ReadonlyArray<readonly [text: string, key: AnnouncementKey]> 
   ],
   ["A structure test has started. See it above, and say privately whether you're in.", 'majorityTestStarted'],
 
+  [
+    "Pledges for a union are open here. If you'd support forming a union, add your anonymous pledge in the Union tab. Only the total is ever shown, never who pledged.",
+    'unionDriveStarted',
+  ],
   [
     "A union drive has started here. If you'd support forming a union, add your anonymous pledge in the Union tab \u2014 only the total is ever shown, never who pledged.",
     'unionDriveStarted',
@@ -46,6 +52,7 @@ export const DOCUMENT_SHARED_PREFIX = 'New document shared: ';
 
 export type RecognisedAnnouncement = { key: AnnouncementKey } | { key: 'documentShared'; title: string };
 
+// A shared document's sealed title is opened with the key of the announcement's channel.
 export function documentRefTitle(
   ref: { title: string; titleSealed?: true },
   audience: Post['audience'] | undefined,
@@ -55,6 +62,8 @@ export function documentRefTitle(
   return opened.state === 'open' ? { state: 'open', text: opened.text, ...(opened.history ? { history: true as const } : {}) } : { state: opened.state };
 }
 
+// A document announcement counts as the app's own only when it carries the document's title sealed. Every
+// other announcement is a fixed text.
 export function announcementIsOurs(match: RecognisedAnnouncement, post: { documentRef?: { titleSealed?: true } | null }): boolean {
   return match.key !== 'documentShared' || post.documentRef?.titleSealed === true;
 }
@@ -68,6 +77,8 @@ export function recogniseAnnouncement(content: string): RecognisedAnnouncement |
   return null;
 }
 
+// Sealed words open only under the author, thread and channel they are shown with, and only if they match
+// their franking tag. Plain words that are not a known announcement are shown exactly as stored.
 export function postDisplayText(
   post: Pick<Post, 'automated' | 'content' | 'authorType' | 'authorHandle' | 'replyTo' | 'frankingTag'> & {
     textSealed?: true;

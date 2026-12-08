@@ -1,3 +1,5 @@
+// The legal-request tool that lists approvers or revokes one. A revoked approver's row is kept, their
+// secret stops working and their unused approvals stop counting.
 import { createPool } from '../src/db/pool.js';
 import { revokeApprover, listApprovers, countActiveApprovers } from '../src/compliance/approvers.js';
 import { arg, hasFlag } from './cliArg.js';

@@ -1,3 +1,5 @@
+// The install card in Settings, for members and organizers, with the steps for iPhone Safari. It sends
+// nothing to the server.
 import { useTranslation } from 'react-i18next';
 import { Button, Card } from '../components/ui';
 import { NoteMark } from '../components/noteMarks';

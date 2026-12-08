@@ -1,3 +1,5 @@
+// The bar at the top of the app's pages: the logo, the language and light or dark switches, and the
+// sign-in menu or the sign-out button.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -30,6 +32,8 @@ export function Header() {
   const [pendingFor, setPendingFor] = useState<string | null>(null);
   const [pendingVerify, setPendingVerify] = useState(false);
 
+  // When a vouch or verification waits on this device, signing out first asks whether to keep or delete
+  // it. Then the session ends and the data the app fetched and holds in memory is cleared.
   async function handleSignOut() {
     const waiting = session?.role === 'participant' ? await waitingVouches(session.initiativeId) : [];
     if (session && waiting.length > 0) {

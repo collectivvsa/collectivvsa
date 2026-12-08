@@ -1,3 +1,6 @@
+// The database reads and writes for a group's own record and its group-wide lists. Most of the record is
+// encrypted with the group's content key and decrypted on the server when read. Some fields can also be
+// sealed in an organizer's browser first, so that only members' devices can read them.
 import { nameColumns, sealedNameOf, type NameKey, type SealedName } from '../participants/username.js';
 import { SEALED_TEXT } from '../posts/sealedText.js';
 import type { Pool, PoolClient } from 'pg';
@@ -9,6 +12,7 @@ import type { ApiKeyManager, NotificationWorkerKeyManager } from '../secrets/key
 import { UsernameTakenError } from '../participants/repository.js';
 import { bumpMetricCounter } from '../metrics/counters.js';
 import { pauseReference } from './pauseReference.js';
+import { adoptLegacyAnswer, answerSeat, seatLink, type AnswerKeyManager } from '../participants/answerLink.js';
 
 type Queryable = Pool | PoolClient;
 
@@ -120,6 +124,8 @@ async function safeUnwrapText(km: DetailDecryptor, dekRef: string, enc: Buffer, 
   }
 }
 
+// A group of the in-person kind is the one kind created without proof of a workplace account or email, and
+// it stores no domain. Its members join with the invite code alone.
 export type VerificationMethod = 'sso_google' | 'sso_microsoft' | 'email_code' | 'in_person';
 
 export function codeIsEnoughFor(method: VerificationMethod, codeIsEnough: boolean | undefined): boolean {
@@ -182,6 +188,9 @@ export interface Initiative {
   historySealedAt: Date | null;
 }
 
+// Encrypted with the content key: the title, domain, description, strike and meeting details, and other
+// settings. Stored plain: the status, strike and meeting dates, the check-in, freeze and legal-hold flags,
+// a freeze's case reference, and when the group was created, last active and asked to close.
 const INITIATIVE_COLUMNS = `id, title_enc, description_enc, description_sealed, domain_enc, status,
   content_dek_ref, contact_dek_ref,
   strike_date, strike_details_enc, strike_rescheduled_at, meeting_date, meeting_details_enc, checkin_enabled,
@@ -218,6 +227,8 @@ interface InitiativeRow {
   history_sealed_at: Date | null;
 }
 
+// The organizer's avatar, mark and optional display name are read from their own member seat and decrypted
+// with the content key. A field that cannot be decrypted reads as a default instead of failing the read.
 async function organizerIdentity(
   client: Queryable,
   initiativeId: string,
@@ -330,6 +341,8 @@ async function loadDetail(
   return row ? { dekRef: row.content_dek_ref, metaEnc: row.detail_meta_enc } : null;
 }
 
+// Records that the organizer or an accepted co-organizer did something, which resets the inactivity clock
+// for automatic deletion. Nothing is recorded while the group is frozen, under a legal hold or closing.
 export async function touchOrganizerActivity(client: Queryable, initiativeId: string): Promise<void> {
   await client.query(
     `update initiatives set last_organizer_activity_at = now()
@@ -351,6 +364,9 @@ export async function touchLeadActivity(client: Queryable, initiativeId: string,
   );
 }
 
+// Posting is blocked by an operator's freeze or by a legal hold. A change that must respect both runs
+// under a lock on the group's row, and is refused while either is on or a close is pending. Once the
+// group's history is marked sealed, a member's words in plain form are refused too.
 export async function isInitiativeFrozen(client: Queryable, initiativeId: string): Promise<boolean> {
   const { rows } = await client.query<{ blocked: boolean }>(
     'select (frozen or legal_hold) as blocked from initiatives where id = $1',
@@ -399,6 +415,8 @@ export async function mutateUnlessInitiativeFrozen<T>(
   }
 }
 
+// Adds a new record under the group's row lock, and refuses it once a close is pending or under way. A
+// freeze or legal hold does not refuse it, since neither destroys data.
 export async function mutateUnlessInitiativeClosing<T>(
   pool: Pool,
   initiativeId: string,
@@ -427,10 +445,14 @@ export async function mutateUnlessInitiativeClosing<T>(
   }
 }
 
+// Placing a freeze or legal hold and the notification sender's removal of a push subscription both take
+// this lock, so the removal's check for a hold and the placing of one cannot overlap.
 export async function lockHoldVsPushPrune(client: Queryable, initiativeId: string): Promise<void> {
   await client.query("select pg_advisory_xact_lock(hashtext('legal_hold_vs_push_prune'), hashtext($1))", [initiativeId]);
 }
 
+// The operator's freeze. It sets or clears only the freeze and the report case it was made on, never the
+// legal hold.
 export async function setInitiativeFrozen(
   client: Queryable,
   initiativeId: string,
@@ -445,6 +467,8 @@ export async function setInitiativeFrozen(
   return (result.rowCount ?? 0) > 0;
 }
 
+// Records when a close was asked for, keeping the first time if asked again. The count after it gives the
+// operator console the number of frozen groups, and leaves legal holds out of it.
 export async function recordCloseIntent(client: Queryable, initiativeId: string): Promise<void> {
   await client.query('update initiatives set close_requested_at = now() where id = $1 and close_requested_at is null', [initiativeId]);
 }
@@ -454,6 +478,8 @@ export async function countFrozenInitiatives(client: Queryable): Promise<number>
   return Number(rows[0]?.count ?? 0);
 }
 
+// Lists the groups due for automatic deletion: no organizer activity for the set number of days, and no
+// strike or meeting ahead or in the past week. A frozen group, or one under a legal hold, is never listed.
 export async function findInactiveInitiativeIds(client: Queryable, days: number): Promise<string[]> {
   const { rows } = await client.query<{ id: string }>(
     `select id from initiatives
@@ -464,6 +490,7 @@ export async function findInactiveInitiativeIds(client: Queryable, days: number)
   return rows.map((row) => row.id);
 }
 
+// The organizer's avatar and mark are stored on their own member seat, encrypted with the content key.
 async function setOrganizerMemberField(
   client: Queryable,
   initiativeId: string,
@@ -501,6 +528,9 @@ export async function updateOrganizerEmblem(
 ): Promise<void> {
   await setOrganizerMemberField(client, initiativeId, 'emblem_enc', emblem, km);
 }
+
+// For reminders: the groups whose strike or meeting starts within the given hours, and strikes under way
+// where check-in was never started. These read only group IDs and dates.
 
 export interface StrikeReminderRow {
   id: string;
@@ -554,6 +584,8 @@ export interface InactivityWarningRow {
   effectiveClock: Date;
 }
 
+// The groups whose automatic deletion is a few days away, for the organizer's warning. It uses the same
+// deadline as the deletion itself, and leaves out frozen and held groups, which are not deleted.
 export async function findInitiativesNearingInactivityDeletion(
   client: Queryable,
   deleteDays: number,
@@ -575,6 +607,9 @@ export async function findInitiativesNearingInactivityDeletion(
   return rows.map((row) => ({ id: row.id, effectiveClock: row.erasable_at }));
 }
 
+// Sets or clears the organizer's optional display name on their member seat. A typed name is stored
+// encrypted, with keyed digests that keep names unique in the group. When the organizer's app sends a hash
+// in place of the name, only that hash and its digest are stored.
 export async function updateOrganizerUsername(
   client: Queryable,
   initiativeId: string,
@@ -606,6 +641,9 @@ export async function updateOrganizerUsername(
   }
 }
 
+// Saves a new group under a random ID, with its title, domain and settings encrypted with the content key.
+// Two platform-wide totals that carry no group ID go up by one: groups per sign-in method, and groups that
+// declared an existing union.
 export async function insertInitiative(
   client: PoolClient,
   params: CreateInitiativeParams,
@@ -657,6 +695,9 @@ export async function findInitiativeById(client: Queryable, id: string, km: Init
   return row ? await toInitiative(row, km, client) : null;
 }
 
+// Day-of check-in. The code is kept in the encrypted settings with the strike it was issued for, so the
+// organizers can show the same code all strike. Stopping pauses check-in and keeps the code, and rotating
+// replaces it.
 export async function startCheckin(client: Queryable, initiativeId: string, code: string, km: InitiativeKeyManager): Promise<void> {
   const { rows } = await client.query<{
     content_dek_ref: string;
@@ -702,6 +743,8 @@ export async function resumeCheckin(client: Queryable, initiativeId: string): Pr
   await client.query('update initiatives set checkin_active = true where id = $1', [initiativeId]);
 }
 
+// Sets or clears the group's description. Once it is stored sealed from a browser, a plain replacement is
+// refused, so the server never comes to hold a readable version of it.
 export async function updateInitiativeDescription(
   client: Queryable,
   initiativeId: string,
@@ -726,6 +769,9 @@ export async function updateInitiativeDescription(
   return row ? await toInitiative(row, km, client) : null;
 }
 
+// The union drive's settings, kept in the encrypted bundle: the estimated number of eligible coworkers,
+// when the drive started, and the industry. Starting the drive and changing the industry also move
+// platform-wide totals that carry no group ID.
 export async function updateEstimatedUnitSize(
   client: Queryable,
   initiativeId: string,
@@ -777,6 +823,8 @@ export async function updateIndustry(
   return findInitiativeById(client, initiativeId, km);
 }
 
+// Schedules, reschedules or ends a strike. Details sealed in a browser are never replaced by plain ones,
+// and ending a strike clears its date, details and check-in code.
 export async function scheduleStrike(
   client: Queryable,
   initiativeId: string,
@@ -831,21 +879,29 @@ export async function endStrike(client: Queryable, initiativeId: string, km: Ini
   return row ? await toInitiative(row, km, client) : null;
 }
 
+// Strike commitments and pledges of support: one row per member, stored under the member's keyed fingerprint
+// rather than their id, with the time of a pledge encrypted. Each can be withdrawn, these functions give
+// out only the count, and commitments are cleared when a strike ends.
 export async function clearStrikeCommitments(client: Queryable, initiativeId: string): Promise<void> {
   await client.query('delete from strike_commitments where initiative_id = $1', [initiativeId]);
 }
 
-export async function commitToStrike(client: Queryable, initiativeId: string, participantId: string): Promise<void> {
+export async function commitToStrike(client: Queryable, initiativeId: string, participantId: string, km: AnswerKeyManager): Promise<void> {
+  const seat = await answerSeat(client, km, participantId);
+  if (!seat || seat.initiativeId !== initiativeId) return;
+  await adoptLegacyAnswer(client, seat, 'strike');
   await client.query(
-    `insert into strike_commitments (initiative_id, participant_id)
-     values ($1, $2)
-     on conflict (participant_id) do nothing`,
-    [initiativeId, participantId],
+    `insert into strike_commitments (initiative_id, member_link, confirmed)
+     values ($1, $2, $3)
+     on conflict (member_link) do nothing`,
+    [initiativeId, seatLink(seat, 'strike'), seat.confirmed],
   );
 }
 
-export async function withdrawFromStrike(client: Queryable, participantId: string): Promise<void> {
-  await client.query('delete from strike_commitments where participant_id = $1', [participantId]);
+export async function withdrawFromStrike(client: Queryable, participantId: string, km: AnswerKeyManager): Promise<void> {
+  const seat = await answerSeat(client, km, participantId);
+  if (!seat) return;
+  await client.query('delete from strike_commitments where member_link = $1 or participant_id = $2', [seatLink(seat, 'strike'), participantId]);
 }
 
 export async function countStrikeCommitments(client: Queryable, initiativeId: string): Promise<number> {
@@ -868,21 +924,26 @@ export async function pledgeSupport(
   client: Queryable,
   initiativeId: string,
   participantId: string,
-  km: Pick<InitiativeKeyManager, 'wrapDek'>,
+  km: Pick<InitiativeKeyManager, 'wrapDek'> & AnswerKeyManager,
 ): Promise<void> {
   const dekRef = await contentDekRefFor(client, initiativeId);
   if (!dekRef) return;
+  const seat = await answerSeat(client, km, participantId);
+  if (!seat || seat.initiativeId !== initiativeId) return;
+  await adoptLegacyAnswer(client, seat, 'pledge');
   const pledgedAtEnc = await km.wrapDek(dekRef, new Date().toISOString());
   await client.query(
-    `insert into authorization_pledges (initiative_id, participant_id, pledged_at_enc)
-     values ($1, $2, $3)
-     on conflict (participant_id) do nothing`,
-    [initiativeId, participantId, pledgedAtEnc],
+    `insert into authorization_pledges (initiative_id, member_link, confirmed, pledged_at_enc)
+     values ($1, $2, $3, $4)
+     on conflict (member_link) do nothing`,
+    [initiativeId, seatLink(seat, 'pledge'), seat.confirmed, pledgedAtEnc],
   );
 }
 
-export async function withdrawPledge(client: Queryable, participantId: string): Promise<void> {
-  await client.query('delete from authorization_pledges where participant_id = $1', [participantId]);
+export async function withdrawPledge(client: Queryable, participantId: string, km: AnswerKeyManager): Promise<void> {
+  const seat = await answerSeat(client, km, participantId);
+  if (!seat) return;
+  await client.query('delete from authorization_pledges where member_link = $1 or participant_id = $2', [seatLink(seat, 'pledge'), participantId]);
 }
 
 export async function countPledges(client: Queryable, initiativeId: string): Promise<number> {
@@ -895,6 +956,8 @@ export async function countPledges(client: Queryable, initiativeId: string): Pro
 
 export const SEALED_TEXT_REQUIRED = 'sealed_text_required' as const;
 
+// Meetings work like strikes, without check-in. A member's reply that they will come is one row under their
+// keyed fingerprint, with its time encrypted, and these functions give out only the count.
 export async function scheduleMeeting(
   client: Queryable,
   initiativeId: string,
@@ -940,20 +1003,25 @@ export async function commitToMeeting(
   client: Queryable,
   initiativeId: string,
   participantId: string,
-  km: Pick<InitiativeKeyManager, 'wrapDek'>,
+  km: Pick<InitiativeKeyManager, 'wrapDek'> & AnswerKeyManager,
 ): Promise<void> {
   const dekRef = await contentDekRefFor(client, initiativeId);
   if (!dekRef) return;
+  const seat = await answerSeat(client, km, participantId);
+  if (!seat || seat.initiativeId !== initiativeId) return;
+  await adoptLegacyAnswer(client, seat, 'meeting');
   const committedAtEnc = await km.wrapDek(dekRef, new Date().toISOString());
   await client.query(
-    `insert into meeting_commitments (initiative_id, participant_id, committed_at_enc) values ($1, $2, $3)
-     on conflict (participant_id) do nothing`,
-    [initiativeId, participantId, committedAtEnc],
+    `insert into meeting_commitments (initiative_id, member_link, confirmed, committed_at_enc) values ($1, $2, $3, $4)
+     on conflict (member_link) do nothing`,
+    [initiativeId, seatLink(seat, 'meeting'), seat.confirmed, committedAtEnc],
   );
 }
 
-export async function withdrawFromMeeting(client: Queryable, participantId: string): Promise<void> {
-  await client.query('delete from meeting_commitments where participant_id = $1', [participantId]);
+export async function withdrawFromMeeting(client: Queryable, participantId: string, km: AnswerKeyManager): Promise<void> {
+  const seat = await answerSeat(client, km, participantId);
+  if (!seat) return;
+  await client.query('delete from meeting_commitments where member_link = $1 or participant_id = $2', [seatLink(seat, 'meeting'), participantId]);
 }
 
 export async function countMeetingCommitments(client: Queryable, initiativeId: string): Promise<number> {
@@ -967,6 +1035,9 @@ export async function countMeetingCommitments(client: Queryable, initiativeId: s
 export async function clearMeetingCommitments(client: Queryable, initiativeId: string): Promise<void> {
   await client.query('delete from meeting_commitments where initiative_id = $1', [initiativeId]);
 }
+
+// The join blocklist. Each entry holds a keyed one-way hash of a blocked email address, never the address,
+// with an optional label and the date, both encrypted with the content key.
 
 export interface BlockedEmailEntry {
   id: string;
@@ -993,6 +1064,8 @@ export async function addBlockedEmail(
   );
 }
 
+// Finds labels still stored in plain form, so that an organizer's app can seal them with the organizers'
+// room key and store the sealed form in their place.
 export async function plainBlocklistLabels(
   client: Queryable,
   initiativeId: string,
@@ -1051,6 +1124,7 @@ export async function removeBlockedEmail(client: Queryable, initiativeId: string
   return (result.rowCount ?? 0) > 0;
 }
 
+// The list the organizers see: each entry's label and date, never the hash.
 export async function listBlockedEmails(
   client: Queryable,
   initiativeId: string,
@@ -1100,6 +1174,8 @@ export interface JoiningSettingsPatch {
   postingConfirmedOnly?: boolean;
 }
 
+// The main organizer's joining settings: whether the invite code alone lets someone join, a pause on that,
+// and whether only confirmed members may post. They are kept in the encrypted settings.
 export async function updateJoiningSettings(
   client: Queryable,
   initiativeId: string,

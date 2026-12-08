@@ -1,3 +1,4 @@
+// The tab strip and the tab panels of the dashboards. Purely visual.
 import { useRef } from 'react';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';

@@ -1,3 +1,6 @@
+// Warns the organizers, before they save, that moving a strike's start voids the check-in code already
+// posted, since the server binds a code to its strike's start. Worked out on this device from the group
+// summary.
 export function postedCodeWillChange(
   checkinActive: boolean,
   currentStrikeDate: string | null,

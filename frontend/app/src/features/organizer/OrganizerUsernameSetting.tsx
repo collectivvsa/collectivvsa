@@ -1,3 +1,5 @@
+// In the organizer's Settings: their optional display name, which members see on the organizer's posts and
+// badge, with a note on what a name can reveal about them.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -27,6 +29,8 @@ export function OrganizerUsernameSetting({ initiativeId, bare = false }: { initi
     setValue(current ?? '');
   }, [current]);
 
+  // A save sends only the name's hash and a copy of the name sealed to the organizer's own key. An empty
+  // name clears it. Without the organizer's key pair on this device, nothing is sent.
   const save = useMutation({
     mutationFn: async (username: string) =>
       updateOrganizerUsername(authFetch, initiativeId, username, username.trim() ? await sealOwn(username) : undefined),

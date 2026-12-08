@@ -1,3 +1,5 @@
+// The anchor button beside a chat's search field, which holds the chat in view while the page stays still.
+// Visual only.
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../../components/marks';
 import { useAnchor } from './anchorMode';

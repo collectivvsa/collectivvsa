@@ -1,3 +1,5 @@
+// The operator console's entry point, for the console's own web address. It mounts only the console page,
+// with no member screens and no member session: the console has its own sign-in.
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';

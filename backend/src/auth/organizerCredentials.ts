@@ -1,7 +1,12 @@
+// The organizer's sign-in credential, separate from their member row. It holds an argon2id hash of a value
+// derived from the organizer key, the organizer's private key locked by that key and by a recovery code,
+// and their signup attestations and policy acceptances, encrypted with the group's content key.
 import type { Pool, PoolClient } from 'pg';
 import { AttestationUnreadableError } from '../participants/repository.js';
 import { verifyPasswordOrDummy } from './passwordVerify.js';
 
+// Asked inside a write's own transaction: is this still the group's live organizer credential at the
+// token's generation? A share lock holds the answer until the write commits.
 export async function organizerCredentialStillLive(
   client: Pool | PoolClient,
   auth: { subjectId: string; role: string; initiativeId: string; gen: number } | undefined,
@@ -40,6 +45,8 @@ export async function organizerRecoverySelectorTaken(client: Pool | PoolClient, 
   return (rowCount ?? 0) > 0;
 }
 
+// Creates the credential for a new group, always from values the browser made, so the server never sees
+// the organizer key itself.
 export async function insertOrganizerCredential(
   client: Pool | PoolClient,
   params: {
@@ -156,6 +163,8 @@ export async function acceptedOrganizerPolicyVersion(
   return (await readCredentialMeta(client, credentialId, km))?.meta.termsVersion ?? null;
 }
 
+// Records a policy acceptance and keeps the earlier ones. A record that cannot be decrypted is refused,
+// never overwritten.
 export async function recordOrganizerPolicyAcceptance(
   client: Pool | PoolClient,
   credentialId: string,
@@ -239,6 +248,8 @@ export async function findActiveOrganizerCredentials(
   }));
 }
 
+// Checks the organizer key's sign-in value against the group's live credentials, with a dummy argon2 check
+// when there are none, and returns the generation that was proved.
 export async function verifyOrganizerKey(
   pool: Pool,
   initiativeId: string,
@@ -288,6 +299,8 @@ export async function acknowledgeOrganizerRecoveryCode(client: Pool | PoolClient
   );
 }
 
+// Forgets a spent recovery code at the first sign-in with the new key, and only if the credential is
+// unchanged since that sign-in proved it.
 export async function clearSpentRecoveryCode(
   pool: Pool | PoolClient,
   credentialId: string,
@@ -369,6 +382,8 @@ export async function findOrganizerRedeemedBySpentSelector(
   };
 }
 
+// Spends a recovery code for a new organizer key and code, keeping the organizer's own private key. Bound
+// to the presented code, so it works once, and the generation moves, so older sessions are refused.
 export async function redeemOrganizerCodeKeepingKey(
   client: PoolClient,
   credentialId: string,
@@ -408,6 +423,9 @@ export async function redeemOrganizerCodeKeepingKey(
   return rows[0] ? { initiativeId: rows[0].initiative_id } : null;
 }
 
+// The emailed reset: a new organizer key and a new key pair. The member row drops its copies of the old
+// private key, and the generations of both the credential and the member row move, so all older sessions
+// are refused.
 export async function resetOrganizerWithNewKeys(
   client: PoolClient,
   credentialId: string,
@@ -461,6 +479,7 @@ export async function resetOrganizerWithNewKeys(
   return rows[0] ? { initiativeId: rows[0].initiative_id, participantId: rows[0].participant_id } : null;
 }
 
+// A new recovery code from Settings, written only for the session's own current credential.
 export async function setOrganizerRecoveryCodeWithKey(
   client: Pool | PoolClient,
   credentialId: string,

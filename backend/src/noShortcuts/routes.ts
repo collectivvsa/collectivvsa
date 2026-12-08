@@ -1,3 +1,6 @@
+// The organizing features members use: stepping forward, areas, the conversation with the organizing team
+// and its private meetings, naming someone a member would go to, and identity verified in person. Standing
+// on the organizing team is read from the database on each request.
 import { publishDisconnectSubject } from '../realtime/publish.js';
 import { enqueueMemberNotice } from '../notifications/queue.js';
 import { randomUUID } from 'node:crypto';
@@ -209,6 +212,8 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     { keyPrefix: 'no-shortcuts-write', limits: WRITE_LIMITS, identify: (request) => request.auth?.subjectId ?? null },
   ]);
 
+  // A write that starts one of these features is refused unless the policy version in force describes
+  // them. A write that only stops something is not refused here.
   function refuseBeforeV38(reply: FastifyReply): boolean {
     if (policyDescribesNoShortcuts(config.policyVersion)) return false;
     reply.code(403);
@@ -236,6 +241,8 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     return ref;
   }
 
+  // Everyone sees how many members chose each level, as of the last boundary. Levels 2 and 3 name their
+  // members to the whole group, level 1 only to the organizing team. The organizer is left out.
   app.get<{ Params: { id: string } }>('/initiatives/:id/ladder', { preHandler: requireAuth(config) }, async (request, reply) => {
     const me = await memberOr403(request, reply);
     if (!me) return reply;
@@ -270,6 +277,8 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     };
   });
 
+  // A member sets their own level. Levels 2 and 3 need the ticked confirmation in the request, which is
+  // not stored. The organizer is refused, being known already.
   app.put<{ Params: { id: string }; Body: { level: LadderLevel; confirmed?: boolean } }>(
     '/initiatives/:id/ladder',
     { schema: ladderSchema, preHandler: [requireAuth(config), writeRateLimit] },
@@ -308,6 +317,9 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // Each area's total, as of the last boundary, is withheld below five. The count of members with no area
+  // is withheld below five and whenever any area is withheld. The organizing team also sees which areas
+  // none of them chose.
   app.get<{ Params: { id: string } }>('/initiatives/:id/areas', { preHandler: requireAuth(config) }, async (request, reply) => {
     const me = await memberOr403(request, reply);
     if (!me) return reply;
@@ -348,6 +360,8 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     };
   });
 
+  // The organizing team replaces the list of areas. A sealed name must be under the newest group key, a
+  // name stored sealed takes only a sealed one, and once the history is sealed a plain name is refused.
   app.put<{
     Params: { id: string };
     Body: { areas: Array<{ id?: string; name?: string; nameSealed?: string; estimate?: number | null }>; building?: CoverageBuilding };
@@ -428,6 +442,7 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // A member chooses their own area from the group's list. The change counts from the next boundary.
   app.put<{ Params: { id: string }; Body: { areaId: string | null } }>(
     '/initiatives/:id/areas/mine',
     { schema: myAreaSchema, preHandler: [requireAuth(config), writeRateLimit] },
@@ -542,6 +557,8 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     return rows[0] ? wireMessage(rows[0], viewerId, dekRef) : null;
   }
 
+  // When the organizing team writes to a member or invites them, the member is notified only if nothing
+  // the team wrote before is still unread. A failed notice never fails the message.
   async function noticeTeamMessage(initiativeId: string, memberId: string, messageId: string): Promise<void> {
     try {
       const { rows } = await app.db.query<{ unread_before: boolean }>(
@@ -559,6 +576,8 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     }
   }
 
+  // Writes a message under the group's row lock, checking again there that the writer is not muted and,
+  // writing for the team, is still on it.
   async function insertTeamMessage(
     request: FastifyRequest,
     initiativeId: string,
@@ -582,6 +601,8 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     });
   }
 
+  // A message's text comes plain or sealed, never both. Sealed text must be under the newest team key, and
+  // once the group's history is sealed only sealed text is taken.
   async function messageText(initiativeId: string, body: MessageBody): Promise<{ text: string; sealed: boolean } | { status: number; error: string }> {
     if (body.bodySealed !== undefined) {
       if (body.body !== undefined) return { status: 400, error: 'sealed_text_not_allowed' };
@@ -593,6 +614,8 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     return text ? { text, sealed: false } : { status: 400, error: 'body_required' };
   }
 
+  // A member reads their own conversation with the organizing team. Organizers and co-organizers have
+  // none.
   app.get<{ Params: { id: string }; Querystring: ThreadQuery }>(
     '/initiatives/:id/team-thread',
     { schema: threadQuerySchema, preHandler: requireAuth(config) },
@@ -610,6 +633,7 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // A member writes to the organizing team, unless they are muted.
   app.post<{ Params: { id: string }; Body: MessageBody }>(
     '/initiatives/:id/team-thread',
     { schema: bodySchema, preHandler: [requireAuth(config), writeRateLimit] },
@@ -647,6 +671,8 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // For the organizing team only: the conversations, most recent first, with each member's name and
+  // avatar.
   app.get<{ Params: { id: string } }>('/initiatives/:id/team-threads', { preHandler: requireAuth(config) }, async (request, reply) => {
     const initiativeId = request.params.id;
     if (!(await isLead(app.db, request.auth, initiativeId))) {
@@ -692,6 +718,8 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     return rows[0] ?? null;
   }
 
+  // For the organizing team only: one member's conversation, which exists for every member, with whether
+  // that member's app can write to the team yet.
   app.get<{ Params: { id: string; handle: string }; Querystring: ThreadQuery }>(
     '/initiatives/:id/team-threads/:handle',
     { schema: threadQuerySchema, preHandler: requireAuth(config) },
@@ -721,6 +749,8 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // The organizing team writes to a member. Refused to a muted organizer or co-organizer, or one who lost
+  // that standing.
   app.post<{ Params: { id: string; handle: string }; Body: MessageBody }>(
     '/initiatives/:id/team-threads/:handle',
     { schema: bodySchema, preHandler: [requireAuth(config), writeRateLimit] },
@@ -759,6 +789,7 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // A message is found only for its author, and no such message and not yours get the same answer.
   async function ownMessage(request: FastifyRequest, messageId: string) {
     if (!UUID_RE.test(messageId)) return null;
     const { rows } = await app.db.query<{ initiative_id: string; member_id: string; author_id: string; is_meeting: boolean; body_sealed: boolean }>(
@@ -772,6 +803,8 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
       : null;
   }
 
+  // Only the author edits a message, while they may still write in that conversation. Meetings and shared
+  // counts are not edited. A sealed message takes only sealed words, and an edit drops any franking tag.
   app.post<{ Params: { messageId: string }; Body: MessageBody }>(
     '/team-messages/:messageId/edit',
     { schema: bodySchema, preHandler: [requireAuth(config), writeRateLimit] },
@@ -833,6 +866,7 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // Only the author deletes a message, muted or not.
   app.delete<{ Params: { messageId: string } }>('/team-messages/:messageId', { preHandler: [requireAuth(config), writeRateLimit] }, async (request, reply) => {
     const own = await ownMessage(request, request.params.messageId);
     if (!own) {
@@ -865,6 +899,8 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     return rows[0] ?? null;
   }
 
+  // The organizing team invites one member to a private meeting in that member's conversation, at most 90
+  // days ahead. The place and note come plain or sealed to the newest team key.
   app.post<{ Params: { id: string; handle: string }; Body: { at: string; mode: MeetingMode; where?: string; note?: string; whereSealed?: string; noteSealed?: string } }>(
     '/initiatives/:id/team-threads/:handle/meetings',
     { schema: meetingSchema, preHandler: [requireAuth(config), writeRateLimit] },
@@ -960,6 +996,7 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // Only the invited member answers, until the meeting starts or is marked held.
   app.post<{ Params: { messageId: string }; Body: { answer: 'yes' | 'no' } }>(
     '/team-messages/:messageId/rsvp',
     { schema: rsvpSchema, preHandler: [requireAuth(config), writeRateLimit] },
@@ -999,6 +1036,9 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // An organizer or co-organizer marks a meeting held once its time has passed and the member said yes.
+  // That adds one to its week's count of organizing conversations, which records neither who nor with
+  // whom.
   app.post<{ Params: { messageId: string }; Body: { held: boolean } }>(
     '/team-messages/:messageId/held',
     { schema: heldSchema, preHandler: [requireAuth(config), writeRateLimit] },
@@ -1061,6 +1101,8 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // Reminds the organizer or co-organizer who sent an invitation to mark it held, for seven days after its
+  // time. Nothing is stored for this.
   app.get<{ Params: { id: string } }>('/initiatives/:id/meeting-reminders', { preHandler: requireAuth(config) }, async (request, reply) => {
     const initiativeId = request.params.id;
     if (!(await isLead(app.db, request.auth, initiativeId))) {
@@ -1100,11 +1142,14 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     return { reminders };
   });
 
+  // The old button that counted a conversation is refused. The count comes only from meetings marked held.
   app.post<{ Params: { id: string } }>('/initiatives/:id/conversations', { preHandler: [requireAuth(config), writeRateLimit] }, async (_request, reply) => {
     reply.code(409);
     return { error: 'conversations_from_meetings' };
   });
 
+  // A member can name only someone whose username they can already see: the organizing team, anyone with a
+  // visible post in the general feed, and anyone at level 2 or 3.
   async function visibleToMembers(initiativeId: string, participantId: string, dekRef: string): Promise<boolean> {
     const { rows } = await app.db.query<{ shown: boolean; organizing_meta_enc: Buffer | null }>(
       `select (p.is_organizer or p.co_organizer_state = 'accepted' or ${hasVisiblePost('p', `'all'`)}) as shown, p.organizing_meta_enc
@@ -1131,6 +1176,7 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     return row ? { id: row.id, handle: row.handle, usernameEnc: row.username_enc } : null;
   }
 
+  // How many current members named this member in the last 30 days.
   async function namedCountFor(initiativeId: string, key: Buffer, digest: string): Promise<number> {
     const live = await app.db.query<{ id: string }>('select id from participants where initiative_id = $1', [initiativeId]);
     const liveDigests = new Set(live.rows.map((r) => memberDigest(key, r.id)));
@@ -1141,6 +1187,8 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     return received.rows.filter((r) => liveDigests.has(r.nominator_digest)).length;
   }
 
+  // The organizing team's count of members named by two or more, never who. The team's own nominations are
+  // left out, and the count moves once a day.
   async function teamNamedCount(initiativeId: string, key: Buffer): Promise<number> {
     const { rows: people } = await app.db.query<{ id: string; lead: boolean }>(
       `select id, (is_organizer or co_organizer_state = 'accepted') as lead from participants where initiative_id = $1`,
@@ -1177,6 +1225,9 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     return false;
   }
 
+  // An organizer or co-organizer marks a member verified in person, only after a meeting with them was
+  // marked held, and any of them may remove it. The mark keeps its time, never who made it. Removing it
+  // drops the member's Verified chat key copies and makes a new key due.
   app.post<{ Params: { id: string; handle: string }; Body: { verified: boolean } }>(
     '/initiatives/:id/members/:handle/verified',
     { schema: { body: { type: 'object', required: ['verified'], additionalProperties: false, properties: { verified: { type: 'boolean' } } } }, preHandler: [requireAuth(config), writeRateLimit] },
@@ -1230,6 +1281,8 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // The list of verified members goes to the organizing team and to verified members only. Anyone else
+  // gets an empty list.
   app.get<{ Params: { id: string } }>('/initiatives/:id/verified', { preHandler: requireAuth(config) }, async (request, reply) => {
     const me = await memberOr403(request, reply);
     if (!me) return reply;
@@ -1243,6 +1296,8 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     return { members: verified.map((m) => m.handle), mine };
   });
 
+  // A member sees whom they named and how many named them, the number only from two up. The organizing
+  // team also sees its own count, from five up.
   app.get<{ Params: { id: string } }>('/initiatives/:id/trust', { preHandler: requireAuth(config) }, async (request, reply) => {
     const me = await memberOr403(request, reply);
     if (!me) return reply;
@@ -1280,6 +1335,8 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     return { mine, namedCount: count >= TRUST_FLOOR ? count : null, ...(teamNamed ? { teamNamed } : {}) };
   });
 
+  // A member may send the number who named them into their own conversation with the team, from two up.
+  // The server writes the number, and the message cannot be edited.
   app.post<{ Params: { id: string } }>(
     '/initiatives/:id/trust/share',
     { preHandler: [requireAuth(config), writeRateLimit] },
@@ -1327,6 +1384,9 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // A member names someone by a hash of the typed name, or a handle, never the name itself. Nobody found
+  // and nobody visible get the same answer. A nomination is stored under keyed digests and lasts 30 days,
+  // with at most 50 live per member.
   app.post<{ Params: { id: string }; Body: { name?: string; nameHash?: string; handle?: string } }>(
     '/initiatives/:id/trust',
     { schema: trustSchema, preHandler: [requireAuth(config), writeRateLimit] },
@@ -1382,6 +1442,7 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // A member withdraws a nomination they made.
   app.delete<{ Params: { id: string; handle: string } }>('/initiatives/:id/trust/:handle', { preHandler: [requireAuth(config), writeRateLimit] }, async (request, reply) => {
     const me = await memberOr403(request, reply);
     if (!me) return reply;

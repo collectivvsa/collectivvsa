@@ -1,3 +1,5 @@
+// The final counts on the post recording how a strike, meeting or structure test ended, as the server
+// sends them: totals per event and per shift, with no names.
 import { useTranslation } from 'react-i18next';
 import type { Post } from '../../api/types';
 import { formatDateTime, formatTime } from '../../i18n/dates';

@@ -1,3 +1,5 @@
+// A strike vote's lines on its poll: its threshold and, once results are in, whether the first option
+// reached it among the votes cast, worked out here from the counts the server sends.
 import { useTranslation } from 'react-i18next';
 import type { Post } from '../../api/types';
 

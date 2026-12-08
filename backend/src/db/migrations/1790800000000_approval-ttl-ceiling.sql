@@ -1,3 +1,6 @@
+-- Caps a legal-request approval at seven days. The function that records an approval checks the
+-- approver's secret first, then refuses an expiry more than seven days ahead, allowing five minutes
+-- for clock drift.
 -- Up Migration
 
 create or replace function record_authorization(

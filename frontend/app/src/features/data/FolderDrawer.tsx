@@ -1,3 +1,5 @@
+// Draws the Data tab's sections as folder tabs, in the active theme's drawing. It shows only the section
+// names.
 import { useCallback } from 'react';
 import type { FolderDrawerProps } from '../../themes/art';
 import { useActiveTheme } from '../../themes/store';

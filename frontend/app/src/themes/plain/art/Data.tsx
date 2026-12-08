@@ -1,3 +1,4 @@
+// The plain theme's Data tab pieces: the row of section tabs, the open section, and the two key icons.
 import { useRef, type KeyboardEvent } from 'react';
 import type { FolderDrawerProps, KeyGlyphProps, OpenFolderProps } from '../../art';
 import { tabId, tabPanelId } from '../../../components/ui/tabIds';

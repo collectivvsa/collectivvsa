@@ -1,3 +1,4 @@
+// The composer's choice of one label for a message, such as "A win for the group".
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PostLabel } from '../../api/types';
@@ -14,6 +15,8 @@ const CHOICES: { value: Exclude<ChosenLabel, null>; label: string; hint: string 
   { value: 'whyIn', label: 'feed.whyInLabel', hint: 'feed.whyInHint' },
 ];
 
+// The label is sealed with the group key under the message's author and thread, and sent with every feed
+// message, empty for none, so the server cannot tell which messages carry one.
 export async function labelBody(
   initiativeId: string,
   label: ChosenLabel,

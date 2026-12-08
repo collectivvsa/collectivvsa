@@ -1,3 +1,6 @@
+// Re-seals a group's plain history in an organizer's or co-organizer's browser. Each item written before
+// sealed messages began is sealed as the app seals a new one, bound as history so it opens only as
+// history.
 import { ApiError, type Fetcher } from '../../api/client';
 import {
   getHistoryCount,
@@ -44,6 +47,8 @@ function keysFor(initiativeId: string, channel: TextChannel): ReadonlyMap<number
   return keys && keys.size > 0 ? keys : null;
 }
 
+// Only in a group whose own key says it began before sealed messages, and only items dated before sealing
+// began.
 export function historyMayBeSealed(initiativeId: string): boolean {
   return V313_SEALED_SINCE !== null && heldGroupBegan(initiativeId) === 'before-sealing';
 }
@@ -51,6 +56,8 @@ export function historyMayBeSealed(initiativeId: string): boolean {
 export const writtenBefore = (createdAt: string | undefined): boolean =>
   V313_SEALED_SINCE !== null && typeof createdAt === 'string' && Date.parse(createdAt) < Date.parse(V313_SEALED_SINCE);
 
+// A post or poll: sealed with its channel's key under its author and thread, with its franking key
+// disclosed so the server can check the words it holds.
 export async function sealHistoryItem(initiativeId: string, item: HistoryItem): Promise<SealedHistoryItem | null> {
   if (!historyMayBeSealed(initiativeId) || !writtenBefore(item.createdAt)) return null;
   const channel = item.audience;
@@ -76,6 +83,7 @@ export async function sealHistoryItem(initiativeId: string, item: HistoryItem): 
   return { id: item.id, digest: item.digest, content };
 }
 
+// Each field kind's purpose and channels are fixed here, not taken from the server's listing.
 export const HISTORY_FIELD_KINDS: Record<string, { purpose: TextPurpose; channels: ReadonlyArray<'all' | 'leads' | 'verified'> }> = {
   description: { purpose: 'initiative-description', channels: ['all'] },
   'strike-details': { purpose: 'strike-details', channels: ['all'] },
@@ -90,6 +98,7 @@ export const HISTORY_FIELD_KINDS: Record<string, { purpose: TextPurpose; channel
   'bookmark-name': { purpose: 'bookmark-name', channels: ['all', 'leads', 'verified'] },
 };
 
+// A field of the group is sealed only until this app has seen the history marked sealed.
 export async function sealHistoryField(initiativeId: string, f: HistoryField): Promise<{ kind: string; id: string; digest: string; sealed: string } | null> {
   if (!historyMayBeSealed(initiativeId)) return null;
   const session = heldSession();
@@ -107,6 +116,7 @@ async function suggestionMayFollow(initiativeId: string, subjectId: string, s: P
   return namedKeyStatus(initiativeId, subjectId, s.writerHandle, await keyFingerprint(s.writerPublicKey)) === 'known';
 }
 
+// A document is sealed only when every plain suggestion on it can be sealed after it.
 export async function sealDocumentAsHistory(
   initiativeId: string,
   d: HistoryDocument,
@@ -144,6 +154,8 @@ export async function sealAnnouncementAsHistory(
   };
 }
 
+// A message in a conversation with the team: sealed in the team envelope to the newest team key this app
+// took and to the member's key, only when that key is one this app's memory knows.
 export async function sealTeamMessageAsHistory(initiativeId: string, item: HistoryTeamMessage): Promise<SealedTeamItem | null> {
   if (!historyMayBeSealed(initiativeId) || !writtenBefore(item.createdAt) || !item.memberPublicKey) return null;
   const held = heldSession();
@@ -161,6 +173,8 @@ export async function sealTeamMessageAsHistory(initiativeId: string, item: Histo
   };
 }
 
+// A suggestion: its texts sealed with the document's channel key and franked, then one envelope for the
+// team and the writer.
 export async function sealSuggestionAsHistory(initiativeId: string, item: HistorySuggestion): Promise<SealedSuggestionItem | null> {
   if (!historyMayBeSealed(initiativeId) || item.base === null) return null;
   const held = heldSession();
@@ -212,6 +226,9 @@ async function patiently<T>(ask: () => Promise<T>, wait: (ms: number) => Promise
   }
 }
 
+// One run: posts, fields, documents, deleted documents' titles, suggestions, then team conversations. An
+// item that fails stays plain for the next run. With nothing left, it asks the server to mark the history
+// sealed.
 export async function sealGroupHistory(
   fetcher: Fetcher,
   initiativeId: string,

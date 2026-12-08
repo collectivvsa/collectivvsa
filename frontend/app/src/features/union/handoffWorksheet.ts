@@ -1,3 +1,4 @@
+// The shape of the handoff packet's worksheet: its sections, prompts and blank lines, printed empty.
 export interface WorksheetFieldDef {
   key: string;
   lines?: number;

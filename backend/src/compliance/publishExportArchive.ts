@@ -1,3 +1,6 @@
+// Writes an export to disk in two steps: to a temporary path, flushed to disk, before the export is
+// recorded as staged, then to its final path once that is committed. Files are created readable by their
+// owner only.
 import {
   writeFileSync,
   appendFileSync,
@@ -19,6 +22,7 @@ const stagingPayloadPath = (out: string) => `${out}.payload.staging`;
 const finalAttachmentsPath = (out: string) => `${out}.attachments`;
 const stagingAttachmentsPath = (out: string) => `${out}.attachments.staging`;
 
+// Refuses to start if the destination, or a temporary file left by an earlier run, already exists.
 export function assertExportDestinationFree(out: string): void {
   const clashes = [
     out,
@@ -84,6 +88,9 @@ export interface OpenStagedArchive {
   discard(): void;
 }
 
+// Writes each attachment and the payload as they arrive, then the export file with the manifest first,
+// each created exclusively and flushed to disk. A failure before the end removes everything written so
+// far.
 export function openStagedArchive(out: string): OpenStagedArchive {
   assertExportDestinationFree(out);
   const stagingJson = stagingJsonPath(out);
@@ -174,6 +181,8 @@ export function openStagedArchive(out: string): OpenStagedArchive {
     discard: cleanUp,
   };
 
+  // Moves the files into place, attachments first and the export file last, so the export file's presence
+  // marks a complete archive.
   const finalizer = (): StagedArchive => ({
     finalize(): { attachmentsDir: string | null } {
       const finalAttachments = finalAttachmentsPath(out);

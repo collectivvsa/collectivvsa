@@ -1,5 +1,8 @@
+-- Creates the core tables: groups, organizer login keys, and sign-in sessions.
 -- Up Migration
 
+-- One row per group: its title, employer email domain, sign-in method and status, and a reference to its
+-- key, which is held outside this table. The check-in code is stored only as an argon2 hash.
 create table initiatives (
   id                  text primary key,
   title               text not null,
@@ -18,6 +21,7 @@ create table initiatives (
   closed_at           timestamptz
 );
 
+-- One row per organizer login key, stored only as an argon2id hash.
 create table organizer_credentials (
   id            uuid primary key default gen_random_uuid(),
   initiative_id text not null references initiatives(id) on delete cascade,
@@ -26,6 +30,8 @@ create table organizer_credentials (
   revoked_at    timestamptz
 );
 
+-- One row per sign-in session of an organizer or a member. The session token is stored only as a SHA-256
+-- hash.
 create table refresh_tokens (
   id            uuid primary key default gen_random_uuid(),
   initiative_id text not null references initiatives(id) on delete cascade,

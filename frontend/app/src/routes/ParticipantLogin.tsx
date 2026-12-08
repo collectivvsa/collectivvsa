@@ -1,3 +1,5 @@
+// The member sign-in: invite code, username and password. The password stays in this browser, and only a
+// sign-in value derived from it is sent.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -6,7 +8,7 @@ import { RecoverOptions } from '../components/RecoverOptions';
 import { useAuth } from '../auth/AuthContext';
 import { splitSignInIdentifier } from '../auth/signInIdentifier';
 import { ApiError, apiFetch } from '../api/client';
-import { ConversionClosedError, signInMember } from '../auth/memberSignIn';
+import { signInMember } from '../auth/memberSignIn';
 import { RecoveryCodeCard } from '../components/RecoveryCodeCard';
 import { acknowledgeRecoveryCode } from '../api/participants';
 import { formatDateTime } from '../i18n/dates';
@@ -24,6 +26,8 @@ export default function ParticipantLogin() {
   const location = useLocation();
   const { login } = useAuth();
 
+  // A recovery code or username handed over by an earlier page is kept in this page's memory and removed
+  // from the history entry.
   const [handoff] = useState<ParticipantLoginLocationState>(() => (location.state as ParticipantLoginLocationState | null) ?? {});
   const [handedRecoveryCode] = useState<string | null>(() => handoff.recoveryCode ?? null);
   useEffect(() => {
@@ -53,6 +57,8 @@ export default function ParticipantLogin() {
       ? t('participantLogin.noticeAlreadyJoined')
       : null;
 
+  // After sign-in, the member's private key is opened with the password and held. A "saved my recovery
+  // code" answer given before signing in is sent once the session exists.
   async function submit() {
     setError('');
     const cleanId = (combined?.code ?? initiativeId).trim().toLowerCase();
@@ -82,9 +88,7 @@ export default function ParticipantLogin() {
       }
       navigate(`/participant/${cleanId}`);
     } catch (err) {
-      if (err instanceof ConversionClosedError) {
-        setError(t('participantLogin.errorGeneric', { code: 'conversion_closed' }));
-      } else if (err instanceof ApiError && err.code === 'return_pending') {
+      if (err instanceof ApiError && err.code === 'return_pending') {
         const eligibleAt = (err.body as { eligibleAt?: string } | null)?.eligibleAt;
         setError(t('participantLogin.errorReturnPending', { when: eligibleAt ? formatDateTime(new Date(eligibleAt)) : '' }));
       } else if (err instanceof ApiError && err.code === 'return_on_hold') {

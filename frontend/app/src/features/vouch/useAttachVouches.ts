@@ -1,3 +1,5 @@
+// Attaches a waiting vouch or verification to the member's own seat once its random moment has passed,
+// only while the member has the group open.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, type Fetcher } from '../../api/client';
@@ -23,6 +25,8 @@ export function useAttachVouches(initiativeId: string, authFetch: Fetcher, enabl
     staleTime: 60_000,
   });
 
+  // One attempt at a time. A token is deleted from this device once the seat has it or the server refuses
+  // it for good, and kept on any other answer.
   const attachDue = useCallback(async () => {
     if (busy.current) return;
     busy.current = true;

@@ -1,3 +1,5 @@
+// Shows a post's photo. It is fetched with the member's session each time it is shown, held as a temporary
+// in-page link, and released when it leaves the screen.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../auth/AuthContext';

@@ -1,3 +1,6 @@
+// Members' names, opened and checked for the screen. A sealed name is shown only if it opens under the
+// member's handle, names the key remembered for that handle, follows the username rule, and hashes to the
+// hash the server served with it.
 import { onSessionEnd } from './sessionEnd';
 import { useSyncExternalStore } from 'react';
 import { heldSession, subscribeGroupKeys } from './groupKeyStore';
@@ -52,6 +55,8 @@ export function useOpenedNames(): number {
   );
 }
 
+// The checks, in order: open under the handle, compare the sealing key's fingerprint with the one
+// remembered for it, apply the name rule, then compare the name's hash with the one served.
 export function openedName(person: { handle: string; sealed?: string | null; hash?: string | null }): OpenedName {
   if (!person.sealed || !person.hash) return { state: 'none' };
   const session = heldSession();
@@ -87,12 +92,16 @@ export function openedName(person: { handle: string; sealed?: string | null; has
   return { state: 'pending' };
 }
 
+// A screen names whose name it shows, and a name carrying another handle is not shown as theirs. For acts
+// the server records, there is no handle to check a name against.
 export const ON_RECORD = null;
 
 function theirs<T extends { handle: string }>(person: T | null | undefined, handle: string | null): T | null {
   return person && (handle === null || person.handle === handle) ? person : null;
 }
 
+// The name a screen shows: the sealed name when it is theirs, opens and checks, and otherwise none, so the
+// screen shows the handle. A readable name the server sends is not shown here.
 export function shownName(
   person: { handle: string; sealed?: string | null; hash?: string | null } | null | undefined,
   _readable: string | null,
@@ -103,6 +112,8 @@ export function shownName(
   return opened?.state === 'verified' ? opened.name : null;
 }
 
+// The fingerprint a member's name names when it differs from the key remembered for their handle, for the
+// key-change notice. Nothing is recorded.
 export function nameKeyChange(person: { handle: string; sealed?: string | null; hash?: string | null } | null | undefined, handle: string): string | null {
   const own = theirs(person, handle);
   if (!own?.sealed || !own.hash) return null;
@@ -133,6 +144,7 @@ export function useShownName(
 }
 
 const ownOpened = new Map<string, string | null | 'pending'>();
+// Every session's end forgets the opened own names and the checks of others' names.
 onSessionEnd(() => {
   ownOpened.clear();
   checked.clear();
@@ -140,6 +152,8 @@ onSessionEnd(() => {
   redraw();
 });
 
+// The member's own name: a readable one when the server sends it, else their own sealed copy if it follows
+// the rule and hashes to the hash served, else the group copy once it checks.
 export function ownName(
   self: { handle: string; username?: string | null; name?: SealedName | null; nameSelf?: string | null; nameHash?: string | null } | null | undefined,
   initiativeId: string,
@@ -178,6 +192,8 @@ export function useOwnName(
   return useSyncExternalStore(subscribeShownNames, () => ownName(self, initiativeId, subjectId));
 }
 
+// For a file built once, such as the names workbook: waits while names are still opening, for at most two
+// minutes.
 export const SETTLE_CAP_MS = 120_000;
 export async function settledShownName(
   person: { handle: string; sealed?: string | null; hash?: string | null } | null | undefined,
@@ -196,6 +212,8 @@ export async function settledShownName(
   }
 }
 
+// The names a post's mentions are marked under: the readable ones it carries, and every sealed one that
+// checks.
 export function shownMentions(post: { mentions?: string[]; mentionNames?: Array<{ handle: string; sealed: string; hash: string }> }): string[] {
   const opened = (post.mentionNames ?? []).flatMap((n) => {
     const o = openedName(n);

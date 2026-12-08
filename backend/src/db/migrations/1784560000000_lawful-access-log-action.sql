@@ -1,3 +1,4 @@
+-- Lets the legal-request log record freezes and unfreezes as well as exports, in a new action column.
 -- Up Migration
 alter table lawful_access_log add column action text not null default 'export';
 alter table lawful_access_log alter column record_counts drop not null;

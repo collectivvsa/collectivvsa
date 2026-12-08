@@ -1,3 +1,6 @@
+// The SHA-256 of the four legal documents this build shows (Terms, Privacy Policy, Acceptable Use Policy,
+// Community Standards), per published language. It is sent with each acceptance, so the record names the
+// text that was shown.
 import { en, es } from '../i18n/appCopy';
 
 export const POLICY_DOCUMENT_KEYS = ['terms', 'privacyPolicy', 'acceptableUse', 'communityStandards'] as const;
@@ -5,6 +8,8 @@ export const POLICY_DOCUMENT_KEYS = ['terms', 'privacyPolicy', 'acceptableUse', 
 export const POLICY_TEXT_LANGUAGES = ['en', 'es'] as const;
 export type PolicyTextLanguage = (typeof POLICY_TEXT_LANGUAGES)[number];
 
+// The language the documents are actually shown in: where no legal text is published in the reader's
+// language, they see, and accept, the English.
 export function displayedPolicyLanguage(language: string | undefined): PolicyTextLanguage {
   const base = (language ?? '').split('-')[0];
   return (POLICY_TEXT_LANGUAGES as readonly string[]).includes(base) ? (base as PolicyTextLanguage) : 'en';
@@ -15,6 +20,7 @@ const LOCALE_LEGAL: Record<string, Record<string, unknown>> = {
   es: es.legal as unknown as Record<string, unknown>,
 };
 
+// The hashed input: the four documents as JSON, in a fixed order, without the page's buttons and labels.
 export function policyTextDigestInput(language: PolicyTextLanguage = 'en'): string {
   const legal = LOCALE_LEGAL[language];
   if (!legal) throw new Error(`No locale bundle for policy language "${language}"`);

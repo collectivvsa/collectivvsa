@@ -1,3 +1,5 @@
+// The in-app scanner for a vouch QR code shown by one of the organizers, full screen and naming nobody. It
+// saves the vouch in the app's own storage on this device.
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
@@ -20,6 +22,9 @@ export function VouchScanner({ initiativeId, onClose }: { initiativeId: string; 
   const busy = useRef(false);
   const spent = useRef<string | null>(null);
 
+  // While the scanner is open, for up to five minutes, every request carrying the account is held. The
+  // scan requests carry no session, wait a random gap after the account's last request, and are followed
+  // by a random hold.
   useEffect(() => {
     alive.current = true;
     const release = holdRequests();

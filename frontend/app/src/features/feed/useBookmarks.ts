@@ -1,3 +1,5 @@
+// The reader's bookmarks in one channel: their own private ones and the group's shared ones. Adding or
+// renaming one sends its name sealed.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../auth/AuthContext';
@@ -52,6 +54,8 @@ export function useBookmarks(initiativeId: string) {
     onSuccess: invalidate,
   });
 
+  // A private name opens only in the form sealed to its maker's own key, and a shared one with the
+  // channel's key, bound to its post. Marks only this app may set are taken off what the server sends.
   const bookmarks = raw.map((wire): Bookmark & { nameOpened?: boolean; nameHistory?: true; nameNotSealed?: true } => {
     const b = withoutOurFlags(wire, ['nameOpened', 'nameHistory', 'nameNotSealed']);
     if (!b.nameSealed) return plainWhereNoneShould(initiativeId, { sealed: false, ...(b.createdAt ? { writtenAt: b.createdAt } : {}) }) ? { ...b, nameNotSealed: true } : b;

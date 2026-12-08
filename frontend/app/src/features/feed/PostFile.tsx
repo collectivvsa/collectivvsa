@@ -1,3 +1,5 @@
+// A post's PDF, offered as a download only and never shown in the page. Nothing is fetched until the
+// member asks for it, and then it is fetched with their session and handed to the browser as a download.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../../components/marks';

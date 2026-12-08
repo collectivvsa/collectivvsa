@@ -1,3 +1,5 @@
+-- Adds meetings: a date and details on the group, a mark on posts announcing a cancelled or completed
+-- meeting, and a table of members who said they will come.
 -- Up Migration
 
 alter table initiatives add column meeting_date    timestamptz;
@@ -6,6 +8,7 @@ alter table initiatives add column meeting_details text;
 alter table posts add column meeting_event text
   check (meeting_event in ('cancelled', 'completed'));
 
+-- One row per member who said they will come to the meeting. Withdrawing deletes the row.
 create table meeting_commitments (
   initiative_id  text not null references initiatives(id) on delete cascade,
   participant_id uuid not null references participants(id) on delete cascade,
@@ -15,6 +18,7 @@ create table meeting_commitments (
 
 create index meeting_commitments_initiative_id_idx on meeting_commitments (initiative_id);
 
+-- The web server may read, add and delete these answers, but not change one.
 grant select, insert, delete on meeting_commitments to cva_api;
 
 -- Down Migration

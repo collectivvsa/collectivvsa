@@ -1,3 +1,6 @@
+// The member app's frame around every screen: the header, the warning that offline data was not fully
+// cleared at sign-out, the page itself, and one bottom bar for either the update notice or the install
+// offer.
 import { Outlet } from 'react-router-dom';
 import { Header } from './components/Header';
 import { InstallPrompt } from './pwa/InstallPrompt';

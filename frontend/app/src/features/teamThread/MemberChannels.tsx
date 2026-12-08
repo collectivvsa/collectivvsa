@@ -1,3 +1,5 @@
+// A member's Feed tab: the general feed, the Verified chat for a member verified in person, and their
+// conversation with the organizing team. The Verified tab is drawn only for a member who is in it.
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tabs, TabPanel } from '../../components/ui';

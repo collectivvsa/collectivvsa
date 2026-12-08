@@ -1,3 +1,5 @@
+// The end of a session in this tab, for every key store: each one forgets what it holds, and a request a
+// store began under the ended session is refused before it is sent.
 import type { Fetcher } from '../api/client';
 
 let generation = 0;
@@ -19,6 +21,8 @@ export class SessionEndedError extends Error {
   }
 }
 
+// A store's requests are bound to the session they began in. After a sign-out or an account switch they
+// send nothing.
 export function boundToSession(fetcher: Fetcher): Fetcher {
   const at = generation;
   return ((path: string, options?: unknown) => {

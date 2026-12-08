@@ -1,9 +1,13 @@
+// Shows a message's text with web links made clickable and names marked. Only http and https addresses
+// become links.
 import { Fragment } from 'react';
 
 const URL_RE = /(https?:\/\/[^\s]+)/g;
 
 const MENTION_RE = /(@[a-zA-Z0-9_.-]{3,32})(?![\w.-])/g;
 
+// Links open in a new tab without passing on this page's address. An @name is marked only when it is among
+// the names the server says it matched for that message.
 export function Linkify({ text, mentions = [] }: { text: string; mentions?: string[] }) {
   const resolved = new Set(mentions.map((m) => m.toLowerCase()));
   return (

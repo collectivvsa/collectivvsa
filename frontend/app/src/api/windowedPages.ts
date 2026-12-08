@@ -1,3 +1,5 @@
+// A bounded window over a paged list, used by the Data tab: at most 100 rows are held in memory, with the
+// cursors to fetch dropped pages again.
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 
 export const MAX_WINDOW_ROWS = 100;

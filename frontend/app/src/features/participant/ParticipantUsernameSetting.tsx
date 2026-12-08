@@ -1,3 +1,5 @@
+// The member's own name, which is also what they sign in with. A rename sends the name's hash and a copy
+// sealed to the member's own key, never the name itself.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -28,6 +30,7 @@ export function ParticipantUsernameSetting({ initiativeId, bare = false }: { ini
     setValue(current ?? '');
   }, [current]);
 
+  // Without the member's key pair on this device, the rename is refused before anything is sent.
   const save = useMutation({
     mutationFn: async (username: string) => updateParticipantUsername(authFetch, username, initiativeId, await sealOwn(username)),
     onSuccess: (result, typed) => {

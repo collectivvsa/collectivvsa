@@ -1,3 +1,5 @@
+// Search decrypts and scans a bounded batch of rows per request, newest first. There is no search index
+// over what members write, and the term is never stored.
 import type { PostAudience } from '../posts/repository.js';
 import type { Pool } from 'pg';
 import { SEALED_TEXT } from '../posts/sealedText.js';
@@ -75,6 +77,7 @@ export function normaliseForSearch(text: string): string {
   return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 }
 
+// A match comes back as a short window of text around the term, never the whole text.
 export function snippetAround(text: string, needle: string): string {
   const at = normaliseForSearch(text).indexOf(normaliseForSearch(needle));
   if (at < 0) return text.slice(0, SNIPPET_RADIUS * 2);
@@ -142,6 +145,8 @@ async function sealedKind(
   }
 }
 
+// Scans one channel, skipping withheld posts. End-to-end encrypted text goes back as stored, unmatched,
+// for the member's app to open and match itself.
 export async function searchPosts(
   db: Pool,
   params: {
@@ -243,6 +248,8 @@ function matchableContent(content: string | null): string | null {
   return new RegExp(SEALED_TEXT).test(content.slice(DOCUMENT_SHARED.length)) ? 'New document shared' : content;
 }
 
+// Scans the group's documents, including those shared only with verified members for their readers alone.
+// End-to-end encrypted documents go back as stored, for the app to match.
 export async function searchDocuments(
   db: Pool,
   params: { initiativeId: string; query: string | null; includeVerified: boolean; cursor?: SearchCursor | null },
@@ -297,6 +304,8 @@ export async function searchDocuments(
   };
 }
 
+// Scans one member's conversation with the organizing team. The route decides who may: that member, or
+// one of the organizers.
 export async function searchTeamThread(
   db: Pool,
   params: { initiativeId: string; memberId: string; query: string | null; cursor: SearchCursor | null; batch?: number },
@@ -344,6 +353,9 @@ export async function searchTeamThread(
   };
 }
 
+// Scans one support conversation: a member's own, which the member's route takes from their session, or
+// the one an operator has open in the operator console, named by its handle. There is no search across
+// conversations.
 export async function searchSupportThread(
   db: Pool,
   params: { handle: string; query: string; cursor: SearchCursor | null; batch?: number },

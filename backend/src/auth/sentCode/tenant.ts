@@ -1,3 +1,5 @@
+// Accepts a message signed with a Microsoft 365 tenant's onmicrosoft.com name when Microsoft's public
+// discovery document names the same tenant for the group's domain. Asked from the server, and not cached.
 import { isLookupableDomain } from '../sso/entraDiscovery.js';
 
 const TIMEOUT_MS = 4000;

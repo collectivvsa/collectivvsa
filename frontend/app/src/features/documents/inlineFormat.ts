@@ -1,3 +1,6 @@
+// Bold, italic, strikethrough, inline code and links on the selected text of one block in the document
+// editor. It works on the page only and sends nothing.
+
 export type InlineMark = 'strong' | 'em' | 'del' | 'code';
 
 const BLOCK_TAGS = new Set(['LI', 'TD', 'TH', 'TR', 'P', 'DIV', 'PRE', 'THEAD', 'TBODY']);

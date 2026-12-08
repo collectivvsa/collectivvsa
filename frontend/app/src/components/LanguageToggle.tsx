@@ -1,3 +1,5 @@
+// The switch between English and Spanish for the app's screens. The choice is kept on this device and,
+// when made on a member's dashboard, with their account in the group.
 import { useTranslation } from 'react-i18next';
 import { useLanguage } from '../i18n/language';
 import { useTheme } from '../theme/theme';

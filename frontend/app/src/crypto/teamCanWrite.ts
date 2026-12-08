@@ -1,3 +1,5 @@
+// Tells the server, as one yes or no, whether this member's app holds a team key it can seal to, so the
+// organizers can see who can write to them. Sent by members' apps only, and only when the answer changes.
 import { boundToSession, onSessionEnd } from './sessionEnd';
 import { ApiError, type Fetcher } from '../api/client';
 import { putTeamWriteState } from '../api/teamKeys';

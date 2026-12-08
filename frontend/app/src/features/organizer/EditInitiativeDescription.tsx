@@ -1,3 +1,5 @@
+// The group's short description under its title, which every member reads, and the organizers' editor for
+// it.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -15,6 +17,7 @@ import { NotSealedLine, plainFieldWhereNoneShould, useGroupKeys } from '../e2ee/
 
 type Described = Pick<InitiativeSummary, 'description' | 'descriptionSealed'>;
 
+// Every member's view of the description. A sealed one is opened in their browser with the group key.
 export function InitiativeDescriptionText({ initiative }: { initiative: Described }) {
   const { t } = useTranslation();
   useOpenedTexts();
@@ -39,6 +42,8 @@ function DescriptionSealLines({ initiative }: { initiative: Described }) {
   return null;
 }
 
+// The organizers' editor. A save sends the description sealed with the group key, or an empty value to
+// clear it. A description this app cannot open is never put in the edit box.
 export function EditInitiativeDescription({
   initiativeId,
   initiative,

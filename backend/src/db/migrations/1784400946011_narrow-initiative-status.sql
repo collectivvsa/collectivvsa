@@ -1,3 +1,4 @@
+-- Limits a group's status to gathering or strike scheduled, and removes the unused closed_at column.
 -- Up Migration
 
 update initiatives set status = 'gathering' where status not in ('gathering', 'strike_scheduled');

@@ -1,3 +1,5 @@
+// Messages that reference the member: replies to what they wrote and posts that name them, per channel,
+// cleared all at once. Also the organizers' names for the @ picker.
 import type { Fetcher } from './client';
 import type { SealedName } from './types';
 

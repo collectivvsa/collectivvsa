@@ -1,5 +1,9 @@
+-- Adds a registry of which group owns each key reference, so no key reference can belong to two groups,
+-- and extends the legal-hold guards to adding rows and to the email blocklist.
 -- Up Migration
 
+-- One row per key reference, naming the group that owns it. Its primary key lets a reference belong to one
+-- group only.
 create table initiative_dek_refs (
   dek_ref       text primary key,
   initiative_id text not null references initiatives(id) on delete cascade
@@ -16,6 +20,8 @@ drop function if exists cva_enforce_dek_ref_ownership();
 drop index if exists initiatives_content_dek_ref_idx;
 drop index if exists initiatives_contact_dek_ref_idx;
 
+-- Before a group is added, its two key references must differ and must not be registered already. It runs
+-- with its owner's rights, since the web server has no access to the registry.
 create or replace function cva_check_dek_ref_ownership() returns trigger
   language plpgsql
   security definer
@@ -33,6 +39,8 @@ end;
 $$;
 create trigger cva_check_dek_ref_ownership before insert on initiatives for each row execute function cva_check_dek_ref_ownership();
 
+-- After a group is added, registers its two key references. A reference already taken makes the insert
+-- fail.
 create or replace function cva_register_dek_refs() returns trigger
   language plpgsql
   security definer
@@ -50,6 +58,8 @@ end;
 $$;
 create trigger cva_register_dek_refs after insert on initiatives for each row execute function cva_register_dek_refs();
 
+-- Support messages and notes: the web server may not add, change or delete them under a legal hold. The
+-- operator console may add replies, but not change or delete them.
 create or replace function cva_reject_support_child_write_under_legal_hold() returns trigger
   language plpgsql
   set search_path = pg_catalog, public, pg_temp
@@ -73,6 +83,7 @@ begin
 end;
 $$;
 
+-- Every legal-hold guard also covers adding rows, and the email blocklist gets the same guard.
 drop trigger if exists cva_hold_guard on posts;
 create trigger cva_hold_guard before insert or update or delete on posts for each row execute function cva_reject_write_under_legal_hold();
 drop trigger if exists cva_hold_guard on participants;

@@ -1,3 +1,5 @@
+// Applies a member's live updates to the screen: new, edited and removed messages, agree counts, and the
+// totals for strikes, meetings and pledges. Each message goes to the chat it belongs to.
 import { useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRealtimeChannel } from '../../api/realtime';
@@ -14,6 +16,8 @@ import type { InitiativeSummary, RealtimeEvent } from '../../api/types';
 export function useParticipantRealtime(initiativeId: string, accessToken: string | null): void {
   const queryClient = useQueryClient();
 
+  // A member's connection is not sent an open poll's running tally, so a closed poll's result arrives by
+  // asking again.
   const onEvent = useCallback(
     (event: RealtimeEvent) => {
       if (event.type === 'post_created') {

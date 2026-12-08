@@ -1,3 +1,4 @@
+// The operators' platform-wide messages a signed-in member is shown.
 import type { Fetcher } from './client';
 import type { Broadcast } from './types';
 

@@ -1,5 +1,9 @@
+-- Adds database guards on the web server: it may not change a group that is being closed, and may not
+-- change or delete the data of a group under a legal hold.
 -- Up Migration
 
+-- The web server may not change a group row in the closing state, its legal hold or key references, or set
+-- it to closing.
 create or replace function cva_guard_initiatives_api_immutable() returns trigger as $$
 begin
   if current_user = 'cva_api' then
@@ -23,6 +27,8 @@ begin
 end;
 $$ language plpgsql;
 
+-- Rejects the web server's updates and deletes on a row whose group is under a legal hold. Other roles
+-- pass through.
 create or replace function cva_reject_write_under_legal_hold() returns trigger as $$
 declare
   iid text;
@@ -40,6 +46,8 @@ begin
 end;
 $$ language plpgsql;
 
+-- Attached to posts, members, documents, suggestions, reports, support threads, commitments and the
+-- organizer's contact. Adding rows stays allowed.
 create trigger cva_hold_guard before update or delete on posts                for each row execute function cva_reject_write_under_legal_hold();
 create trigger cva_hold_guard before update or delete on participants         for each row execute function cva_reject_write_under_legal_hold();
 create trigger cva_hold_guard before update or delete on documents            for each row execute function cva_reject_write_under_legal_hold();
@@ -50,6 +58,7 @@ create trigger cva_hold_guard before update or delete on strike_commitments   fo
 create trigger cva_hold_guard before update or delete on meeting_commitments  for each row execute function cva_reject_write_under_legal_hold();
 create trigger cva_hold_guard before update or delete on organizer_contacts   for each row execute function cva_reject_write_under_legal_hold();
 
+-- Poll answers get the same guard, finding their group through the poll.
 create or replace function cva_reject_poll_response_write_under_legal_hold() returns trigger as $$
 declare
   is_held boolean;

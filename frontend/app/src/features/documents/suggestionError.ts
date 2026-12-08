@@ -1,3 +1,5 @@
+// The line shown when a suggestion on a document was not sent: the locked line when this device cannot
+// seal it yet, a line of its own when sending again would not help, and otherwise a general one.
 import type { TFunction } from 'i18next';
 import { ApiError, describeError } from '../../api/client';
 import { sealingLockedMessage } from '../feed/composerError';

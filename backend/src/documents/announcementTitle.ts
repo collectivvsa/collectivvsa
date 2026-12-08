@@ -1,3 +1,4 @@
+// Once a document is sealed, its feed announcement quotes the sealed title instead of the plain one.
 import type { Pool, PoolClient } from 'pg';
 
 export const DOCUMENT_SHARED_PREFIX = 'New document shared: ';

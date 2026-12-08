@@ -1,3 +1,5 @@
+// The check an uploaded image or PDF passes before it is stored. Only a stand-in that passes every file
+// exists, and production refuses to use it while uploads are turned on.
 import type { Config } from '../config.js';
 
 export interface ScanResult {

@@ -1,3 +1,5 @@
+// The pool for approving legal requests, under a role that can only read the list of approvers and record
+// an approval. It cannot export, read content or place a legal hold.
 import type { FastifyInstance } from 'fastify';
 import { createPool } from '../db/pool.js';
 

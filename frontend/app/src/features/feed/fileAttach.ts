@@ -1,3 +1,6 @@
+// Checks a PDF chosen for a post (its type, and at most 8 MiB) and reads it for sending. The file is not
+// cleaned or sealed in the browser.
+
 export const MAX_PDF_BYTES = 8 * 1024 * 1024;
 
 export class FileAttachError extends Error {}

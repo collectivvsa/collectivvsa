@@ -1,3 +1,5 @@
+// What a theme supplies: its marks, wordmark, colours, avatars and drawings. A theme changes only how the
+// app looks.
 import type { ComponentType } from 'react';
 import type { EncryptionDiagramProps, ThemeArt } from './art';
 import type { ShelfGrid } from '../features/data/shelfGrid';

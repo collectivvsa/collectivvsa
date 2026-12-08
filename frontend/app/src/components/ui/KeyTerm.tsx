@@ -1,3 +1,5 @@
+// Glossary words that open a short explanation when tapped: why the app destroys a group's keys at
+// closing, what the identity fingerprint is, and what end-to-end encrypted means.
 import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tip } from './Tip';

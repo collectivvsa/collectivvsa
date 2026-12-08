@@ -1,3 +1,5 @@
+// The organizers' poll form in the Verified chat. The question and answers are sealed in the browser with
+// the Verified chat key before they are sent, and the poll asks for no notification.
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';

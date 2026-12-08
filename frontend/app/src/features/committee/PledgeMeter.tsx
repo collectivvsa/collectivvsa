@@ -1,3 +1,4 @@
+// The union drive's pledge meter: a thermometer marked at the two thresholds. Visual only.
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UNION_FLOOR, UNION_BENCHMARK } from './constants';

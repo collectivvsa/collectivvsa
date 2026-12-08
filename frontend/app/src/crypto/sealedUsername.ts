@@ -1,3 +1,5 @@
+// A member's username, sealed in their own browser as two copies for the server to keep: one under the
+// group key for members' apps to show, and one sealed to the member's own key so only they can open it.
 import { b64urlDecode, b64urlEncode, randomBytes, utf8 } from './bytes';
 import { ownSealingKey } from './knownKeys';
 import { openText, sealText, type TextContext } from './postText';
@@ -5,6 +7,8 @@ import { padded, unpadded } from './padding';
 
 const NAME_MAX_BYTES = 32 * 3;
 
+// The group copy is sealed like a message, for the purpose "username" and bound to the member's public
+// handle, so a copy moved onto another member's row does not open.
 const groupContext = (initiativeId: string, handle: string): TextContext => ({
   initiativeId,
   purpose: 'username',
@@ -12,6 +16,8 @@ const groupContext = (initiativeId: string, handle: string): TextContext => ({
   binding: { author: `@${handle}`, parent: '', place: '' },
 });
 
+// Inside the group copy, before the name: the fingerprint of the key that sealed it, which readers compare
+// with the key they remember for that handle.
 export function nameForGroupWords(fingerprint: string, name: string): string {
   return `${fingerprint}~${name}`;
 }
@@ -44,6 +50,8 @@ export const SELF_SEALED_NAME = /^s1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22,152}$/
 
 const selfLabel = (initiativeId: string, ownPublicKey: string) => utf8(`cva own name v1|${initiativeId}|${ownPublicKey}`);
 
+// The member's own copy: AES-256-GCM under a key only their private key can compute, padded to the longest
+// name so its length says nothing of the name's.
 export async function sealNameForSelf(name: string, privateKey: CryptoKey, ownPublicKey: string, initiativeId: string): Promise<string> {
   const what = selfLabel(initiativeId, ownPublicKey);
   const key = await ownSealingKey(privateKey, ownPublicKey, what);

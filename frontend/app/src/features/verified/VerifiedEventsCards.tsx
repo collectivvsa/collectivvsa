@@ -1,3 +1,6 @@
+// The verified-only strike, meeting and structure test, for the Verified chat's readers only: the
+// organizers and the members verified in person. Each is the group's own card on the verified routes, and
+// the strike has its own check-in, kept apart from the group's.
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../auth/AuthContext';
@@ -31,6 +34,7 @@ export function VerifiedEventsCards({
 }) {
   const { t } = useTranslation();
   const { authFetch } = useAuth();
+  // The events are asked for only when this reader is in the Verified chat, and again each minute.
   const query = useQuery({
     queryKey: verifiedEventsKey(initiativeId),
     queryFn: () => getVerifiedEvents(authFetch, initiativeId),

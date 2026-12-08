@@ -1,3 +1,5 @@
+// The member app's entry point. At start it deletes offline check-ins and their results older than 24
+// hours, then mounts the app with the member session.
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router-dom';

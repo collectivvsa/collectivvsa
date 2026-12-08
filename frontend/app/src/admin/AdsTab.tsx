@@ -1,3 +1,5 @@
+// An operator console tab for ad counts and hand-entered ad revenue per day, not shown in the console. The
+// counts are totals over a window of days, linked to no group or member.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';

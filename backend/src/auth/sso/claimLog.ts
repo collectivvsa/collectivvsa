@@ -1,3 +1,5 @@
+// What may be logged about an ID token: the names of the claims it carried, and the employer's Google
+// domain or Microsoft tenant. Never the account ID, the email or the nonce.
 import type { SsoProvider } from './providerEndpoints.js';
 
 export interface SsoClaimLogFields {

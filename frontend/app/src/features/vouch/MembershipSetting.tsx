@@ -1,3 +1,5 @@
+// The membership card in a member's Settings: whether their seat is vouched or verified, or that a token
+// waiting on this device will attach. It offers the vouch scanner, or verifying with the work account.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card } from '../../components/ui';
@@ -26,6 +28,8 @@ export function MembershipSetting({
   const method = initiative.verificationMethod;
   const inPerson = method === 'in_person';
   const confirmed = self.confirmed !== false;
+  // Shown in a group without work-account verification, and in an account group while it takes the code
+  // alone or while this seat is still unconfirmed.
   if (!inPerson && !initiative.codeIsEnough && confirmed) return null;
   const name = methodName(t, method);
 

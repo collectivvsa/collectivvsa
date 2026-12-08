@@ -1,3 +1,4 @@
+// Type declarations for the country wording filler.
 export declare const COUNTRY_MARKER: '@country';
 export declare const SLOT_PREFIX: '@country:';
 export declare const SLOTS_KEY: '@slots';

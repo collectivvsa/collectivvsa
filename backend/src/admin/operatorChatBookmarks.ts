@@ -1,3 +1,5 @@
+// Bookmarks on team chat messages: private ones only their operator sees, and shared ones any operator
+// can add, rename or remove. At most one shared bookmark is marked high priority.
 import type { Pool } from 'pg';
 
 export type OperatorBookmarkScope = 'private' | 'shared';

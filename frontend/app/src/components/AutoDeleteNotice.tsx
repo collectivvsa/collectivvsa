@@ -1,3 +1,5 @@
+// Shows how many days are left before the group is closed for inactivity, from the date the server sends,
+// or that the countdown is paused while an event is scheduled.
 import { useTranslation } from 'react-i18next';
 import { NoteMark } from './noteMarks';
 import { EMBLEM_COLOR_HEX } from './emblems';

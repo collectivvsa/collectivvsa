@@ -1,3 +1,5 @@
+// The Leave card in a member's Settings. On confirm the server deletes the member's record and what is
+// stored under it, including their posts, then this device signs out and drops its cached data.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -19,6 +21,7 @@ export function LeaveInitiative() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
+  // Leaving is refused while the group is frozen, and the card says why.
   async function confirmLeave() {
     setBusy(true);
     setError('');

@@ -1,3 +1,6 @@
+// The general feed as the organizer and co-organizers see it: messages, bookmarks, search, and the
+// composer for updates, replies, polls, strikes, meetings and structure tests. A search term goes to the
+// server in the request body, and sealed messages are matched in this browser.
 import { pollShown } from '../feed/sealedPoll';
 import { tallyAt } from '../feed/pollPositions';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -185,6 +188,8 @@ export function Feed({
 
   const isMainOrganizer = viewer.role === 'organizer';
   const sealingAuthor = writerAuthor(viewer.role === 'organizer' ? viewer : { role: 'member', handle: viewer.handle });
+  // For the organizer alone: a note, where a post was, that one of the organizers deleted a post they did
+  // not write, naming them. Dismissing a note deletes it on the server.
   const deletionsQuery = useQuery({
     queryKey: ['post-deletions', initiativeId],
     queryFn: () => listPostDeletions(authFetch, initiativeId),
@@ -211,6 +216,8 @@ export function Feed({
   });
 
   const [postLabel, setPostLabel] = useState<ChosenLabel>(null);
+  // An update sends its text sealed with the group key, with its franking tag and the names it mentions,
+  // its label sealed the same way (empty when there is none), and whether members are to be notified.
   const postUpdate = useMutation({
     mutationFn: async () =>
       createPost(authFetch, initiativeId, {
@@ -246,6 +253,7 @@ export function Feed({
   const { ref: replyRef, insert: insertReplyEmoji } = useCursorInsert(replyContent, setReplyContent);
   const { isDismissed: replyAlertDismissed, dismiss: dismissReplyAlert } = useDismissedReplyAlerts(initiativeId);
 
+  // A reply is sent the same way, with the post it answers.
   const postReply = useMutation({
     mutationFn: async () => {
       const replyToId = replyTarget!.id;
@@ -336,6 +344,8 @@ export function Feed({
   const [pollError, setPollError] = useState('');
   const closesAtPickerRef = useRef<DateTimePickerHandle>(null);
 
+  // A poll sends its question and options sealed with the group key, its closing time, the kind of answer,
+  // and for a strike vote the share of yes votes it needs.
   const createPoll = useMutation({
     mutationFn: async () =>
       createPost(authFetch, initiativeId, {
@@ -605,6 +615,8 @@ export function Feed({
     );
   }
 
+  // The feed itself: the messages, oldest first, and a note standing where a co-organizer deleted someone
+  // else's post, naming the deleter by their sealed name or their handle.
   return (
     <AnchoredChat
       id="feed-log"
@@ -679,6 +691,7 @@ export function Feed({
                 key={`deletion-${item.marker.id}`}
                 deletedByName={item.marker.deletedByName}
                 deletedBy={item.marker.deletedBy}
+                deletedByHandle={item.marker.deletedByHandle}
                 audience={item.marker.audience}
                 onDismiss={() => dismissDeletion.mutate(item.marker.id)}
               />
@@ -966,6 +979,8 @@ export function Feed({
   );
 }
 
+// A poll in this feed: the question and options opened here, and counts only as far as the server sends
+// them. Voting sends the reader's answer.
 function PollMessage({ post: stored, actions, own = false, onReply, initiativeId }: { post: Post; actions?: ReactNode; own?: boolean; onReply?: () => void; initiativeId: string }) {
   const { t } = useTranslation();
   useOpenedTexts();

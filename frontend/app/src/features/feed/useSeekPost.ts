@@ -1,3 +1,5 @@
+// Takes the reader to a post anywhere in a chat. When it is not loaded, the posts around its time are
+// fetched, or in the operator chat older pages, up to a limit.
 import { createContext, useCallback, useContext, useRef, useState } from 'react';
 import { jumpToPost, landOnPost } from './threadView';
 

@@ -1,3 +1,5 @@
+// Where the organizers review suggestions on a document: the list, and the chosen suggestion marked in the
+// page, to apply, apply with edits, or dismiss. What is applied is the merged body made here.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DocumentSuggestion } from '../../api/types';
@@ -14,6 +16,7 @@ import { shownName, useOpenedNames } from '../../crypto/openedNames';
 import { KeyChangeNotice } from '../e2ee/AuthorKeyNotice';
 import { SuggestionSealNote } from '../e2ee/PostSealNote';
 
+// A suggestion that did not open can be dismissed, but is never reviewed or applied.
 export function unopened(s: DocumentSuggestion): boolean {
   const opened = (s as { opened?: string }).opened;
   return opened !== undefined && opened !== 'open';
@@ -153,6 +156,8 @@ export function DocumentWithSuggestions({
   );
 }
 
+// A suggestion that did not open shows no name. Otherwise its writer is named once their sealed name opens
+// and checks under their handle.
 function SuggestionRow({
   suggestion,
   active,
@@ -191,6 +196,8 @@ function SuggestionRow({
   );
 }
 
+// The suggestion is merged onto the current body with a three-way merge, so applying it never undoes edits
+// made since. Each change can be switched off before the result is applied.
 function ActiveReview({
   initiativeId,
   suggestion,

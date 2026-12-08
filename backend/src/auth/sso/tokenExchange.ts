@@ -1,3 +1,5 @@
+// Trades the sign-in code for the provider's ID token, sending the PKCE verifier, with a ten-second limit.
+// Only the ID token is read from the reply.
 export interface ExchangeCodeParams {
   tokenEndpoint: string;
   code: string;

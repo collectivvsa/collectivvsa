@@ -1,3 +1,6 @@
+// The public page on how the app protects members: what is stored and what is not, the encryption, who can
+// see what, and what is deleted when a group closes. A sign-up bar is shown only when no one is signed in
+// on this page.
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Mark, markFrame, type MarkName } from '../components/marks';

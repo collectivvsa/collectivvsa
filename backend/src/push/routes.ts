@@ -1,3 +1,5 @@
+// Web Push routes. The member and role come from the session. A subscription is encrypted under the
+// contact key before it is stored, and the web server cannot read the encrypted value back.
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.js';
 import { requireAuth } from '../auth/authenticate.js';
@@ -64,6 +66,7 @@ function subjectKey(auth: { role: 'participant' | 'organizer'; initiativeId: str
 }
 
 export async function registerPushRoutes(app: FastifyInstance, config: Config): Promise<void> {
+  // The server's public push key, so a browser can subscribe.
   app.get('/push/public-key', { preHandler: requireAuth(config) }, async () => ({
     publicKey: config.webPush?.publicKey ?? null,
   }));
@@ -72,6 +75,8 @@ export async function registerPushRoutes(app: FastifyInstance, config: Config): 
     { keyPrefix: 'push-sub', limits: WRITE_LIMITS, identify: (req) => req.auth?.subjectId ?? null },
   ]);
 
+  // Saves a device's subscription: only its endpoint and keys, encrypted, once the endpoint passes the
+  // list of push services. Refused while the group is frozen, under a legal hold or closing.
   app.post<{ Body: { subscription: PushSubscriptionJson; lang?: Locale } }>(
     '/push/subscriptions',
     { schema: subscribeSchema, preHandler: [requireAuth(config), subscribeRateLimit] },
@@ -120,6 +125,8 @@ export async function registerPushRoutes(app: FastifyInstance, config: Config): 
     },
   );
 
+  // A test notification to one of the caller's own devices. Ownership is checked first, and the queued job
+  // carries only the group and the endpoint hash.
   app.post<{ Body: { endpoint: string } }>(
     '/push/test',
     { schema: unsubscribeSchema, preHandler: [requireAuth(config), subscribeRateLimit] },
@@ -144,6 +151,7 @@ export async function registerPushRoutes(app: FastifyInstance, config: Config): 
     },
   );
 
+  // Removes a device's subscription, unless the group is frozen, under a legal hold or closing.
   app.post<{ Body: { endpoint: string } }>(
     '/push/subscriptions/delete',
     { schema: unsubscribeSchema, preHandler: requireAuth(config) },

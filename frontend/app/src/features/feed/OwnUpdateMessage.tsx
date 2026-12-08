@@ -1,3 +1,4 @@
+// A post the reader wrote, with Edit and Delete. The server checks again who may edit or delete it.
 import { useState, type ReactNode, useEffect, useRef } from 'react';
 import { openedPostWords, useOpenedTexts } from '../../crypto/openedTexts';
 import { authorBinding, editedWords, type PostWordsPurpose } from '../../crypto/postBinding';
@@ -68,12 +69,18 @@ export function OwnUpdateMessage({
     void queryClient.invalidateQueries({ queryKey: ['initiative-data', initiativeId] });
   };
 
+  // A sealed post can be edited only once it has opened here, from its opened text. Its sealed form never
+  // goes into the box.
   const opened = post.textSealed ? openedPostWords(post) : null;
   const editableText = post.textSealed ? (opened?.state === 'open' ? opened.text : null) : (post.content ?? '');
+  // Whether the edit is sealed, and under which author, thread and purpose, is fixed when the editor
+  // opens, never decided from what the server says at the time of saving.
   const openedSealed = useRef(false);
   const openedBinding = useRef<TextBinding | null>(null);
   const sealingBinding = useRef<TextBinding | null>(null);
   const sealingPurpose = useRef<PostWordsPurpose>(editedWords(post).purpose);
+  // Saving seals the edit with the channel's newest key held here. It goes plain only for a post with a
+  // photo or file, in a build that takes them, and never because the server refused the sealed words.
   const edit = useMutation({
     mutationFn: async () => {
       if (openedSealed.current) {

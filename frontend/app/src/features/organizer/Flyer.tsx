@@ -1,3 +1,6 @@
+// For the organizers: the flyer that invites coworkers, with its message, the join link and code, a QR
+// code and, when this browser holds them, the invite words. The message typed here is only printed, never
+// sent.
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -25,6 +28,8 @@ function escapeHtml(value: string): string {
   );
 }
 
+// The printed sheet and its preview, built from the flyer's message, the join link and code, the QR image
+// and the invite words.
 export function buildFlyerHtml(opts: {
   text: string;
   code: string;
@@ -96,6 +101,8 @@ function useFingerprint(publicKey: string | null): string | null {
   return fingerprint;
 }
 
+// The invite words and this app's signing key come from what this browser holds. Only the server's QR
+// image of the bare join link is fetched, and used when no words are held.
 export function Flyer({ initiativeId, domain, inPerson = false }: { initiativeId: string; domain: string; inPerson?: boolean }) {
   const { t, i18n } = useTranslation();
   const { authFetch, session } = useAuth();

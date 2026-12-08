@@ -1,3 +1,4 @@
+// A button. Purely visual: what it does is set by the screen that uses it.
 import type { ButtonHTMLAttributes } from 'react';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';

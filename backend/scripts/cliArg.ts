@@ -1,3 +1,5 @@
+// Reads --flag=value arguments for the legal-request tools, trimming spaces at both ends of each, so a
+// stray space cannot change a case reference or a target.
 export function argFrom(argv: readonly string[], name: string): string | undefined {
   const prefix = `--${name}=`;
   const hit = argv.map((a) => a.trim()).find((a) => a.startsWith(prefix));

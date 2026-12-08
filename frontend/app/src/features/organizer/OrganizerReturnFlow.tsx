@@ -1,3 +1,5 @@
+// For a former organizer replaced while away, signing in with their retired organizer key: a request to
+// rejoin the group as a member. The organizers see the request and can stop it during the wait.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -16,6 +18,9 @@ import type { RetiredKeyProof } from '../../api/auth';
 
 const USERNAME_RULE = /^[a-zA-Z0-9_.-]{3,32}$/;
 
+// The retired key stays in this page's memory and is proved by a value derived from it. Proving the work
+// account sends the work address typed here, for a code to be sent to it, or goes through Google or
+// Microsoft.
 export function OrganizerReturnFlow({
   initiativeId,
   organizerKey,
@@ -252,6 +257,8 @@ export function OrganizerReturnFlow({
   const typesOwnName = !needsName && status.username === null;
   const workProof = status.workProof;
 
+  // The request sends the chosen proof, the new password's derived values with their own key locked under
+  // it, and a new name only as its hash with a copy sealed to their own key.
   async function submit() {
     setError('');
     if (!method) {

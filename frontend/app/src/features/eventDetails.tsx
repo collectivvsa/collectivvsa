@@ -1,3 +1,5 @@
+// Shows a card's own texts, such as a strike's or a meeting's details: plain as they came, or sealed and
+// opened on this device under the event they belong to. Only opened text is made into links.
 import { useTranslation } from 'react-i18next';
 import { Linkify } from '../components/Linkify';
 import { openedFieldText, useOpenedTexts } from '../crypto/openedTexts';
@@ -20,6 +22,8 @@ export function EventDetailsText({
   return <OpenedText text={text} sealed={sealed} purpose={purpose} place={place} links />;
 }
 
+// A sealed text opens with the group key, or with the Verified chat key inside a verified-only event. One
+// that does not open shows as locked or unreadable, never in its sealed form.
 export function OpenedText({
   text,
   sealed,

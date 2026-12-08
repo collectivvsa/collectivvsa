@@ -1,3 +1,5 @@
+// The operator console's sign-in form: username, password and a fresh TOTP code, sent to the server
+// together. On success the access token goes into the in-memory session.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, Field, TextInput } from '../components/ui';

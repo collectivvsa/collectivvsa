@@ -1,3 +1,5 @@
+// The emoji button of the message boxes. A chosen emoji is put into the text being written, and the picker
+// itself sends nothing.
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NoteMark } from './noteMarks';

@@ -1,3 +1,5 @@
+// Broadcast routes: members read the active broadcasts, and operators post, list, retract and restore
+// them. A broadcast goes to everyone, so no member or group is chosen.
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.js';
 import { requireAuth } from '../auth/authenticate.js';
@@ -62,6 +64,7 @@ interface CreateBody {
 }
 
 export async function registerBroadcastRoutes(app: FastifyInstance, config: Config): Promise<void> {
+  // Any signed-in member or organizer gets the active broadcasts.
   app.get('/broadcasts', { preHandler: requireAuth(config) }, async (request, reply) => {
     const auth = request.auth;
     if (!auth || (auth.role !== 'participant' && auth.role !== 'organizer')) {
@@ -81,6 +84,8 @@ export async function registerBroadcastRoutes(app: FastifyInstance, config: Conf
     { keyPrefix: 'operator-broadcast', limits: OPERATOR_BROADCAST_LIMITS, identify: (req) => req.admin?.adminId ?? null },
   ]);
 
+  // An operator posts a broadcast. Only an important one (warning) is also queued for the notification
+  // sender, and an information one stays in the app. Posting is logged and limited per operator.
   app.post<{ Body: CreateBody }>(
     '/admin/broadcasts',
     { schema: createSchema, preHandler: [authGate, createRateLimit] },
@@ -127,6 +132,7 @@ export async function registerBroadcastRoutes(app: FastifyInstance, config: Conf
     },
   );
 
+  // The operators' full list, retracted and expired ones included. Each read is logged.
   app.get<{ Querystring: { limit?: number; offset?: number } }>(
     '/admin/broadcasts',
     { schema: listQuerySchema, preHandler: authGate },
@@ -142,6 +148,7 @@ export async function registerBroadcastRoutes(app: FastifyInstance, config: Conf
     },
   );
 
+  // Retracts or restores a broadcast. Each change is logged.
   app.patch<{ Params: { id: string }; Body: { active: boolean } }>(
     '/admin/broadcasts/:id',
     { schema: setActiveSchema, preHandler: authGate },

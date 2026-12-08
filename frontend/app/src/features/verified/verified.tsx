@@ -1,3 +1,5 @@
+// Identity verified in person: the green check on a member, and the organizers' control to mark or remove
+// it. The server sends the list of verified members only to the organizers and to verified members.
 import { useVerifiedEvent } from './eventChannel';
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,6 +19,7 @@ interface VerifiedValue {
 const EMPTY: VerifiedValue = { handles: new Set(), mine: false };
 const VerifiedContext = createContext<VerifiedValue>(EMPTY);
 
+// One read of the list per dashboard, plus the reader's own mark when they are verified.
 export function VerifiedProvider({ initiativeId, me, children }: { initiativeId: string; me?: string | null; children: ReactNode }) {
   const { authFetch } = useAuth();
   const query = useQuery({ queryKey: ['verified', initiativeId], queryFn: () => getVerified(authFetch, initiativeId) });
@@ -39,6 +42,7 @@ export function useIsVerified(handle: string | null | undefined): boolean {
   return handle ? handles.has(handle) : false;
 }
 
+// The Verified chat's readers: the organizers, and members verified in person.
 export function useReadsVerifiedChat(initiativeId: string, isLead: boolean): boolean {
   const { authFetch } = useAuth();
   const query = useQuery({ queryKey: ['verified', initiativeId], queryFn: () => getVerified(authFetch, initiativeId) });
@@ -134,6 +138,8 @@ export function VerifiedLegend() {
   );
 }
 
+// Marking needs a held meeting with the member, which the server checks. Removing needs none. A marked
+// member's Verified chat key can be handed over from here.
 export function VerifyControl({ initiativeId, handle, removeOnly = false }: { initiativeId: string; handle: string; removeOnly?: boolean }) {
   const { t } = useTranslation();
   const { authFetch } = useAuth();

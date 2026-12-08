@@ -1,3 +1,5 @@
+// The operator console's Settings tab, also used by approver accounts: language and look, the support
+// identity members see, and the real name and contact email shown to other operators.
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -33,6 +35,9 @@ function fileToBase64(file: File): Promise<string> {
   });
 }
 
+// The support name, avatar and emblem colours shown to members above an operator's replies and beside
+// their team chat messages. An uploaded picture is sent to make coloured tiles, and saving sends it again
+// with the chosen colour.
 function IdentityCard({ forApprover = false }: { forApprover?: boolean }) {
   const { t } = useTranslation();
   const { adminFetch } = useAdminAuth();
@@ -313,6 +318,8 @@ function IdentityCard({ forApprover = false }: { forApprover?: boolean }) {
   );
 }
 
+// The real name and contact email shown only to other operators on the Team tab. Saving sends only these
+// two fields.
 function TeamContactCard() {
   const { t } = useTranslation();
   const { adminFetch } = useAdminAuth();

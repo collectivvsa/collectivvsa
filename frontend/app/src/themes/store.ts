@@ -1,3 +1,5 @@
+// Which theme this device shows, kept in local storage. Only a theme this build offers can be applied, and
+// a sign-out returns to the default.
 import { useSyncExternalStore } from 'react';
 import { onDisplayReset } from '../display/reset';
 import { DEFAULT_THEME, findTheme } from './registry';

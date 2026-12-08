@@ -1,3 +1,6 @@
+// Tells the sitting organizer, by email and push, that a co-organizer asked to take the organizer seat,
+// or that a second one approved and the wait began. Nothing about who asked is read, and the message
+// carries no link.
 import type { NotificationWorkerDeps } from './processDigest.js';
 import { sendPushTo } from './processDigest.js';
 import { EmailSendError } from './emailSender.js';
@@ -18,6 +21,8 @@ async function initiativeStillOpen(deps: NotificationWorkerDeps, initiativeId: s
   return rows.length > 0;
 }
 
+// The email goes to the organizer's stored address whether or not updates are on, in their language,
+// since it is a security notice. Nothing is sent once the group is closing.
 export async function processSeatRequestNotice(
   deps: NotificationWorkerDeps,
   job: { initiativeId: string; stage: SeatRequestStage; eligibleAt: string | null },

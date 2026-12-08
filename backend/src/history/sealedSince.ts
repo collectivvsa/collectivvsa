@@ -1,6 +1,11 @@
+// The moment sealed messages went on in this deployment, as the server holds it. When it is set, the
+// history routes refuse an app that names another moment, and nothing written at or after it is taken as
+// history.
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.js';
 
+// True for a text written at or after the server's moment, or whose date cannot be read. Such a text is
+// never converted as history.
 export function writtenAfterSealing(config: Pick<Config, 'v313SealedSince'>, at: string | Date): boolean {
   const since = config.v313SealedSince;
   if (since === null) return false;
@@ -15,6 +20,9 @@ export function sameMoment(a: string, b: string): boolean {
   return !Number.isNaN(at) && at === Date.parse(b);
 }
 
+// When the server's moment is set, a moment named in the query or body that differs from it is answered
+// 409 before a history route checks anything else, so nothing is converted or marked. Each write also
+// checks the text's own date.
 export function registerSealedSinceCheck(app: FastifyInstance, config: Config): void {
   const since = config.v313SealedSince;
   if (since === null) return;

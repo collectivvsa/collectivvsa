@@ -1,3 +1,5 @@
+// Where Google or Microsoft sends the browser back after a work-account sign-in. The code and state go to
+// the server from here, and the server's answer decides the next page.
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -38,6 +40,9 @@ export default function SsoCallback() {
       return;
     }
 
+    // Verifying a code-only membership: the exchange is sent without a session, and this tab's other
+    // requests wait while it runs and for a random stretch after. The blind signature is finished and kept
+    // on this device.
     if (membershipFor) {
       void (async () => {
         const request = takeReturnedMembershipRequest();
@@ -65,6 +70,8 @@ export default function SsoCallback() {
       return;
     }
 
+    // Creating a group sends the organizer credential made in this browser with the code, and an answer
+    // carrying a key the server made is refused. Other sign-ins send only the code and state.
     const exchange = hasCreateInFlight()
       ? withBrowserOrganizerKey((organizerCredential) => ssoCallback({ code, state, organizerCredential }))
       : ssoCallback({ code, state }).then((result) => {

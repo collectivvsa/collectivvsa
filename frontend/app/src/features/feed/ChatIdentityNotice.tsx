@@ -1,3 +1,5 @@
+// The safety note at the top of a chat that usernames are not checked, so a real name is a claim. Once
+// dismissed, it stays away for seven days.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -8,6 +10,8 @@ import type { ParticipantSelf } from '../../api/types';
 
 const COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
 
+// The dismissal time is sent to the server, which keeps it on the member's own row, and is copied into
+// this browser's local storage, which every session change clears. The later of the two counts.
 const storageKey = (initiativeId: string) => `chat-identity-notice-dismissed-at:${initiativeId}`;
 
 function cachedAt(key: string): number {

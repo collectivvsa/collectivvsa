@@ -1,3 +1,6 @@
+// A member's recovery, in the browser: with the recovery code, with the email reset link, or a new code
+// from Settings. The password and the codes' secrets stay here. Only derived values and locked keys are
+// sent.
 import { ApiError, isNetworkFailure, type Fetcher } from '../api/client';
 import { requireNewPassword } from './passwordRule';
 import {
@@ -40,6 +43,8 @@ export async function sendTwiceIfLost<T>(send: () => Promise<T>): Promise<T> {
   }
 }
 
+// With the recovery code: the member's key is opened with the code, then locked under the new password and
+// under a new code made here. The key pair stays the same, so what was sealed to it still opens.
 export async function recoverWithCode(code: string, newPassword: string): Promise<Recovered> {
   requireNewPassword(newPassword);
   const parsed = parseRecoveryCode(code);
@@ -67,6 +72,8 @@ export async function recoverWithCode(code: string, newPassword: string): Promis
   });
 }
 
+// With the email reset link: a new key pair and a new code are made here, since the old key opens only
+// with the forgotten password or the code.
 export async function resetWithLink(token: string, newPassword: string): Promise<Recovered> {
   requireNewPassword(newPassword);
   for (let attempt = 0; ; attempt += 1) {
@@ -95,6 +102,8 @@ export async function settingsCodeNeedsPassword(fetcher: Fetcher, initiativeId: 
   }
 }
 
+// A new code from Settings: the key is opened with the password and locked under a new code made here. A
+// code made by the server is never used.
 export async function newCodeFromSettings(fetcher: Fetcher, initiativeId: string, password?: string): Promise<string> {
   if (password === undefined) {
     throw new ApiError(409, 'not_on_new_scheme');
@@ -123,6 +132,8 @@ export async function newCodeFromSettings(fetcher: Fetcher, initiativeId: string
   });
 }
 
+// To change the notification email, the password is proved by its derived sign-in value. If the server
+// says the account has no key, nothing is sent.
 export async function stepUpProof(fetcher: Fetcher, initiativeId: string, password: string): Promise<{ signIn: string }> {
   let salt: string;
   try {

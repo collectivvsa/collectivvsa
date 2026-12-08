@@ -1,8 +1,13 @@
+// Builds the Data tab: the list of what the app stores about a group, made for each viewer. Each field
+// says whether it is stored, whether anyone may read it, and whether this viewer may. A value this viewer
+// may not see is not sent, only a placeholder.
+
 import { eventPlace, recordWords, sealedAuthor, shiftPlace } from '../posts/sealedText.js';
 import type { PostAudience, PostLabel } from '../posts/repository.js';
 import { countingCutoff, isLadderLevel, shownLevel, totalsAsOf, type LadderLevel, type OrganizingMeta } from '../noShortcuts/common.js';
 import { readInitiativeAreaSettings, readInitiativeAreas, type InitiativeArea } from './repository.js';
 import { countTest, readMajorityTest } from '../noShortcuts/majorityTest.js';
+import { answerLink, answerLinkKey, answerSeat, seatLink } from '../participants/answerLink.js';
 import { countVerifiedAnswers, isTestEvent, ownVerifiedAnswers, readVerifiedEvents, type VerifiedEventKind, type VerifiedTimedEvent } from '../verified/repository.js';
 import { memberDigest, trustKey } from '../noShortcuts/trust.js';
 import type { Pool } from 'pg';
@@ -75,6 +80,8 @@ const NOT_STORED = '—';
 export const DATA_PAGE_SIZE = 25;
 export const DATA_MAX_PAGE_SIZE = 200;
 
+// A field also says which of the group's two keys encrypts it, whether it was sealed end to end on a
+// member's device, and, for a sealed value this viewer may read, what their app needs to open it there.
 export interface DataField {
   label: Copy;
   value: Copy;
@@ -161,6 +168,8 @@ export interface CategoryPage {
   cursor: string | null;
 }
 
+// The four answers a field can give: shown to you; stored and readable by someone else but not you; stored
+// in a form nobody can read back, such as a one-way hash; or not stored at all.
 function visible(label: Copy, value: Copy, note?: Copy): DataField {
   return { label, value, present: true, accessibleToAnyone: true, accessibleToYou: true, note };
 }
@@ -248,6 +257,9 @@ async function decryptName(decryptContent: DecryptContent, enc: Buffer | null): 
   }
 }
 
+// Assembles the tab for one viewer, section by section: the group, its members, the feed, what is attached
+// to posts, shared work, the keys, the organizer seat, the viewer's own sessions and device, and what is
+// held about no one.
 export async function buildDataInventory(
   db: Pool,
   initiative: Initiative,
@@ -263,16 +275,16 @@ export async function buildDataInventory(
     await buildBlocklistCategory(db, initiative.id, initiative.verificationMethod, isOrganizer, km),
     await buildPostsCategory(db, initiative.id, initiative.organizerUsername, viewer, mediaUploadsEnabled, decryptContent),
     await buildRoomCategory(db, initiative.id, initiative.organizerUsername, viewer, mediaUploadsEnabled, decryptContent),
-    await buildVerifiedCategory(db, initiative.id, initiative.organizerUsername, viewer, mediaUploadsEnabled, decryptContent),
+    await buildVerifiedCategory(db, initiative.id, initiative.organizerUsername, viewer, mediaUploadsEnabled, decryptContent, km),
     await buildTeamThreadCategory(db, initiative.id, viewer, decryptContent),
-    await buildPollVotesCategory(db, initiative.id, viewer, decryptContent),
+    await buildPollVotesCategory(db, initiative.id, viewer, decryptContent, km),
     await buildAgreementsCategory(db, initiative.id, viewer, decryptContent),
     await buildBookmarksCategory(db, initiative.id, viewer, km),
     await buildDeletionMarkersCategory(db, initiative.id, viewer, km),
     await buildPhotosCategory(db, initiative.id, viewer, mediaUploadsEnabled, decryptContent),
     await buildFilesCategory(db, initiative.id, viewer, mediaUploadsEnabled, decryptContent),
     await buildDocumentsCategory(db, initiative.id, viewer, decryptContent),
-    await buildCommitmentsCategory(db, initiative.id, viewer, decryptContent),
+    await buildCommitmentsCategory(db, initiative.id, viewer, decryptContent, km),
     await buildTrustCategory(db, initiative.id, initiative.contentDekRef, viewer, km),
     await buildGroupKeyCategory(db, initiative.id, viewer),
     await buildRoomKeyCategory(db, initiative.id, viewer),
@@ -307,6 +319,8 @@ export async function buildDataInventory(
   return withSealedMarks(inventory);
 }
 
+// Rows holding values sealed end to end are marked in one place, over everything the tab sends, from the
+// notes and labels listed here, so no section can leave such a row unmarked.
 export const ON_DEVICE_NOTES = ['data.inv.fieldNote.written-before-sealing-sealed-later-on-your-device-to-your-own-key'] as const;
 
 export const SEALED_NOTES: ReadonlySet<string> = new Set([
@@ -362,6 +376,8 @@ export function withSealedMarks(inventory: DataInventory): DataInventory {
   return { ...inventory, categories: inventory.categories.map((c) => ({ ...c, records: markSealed(c.records) })) };
 }
 
+// Later pages of a list section. Each page follows the same per-viewer rules as the first, and the
+// organizers' room, the Verified chat and the deletion markers page only for viewers who may read them.
 export async function getCategoryPage(
   db: Pool,
   initiative: Initiative,
@@ -399,7 +415,7 @@ async function categoryPage(
     case 'participants':
       return pageParticipants(db, initiative.id, viewer, opts, decryptContent, initiative.verificationMethod);
     case 'poll_votes':
-      return pagePollVotes(db, initiative.id, viewer, opts, decryptContent);
+      return pagePollVotes(db, initiative.id, viewer, opts, decryptContent, km);
     case 'agreements':
       return pageAgreements(db, initiative.id, viewer, opts, decryptContent);
     case 'photos':
@@ -473,6 +489,8 @@ async function strikeShiftFields(db: Pool, initiativeId: string, scope: 'group' 
   return (await strikeShiftRows(db, initiativeId, scope, decryptContent)).map((s) => shiftField('data.inv.field.strike-shifts', s, scope === 'verified' ? 'verified' : 'all'));
 }
 
+// A member's own shift sign-ups and when they signed up. Everyone else's are listed as stored, and not
+// shown.
 async function ownShiftFields(db: Pool, viewer: InventoryViewer, decryptContent: DecryptContent): Promise<DataField[]> {
   const fields: DataField[] = [];
   const participantId = viewer.participantId;
@@ -498,6 +516,9 @@ async function ownShiftFields(db: Pool, viewer: InventoryViewer, decryptContent:
   return fields;
 }
 
+// The group's own record: invite code, title, description, domain, status, settings, events and their
+// details, and counts of any copyright takedowns. Only the organizers see the check-in code, and only the
+// main organizer a bound Microsoft tenant.
 async function buildInitiativeCategory(
   db: Pool,
   initiative: Initiative,
@@ -529,6 +550,8 @@ async function buildInitiativeCategory(
       : enc(visible('data.inv.field.employer-domain', initiative.domain), 1),
     enc(visible('data.inv.field.verification-method', initiative.verificationMethod), 1),
     visible('data.inv.field.status', initiative.status),
+    // Paused posting is one yes or no, without saying whether a freeze or a legal hold caused it. Legal
+    // holds are not otherwise listed in this record.
     visible('data.inv.field.posting-frozen',
       yesNo(initiative.frozen || initiative.legalHold),
       initiative.frozen || initiative.legalHold
@@ -637,6 +660,9 @@ function checkinCodeField(initiative: Initiative, isLead: boolean): DataField {
       );
 }
 
+// The organizer's account, each credential answered for its own holder: the key and recovery code as
+// one-way hashes, attestations, policy acceptances and notification settings, decrypted only for that
+// holder. Anyone else sees them listed and withheld, and an earlier organizer's record names nobody.
 interface OrganizerAccount {
   seatFields: DataField[];
   ownRetired: DataRecord[];
@@ -849,6 +875,9 @@ async function organizerAccount(
   };
 }
 
+// The member list as the main organizer sees it: each member's role, member ID, display name, avatar,
+// mark, a coarse join time and whether they can post. On other members' rows, mutes, confirmation,
+// check-in, read times, recovery, contact, attestations and display settings are withheld.
 function organizerParticipantRecord(row: {
   handle: string;
   username: string | null;
@@ -985,6 +1014,7 @@ function organizerParticipantRecord(row: {
   };
 }
 
+// Check-in times are not read for the member list, so it shows nobody's attendance.
 async function pageParticipants(
   db: Pool,
   initiativeId: string,
@@ -1085,6 +1115,8 @@ async function pageParticipants(
   return { records: withRetired, hasMore, cursor: hasMore ? encOffset(offset + opts.limit) : null };
 }
 
+// The members section. The main organizer gets the member list. Anyone else gets their own record, the
+// organizer's record with the account part withheld, and a record for each other member.
 async function buildParticipantsCategory(
   db: Pool,
   initiativeId: string,
@@ -1194,6 +1226,8 @@ async function buildParticipantsCategory(
   const namedRecords = otherPage.records;
   const organizerNamed = await organizerMemberRow(db, initiativeId);
 
+  // A member's own record shows their exact join time and check-in. Their notification address and number
+  // are encrypted with the contact key, and are listed without being shown, even to them.
   const ownRecords: DataRecord[] = me
     ? [
         {
@@ -1382,6 +1416,9 @@ async function organizerMemberRow(
   return rows[0] ?? null;
 }
 
+// Other members as a member sees them. The organizer, co-organizers and anyone who has posted are named,
+// with their member ID, role, mark and any level this viewer may see. Everyone else is a record with every
+// value withheld.
 async function otherMemberRecords(
   db: Pool,
   initiativeId: string,
@@ -1486,6 +1523,8 @@ async function namedParticipantRecord(member: {
   };
 }
 
+// Whether a seat's membership is confirmed is shown only to its owner. Everyone else, the organizers
+// included, sees it withheld.
 function membershipField(confirmed: boolean, verificationMethod: string): DataField {
   const inPerson = verificationMethod === 'in_person';
   return visible(
@@ -1497,6 +1536,9 @@ function membershipField(confirmed: boolean, verificationMethod: string): DataFi
   );
 }
 
+// Group-wide joining records: the three joining settings, shown to everyone, and one-way fingerprints that
+// stop a vouch or a join pass being used twice, or an account or email verifying twice. Weekly vouch
+// counts per organizer go to the organizers and are withheld from members.
 async function joiningFields(db: Pool, initiative: Initiative, isLead: boolean): Promise<DataField[]> {
   const inPerson = initiative.verificationMethod === 'in_person';
   const { rows: verifiedRows } = inPerson
@@ -1548,6 +1590,9 @@ async function joiningFields(db: Pool, initiative: Initiative, isLead: boolean):
   return fields;
 }
 
+// A member's own stepping-forward level and area are shown to them. On others' records a level shows only
+// if this viewer may see it, as of the five-minute step, and an area never does. An in-person verification
+// mark shows only in the main organizer's member list.
 const LADDER_VALUE: Record<LadderLevel, string> = {
   0: 'data.inv.fieldValue.ladder-private',
   1: 'data.inv.fieldValue.ladder-open-to-an-in-person-talk',
@@ -1564,6 +1609,8 @@ const ORGANIZING_LABELS = [
   'data.inv.field.identity-verified-in-person',
 ] as const;
 
+// A member's display settings (language, light or dark, and theme) are shown only to their owner and
+// withheld from everyone else, the organizers included.
 const DISPLAY_LABELS = ['data.inv.field.app-language', 'data.inv.field.light-or-dark', 'data.inv.field.theme'] as const;
 
 async function decryptDisplaySettings(decryptContent: DecryptContent, enc: Buffer | null): Promise<DisplaySettings | null> {
@@ -1590,13 +1637,21 @@ function othersDisplayFields(): DataField[] {
   return DISPLAY_LABELS.map((label) => enc(hiddenFromYou(label, 'data.inv.fieldNote.their-own-choice-stored-and-shown-only-to'), 1));
 }
 
+// A member's end-to-end keys: their public key, which members' apps are served, and their private key,
+// which reaches the server only after their device locks it with their password, recovery code or
+// organizer key. Other members' records show the same generic rows for everyone.
 const KEYS_LABEL = 'data.inv.field.end-to-end-keys';
 const PUBLIC_KEY_LABEL = 'data.inv.field.public-key';
 const SALT_LABEL = 'data.inv.field.random-value-used-with-the-password';
 const SESSION_UNLOCK_LABEL = 'data.inv.field.session-unlock-values';
+// A display name can be held sealed with the group key, sealed to the member's own key, and as a one-way
+// hash that members' apps check a sealed name against. All three are kept under the content key as well.
 const SEALED_NAME_LABEL = 'data.inv.field.username-sealed-with-the-group-key';
 const SELF_NAME_LABEL = 'data.inv.field.username-sealed-to-the-members-own-key';
 const NAME_HASH_LABEL = 'data.inv.field.username-hash';
+// The organizing team's key check: a team member's signing key, its public half shown and its private half
+// locked under their own key, the team's confirmation of a member's new key, withheld on every record, and
+// whether a member's app can write to the team yet.
 const SIGN_KEY_LABEL = 'data.inv.field.signing-key-for-the-team-check';
 const SIGN_LOCKED_LABEL = 'data.inv.field.signing-key-locked';
 const KEY_CONFIRMED_LABEL = 'data.inv.field.key-confirmed-by-the-organizing-team';
@@ -1817,6 +1872,8 @@ async function areasFor(db: Pool, initiativeId: string, decryptContent: DecryptC
   return (await readInitiativeAreas(db, initiativeId, { unwrapDek: (_ref: string, enc: Buffer) => decryptContent(enc) })) ?? [];
 }
 
+// Group-wide organizing records, shown to every member: a running structure test, the areas and their
+// estimates, the Coverage building, and one count of organizing conversations per week, never by whom.
 async function groupOrganizingFields(db: Pool, initiativeId: string, decryptContent: DecryptContent): Promise<DataField[]> {
   const test = await readMajorityTest(db, { unwrapDek: (_ref: string, enc: Buffer) => decryptContent(enc) }, initiativeId);
   const settings = await readInitiativeAreaSettings(db, initiativeId, { unwrapDek: (_ref: string, enc: Buffer) => decryptContent(enc) });
@@ -1919,6 +1976,9 @@ function teamSealedNote(history: boolean, team: boolean): string {
     : 'data.inv.fieldNote.sealed-on-the-writers-device-for-you-and-the-team';
 }
 
+// The conversation with the organizing team. A member sees every message of their own and is told that
+// others exist. The organizers see every message of every member's conversation, each naming the member. A
+// message sealed in a browser is not quoted, only handed to the reader's app to open.
 async function pageTeamThread(
   db: Pool,
   initiativeId: string,
@@ -2002,6 +2062,8 @@ async function trustShareValue(shareEnc: Buffer, decryptContent: DecryptContent)
   return raw ? String((JSON.parse(raw) as { count: number }).count) : 'data.inv.fieldValue.unavailable';
 }
 
+// For pages that name a post without listing it, a sealed post's text is handed to the viewer's app to
+// open only if the post is not withheld and the viewer reads its channel now.
 interface StoredPostOpening {
   opening: (SealedOpening & { form: 'text' }) | null;
   note: Copy;
@@ -2125,6 +2187,9 @@ async function buildTeamThreadCategory(db: Pool, initiativeId: string, viewer: I
   };
 }
 
+// Someone you'd go to: the viewer's own nominations, each with the date it is deleted, and how many
+// members named them, shown only from two up. Who named whom is kept only as encrypted pairs and keyed
+// fingerprints, and is shown to no one here.
 async function buildTrustCategory(db: Pool, initiativeId: string, contentDekRef: string, viewer: InventoryViewer, km: ContentDecryptor): Promise<DataCategory> {
   const decryptContent: DecryptContent = (buf) => km.unwrapDek(contentDekRef, buf);
   const records: DataRecord[] = [];
@@ -2185,6 +2250,8 @@ function teamMuteReferenceField(ref: string | null, own: boolean): DataField {
     : notStored('data.inv.field.team-mute-reference', 'data.inv.fieldNote.set-only-while-our-team-has-muted-you');
 }
 
+// The record a member sees for another member who is not named. It is the same for everyone, and is built
+// without reading anything about that member.
 function withheldParticipantRecord(): DataRecord {
   return {
     title: invCopy.participants.anotherWithheldTitle,
@@ -2416,6 +2483,9 @@ function sealedNote(audience: PostAudience | undefined): Copy {
       : 'data.inv.fieldNote.sealed-on-the-writers-device-with-the-groups-key';
 }
 
+// One post as a record: its words as stored, or, when sealed in a browser, handed to the viewer's app to
+// open. A post withheld under a copyright claim shows its words to nobody and its author only to them. Who
+// triggered an announcement, and the author's standing when posting, are withheld from every viewer.
 function postToRecord(
   row: PostInventoryRow,
   organizerUsername: string | null,
@@ -2703,6 +2773,7 @@ function postToRecord(
   return ownedByViewer ? { title, fields, deletedOnLeave: true } : { title, fields };
 }
 
+// Posts are read for one channel at a time, so each section lists only its own channel's posts.
 async function pagePosts(
   db: Pool,
   initiativeId: string,
@@ -2850,6 +2921,8 @@ async function pagePosts(
   };
 }
 
+// The organizers' room. The organizers see its messages, listed as the feed's are. Anyone else sees one
+// record saying the messages exist and are withheld, with their count. The section is always present.
 async function buildRoomCategory(
   db: Pool,
   initiativeId: string,
@@ -2896,6 +2969,8 @@ async function buildRoomCategory(
   };
 }
 
+// The Verified chat, on the same pattern: its readers see its messages and its own events, and anyone else
+// one withheld record with the count, plus their own earlier answers. The section is always present.
 async function buildVerifiedCategory(
   db: Pool,
   initiativeId: string,
@@ -2903,6 +2978,7 @@ async function buildVerifiedCategory(
   viewer: InventoryViewer,
   mediaUploadsEnabled: boolean,
   decryptContent: DecryptContent,
+  km: ContentDecryptor,
 ): Promise<DataCategory | null> {
   const total = await countRows(db, `select count(*) as count from posts where initiative_id = $1 and audience = 'verified'`, [initiativeId]);
   if (viewer.verifiedChat === 'outside') {
@@ -2918,7 +2994,7 @@ async function buildVerifiedCategory(
             enc(hiddenFromYou('data.inv.field.verified-only-events', 'data.inv.fieldNote.verified-only-events-are-withheld'), 1),
           ],
         },
-        ...(await verifiedEventRecords(db, initiativeId, viewer, decryptContent, false)),
+        ...(await verifiedEventRecords(db, initiativeId, viewer, decryptContent, km, false)),
       ],
       note: invCopy.verified.countNote(total),
     };
@@ -2931,21 +3007,25 @@ async function buildVerifiedCategory(
     key: 'verified',
     title: invCopy.verified.title,
     description: invCopy.verified.description(page.hasMore),
-    records: [...(await verifiedEventRecords(db, initiativeId, viewer, decryptContent, true)), ...page.records],
+    records: [...(await verifiedEventRecords(db, initiativeId, viewer, decryptContent, km, true)), ...page.records],
     note: invCopy.verified.countNote(total),
     pagination: { hasMore: page.hasMore, cursor: page.cursor },
   };
 }
 
+// A Verified-chat event: its readers see the event, its totals as of the five-minute step and their own
+// answers, and anyone else only their own answers. Who else answered is never shown, and the check-in code
+// goes only to the organizers.
 async function verifiedEventRecords(
   db: Pool,
   initiativeId: string,
   viewer: InventoryViewer,
   decryptContent: DecryptContent,
+  km: ContentDecryptor,
   reader: boolean,
 ): Promise<DataRecord[]> {
   const events = reader ? await readVerifiedEvents(db, { unwrapDek: (_ref: string, enc: Buffer) => decryptContent(enc) }, initiativeId, '') : new Map();
-  const mine = viewer.participantId ? await ownVerifiedAnswers(db, initiativeId, viewer.participantId) : new Map();
+  const mine = viewer.participantId ? await ownVerifiedAnswers(db, initiativeId, viewer.participantId, km) : new Map();
   const cutoff = countingCutoff(viewer.totalsWindowMs ?? 5 * 60 * 1000);
   const records: DataRecord[] = [];
   for (const kind of ['meeting', 'strike', 'test'] as VerifiedEventKind[]) {
@@ -3074,6 +3154,9 @@ function pollVotesDisclosureRecord(): DataRecord {
   };
 }
 
+// Poll votes. The main organizer sees each poll's totals and their own vote, and anyone else their own
+// answers and when they gave them. Who else voted which way is listed as stored and shown to nobody, and
+// the words of a poll that is withheld or sealed are not printed.
 async function pollAnswersOf(metaEnc: Buffer | null, decryptContent: DecryptContent): Promise<PollAnswers> {
   if (!metaEnc) return 'one';
   try {
@@ -3090,8 +3173,18 @@ async function pagePollVotes(
   viewer: InventoryViewer,
   opts: { limit: number; cursor: string | null },
   decryptContent: DecryptContent,
+  km: ContentDecryptor,
 ): Promise<CategoryPage> {
   const offset = decOffset(opts.cursor);
+  const ownVoteLinks = async (participantId: string): Promise<string[]> => {
+    const { rows: ids } = await db.query<{ id: string; content_dek_ref: string }>(
+      `select p.id, i.content_dek_ref from posts p join initiatives i on i.id = p.initiative_id where p.initiative_id = $1 and p.type = 'poll'`,
+      [initiativeId],
+    );
+    if (ids.length === 0) return [];
+    const key = await answerLinkKey(km, ids[0]!.content_dek_ref);
+    return ids.map((r) => answerLink(key, 'poll', r.id, participantId));
+  };
   if (viewer.role === 'organizer') {
     const { rows: polls } = await db.query<{
       id: string;
@@ -3110,6 +3203,19 @@ async function pagePollVotes(
     const hasMore = polls.length > opts.limit;
     const page = hasMore ? polls.slice(0, opts.limit) : polls;
     const byPoll = await tallyPolls(db, page.map((p) => p.id));
+    const ownVotes = new Map<string, NonNullable<ReturnType<typeof answerFromRow>>>();
+    if (viewer.participantId && page.length > 0) {
+      const links = await ownVoteLinks(viewer.participantId);
+      const { rows: mine } = await db.query<{ poll_id: string; option_index: number | null; choices: number[] | null; ratings: number[] | null }>(
+        `select poll_id, option_index, choices, ratings from poll_responses
+          where poll_id = any($1::uuid[]) and (member_link = any($2::text[]) or participant_id = $3)`,
+        [page.map((p) => p.id), links, viewer.participantId],
+      );
+      for (const row of mine) {
+        const answer = answerFromRow(row);
+        if (answer) ownVotes.set(row.poll_id, answer);
+      }
+    }
     const records = await Promise.all(
       page.map(async (poll) => {
         const answers = await pollAnswersOf(poll.meta_enc, decryptContent);
@@ -3136,6 +3242,17 @@ async function pagePollVotes(
                 })()]
               : []),
             oneWay('data.inv.field.who-voted-which-way', 'data.inv.fieldNote.stored-against-a-participant-id-but-revealed'),
+            ...(() => {
+              const mine = ownVotes.get(poll.id);
+              if (!mine) return [];
+              const value =
+                mine.kind === 'several'
+                  ? { field: 'data.inv.field.your-choices', text: mine.choices.map(label).join(', ') }
+                  : mine.kind === 'score'
+                    ? { field: 'data.inv.field.your-scores', text: mine.ratings.map((s, i) => (s > 0 ? `${label(i)}: ${s}` : null)).filter((l): l is string => l !== null).join(', ') }
+                    : { field: 'data.inv.field.your-vote', text: label(mine.optionIndex) };
+              return [{ ...(held ? enc(hiddenFromYou(value.field, 'data.inv.fieldNote.withheld-while-a-copyright-claim-is-open'), 1) : enc(visible(value.field, value.text, sealed ? 'data.inv.fieldNote.the-options-are-sealed-so-your-answer-is' : undefined), 1)), deletedOnLeave: true }];
+            })(),
             ...totals.counts.flatMap((count, i) => {
               if (count === 0) return [];
               if (answers !== 'score') return [visible(label(i), String(count))];
@@ -3163,9 +3280,9 @@ async function pagePollVotes(
   }>(
     `select p.question_enc, p.options_enc, p.meta_enc, pr.option_index, pr.choices, pr.ratings, pr.responded_at, p.withheld_at, ${POST_AUTHOR_COLUMNS}
      from poll_responses pr join posts p on p.id = pr.poll_id left join participants a on a.id = p.author_participant_id
-     where p.initiative_id = $1 and pr.participant_id = $2
+     where p.initiative_id = $1 and (pr.member_link = any($5::text[]) or pr.participant_id = $2)
      order by p.created_at, p.id limit $3 offset $4`,
-    [initiativeId, viewer.subjectId, opts.limit + 1, offset],
+    [initiativeId, viewer.subjectId, opts.limit + 1, offset, await ownVoteLinks(viewer.subjectId)],
   );
   const hasMore = rows.length > opts.limit;
   const page = hasMore ? rows.slice(0, opts.limit) : rows;
@@ -3244,8 +3361,8 @@ async function pagePollVotes(
   };
 }
 
-async function buildPollVotesCategory(db: Pool, initiativeId: string, viewer: InventoryViewer, decryptContent: DecryptContent): Promise<DataCategory> {
-  const page = await pagePollVotes(db, initiativeId, viewer, { limit: DATA_PAGE_SIZE, cursor: null }, decryptContent);
+async function buildPollVotesCategory(db: Pool, initiativeId: string, viewer: InventoryViewer, decryptContent: DecryptContent, km: ContentDecryptor): Promise<DataCategory> {
+  const page = await pagePollVotes(db, initiativeId, viewer, { limit: DATA_PAGE_SIZE, cursor: null }, decryptContent, km);
   if (viewer.role === 'organizer') {
     return {
       key: 'poll_votes',
@@ -3266,6 +3383,8 @@ async function buildPollVotesCategory(db: Pool, initiativeId: string, viewer: In
   };
 }
 
+// Agreements with posts. Anyone but the main organizer sees the posts they agreed with and when, and that
+// everyone else's agreements are stored and shown to nobody.
 function agreementsDisclosureRecord(): DataRecord {
   return {
     title: invCopy.agreements.othersTitle,
@@ -3332,6 +3451,8 @@ async function pageAgreements(
   };
 }
 
+// A pending request by co-organizers to move the organizer seat. The organizers see who asked, who
+// approved and when it can take effect. Other members are not shown the section at all.
 async function viewerIsAcceptedCoOrganizer(db: Pool, participantId: string, initiativeId: string): Promise<boolean> {
   const { rows } = await db.query(
     `select 1 from participants
@@ -3383,6 +3504,8 @@ async function buildKeyReissueCategory(
   };
 }
 
+// A live offer to hand the organizer seat to a co-organizer, shown to the organizers and absent for other
+// members. The outgoing organizer's new member password is listed as a one-way hash.
 async function buildHandoverOfferCategory(
   db: Pool,
   initiativeId: string,
@@ -3426,6 +3549,9 @@ async function buildHandoverOfferCategory(
   };
 }
 
+// The group key: the reader's own copy, requests and answers. Every copy is stored sealed, so the server
+// cannot read one. About other members the reader is told only what is true of every member, and who made
+// each key and when is withheld from everyone.
 async function buildGroupKeyCategory(
   db: Pool,
   initiativeId: string,
@@ -3534,6 +3660,9 @@ async function buildGroupKeyCategory(
   };
 }
 
+// The organizers' room key, shown to every member: the reader's own copy and requests, if any, and that
+// the organizers' copies exist, each sealed to one organizer's own key. Who left a copy, and when keys
+// were made or fall due, are withheld from everyone.
 async function buildRoomKeyCategory(db: Pool, initiativeId: string, viewer: InventoryViewer): Promise<DataCategory | null> {
   const { rows } = await db.query<{
     lead: boolean; epochs: number; mine: number; copy_at: Date | null; left_for_me: number; gave: number; made: number; renewal_due: boolean | null;
@@ -3609,6 +3738,8 @@ async function buildRoomKeyCategory(db: Pool, initiativeId: string, viewer: Inve
   };
 }
 
+// The Verified chat's key, on the same pattern, shown to every member: each copy is sealed to its holder's
+// own key, and when the next key is due is withheld from everyone.
 async function buildVerifiedKeyCategory(
   db: Pool,
   initiativeId: string,
@@ -3693,6 +3824,9 @@ async function buildVerifiedKeyCategory(
   };
 }
 
+// The organizing team's key, the same for every member: how many public halves exist, and the private
+// halves, sealed under the room key. No maker or time is kept, and when the next is due is withheld from
+// everyone.
 async function buildTeamKeyCategory(db: Pool, initiativeId: string): Promise<DataCategory | null> {
   const { rows } = await db.query<{ epochs: number; due: boolean | null }>(
     `select (select count(*) from team_key_epochs where initiative_id = $1)::int as epochs,
@@ -3743,6 +3877,9 @@ const RETURN_STATUS_VALUE: Record<string, Copy> = {
   expired: 'data.inv.fieldValue.return-expired',
 };
 
+// A former organizer's request to rejoin as a member. The organizers see requests whose waiting period is
+// running, the person who asked sees all of their own, and no one else sees any. A chosen password is
+// listed as a one-way hash.
 async function buildReturnRequestsCategory(
   db: Pool,
   initiativeId: string,
@@ -3824,6 +3961,8 @@ async function buildReturnRequestsCategory(
   };
 }
 
+// Records of one of the organizers removing a post they did not write. The main organizer sees who removed
+// it, in which chat, and when the post was made. Anyone else sees that such records exist, withheld.
 async function buildDeletionMarkersCategory(
   db: Pool,
   initiativeId: string,
@@ -3914,6 +4053,9 @@ async function pagePostDeletions(
   };
 }
 
+// Bookmarks: the viewer's own private ones and the shared ones, in the channels they read. A viewer who
+// does not read the organizers' room or the Verified chat is told its bookmarks exist, with a count. Other
+// members' private bookmarks are not listed.
 async function buildBookmarksCategory(
   db: Pool,
   initiativeId: string,
@@ -4023,6 +4165,7 @@ async function pageBookmarks(
   return { records, hasMore, cursor: hasMore ? encOffset(offset + opts.limit) : null };
 }
 
+// The main organizer sees only how many agreements are recorded, not who agreed with what.
 async function buildAgreementsCategory(db: Pool, initiativeId: string, viewer: InventoryViewer, decryptContent: DecryptContent): Promise<DataCategory> {
   if (viewer.role === 'organizer') {
     const total = await countRows(
@@ -4056,20 +4199,26 @@ async function buildAgreementsCategory(db: Pool, initiativeId: string, viewer: I
   };
 }
 
+// Strike commitments, meeting replies and pledges: everyone, the main organizer included, sees the totals
+// and their own, with when, and their own trial-action answers and shift sign-ups. Who else answered is
+// listed as stored and shown to nobody.
 async function buildCommitmentsCategory(
   db: Pool,
   initiativeId: string,
   viewer: InventoryViewer,
   decryptContent: DecryptContent,
+  km: ContentDecryptor,
 ): Promise<DataCategory> {
   const strikeCount = await countRows(db, 'select count(*) as count from strike_commitments where initiative_id = $1', [initiativeId]);
   const meetingCount = await countRows(db, 'select count(*) as count from meeting_commitments where initiative_id = $1', [initiativeId]);
   const pledgeCount = await countRows(db, 'select count(*) as count from authorization_pledges where initiative_id = $1', [initiativeId]);
   const testTotals = await countTest(db, initiativeId, viewer.totalsWindowMs ?? 5 * 60 * 1000);
-  const { rows: testRows } = viewer.participantId
+  const ownId = viewer.role === 'participant' ? viewer.subjectId : viewer.participantId;
+  const seat = ownId ? await answerSeat(db, km, ownId) : null;
+  const { rows: testRows } = seat
     ? await db.query<{ committed_from: Date | null; took_part_from: Date | null }>(
-        'select committed_from, took_part_from from test_commitments where participant_id = $1',
-        [viewer.participantId],
+        'select committed_from, took_part_from from test_commitments where member_link = $1 or participant_id = $2',
+        [seatLink(seat, 'test'), seat.participantId],
       )
     : { rows: [] };
   const myTest = testRows[0];
@@ -4084,6 +4233,40 @@ async function buildCommitmentsCategory(
   ];
   const shiftFields = await ownShiftFields(db, viewer, decryptContent);
 
+  const me = seat
+    ? (
+        await db.query<{
+          strike_committed: boolean;
+          meeting_committed: boolean;
+          pledged: boolean;
+          strike_committed_at: Date | null;
+          meeting_committed_at_enc: Buffer | null;
+          pledged_at_enc: Buffer | null;
+        }>(
+          `select exists(select 1 from strike_commitments where member_link = $1 or participant_id = $4) as strike_committed,
+                  exists(select 1 from meeting_commitments where member_link = $2 or participant_id = $4) as meeting_committed,
+                  exists(select 1 from authorization_pledges where member_link = $3 or participant_id = $4) as pledged,
+                  (select committed_at from strike_commitments where member_link = $1 or participant_id = $4 limit 1) as strike_committed_at,
+                  (select committed_at_enc from meeting_commitments where member_link = $2 or participant_id = $4 limit 1) as meeting_committed_at_enc,
+                  (select pledged_at_enc from authorization_pledges where member_link = $3 or participant_id = $4 limit 1) as pledged_at_enc`,
+          [seatLink(seat, 'strike'), seatLink(seat, 'meeting'), seatLink(seat, 'pledge'), seat.participantId],
+        )
+      ).rows[0]
+    : undefined;
+  const strikeCommitted = Boolean(me?.strike_committed);
+  const meetingCommitted = Boolean(me?.meeting_committed);
+  const pledged = Boolean(me?.pledged);
+  const meetingAtIso = me?.meeting_committed_at_enc ? await decryptContent(me.meeting_committed_at_enc).catch(() => null) : null;
+  const pledgedAtIso = me?.pledged_at_enc ? await decryptContent(me.pledged_at_enc).catch(() => null) : null;
+  const ownCommitmentFields: DataField[] = [
+    { ...visible('data.inv.field.you-committed-to-the-strike', yesNo(strikeCommitted)), deletedOnLeave: strikeCommitted },
+    ...(strikeCommitted && me?.strike_committed_at ? [{ ...dateField('data.inv.field.when-you-committed-to-the-strike', me.strike_committed_at), deletedOnLeave: true }] : []),
+    { ...visible('data.inv.field.you-rsvpd-to-the-meeting', yesNo(meetingCommitted)), deletedOnLeave: meetingCommitted },
+    ...(meetingAtIso ? [{ ...encIfPresent(dateField('data.inv.field.when-you-rsvpd', new Date(meetingAtIso)), 1), deletedOnLeave: true }] : []),
+    { ...visible('data.inv.field.you-pledged-support', yesNo(pledged)), deletedOnLeave: pledged },
+    ...(pledgedAtIso ? [{ ...encIfPresent(dateField('data.inv.field.when-you-pledged', new Date(pledgedAtIso)), 1), deletedOnLeave: true }] : []),
+  ];
+
   if (viewer.role === 'organizer') {
     return {
       key: 'commitments',
@@ -4095,7 +4278,8 @@ async function buildCommitmentsCategory(
             visible('data.inv.field.strike-commitments-count-only', String(strikeCount)),
             visible('data.inv.field.meeting-rsvps-count-only', String(meetingCount)),
             visible('data.inv.field.authorization-pledges-count-only', String(pledgeCount)),
-            oneWay('data.inv.field.who-committed-rsvpd-pledged', 'data.inv.fieldNote.each-commitment-rsvp-and-pledge-is-stored'),
+            oneWay('data.inv.field.who-else-committed-rsvpd-pledged', 'data.inv.fieldNote.stored-against-participant-ids-and-revealed-to'),
+            ...ownCommitmentFields,
             ...ownTestFields,
             ...shiftFields,
           ],
@@ -4104,30 +4288,6 @@ async function buildCommitmentsCategory(
     };
   }
 
-  const me = (
-    await db.query<{
-      strike_committed: boolean;
-      meeting_committed: boolean;
-      pledged: boolean;
-      strike_committed_at: Date | null;
-      meeting_committed_at_enc: Buffer | null;
-      pledged_at_enc: Buffer | null;
-    }>(
-      `select exists(select 1 from strike_commitments where participant_id = $1) as strike_committed,
-              exists(select 1 from meeting_commitments where participant_id = $1) as meeting_committed,
-              exists(select 1 from authorization_pledges where participant_id = $1) as pledged,
-              (select committed_at from strike_commitments where participant_id = $1 limit 1) as strike_committed_at,
-              (select committed_at_enc from meeting_commitments where participant_id = $1 limit 1) as meeting_committed_at_enc,
-              (select pledged_at_enc from authorization_pledges where participant_id = $1 limit 1) as pledged_at_enc`,
-      [viewer.subjectId],
-    )
-  ).rows[0];
-  const strikeCommitted = Boolean(me?.strike_committed);
-  const meetingCommitted = Boolean(me?.meeting_committed);
-  const pledged = Boolean(me?.pledged);
-  const meetingAtIso = me?.meeting_committed_at_enc ? await decryptContent(me.meeting_committed_at_enc).catch(() => null) : null;
-
-  const pledgedAtIso = me?.pledged_at_enc ? await decryptContent(me.pledged_at_enc).catch(() => null) : null;
   return {
     key: 'commitments',
     title: invCopy.commitments.title,
@@ -4135,12 +4295,7 @@ async function buildCommitmentsCategory(
     records: [
       {
         fields: [
-          { ...visible('data.inv.field.you-committed-to-the-strike', yesNo(strikeCommitted)), deletedOnLeave: strikeCommitted },
-          ...(strikeCommitted && me?.strike_committed_at ? [{ ...dateField('data.inv.field.when-you-committed-to-the-strike', me.strike_committed_at), deletedOnLeave: true }] : []),
-          { ...visible('data.inv.field.you-rsvpd-to-the-meeting', yesNo(meetingCommitted)), deletedOnLeave: meetingCommitted },
-          ...(meetingAtIso ? [{ ...encIfPresent(dateField('data.inv.field.when-you-rsvpd', new Date(meetingAtIso)), 1), deletedOnLeave: true }] : []),
-          { ...visible('data.inv.field.you-pledged-support', yesNo(pledged)), deletedOnLeave: pledged },
-          ...(pledgedAtIso ? [{ ...encIfPresent(dateField('data.inv.field.when-you-pledged', new Date(pledgedAtIso)), 1), deletedOnLeave: true }] : []),
+          ...ownCommitmentFields,
           visible('data.inv.field.total-strike-commitments', String(strikeCount)),
           visible('data.inv.field.total-meeting-rsvps', String(meetingCount)),
           visible('data.inv.field.total-pledges', String(pledgeCount)),
@@ -4153,6 +4308,9 @@ async function buildCommitmentsCategory(
   };
 }
 
+// Photo and document attachments, listed by type or file name, size and upload time, never by content. A
+// file name on a withheld post is not shown, and these sections appear only when uploads are on or some
+// exist.
 async function photoRecord(
   row: { mime_type_enc: Buffer | null; bytes: number; created_at_enc: Buffer | null; author_participant_id: string | null },
   viewer: InventoryViewer,
@@ -4303,6 +4461,8 @@ async function buildFilesCategory(
   };
 }
 
+// The join blocklist. The main organizer sees each entry's label and date, and that the address is kept
+// only as a one-way hash. Anyone else sees only how many entries there are.
 async function buildBlocklistCategory(
   db: Pool,
   initiativeId: string,
@@ -4363,6 +4523,9 @@ async function pageBlocklist(
   };
 }
 
+// Fixed entries for what is held outside the group's own records: operational logs, temporary state, this
+// device's storage, anonymous platform totals and legal requests. Exports made for legal requests are not
+// listed one by one; the legal entry describes the capability instead.
 function buildLogsCategory(): DataCategory {
   return {
     key: 'logs',
@@ -4414,6 +4577,9 @@ function buildLegalCategory(): DataCategory {
   };
 }
 
+// The viewer's own conversations with the operators (Contact us, report follow-ups, copyright notices),
+// found from the viewer's own seat, never from a handle the app sends. Others' conversations are listed as
+// withheld, and an operator's private note on the viewer's own is listed without its contents.
 async function pageSupport(
   db: Pool,
   initiativeId: string,
@@ -4578,6 +4744,9 @@ async function buildSupportCategory(
   };
 }
 
+// The viewer's push notification devices: how many, when one was last switched on, and its language. The
+// subscription details are encrypted with the contact key for the notification sender, and are listed
+// without being shown.
 async function buildPushCategory(db: Pool, initiativeId: string, viewer: InventoryViewer): Promise<DataCategory> {
   const key =
     viewer.role === 'participant'
@@ -4665,6 +4834,9 @@ function reportOutcome(resolution: string): Copy {
   return 'data.inv.fieldValue.reviewed-no-action-taken';
 }
 
+// The reports the viewer filed: reason, the copy of the post kept with it, their note, status and outcome.
+// Others' reports are listed as existing and withheld. An operator's private note, and whether the
+// reported author was an organizer, are listed without being shown.
 async function buildReportsCategory(db: Pool, initiativeId: string, viewer: InventoryViewer, decryptContent: DecryptContent): Promise<DataCategory> {
   const total = viewer.participantId
     ? await countRows(db, 'select count(*) as count from reports where reporter_participant_id = $1', [viewer.participantId])
@@ -4769,6 +4941,9 @@ async function pageReports(
   };
 }
 
+// Shared documents and edit suggestions. Every member sees the group's documents, and readers of the
+// Verified chat also the ones shared only with verified members. The main organizer sees every pending
+// suggestion, and anyone else only their own. A sealed document or suggestion is not quoted.
 async function documentsPage(
   db: Pool,
   initiativeId: string,
@@ -4993,6 +5168,9 @@ function othersSuggestionsDisclosure(): DataRecord[] {
   ];
 }
 
+// The viewer's own sessions: how many can still be used, how many sign-in records are kept, and their
+// newest session's times. Session tokens are kept only as hashes, and each signed-in device's unlock value
+// is listed without being shown.
 async function buildSessionsCategory(db: Pool, initiativeId: string, viewer: InventoryViewer): Promise<DataCategory> {
   const active = await countRows(
     db,
@@ -5092,6 +5270,8 @@ function decKeyCursor(
   };
 }
 
+// Every field one key protects, across all sections. It is built from the same per-viewer sections, so it
+// shows nothing a section would withhold.
 export async function buildKeyViewPage(
   db: Pool,
   initiative: Initiative,

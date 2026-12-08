@@ -1,3 +1,6 @@
+// The credentials a browser sends under end-to-end encryption. The server never receives the password: it
+// gets a value derived from it and stores an argon2id hash of that, with the member's public key and their
+// private key locked by the password and, separately, by a recovery code.
 import { createHmac } from 'node:crypto';
 import argon2 from 'argon2';
 import type { Config } from '../config.js';
@@ -42,6 +45,8 @@ export const memberKeysSchema = {
   },
 } as const;
 
+// An organizer credential: a value derived from the organizer key the browser made, the public key, and
+// the private key locked by that key and by a recovery code.
 export interface OrganizerKeys {
   signIn: string;
   publicKey: string;
@@ -61,6 +66,8 @@ export const organizerKeysSchema = {
   },
 } as const;
 
+// The password salt is a keyed hash (HMAC-SHA-256) of the group and the username, so it is the same before
+// and after an account exists.
 export function passwordSaltFor(config: Config, initiativeId: string, username: string): string {
   const key = createHmac('sha256', config.jwtSigningSecret!).update('cva password salt v1').digest();
   return createHmac('sha256', key).update(`${initiativeId}\u0000${username.toLowerCase()}`).digest().subarray(0, 16).toString('base64url');

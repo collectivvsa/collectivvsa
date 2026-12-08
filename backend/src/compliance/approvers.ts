@@ -1,3 +1,5 @@
+// The approvers for the actions that need two people. Each approver's secret is stored only as a bcrypt
+// hash, made and checked inside the database.
 import type { Pool } from 'pg';
 import { randomBytes } from 'node:crypto';
 
@@ -6,6 +8,7 @@ export interface EnrolledApprover {
   secret: string;
 }
 
+// Enrolls an approver with a random 24-byte secret, or a supplied one, and stores only its bcrypt hash.
 export async function enrollApprover(
   db: Pool,
   label: string,
@@ -35,6 +38,9 @@ export async function assertAccountCanTakeApprover(db: Pool, adminUsername: stri
   if (taken[0]) throw new Error(`that account is already linked to approver "${taken[0].label}"`);
 }
 
+// Links an approver to an operator console account and makes that account an approver, in one
+// transaction. An approver account loses the rest of the operator console, so the same account cannot
+// both operate and approve.
 export async function linkApproverToAccount(
   db: Pool,
   params: { approverId: string; adminUsername: string },
@@ -71,6 +77,8 @@ export async function linkApproverToAccount(
   }
 }
 
+// Revoking keeps the row and sets the date. A revoked approver's secret stops working and their unused
+// approvals stop counting.
 export async function revokeApprover(db: Pool, id: string): Promise<boolean> {
   const result = await db.query(
     'update compliance_approvers set revoked_at = now() where id = $1 and revoked_at is null',
@@ -104,6 +112,7 @@ export interface VerifiedApprover {
   label: string;
 }
 
+// Checks an approver's ID and secret inside the database, against approvers who are not revoked.
 export async function verifyApproverSecret(db: Pool, approverId: string, secret: string): Promise<VerifiedApprover | null> {
   const { rows } = await db.query<{ id: string; label: string; ok: boolean }>(
     `select id, label, (secret_hash = crypt($2, secret_hash)) as ok

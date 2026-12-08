@@ -1,3 +1,6 @@
+// A member's or organizer's notification settings as the web server returns them: whether email and
+// phone are on, whether the address also gets updates, and the language. Never the address or number.
+
 export interface NotifyPrefsState {
   email: boolean;
   emailDigests: boolean;

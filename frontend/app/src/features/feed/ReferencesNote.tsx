@@ -1,3 +1,5 @@
+// The note at the top of a chat saying how many messages reference the reader, with buttons that walk them
+// oldest first. Dismissing clears the whole note.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../../components/marks';

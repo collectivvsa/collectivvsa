@@ -1,3 +1,5 @@
+// Counts responses in this process's memory by method, route pattern and status class (2xx to 5xx),
+// for the operator console. It holds no IDs from the path, no request body and nothing about who asked.
 export interface ErrorCounterEntry {
   route: string;
   statusClass: string;

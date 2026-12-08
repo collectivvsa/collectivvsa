@@ -1,3 +1,6 @@
+// Reads an employer domain from what was typed, a full address included, and checks it against the
+// server's pattern before anything is sent.
+
 export const DOMAIN_PATTERN =
   /^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)+$/;
 

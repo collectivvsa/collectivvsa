@@ -1,3 +1,6 @@
+// The team key, for each member's conversation with the organizing team. Per epoch: an ECDH P-256 pair
+// that members' apps seal to, and an ECDSA P-256 pair that signs the next epoch. Its private halves are
+// kept sealed under the room key.
 import { b64urlDecode, b64urlEncode, randomBytes, utf8 } from './bytes';
 import { exportPublicKey, importPublicKey } from './e2ee';
 import { openText, sealText, sealTextDisclosingKey, type TextContext } from './postText';
@@ -52,6 +55,8 @@ async function withRaw<T>(key: CryptoKey, apply: (raw: Uint8Array<ArrayBuffer>) 
 const privateLabel = (initiativeId: string, epoch: number, roomEpoch: number, halves: { publicKey: string; verifyKey: string }) =>
   utf8(`cva team key private v2|${initiativeId}|${epoch}|${roomEpoch}|${halves.publicKey}|${halves.verifyKey}`);
 
+// Both private halves are sealed with AES-256-GCM under a key from the room key, bound to the public
+// halves listed beside them, so only the organizing team's apps open them.
 export async function sealTeamPrivate(pair: TeamKeyPair, roomKey: CryptoKey, initiativeId: string, epoch: number, roomEpoch: number): Promise<string> {
   const what = privateLabel(initiativeId, epoch, roomEpoch, await teamPublicHalves(pair));
   const key = await withRaw(roomKey, (raw) => stretch(raw, new Uint8Array(0), what, 'AES-GCM'));
@@ -87,6 +92,8 @@ export async function openTeamPrivate(
   };
 }
 
+// An epoch's public halves carry an HMAC tag under a key from the group key, so the server alone cannot
+// list a team key of its own.
 const halvesData = (initiativeId: string, epoch: number, publicKey: string, verifyKey: string) =>
   utf8(`cva team key v1|${initiativeId}|${epoch}|${publicKey}|${verifyKey}`);
 
@@ -113,6 +120,8 @@ export async function checkTeamGroupTag(
   }
 }
 
+// Each epoch's signing half signs the next epoch's public halves, so a member's app can follow a renewal
+// on its own.
 export async function signTeamEpoch(previous: TeamPrivate, initiativeId: string, epoch: number, publicKey: string, verifyKey: string): Promise<string> {
   return b64urlEncode(new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, previous.signPrivate, halvesData(initiativeId, epoch, publicKey, verifyKey))));
 }
@@ -138,6 +147,8 @@ export async function checkTeamSignature(previousVerifyKey: string, initiativeId
   }
 }
 
+// A member's changed key, confirmed after someone on the organizing team compared words with them, is
+// signed with the team key's signing half, so it names the team and not who.
 export function keyConfirmedText(initiativeId: string, handle: string, fingerprint: string): string {
   return `cva key confirmed v1|${initiativeId}|${handle}|${fingerprint}`;
 }
@@ -189,6 +200,8 @@ async function unwrapWith(privateKey: CryptoKey, ephemeralPublic: string, wrappe
   return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
 }
 
+// The envelope: the text under a random AES-256-GCM key, which is wrapped by ephemeral ECDH to the team's
+// public half and to the member's own public key.
 async function sealForTeamAndMember(
   text: string,
   data: (epoch: number) => Uint8Array<ArrayBuffer>,
@@ -240,6 +253,8 @@ export async function openTeamMessage(sealed: string, binding: TeamBinding, priv
   return openFromTeamOrMember(sealed, (epoch) => messageData(binding, epoch), (who, epoch) => wrapInfo(who, binding, epoch), privateKey, as);
 }
 
+// Inside the envelope, the words are first sealed with the group key, naming their writer, the writer's
+// key and the conversation, so the server cannot make a message or move one.
 export const TEAM_WORDS_LOCKED = 'team words locked';
 export type TeamWordsPurpose = 'team-message' | 'meeting-details';
 const wordsContext = (b: TeamBinding, purpose: TeamWordsPurpose, authorKey: string | null): TextContext => ({
@@ -254,6 +269,8 @@ const wordsContext = (b: TeamBinding, purpose: TeamWordsPurpose, authorKey: stri
 });
 const KEYED_WORDS = /^k1\.([A-Za-z0-9_-]{22})\.([\s\S]+)$/;
 
+// Sending: the words sealed under the newest group key, then the envelope. Never sealed without the
+// writer's key fingerprint, nor a meeting's place without its time.
 export async function sealTeamText(
   text: string,
   binding: TeamBinding,
@@ -269,6 +286,8 @@ export async function sealTeamText(
   return sealTeamMessage(`k1.${authorKey}.${words}`, binding, team, memberPublicKey);
 }
 
+// Re-sealing plain history: the franking key is given this once, so the server can check the tag against
+// the plain words it holds before replacing them.
 export async function sealTeamTextAsHistory(
   text: string,
   binding: TeamBinding,
@@ -283,6 +302,8 @@ export async function sealTeamTextAsHistory(
   return { envelope: await sealTeamMessage(sealed, binding, team, memberPublicKey), inner: sealed, frankingTag, frankingKey };
 }
 
+// Opening: the envelope with the team's or the member's private key, then the words with the group key. A
+// message written now must name its writer's key, and history must not.
 export async function openTeamText(
   sealed: string,
   binding: TeamBinding,
@@ -320,6 +341,8 @@ export async function openTeamTextWithKey(
   return { text: words.text, authorKey };
 }
 
+// A suggestion on a sealed document uses the same envelope under labels of its own, so it is never taken
+// for a team message.
 export interface SuggestionEnvelopeBinding {
   initiativeId: string;
   documentNonce: string;

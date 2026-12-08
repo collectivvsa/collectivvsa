@@ -1,3 +1,5 @@
+// Shows one of the four policy documents, with its version and, as the server reports it, whether that
+// version is in effect yet.
 import { useTranslation } from 'react-i18next';
 import type { ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';

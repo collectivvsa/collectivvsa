@@ -1,3 +1,6 @@
+// The direct handover: the organizer offers the seat to an accepted co-organizer, and it moves when they
+// accept. The offer holds the outgoing organizer's new member password hash and salt and their locked
+// private key, cleared when it ends: accepted, withdrawn, declined or lapsed after 7 days.
 import type { Pool, PoolClient } from 'pg';
 import type { OrganizerKeys } from './e2eeCredential.js';
 import {
@@ -28,6 +31,9 @@ const MAKER_STILL_HOLDS_THE_KEY = `exists (
      and oc.auth_generation = o.from_auth_generation
 )`;
 
+// Settles every offer that cannot be accepted any more, because it lapsed or its maker's credential was
+// retired or recovered, and clears its password and key. Under a legal hold or freeze only those are
+// cleared.
 export async function settleDeadHandoverOffers(client: Queryable, initiativeId: string | null): Promise<number> {
   const { rows } = await client.query<{ settled: number }>(
     'select cva_settle_dead_handover_offers($1::text) as settled',
@@ -36,6 +42,7 @@ export async function settleDeadHandoverOffers(client: Queryable, initiativeId: 
   return rows[0]?.settled ?? 0;
 }
 
+// The closing process runs this over every group on its regular sweep.
 export async function sweepDeadHandoverOffers(db: Queryable): Promise<number> {
   return settleDeadHandoverOffers(db, null);
 }
@@ -89,6 +96,8 @@ export type CreateOfferOutcome =
   | { ok: true; offer: LiveHandoverOffer }
   | { ok: false; reason: 'not_a_co_organizer' | 'already_offered' | 'display_name_required' | 'no_organizer_seat' };
 
+// Records an offer, only from a live organizer credential, only to an accepted co-organizer, and only if
+// the organizer has a display name, which the new password signs in with. One live offer per group.
 export async function createHandoverOffer(
   client: PoolClient,
   params: {
@@ -162,6 +171,8 @@ export async function createHandoverOffer(
   }
 }
 
+// Withdrawing or declining clears the password and key the offer held. Only the named co-organizer can
+// decline.
 export async function withdrawHandoverOffer(client: Queryable, initiativeId: string): Promise<boolean> {
   const { rowCount } = await client.query(
     `update organizer_handover_offers
@@ -208,6 +219,9 @@ export type AcceptOutcome =
     }
   | { ok: false; reason: AcceptRefusal };
 
+// Acceptance moves the seat in one transaction. It is refused while the group is closing, frozen or under
+// a legal hold, or once its maker's credential has changed. The offer's password and key go to the
+// outgoing organizer's member row, and the successor gets a new organizer credential.
 export async function acceptHandoverOffer(
   pool: Pool,
   initiativeId: string,

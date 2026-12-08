@@ -1,3 +1,5 @@
+// Layout values for the notes of the organizers' guide. Purely visual.
+
 export const ATTACH_LAP = '-mt-3';
 export const ATTACH_RESERVE = 'pb-8';
 

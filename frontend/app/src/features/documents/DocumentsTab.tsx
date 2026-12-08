@@ -1,3 +1,5 @@
+// The Documents tab: the organizers create, edit, print, export and delete documents and review
+// suggestions, and other members read them and suggest edits. Every document is opened on this device.
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -51,6 +53,7 @@ import {
   withSealedDocumentMatches,
 } from './sealedDocuments';
 
+// When the keys held here change, the documents and suggestions are fetched and opened again.
 function useReopenDocumentsOnKeys(): void {
   const qc = useQueryClient();
   useEffect(() => {
@@ -84,6 +87,8 @@ export function templateSeed(t: TFunction, template: DocTemplate): { title: stri
   return { title: '', body: '' };
 }
 
+// The editor for a new document, an edit or a suggestion. A suggestion proposes a body and a note, never a
+// new title.
 function DocumentComposer({
   mode,
   initialTitle,
@@ -159,6 +164,8 @@ function DocumentComposer({
   );
 }
 
+// One document. An edit is sent with the version it started from, and a suggestion with the body and
+// version it was drafted against, so a save made in between is not silently overwritten.
 function DocumentView({
   documentId,
   initiativeId,
@@ -221,6 +228,8 @@ function DocumentView({
     qc.invalidateQueries({ queryKey: ['documents', initiativeId] });
   };
 
+  // Edits, suggestions and applied merges are sealed before they are sent. Dismissing a suggestion or
+  // deleting a document sends no text.
   const editMutation = useMutation({
     mutationFn: async (v: { body: string; expectedVersion: number; title?: string }) =>
       editDocument(authFetch, documentId, await editDocumentText(initiativeId, docQuery.data!, { body: v.body, ...(v.title !== undefined ? { title: v.title } : {}) }), v.expectedVersion),
@@ -425,6 +434,8 @@ function DocumentView({
 
 const TOOL_MARK = 'h-7 w-auto shrink-0';
 
+// A new document is sealed with the group key, or with the Verified chat's key when one of the organizers
+// shares it only with verified members, a choice made once. Search over sealed documents is matched here.
 export function DocumentsTab({
   initiativeId,
   isOrganizer,

@@ -1,3 +1,6 @@
+// Bookmarks on posts. A private bookmark is seen only by its maker, and the group's shared bookmark by
+// everyone who reads that channel. Names are stored encrypted with the content key, and the app can seal
+// them in the browser first.
 import type { PostAudience } from './repository.js';
 import type { Pool, PoolClient } from 'pg';
 import type { ApiKeyManager, NotificationWorkerKeyManager } from '../secrets/keyManager.js';
@@ -37,6 +40,8 @@ async function contentDekRefForPost(client: Queryable, postId: string): Promise<
   return rows[0]?.content_dek_ref ?? null;
 }
 
+// A shared bookmark belongs to the group, one per post, and is stored without its maker, so it does not
+// record which of the organizers made it. A member's private bookmark is stored under their member ID.
 function ownerMatch(viewer: BookmarkViewer, scope: BookmarkScope): { sql: string; params: unknown[] } {
   if (scope === 'global') {
     return {
@@ -63,6 +68,8 @@ export interface OwnPlainBookmarkName {
   createdAt: Date;
 }
 
+// The caller's own private bookmarks whose names are not yet sealed, for their own app to seal to their
+// own key, and the write that stores the sealed name. Only their own, in channels they read now.
 export async function ownPlainBookmarkNames(
   client: Queryable,
   initiativeId: string,
@@ -98,6 +105,8 @@ export async function writeOwnBookmarkNameSealed(client: Queryable, viewer: Book
   return (res.rowCount ?? 0) === 1;
 }
 
+// Creates or renames a bookmark. Anyone who is not one of the organizers gets a private one. A sealed name
+// is never replaced by a plain one, and pinning a shared bookmark unpins any other in the same channel.
 export async function setBookmark(
   client: Queryable,
   params: { postId: string; viewer: BookmarkViewer; name: string; scope: BookmarkScope; highPriority?: boolean; nameSealed?: boolean },
@@ -166,6 +175,7 @@ export async function setBookmark(
   };
 }
 
+// Removes the caller's own private bookmark on a post, or the group's shared one.
 export async function removeBookmark(
   client: Queryable,
   params: { postId: string; viewer: BookmarkViewer; scope: BookmarkScope },
@@ -178,6 +188,9 @@ export async function removeBookmark(
   return (res.rowCount ?? 0) > 0;
 }
 
+// The bookmarks a viewer sees: their own private ones and the group's shared ones, never another member's
+// private ones, in one channel, or in every channel they read for the Data tab. A channel the viewer may
+// not read gives the feed's. Bookmarks on withheld posts are left out, except for the Data tab.
 export async function bookmarksForViewer(
   client: Queryable,
   initiativeId: string,

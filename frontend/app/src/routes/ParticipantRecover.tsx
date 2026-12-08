@@ -1,3 +1,5 @@
+// Getting back into a member account: with the recovery code, with a link emailed to the member's own
+// notification contact, or by asking for that link. It does not sign them in.
 import { useEffect, useState } from 'react';
 import { PASSWORD_MIN } from '../auth/passwordRule';
 import { useTranslation } from 'react-i18next';
@@ -30,6 +32,8 @@ export default function ParticipantRecover() {
     null,
   );
 
+  // A link's token is removed from the address bar as soon as it is read, and kept only in this page's
+  // memory.
   useEffect(() => {
     if (!tokenFromLink) return;
     const next = new URLSearchParams(searchParams);
@@ -38,6 +42,9 @@ export default function ParticipantRecover() {
   }, []);
   const [heldToken] = useState(tokenFromLink ?? '');
 
+  // With the code, the member's key is opened with it and locked under the new password and a new code
+  // made here. The password and the code stay in this browser, and only derived values and locked keys are
+  // sent.
   async function submitCode() {
     setError('');
     if (!code.trim() || !password) {
@@ -58,6 +65,8 @@ export default function ParticipantRecover() {
     }
   }
 
+  // With the emailed link, a new key pair and code are made here, and a mark in this tab's session storage
+  // lets the invite words box say why the words are asked for again.
   async function submitLink() {
     setError('');
     if (!password) {
@@ -80,6 +89,8 @@ export default function ParticipantRecover() {
     }
   }
 
+  // Asking for the link sends the invite code and username, and the answer is the same whatever the server
+  // found.
   async function requestLink() {
     setError('');
     if (!inviteCode.trim() || !username.trim()) {

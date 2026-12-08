@@ -1,3 +1,5 @@
+// For the organizers on a strike day: starting, pausing and printing the check-in code, and the number of
+// members checked in. Only that count is shown, never who checked in.
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui';
@@ -51,6 +53,8 @@ function printCheckinCode(
   return true;
 }
 
+// Start, new code and stop each send only the request. The server makes the code and its QR image, and a
+// check-in can be started only inside the strike's window.
 export function Checkin({
   initiativeId,
   title,

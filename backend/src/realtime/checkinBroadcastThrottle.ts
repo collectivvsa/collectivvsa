@@ -1,3 +1,4 @@
+// Sends a group's check-in count update at most once per short interval, rather than once per check-in.
 import { runDetached } from '../secrets/requestDekCache.js';
 
 export class CheckinBroadcastThrottle {

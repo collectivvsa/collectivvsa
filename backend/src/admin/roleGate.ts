@@ -1,3 +1,9 @@
+// Approver accounts sign in through the operator console but may reach only signing in and out, the
+// approval screen, and their own profile and avatar. Every other operator route refuses them.
+// Operators are refused nothing here.
+
+// The full list of routes an approver may reach. Anything not on it, including a request that matches
+// no route, is refused.
 const APPROVER_MAY_REACH: Readonly<Record<string, string>> = {
   'POST /admin/login': 'signing in',
   'POST /admin/refresh': 'keeping a session alive while reading a request',

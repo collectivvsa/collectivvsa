@@ -1,3 +1,6 @@
+-- Moves attachment details (image type, file name and size), blocklist labels, and the times of
+-- agreements, attachments, meeting answers, pledges and blocklist entries into columns encrypted under the
+-- group's content key.
 -- Up Migration
 
 alter table post_images add column mime_type_enc  bytea;
@@ -16,6 +19,8 @@ alter table post_agreements add column created_at_enc bytea;
 alter table post_agreements drop column created_at;
 
 alter table meeting_commitments add column committed_at_enc bytea;
+-- On meeting answers and pledges, the operator console may read only the encrypted time, enough to count
+-- rows.
 grant select (committed_at_enc) on meeting_commitments to cva_admin;
 alter table meeting_commitments drop column committed_at;
 

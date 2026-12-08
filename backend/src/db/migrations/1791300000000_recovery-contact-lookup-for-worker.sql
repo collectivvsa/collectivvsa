@@ -1,4 +1,8 @@
+-- A function the notification sender uses to find where to send a reset link a member or organizer asked
+-- for. Given the request's one-time selector, it returns only the encrypted address and its key reference.
 -- Up Migration
+-- Runs with its owner's rights, so the sender needs no access to member ids. It answers only for an
+-- unexpired request in a group that is not closing, and returns nothing that names the member.
 
 create or replace function recovery_contact_for_selector(p_selector text)
 returns table (notify_email_enc bytea, contact_dek_ref text)
@@ -27,6 +31,7 @@ begin
 end;
 $$;
 
+-- Only the notification sender may call it.
 revoke all on function recovery_contact_for_selector(text) from public;
 grant execute on function recovery_contact_for_selector(text) to cva_notification_worker;
 

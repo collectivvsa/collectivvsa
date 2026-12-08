@@ -1,3 +1,4 @@
+// A folded card in the event stack: its picture, heading and status line, in the open card's words.
 import type { ReactNode } from 'react';
 
 const TONE = { red: 'text-red', green: 'text-green', olive: 'text-olive', muted: 'text-muted' } as const;

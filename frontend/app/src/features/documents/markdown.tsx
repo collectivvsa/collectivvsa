@@ -1,3 +1,5 @@
+// Draws a document's markdown on this device from marked's tokens, never from raw HTML. Only web and mail
+// links are kept as links, and on screen they open in a new tab with no referrer.
 import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { marked, type Token, type Tokens } from 'marked';
@@ -269,6 +271,7 @@ function blockHtml(tokens: Token[]): string {
     .join('');
 }
 
+// The print view's HTML is built from the same tokens, with every piece of text escaped.
 export function markdownToHtml(src: string): string {
   return blockHtml(marked.lexer(src));
 }

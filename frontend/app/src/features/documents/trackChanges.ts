@@ -1,8 +1,12 @@
+// The merging and comparing behind document suggestions, done on this device: a suggestion is moved onto
+// the current text with a line-based three-way merge, and shown as a word-level diff.
 import { diffArrays, diffWords, type Change } from 'diff';
 import { diff3Merge } from 'node-diff3';
 
 export type DiffPart = Change;
 
+// Where both sides replaced the same lines with different text, the result carries conflict markers for a
+// person to resolve. Otherwise the lines of both sides are kept.
 export function threeWayMerge(base: string, proposed: string, current: string): { merged: string; conflict: boolean } {
   const regions = diff3Merge(current.split('\n'), base.split('\n'), proposed.split('\n'));
   const out: string[] = [];

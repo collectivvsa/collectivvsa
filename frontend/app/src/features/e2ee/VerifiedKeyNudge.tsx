@@ -1,3 +1,6 @@
+// A card on a verified member's dashboard saying their app still needs the Verified chat key, which takes
+// them to the word check. It only reads this member's own key state, and tells the organizing team
+// nothing.
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';

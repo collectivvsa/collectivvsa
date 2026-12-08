@@ -1,3 +1,5 @@
+// The team key: every member reads its public halves, and the organizing team also gets its private halves
+// sealed under the room key. Also the team's signing keys and its confirmations of members' new keys.
 import type { Fetcher } from './client';
 
 export interface TeamKeyEpoch {

@@ -1,3 +1,5 @@
+// The drawings every theme supplies, one slot per drawn feature. A slot only draws what shared code has
+// worked out and passed in.
 import type { ComponentType, CSSProperties, ReactNode, RefObject } from 'react';
 import type { BookmarkScope } from '../api/bookmarks';
 import type { CoverageBuildingKind } from '../api/noShortcuts';

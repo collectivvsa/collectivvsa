@@ -1,3 +1,5 @@
+-- Adds random tokens shared by the reports of the same author and by the reports of the same group, so the
+-- operator can see which reports belong together without learning who wrote them or where.
 -- Up Migration
 
 alter table reports add column author_ref uuid;
@@ -18,6 +20,7 @@ alter table reports alter column initiative_ref set default gen_random_uuid();
 create index reports_author_ref_idx on reports (author_ref);
 create index reports_initiative_ref_idx on reports (initiative_ref);
 
+-- The operator console may read these tokens, but not the member or group they stand for.
 grant select (author_ref, initiative_ref) on reports to cva_admin;
 
 -- Down Migration

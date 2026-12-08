@@ -1,3 +1,5 @@
+// Asks a signed-in member or organizer to accept the policies again when the version in force changes. It
+// sends the version, the language and a digest of the texts this app shows.
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -14,6 +16,7 @@ export function PolicyReacceptanceGate() {
   const { t } = useTranslation();
   const { authFetch, session } = useAuth();
   const queryClient = useQueryClient();
+  // Not now closes it for this visit only. It records nothing and is not stored.
   const [dismissed, setDismissed] = useState(false);
 
   const selfQuery = useQuery({ queryKey: ['participant-self'], queryFn: () => getSelf(authFetch) });
@@ -28,6 +31,8 @@ export function PolicyReacceptanceGate() {
   const policy = selfQuery.data?.policy;
   if (!policy?.mustAccept || dismissed) return null;
 
+  // When the server refuses because the texts shown are not the ones in force, the only offer is to
+  // reload.
   const staleBundle = accept.error instanceof ApiError && accept.error.code === 'policy_version_mismatch';
 
   const isOrganizer = session?.role === 'organizer';

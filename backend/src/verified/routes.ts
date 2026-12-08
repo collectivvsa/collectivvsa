@@ -1,3 +1,6 @@
+// The verified-only meeting, strike and structure test, scheduled by the organizers for themselves and the
+// members they verified in person. Announcements go only to the Verified chat, and no notification is
+// sent.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
 import { requireAuth } from '../auth/authenticate.js';
@@ -134,6 +137,8 @@ export async function registerVerifiedEventRoutes(app: FastifyInstance, config: 
     { keyPrefix: 'verified-event-write', limits: WRITE_LIMITS, identify: (request) => request.auth?.subjectId ?? null },
   ]);
 
+  // Only the organizers and verified members may read or answer, checked on every request. Others are told
+  // not found.
   async function readerGate(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply): Promise<string | null> {
     const initiativeId = request.params.id;
     if (!(await canReadVerified(app.db, km, request.auth, initiativeId))) {
@@ -184,6 +189,8 @@ export async function registerVerifiedEventRoutes(app: FastifyInstance, config: 
   const actorOf = async (auth: MemberAuth | undefined, initiativeId: string) =>
     isMainOrganizer(auth, initiativeId) ? null : await memberParticipantId(app.db, auth, initiativeId);
 
+  // A post sent over realtime leaves out its author's member id, and goes only to the Verified chat's
+  // audience.
   const wire = (post: Post) => {
     const { authorParticipantId: _omit, ...rest } = post;
     void _omit;
@@ -197,6 +204,8 @@ export async function registerVerifiedEventRoutes(app: FastifyInstance, config: 
     }
   };
 
+  // What a reader sees: the event, its totals as of the five-minute step, and their own answers. Never the
+  // check-in code, and the check-in count only for the organizers.
   function view(
     kind: VerifiedEventKind,
     state: VerifiedEventState,
@@ -237,7 +246,7 @@ export async function registerVerifiedEventRoutes(app: FastifyInstance, config: 
     const initiativeId = request.params.id;
     const events = await readVerifiedEvents(app.db, km, initiativeId, dekRef);
     const me = await memberParticipantId(app.db, request.auth, initiativeId);
-    const mine = me ? await ownVerifiedAnswers(app.db, initiativeId, me) : new Map();
+    const mine = me ? await ownVerifiedAnswers(app.db, initiativeId, me, app.keyManager) : new Map();
     const cutoff = countingCutoff(config.rosterVisibilityWindowMs);
     const lead = await isLead(app.db, request.auth, initiativeId);
     const out: Record<string, unknown> = { meeting: null, strike: null, test: null };
@@ -248,6 +257,8 @@ export async function registerVerifiedEventRoutes(app: FastifyInstance, config: 
     return out;
   });
 
+  // Schedules or moves a meeting or strike: details plain or sealed in the browser, never both, and sealed
+  // details are never replaced by plain ones. Moving the strike clears its check-ins.
   async function scheduleTimed(
     request: FastifyRequest<{ Params: { id: string }; Body: Record<string, string | boolean | undefined> }>,
     reply: FastifyReply,
@@ -360,6 +371,8 @@ export async function registerVerifiedEventRoutes(app: FastifyInstance, config: 
     (request, reply) => scheduleTimed(request, reply, 'strike'),
   );
 
+  // Starts a verified-only structure test: its action plain or sealed, and the group's workforce estimate
+  // taken at the start.
   app.post<{ Params: { id: string }; Body: { action?: string; actionSealed?: string; date: string; targetPct: number } }>(
     '/initiatives/:id/verified/test/start',
     { schema: testSchema, preHandler: [requireAuth(config), broadcastRateLimit] },
@@ -449,6 +462,9 @@ export async function registerVerifiedEventRoutes(app: FastifyInstance, config: 
     },
   );
 
+  // Cancelling or completing takes the final totals, records them in the Verified chat's participation
+  // history, deletes the event and its answers, and posts the organizer's words to the Verified chat with
+  // the totals.
   async function endEvent(
     request: FastifyRequest<{ Params: { id: string; kind: VerifiedEventKind }; Body: LeadWordsBody }>,
     reply: FastifyReply,
@@ -543,6 +559,8 @@ export async function registerVerifiedEventRoutes(app: FastifyInstance, config: 
     (request, reply) => endEvent(request, reply, 'completed'),
   );
 
+  // Check-in for the verified-only strike, run by any of the organizers on the strike's own code. Rotating
+  // to a fresh code draws on a budget per group.
   const verifiedCheckinBucket = (initiativeId: string) => `ratelimit:verified-checkin-rotate:${initiativeId}`;
 
   async function checkinLeadGate(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply): Promise<string | null> {
@@ -638,6 +656,8 @@ export async function registerVerifiedEventRoutes(app: FastifyInstance, config: 
     return { code: state.checkin.code, qrCodePngBase64: await generateCheckinQrPngBase64(state.checkin.code) };
   });
 
+  // A reader's own answer, checked again under the group's lock. Taking back a strike commitment also
+  // takes the member off that strike's shifts.
   app.post<{ Params: { id: string; kind: VerifiedEventKind }; Body: { committed?: boolean; tookPart?: boolean } }>(
     '/initiatives/:id/verified/:kind/answer',
     { schema: answerSchema, preHandler: [requireAuth(config), writeRateLimit] },
@@ -671,7 +691,7 @@ export async function registerVerifiedEventRoutes(app: FastifyInstance, config: 
         } else if (started) {
           return `${kind}_already_started` as const;
         }
-        await setVerifiedAnswer(client, { initiativeId, kind, participantId: me, step, value, countsFrom: countsFrom(config.rosterVisibilityWindowMs) });
+        await setVerifiedAnswer(client, { initiativeId, kind, participantId: me, step, value, countsFrom: countsFrom(config.rosterVisibilityWindowMs) }, app.keyManager);
         if (kind === 'strike' && step === 'committed' && !value) await withdrawFromAllShifts(client, initiativeId, 'verified', me);
         return 'ok' as const;
       });

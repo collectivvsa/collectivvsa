@@ -1,3 +1,6 @@
+// Seals and opens the messages of a member's conversation with the organizing team, to the newest team key
+// and the member's own public key, with the words sealed under the group key inside. Nothing is sent plain
+// instead.
 import type { TFunction } from 'i18next';
 import { ApiError, type Fetcher } from '../../api/client';
 import { getMemberPublicKey } from '../../api/knownKeys';
@@ -26,6 +29,8 @@ export interface TeamSealing {
   fetcher: Fetcher;
 }
 
+// On the team's side, the member's key comes from the server and is used only if this app's memory of keys
+// knows it. Otherwise nothing is sent.
 async function memberKeyFor(s: TeamSealing, own: OwnKeys): Promise<string> {
   if (s.side === 'member') return own.publicKey;
   const { publicKey } = await getMemberPublicKey(s.fetcher, s.initiativeId, s.thread);
@@ -44,6 +49,8 @@ async function sealingTo(s: TeamSealing) {
 import { MEETING_WHERE_MAX } from './MeetingForm';
 export { MEETING_WHERE_MAX };
 
+// An invitation's place and note are sealed, and the place is bound to the meeting's time. The time and
+// whether it is in person stay readable.
 export async function teamMeetingBody(
   s: TeamSealing,
   draft: { at: string; mode: TeamMeeting['mode']; where: string; note?: string },
@@ -76,6 +83,8 @@ export async function teamMessageText(s: TeamSealing, text: string): Promise<Tea
 
 export type TeamMessageFlags = { opened?: boolean; historySealed?: true; notSealed?: true; openedKey?: string };
 
+// Flags only this app may set are dropped from what the server sends. Plain words where this group's apps
+// would seal are marked as not sealed.
 export function teamMessageShown(s: Pick<TeamSealing, 'initiativeId' | 'thread' | 'own' | 'side'>, wire: TeamMessage, t: TFunction): TeamMessage & TeamMessageFlags {
   const unflagged = withoutOurFlags(wire, ['historySealed', 'notSealed', 'opened', 'openedKey']);
   const raw: TeamMessage = unflagged.meeting ? { ...unflagged, meeting: withoutOurFlags(unflagged.meeting, ['placeState']) } : unflagged;
@@ -119,6 +128,8 @@ function placeShown(s: Pick<TeamSealing, 'initiativeId' | 'thread' | 'own' | 'si
   return opened.state === 'open' ? { where: opened.text, ...(opened.authorKey ? { authorKey: opened.authorKey } : {}) } : { where: '', placeState: opened.state };
 }
 
+// Search: the server returns sealed messages as stored, and they are opened and matched here. What cannot
+// be opened is counted apart.
 export async function withSealedTeamMatches(s: Pick<TeamSealing, 'initiativeId' | 'thread' | 'own' | 'side'>, page: SearchPage, query: string): Promise<SearchPage> {
   const sealed = page.sealed ?? [];
   if (sealed.length === 0) return page;

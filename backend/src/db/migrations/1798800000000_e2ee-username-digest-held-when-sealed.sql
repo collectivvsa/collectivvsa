@@ -1,3 +1,5 @@
+-- Under a legal hold, keeps unchanged the username sign-in index of a member whose name is stored only
+-- sealed, since the legal-request tools' export includes that index for such members.
 -- Up Migration
 
 create or replace function cva_reject_write_under_legal_hold() returns trigger

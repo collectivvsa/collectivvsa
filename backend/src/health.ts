@@ -1,3 +1,5 @@
+// Health checks: /livez answers while the process runs, and /readyz and /healthz also check the database
+// and Redis. They return no member data.
 import type { FastifyInstance } from 'fastify';
 
 export async function registerHealthRoutes(app: FastifyInstance): Promise<void> {

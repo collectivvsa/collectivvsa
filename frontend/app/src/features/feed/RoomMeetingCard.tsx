@@ -1,3 +1,6 @@
+// In the organizers' room, under a team meeting's post: when, how and where, each organizer's answer by
+// name, and the reader's own answer, which can be changed until the meeting starts. An answer sends only
+// yes or no.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -32,6 +35,8 @@ export function RoomMeetingCard({ initiativeId, post, meeting }: { initiativeId:
     },
     onError: (err) => setError(describeError(t, err, 'organizerFeed.errorGeneric')),
   });
+  // The place opens with the room key, and only for this meeting's time. Each name is shown once it opens
+  // and checks, and otherwise the handle.
   useOpenedTexts();
   const history = meeting.whereHistory ? historyBinding({ historySealed: true, createdAt: post.createdAt }) : {};
   const opened = meeting.whereSealed ? openedText(meeting.where, 'meeting-details', { ...NO_BINDING, place: meetingPlaceBinding(meeting.at), ...history }, undefined, 'leads') : null;

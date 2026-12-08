@@ -1,3 +1,5 @@
+// Moving the organizer seat, in the browser. Each person's own key moves with them, locked under a secret
+// only they hold, and a key or code the server makes is refused.
 import { ApiError, type Fetcher } from '../api/client';
 import { requireNewPassword } from './passwordRule';
 import { getMyKeys } from '../api/participants';
@@ -12,6 +14,9 @@ import { ORGANIZER_KEY_INCORRECT } from './organizerRecovery';
 import { NAME_RULE, usernameHash } from '../crypto/usernameHash';
 import { openNameForSelf, sealNameForSelf } from '../crypto/sealedUsername';
 
+// The offer: the outgoing organizer's private key, opened with the organizer key, is locked under the
+// member password they choose. The organizer key's sign-in value goes with it as proof that the offer is
+// theirs.
 export async function outgoingMemberKey(
   fetcher: Fetcher,
   initiativeId: string,
@@ -45,6 +50,8 @@ export async function seatNeedsPassword(fetcher: Fetcher, initiativeId: string):
   }
 }
 
+// Taking the seat: the incoming member's own key, opened with their password, is locked under a new
+// organizer key and code made here. Without a stored key, a new key pair is made.
 export async function takeSeat(
   fetcher: Fetcher,
   initiativeId: string,
@@ -72,6 +79,8 @@ export async function takeSeat(
   });
 }
 
+// A former organizer's return: the retired organizer key is proved by its sign-in value. A sealed name it
+// holds is shown only if it opens with their own key, follows the name rule and matches the stored hash.
 export async function returnStatus(initiativeId: string, organizerKey: string) {
   const derived = await deriveFromSecret(organizerKey, 'organizer-key');
   const signIn = derived.signIn;
@@ -85,6 +94,8 @@ export async function returnStatus(initiativeId: string, organizerKey: string) {
   return { status, proof: { signIn } satisfies RetiredKeyProof };
 }
 
+// Rejoining as a member: their own key, opened with the retired key, is locked under the new password. A
+// name chosen here is sent only as its hash, with a copy sealed to their own key when they have one.
 export async function openReturn(params: {
   initiativeId: string;
   organizerKey: string;

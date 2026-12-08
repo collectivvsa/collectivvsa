@@ -1,3 +1,6 @@
+// The server side of the group key. It stores only values it cannot open or check: the key sealed to
+// members' public keys, the invite words' secret locked under each epoch, and newcomers' proofs. It
+// decides who may store or read each, and members' apps check whether a copy or proof is genuine.
 import type { Pool, PoolClient } from 'pg';
 import { firstPerHandle } from '../lib/firstPerHandle.js';
 
@@ -8,6 +11,7 @@ export interface GroupKeyEpoch {
   inviteSecretLocked: string;
 }
 
+// Every epoch of the group's key, each with the invite words' secret locked under it.
 export async function listEpochs(db: Queryable, initiativeId: string): Promise<GroupKeyEpoch[]> {
   const { rows } = await db.query<{ epoch: number; invite_secret_locked: string }>(
     'select epoch, invite_secret_locked from group_key_epochs where initiative_id = $1 order by epoch',
@@ -16,6 +20,7 @@ export async function listEpochs(db: Queryable, initiativeId: string): Promise<G
   return rows.map((r) => ({ epoch: r.epoch, inviteSecretLocked: r.invite_secret_locked }));
 }
 
+// A member's own copies of the group key, only those sealed to the public key now on their record.
 export async function myGrants(db: Queryable, initiativeId: string, participantId: string): Promise<Array<{ epoch: number; sealedKey: string }>> {
   const { rows } = await db.query<{ epoch: number; sealed_key: string }>(
     `select g.epoch, g.sealed_key
@@ -27,6 +32,9 @@ export async function myGrants(db: Queryable, initiativeId: string, participantI
   return rows.map((r) => ({ epoch: r.epoch, sealedKey: r.sealed_key }));
 }
 
+// Holding an epoch means an own copy under the public key now on the member's record, for a member who can
+// still sign in with a member password or a live organizer credential. A hand-over not yet kept does not
+// count.
 const OWN_COPIES = `
   select g.participant_id, g.epoch
     from group_key_grants g join participants p on p.id = g.participant_id
@@ -34,6 +42,7 @@ const OWN_COPIES = `
      and (p.password_hash is not null
           or exists (select 1 from organizer_credentials oc where oc.participant_id = p.id and oc.revoked_at is null))`;
 
+// The live epochs: those at least one such member holds. Only these can still be handed to a newcomer.
 export async function liveEpochs(db: Queryable, initiativeId: string): Promise<number[]> {
   const { rows } = await db.query<{ epoch: number }>(
     `select e.epoch from group_key_epochs e
@@ -52,6 +61,8 @@ export async function ownEpochs(db: Queryable, initiativeId: string, participant
   return rows.map((r) => r.epoch);
 }
 
+// Holding any epoch lets a member's app see and answer newcomers' requests. Holding every live epoch ends
+// the member's own request, and holding the newest live one lets their app make the next epoch.
 export async function hasStanding(db: Queryable, initiativeId: string, participantId: string): Promise<boolean> {
   return (await ownEpochs(db, initiativeId, participantId)).length > 0;
 }
@@ -69,6 +80,9 @@ export async function holdsLatestEpoch(db: Queryable, initiativeId: string, part
 
 export type FirstEpochOutcome = 'made' | 'exists' | 'no_public_key' | 'not_a_lead';
 
+// The group's first key, made in the browser of the organizer or a co-organizer. One transaction stores
+// epoch 1 and the maker's own copy, only while no epoch exists and the maker is still one of the
+// organizers.
 export async function createFirstEpoch(
   pool: Pool,
   initiativeId: string,
@@ -117,6 +131,9 @@ export async function createFirstEpoch(
   }
 }
 
+// The next epoch is due from a time the database sets when member records are deleted, read as of the
+// member lists' five-minute boundary, or at once when no member who can sign in holds the newest epoch
+// while an older one is still held.
 export async function renewalDue(db: Queryable, initiativeId: string, asOf: Date | null): Promise<boolean> {
   const { rows } = await db.query(
     `select 1 from group_key_epochs
@@ -136,6 +153,9 @@ export async function newestEpochLost(db: Queryable, initiativeId: string): Prom
 
 export type NextEpochOutcome = 'made' | 'not_next' | 'no_standing' | 'not_due';
 
+// The next epoch, made in a member's app holding the newest live one, only once due and only as the epoch
+// right after the newest. Stored with the maker's own copy and the invite words' secret locked under the
+// new key. The time it fell due is then cleared.
 export async function makeNextEpoch(
   pool: Pool,
   initiativeId: string,
@@ -173,6 +193,8 @@ export async function makeNextEpoch(
        select $1, $2, id, public_key, $4, id from participants where id = $3`,
       [initiativeId, next.epoch, participantId, next.sealedKey],
     );
+    // A copy is kept only for a member, never the maker, whose advance request is under the public key now
+    // on their record. Whether it is genuine is checked in that member's app.
     if (copies.length > 0) {
       const kept = firstPerHandle(copies);
       await client.query(
@@ -198,6 +220,9 @@ export async function makeNextEpoch(
 
 export type RestartOutcome = 'made' | 'none' | 'held' | 'not_next' | 'no_public_key';
 
+// A fresh key with new invite words, made in the app of the organizer or a co-organizer, only while no
+// member who can sign in holds any epoch. Every copy, hand-over and renewal copy of an older epoch is
+// deleted, and so is every request made in advance.
 export async function restartGroupKey(
   client: PoolClient,
   initiativeId: string,
@@ -245,6 +270,8 @@ export interface MyRequest {
   answers: RequestAnswer[];
 }
 
+// A member's own latest request, only if made for the public key now on their record. While it waits it
+// comes with the newest answers members' apps gave it, at most fifty, for the member's app to check.
 export async function myLatestRequest(db: Queryable, participantId: string): Promise<MyRequest | null> {
   const { rows } = await db.query<{ id: string; status: MyRequest['status']; created_at: Date; words_locked: string }>(
     `select r.id, r.status, r.created_at, r.words_locked
@@ -281,6 +308,9 @@ export async function myLatestRequest(db: Queryable, participantId: string): Pro
 
 export type OwnCopiesOutcome = 'stored' | 'no_public_key' | 'no_copy';
 
+// A member's own copies, sealed in their app. Each replaces their own copy for that epoch, or is the first
+// for an epoch a renewal left for them or one handed over to their waiting request. Otherwise all are
+// refused. Once they hold every live epoch, their request is marked granted and its answers are deleted.
 export async function storeOwnCopies(
   pool: Pool,
   initiativeId: string,
@@ -349,6 +379,7 @@ export async function storeOwnCopies(
       await client.query(`update group_key_requests set status = 'granted', decided_at = now() where id = $1`, [requestId]);
       await client.query('delete from group_key_answers where request_id = $1', [requestId]);
     }
+    // A renewal copy is deleted once the member's own copy of that epoch is stored.
     await client.query(
       `delete from group_key_renewal_copies c
         where c.participant_id = $1
@@ -365,6 +396,9 @@ export async function storeOwnCopies(
   }
 }
 
+// A member's request for the group key: their proof and the words they entered, sealed to their own key,
+// under the public key now on their record. The same proof leaves a waiting request as it is. A new one
+// replaces it.
 export async function askForGroupKey(
   pool: Pool,
   initiativeId: string,
@@ -413,10 +447,14 @@ export interface WaitingRequest {
   lacks: number[];
 }
 
+// Once a request has five answers it is listed to members' apps only after it is ten minutes old.
 export const ANSWER_LIMIT = 5;
 export const ANSWER_PAUSE = '10 minutes';
 export const ANSWERS_SHOWN = 50;
 
+// The requests a member's app may answer: made before the last one-minute step, under the key on the
+// asker's record, from someone else, lacking an epoch the caller holds, and not refused by the caller or
+// answered by them with every such epoch. At most fifty, oldest first.
 export async function waitingRequests(
   db: Queryable,
   initiativeId: string,
@@ -450,6 +488,9 @@ export async function waitingRequests(
 
 export type AnswerOutcome = 'granted' | 'refused' | 'not_found' | 'incomplete';
 
+// A member's app answers a request once: a refusal, or copies covering every epoch it holds that the asker
+// lacks. A grant may be replaced by one handing over more. No answer closes the request, which stays open
+// until the asker's app keeps a copy.
 export async function answerRequest(
   pool: Pool,
   initiativeId: string,
@@ -534,6 +575,8 @@ export async function hasAdvanceRequest(db: Queryable, participantId: string): P
 
 export type AdvanceRequestOutcome = 'stored' | 'no_public_key' | 'no_standing';
 
+// A request made in advance for the next epoch, by a member's app that holds an epoch: the invite words
+// proof, under the public key now on their record. One per member, the newest kept, with no time stored.
 export async function storeAdvanceRequest(pool: Pool, initiativeId: string, participantId: string, proof: string): Promise<AdvanceRequestOutcome> {
   const client = await pool.connect();
   try {
@@ -565,6 +608,8 @@ export async function storeAdvanceRequest(pool: Pool, initiativeId: string, part
   }
 }
 
+// The other members' requests made in advance, by handle, for the app about to renew the key: only those
+// under the key now on each record, of members who can still sign in.
 export async function advanceRequestsForRenewal(
   db: Queryable,
   initiativeId: string,
@@ -582,6 +627,8 @@ export async function advanceRequestsForRenewal(
   return rows.map((r) => ({ handle: r.handle, publicKey: r.public_key, proof: r.proof }));
 }
 
+// The copies a renewal left for this member, under the key now on their record, until their app keeps its
+// own.
 export async function myRenewalCopies(db: Queryable, initiativeId: string, participantId: string): Promise<Array<{ epoch: number; sealedKey: string }>> {
   const { rows } = await db.query<{ epoch: number; sealed_key: string }>(
     `select c.epoch, c.sealed_key

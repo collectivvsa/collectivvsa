@@ -1,3 +1,6 @@
+// The Data tab: what the app stores about the group, redacted by the server for this viewer, with whether
+// each value is stored, readable by anyone, and visible to you. A sealed value the viewer may read opens
+// on this device.
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { renderCopy, type Copy } from '../../i18n/copy';
@@ -34,6 +37,8 @@ export function DataTab({ initiativeId }: { initiativeId: string }) {
   const { t } = useTranslation();
   const folderColor = useFolderColor();
   const { authFetch, session } = useAuth();
+  // Reads the team keys, and for the organizers their own copies of the room keys, so suggestions on
+  // sealed documents can open on this device.
   useEffect(() => {
     const read = () => void ensureTeamKeys(authFetch, initiativeId, { roomKeys: true });
     read();
@@ -372,6 +377,8 @@ function PageButton({
   );
 }
 
+// A long section is paged from the server. Its search walks the pages on this device and never sends the
+// query.
 function PaginatedCategoryCard({
   category,
   columns,
@@ -557,6 +564,7 @@ function ProtectionTip({ label, lines, children }: { label: string; lines: strin
   );
 }
 
+// A value this viewer may not see arrives from the server as a placeholder and is shown as withheld.
 function FieldBody({ field: served, columns }: { field: DataField; columns: Columns }) {
   const { t } = useTranslation();
   const { field, openedText } = useOpenedOnDevice(served);
@@ -594,6 +602,8 @@ function FieldBody({ field: served, columns }: { field: DataField; columns: Colu
   );
 }
 
+// A sealed value this viewer may read is opened on this device with the same keys and checks as the screen
+// that shows it, and then shown as visible to them. The server's copy stays sealed.
 function useOpenedOnDevice(field: DataField): { field: DataField; openedText: string | null } {
   const initiativeId = useContext(DataTabInitiative);
   useOpenedFields();
@@ -809,6 +819,8 @@ function KeyPickerDialog({
 
 type KeyRow = { field: DataField; categoryTitle: string; color: string };
 
+// Everything one key protects, across every section, as the server pages it for this viewer, with the true
+// total.
 function KeyView({
   keyNum,
   initiativeId,

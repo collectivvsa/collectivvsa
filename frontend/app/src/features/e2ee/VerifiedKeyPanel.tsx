@@ -1,3 +1,5 @@
+// The Verified chat key at the top of that chat. The organizing team's apps handle it with nothing shown.
+// A member verified in person compares words with someone on the team before a copy is kept.
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card } from '../../components/ui';
@@ -55,6 +57,8 @@ function useOwnKeys(initiativeId: string): { subjectId: string | null; keysNow: 
 
 export type VerifiedKeyFocus = { nonce: number };
 
+// For a verified member, a copy received is kept only after the three words match. Holding the key, their
+// app asks for newer keys and keeps those tagged under one it holds.
 export function VerifiedKeyPanel({
   initiativeId,
   myHandle,
@@ -258,6 +262,8 @@ type Giving =
   | { step: 'check'; publicKey: string; keys: ReadonlyMap<number, CryptoKey> }
   | { step: 'notGiven' };
 
+// The giver's side at the verification meeting: a copy of every epoch is left for the member only after
+// the eight words match, then the three words show what was handed over.
 export function VerifiedKeyHandOver({ initiativeId, handle }: { initiativeId: string; handle: string }) {
   const { t, i18n } = useTranslation();
   const { authFetch } = useAuth();

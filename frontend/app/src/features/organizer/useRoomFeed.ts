@@ -1,3 +1,6 @@
+// Fetches the organizers' room, or the verified chat of the organizers and the members they verified in
+// person, at the dashboard, so its unread count is known on any tab. Only a reader of that channel asks,
+// and the server answers no one else.
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { listRoomPosts, listVerifiedPosts } from '../../api/posts';
 import { useAuth } from '../../auth/AuthContext';

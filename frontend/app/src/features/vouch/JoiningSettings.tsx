@@ -1,3 +1,5 @@
+// The joining card on the main organizer's Manage tab: let people join with the code alone, pause
+// code-only joins, and let only confirmed members post.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -41,6 +43,8 @@ export function JoiningSettings({
   const showSwitch = !inPerson;
   const codeJoins = inPerson || codeIsEnough;
 
+  // Turning on the code alone asks for confirmation first. While a policy acceptance is owed, a switch can
+  // move only toward stopping, and the server checks the same.
   const toggle = (id: string, label: string, hint: string, checked: boolean, locked: boolean, onChange: (next: boolean) => void) => (
     <div className="mb-3">
       <label htmlFor={id} className={`flex items-start gap-2 text-[13px] ${locked ? 'text-muted' : 'text-text cursor-pointer'}`}>

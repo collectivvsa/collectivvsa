@@ -1,5 +1,8 @@
+-- Sets functions that run with their owner's rights to search the session's temporary schema last, and
+-- names every table with its schema, so a caller's temporary table cannot stand in for a real one.
 -- Up Migration
 
+-- Marks the group's key due for renewal when member records are deleted.
 create or replace function cva_group_key_renewal_after_leave() returns trigger
 language plpgsql
 security definer
@@ -15,6 +18,7 @@ begin
 end;
 $$;
 
+-- Deletes a member's group key copies and requests made for a public key other than their current one.
 create or replace function cva_group_keys_follow_public_key() returns trigger
 language plpgsql
 set search_path = pg_catalog, public, pg_temp
@@ -26,6 +30,8 @@ begin
 end;
 $$;
 
+-- Moves the organizer seat's notification contact onto a former organizer's own member record, keeping any
+-- address they already have, then empties the seat's contact. Acts only on a former organizer.
 CREATE OR REPLACE FUNCTION public.cva_move_organizer_contact_to_member(p_participant_id uuid, p_initiative_id text)
  RETURNS void
  LANGUAGE sql
@@ -59,6 +65,7 @@ AS $function$
      );
 $function$;
 
+-- Counts the different, unrevoked approvers with an unused, unexpired approval for one matter.
 CREATE OR REPLACE FUNCTION public.count_distinct_approvals(p_action text, p_target text, p_case_ref text)
  RETURNS integer
  LANGUAGE sql

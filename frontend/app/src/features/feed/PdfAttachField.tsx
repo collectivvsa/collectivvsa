@@ -1,3 +1,5 @@
+// The composer's control for attaching one PDF. The chosen file is held in the page until the post is
+// sent, and once one is attached a warning says what its visible text can still reveal.
 import { useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../../components/marks';

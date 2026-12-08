@@ -1,3 +1,5 @@
+// The organizers' paper tools: five sheets, among them a wall chart, a sign-on sheet and a workplace map,
+// to print or save as Word and fill in by hand. Nothing written on them reaches the app.
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card } from '../../components/ui';
@@ -76,6 +78,7 @@ export function PaperToolsCard() {
     };
   }
 
+  // Printing builds the sheet in a new window on this device.
   function print(sheet: Sheet) {
     const copy = copyOf(sheet);
     const html =
@@ -102,6 +105,7 @@ export function PaperToolsCard() {
     );
   }
 
+  // Saving as Word builds the file on this device and downloads it.
   function saveWord(sheet: Sheet) {
     const copy = copyOf(sheet);
     void import('./paperDocx').then((m) => m.downloadPaperDocx(copy));

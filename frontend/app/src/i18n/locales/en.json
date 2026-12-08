@@ -447,7 +447,6 @@
         "when-this-was-last-edited": "When this was last edited",
         "whether-the-author-was-running-the-initiative": "Whether the author was running the initiative",
         "who-agreed": "Who agreed",
-        "who-committed-rsvpd-pledged": "Who committed / RSVP’d / pledged",
         "who-else-committed-rsvpd-pledged": "Who else committed / RSVP’d / pledged",
         "who-last-edited-it": "Who last edited it",
         "who-published-this-announcement": "Who published this announcement",
@@ -673,7 +672,6 @@
         "a-short-random-tag-for-this-member-unique-to": "A short random tag for this member, used only in this initiative. Muting acts on it, and it says nothing about who they are.",
         "a-short-random-tag-for-you-unique-to-this": "A short random tag for you, used only in this initiative. It appears on your posts and links them to this record. It says nothing about who you are, and another initiative would give you an unrelated one.",
         "each-agreement-is-stored-as-a-post-participant": "Each agreement is stored by post and member, but who agreed is shown to no one, you included. Only the totals and each post's public count in the feed are shown.",
-        "each-commitment-rsvp-and-pledge-is-stored": "Each commitment, RSVP and pledge is stored by member, but shown to no one, you included. Only the totals are shown.",
         "each-member-has-a-short-random-tag-for-this": "Each member has a short random tag for this initiative. You only ever see it on posts they have written. A member who never posts stays an untagged tile.",
         "editing-a-post-records-when-and-the-feed-shows": "When a post was edited, shown beside it in the feed. Without it, someone could rewrite what they said mid-disagreement and leave the replies answering words that are gone.",
         "emblems-mark-the-badge-of-whoever-runs-the": "Emblems mark the badge of whoever runs the initiative. Ordinary members do not have one, and there is no way to set one.",
@@ -705,7 +703,7 @@
         "shown-to-other-members-on-the-participants": "Shown to other members once you have posted.",
         "shown-to-other-members-on-the-participants-2": "Shown to other members.",
         "shown-to-you-on-the-participants-wall-once": "Shown to you once they have posted. It then appears here too, as its own named row above. A member who never posts stays an anonymous tile.",
-        "stored-against-a-participant-id-but-revealed": "Stored by member, but shown to no one, not you and not the organizer. Only the totals below are shown.",
+        "stored-against-a-participant-id-but-revealed": "Stored by member, and no one is shown anyone else’s vote, not you and not the organizer. You see the totals below and your own vote.",
         "stored-against-participant-ids-and-revealed-to": "Stored by member and shown to no one. Only the totals are shown.",
         "stored-as-post-participant-rows-and-revealed": "Stored by post and member and shown to no one. Only each post's public total in the feed is shown.",
         "stored-only-as-a-one-way-argon2-hash-the": "Kept only as a one-way fingerprint. The password itself is never stored.",
@@ -981,7 +979,7 @@
         "present": "Stored"
       },
       "commitments": {
-        "organizerDescription": "Everyone, including organizers, sees only totals. The counts show the initiative’s momentum, while the identities of people who committed, RSVP’d, or pledged are never sent to anyone.",
+        "organizerDescription": "Everyone, including organizers, sees the totals and their own answers. The counts show the initiative’s momentum, while who else committed, RSVP’d, or pledged is never sent to anyone.",
         "participantDescription": "You can see your own commitment, RSVP, or pledge and when you made it. Everyone in the initiative sees the totals, but nobody is shown who else committed, RSVP’d, or pledged.",
         "title": "Commitments & pledges"
       },
@@ -1110,7 +1108,7 @@
       },
       "pollVotes": {
         "organizerDescription": {
-          "base": "Only open polls appear here. While a poll is open, each vote is stored against a member ID, but you see only the totals, never who voted or how. When a poll closes, the per-voter records are permanently erased. Only the final totals remain, shown on the poll in the feed.",
+          "base": "Only open polls appear here. While a poll is open, each vote is stored by member, but you see only the totals and your own vote, never who else voted or how. The link between a vote and its voter is locked with the group’s own key, so it is gone for good when the group closes. When a poll closes, the per-voter records are permanently erased. Only the final totals remain, shown on the poll in the feed.",
           "loadOlder": "Load older open polls on demand."
         },
         "organizerEmptyNote": "No open polls right now.",
@@ -2056,7 +2054,7 @@
         "coOrgPending": "Co-organizer invitations sent but not yet answered. Pending invitations grant no permissions.",
         "coOrgDeclined": "Declined co-organizer invitations remain on record, so sending another invitation is a deliberate action.",
         "posts": "Total feed posts (updates + polls) across all initiatives.",
-        "pledges": "Total anonymous union support pledges across all initiatives. Only the aggregate count is available. Who pledged is never shown.",
+        "pledges": "Total union support pledges across all initiatives. Only the aggregate count is available. Who pledged is never shown.",
         "polls": "Total polls posted across all initiatives.",
         "strikesScheduled": "Initiatives with a strike currently scheduled.",
         "meetingsScheduled": "Initiatives with a meeting currently scheduled.",
@@ -2304,7 +2302,7 @@
       "patch_initiatives_id_organizer_username": "The organizer sets or clears the public display name shown on their posts. It is refused if their account is muted. Clearing it is refused while they are offering the seat to a co-organizer, because that name becomes their member login.",
       "get_initiatives_id_participants": "Loads the first page of the full member list and its summary: totals, check-in count and notification opt-in counts. Only the organizer may read it, not co-organizers, and join times appear only as rough ranges.",
       "get_initiatives_id_participants_page": "Loads a further page of the full member list, without the summary. Only the organizer may read it, as with the first page.",
-      "post_initiatives_id_pledge_commit": "A member adds their anonymous union pledge, which opens once an organizer starts measuring union interest. Only the total is shown, never who pledged.",
+      "post_initiatives_id_pledge_commit": "A member adds their union pledge, which opens once an organizer starts measuring union interest. Only the total is shown, never who pledged.",
       "post_initiatives_id_pledge_withdraw": "A member takes back their union pledge, and the new total is sent to the initiative. It is refused while the initiative is frozen or under a legal hold.",
       "get_initiatives_id_post_deletions": "The organizer loads the notices left when a co-organizer deletes someone else's post, up to 50 plus the total. Each notice names who deleted it and when the post was written, never its content. Co-organizers cannot see them.",
       "post_initiatives_id_post_deletions_markerid_dismiss": "The organizer clears one deletion notice, which deletes it. Clearing one that is already gone still succeeds.",
@@ -3862,7 +3860,7 @@
       "unfreezeInitiative": "Unfreeze initiative",
       "statusUnmuted": "Author unmuted. They can post again.",
       "statusFrozen": "Initiative frozen. Nobody, including organizers, can post until you unfreeze it. Nothing was deleted.",
-      "statusFrozenHeldNoEscalate": "Initiative frozen. Nobody, including organizers, can post until you unfreeze it. Nothing was deleted. A legal hold is already in place, so the report is preserved as evidence and remains in its current status instead of moving to Under review.",
+      "statusFrozenHeldNoEscalate": "Initiative frozen. Nobody, including organizers, can post until you unfreeze it. Nothing was deleted. This report is preserved, so it stays in its current status instead of moving to Under review.",
       "statusUnfrozen": "Initiative unfrozen. Posting is available again.",
       "errorAlreadyResolved": "Another operator just handled this report. It has been refreshed with the current state.",
       "errorFrozenResolve": "This initiative is frozen (under review). Unfreeze it below before resolving its reports.",
@@ -4088,7 +4086,7 @@
     "editedByMeta": "edited by {{name}} · {{when}}"
   },
   "feedAnnouncements": {
-    "unionDriveStarted": "Pledges for a union are open here. If you'd support forming a union, add your anonymous pledge in the Union tab. Only the total is ever shown, never who pledged.",
+    "unionDriveStarted": "Pledges for a union are open here. If you'd support forming a union, add your pledge in the Union tab. Only the total is ever shown, never who pledged.",
     "strikeScheduled": "A strike is scheduled. See the date and details on the strike card above, and commit to join if you can.",
     "meetingScheduled": "A meeting is scheduled. See the date and details on the meeting card above, and RSVP if you can make it.",
     "documentShared": "New document shared: {{title}}",

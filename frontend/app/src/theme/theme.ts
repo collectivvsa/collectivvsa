@@ -1,3 +1,5 @@
+// Light or dark, kept in this device's local storage and applied to the page. Light is the default, and a
+// sign-out returns to it.
 import { useSyncExternalStore } from 'react';
 import { onDisplayReset } from '../display/reset';
 import { getActiveTheme } from '../themes/store';

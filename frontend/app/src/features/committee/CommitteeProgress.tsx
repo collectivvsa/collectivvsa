@@ -1,3 +1,5 @@
+// The union drive gauge on both dashboards: the pledge count against the estimated workforce, never who
+// pledged. In a group that takes code-only joins it counts only confirmed pledges.
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PledgeMeter } from './PledgeMeter';
@@ -8,6 +10,8 @@ import { useActiveTheme } from '../../themes/store';
 import { useStackFold } from '../eventStack/eventStack';
 import { FoldedCard } from '../eventStack/FoldedCard';
 
+// What the gauge counts: every pledge, or only the confirmed ones. A confirmed count the server withholds,
+// under five, is not shown.
 export function countedPledges(allPledges: number, confirmedOnly?: { confirmed: number | null }): { value: number; withheld: boolean } {
   return {
     value: confirmedOnly ? (confirmedOnly.confirmed ?? 0) : allPledges,

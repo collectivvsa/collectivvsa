@@ -1,3 +1,5 @@
+-- Adds post_ref, a random token shared by every report of the same post, so the operator can group them
+-- without learning which post it is.
 -- Up Migration
 
 alter table reports add column post_ref uuid;
@@ -11,6 +13,7 @@ alter table reports alter column post_ref set not null;
 alter table reports alter column post_ref set default gen_random_uuid();
 create index reports_post_ref_idx on reports (post_ref);
 
+-- The operator console may read the token.
 grant select (post_ref) on reports to cva_admin;
 
 -- Down Migration

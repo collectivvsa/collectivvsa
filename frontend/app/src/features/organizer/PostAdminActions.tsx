@@ -1,3 +1,6 @@
+// The moderation controls in a post's menu, for the organizers: delete any post, and mute or unmute the
+// member who wrote it. An organizer's or co-organizer's post can be deleted, but its author cannot be
+// muted from here.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -47,6 +50,8 @@ export function PostAdminActions({
     );
   }
 
+  // Delete sends the post's id and mute or unmute the author's public handle, a delete or a mute only
+  // after a confirmation.
   const del = useMutation({
     mutationFn: () => deletePost(authFetch, post.id),
     onSuccess: () => {

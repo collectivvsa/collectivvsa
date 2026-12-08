@@ -1,3 +1,5 @@
+// Opens a sealed poll's question and options for the screen, under the poll's author. Votes go by
+// position, so what is opened here is only shown, never sent.
 import type { TFunction } from 'i18next';
 import type { Post } from '../../api/types';
 import { openedText, type Opened } from '../../crypto/openedTexts';
@@ -16,6 +18,8 @@ export function shown(opened: Opened, t: TFunction): string {
   }
 }
 
+// The question opens first and names the poll's own random identifier. Each option opens only if it names
+// the same one, in its own position, so options cannot be swapped or moved in from another poll.
 export function pollShown<P extends Pick<Post, 'question' | 'options' | 'authorType' | 'authorHandle' | 'replyTo' | 'frankingTag'> & { textSealed?: true; audience?: Post['audience']; historySealed?: true; optionTags?: string[] }>(
   post: P,
   t: TFunction,

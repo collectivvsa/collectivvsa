@@ -1,3 +1,5 @@
+// The Google and Microsoft sign-in endpoints. Microsoft's common endpoint takes any Microsoft account, and
+// the tenant is checked after sign-in. A local stand-in provider is never used in production.
 export type SsoProvider = 'google' | 'microsoft';
 
 export interface SsoProviderEndpoints {

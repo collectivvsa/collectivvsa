@@ -1,3 +1,6 @@
+// The server half of blind RSA signatures (RFC 9474, RSABSSA-SHA384-PSS-Randomized). The server signs a
+// blinded value and never sees the message until a token is attached, so a token cannot be linked to the
+// request that produced it.
 import {
   type KeyObject,
   constants,
@@ -14,6 +17,8 @@ import { promisify } from 'node:util';
 
 const generateRsaKeyPair = promisify(generateKeyPair);
 
+// New signing keys are 3072-bit RSA. Each check takes the length of the key in hand, so an older 2048-bit
+// key still works for its own week's tokens.
 export const MODULUS_BITS = 3072;
 
 export const ACCEPTED_MODULUS_BYTES: readonly number[] = [256, MODULUS_BITS / 8];
@@ -48,6 +53,7 @@ export async function generateBlindKeyPair(): Promise<BlindKeyPairDer> {
   };
 }
 
+// Signs a blinded value exactly one modulus long, then checks the signature before returning it.
 export function blindSign(privateKeyDer: Buffer, publicKeyDer: Buffer, blinded: Buffer): Buffer {
   const privateKey = createPrivateKey({ key: privateKeyDer, format: 'der', type: 'pkcs8' });
   const publicKey = createPublicKey({ key: publicKeyDer, format: 'der', type: 'spki' });
@@ -65,6 +71,7 @@ export function blindSign(privateKeyDer: Buffer, publicKeyDer: Buffer, blinded: 
   return signature;
 }
 
+// A finished token is an RSASSA-PSS signature with SHA-384 over the prepared message.
 export function verifyToken(publicKeyDer: Buffer, prepared: Buffer, signature: Buffer): boolean {
   if (prepared.length !== PREPARED_MESSAGE_BYTES) return false;
   try {
@@ -76,6 +83,7 @@ export function verifyToken(publicKeyDer: Buffer, prepared: Buffer, signature: B
   }
 }
 
+// A spent token is recorded as a SHA-256 hash, never the message itself.
 export function tokenHash(prepared: Buffer): string {
   return createHash('sha256').update(prepared).digest('hex');
 }

@@ -1,3 +1,5 @@
+// The plain theme's emblem for an organizer or co-organizer: the chosen colour as a disc with the chosen
+// shape on it.
 import { createElement } from 'react';
 import type { EmblemProps } from '../../art';
 import { EMBLEM_COLOR_HEX, OPERATOR_EMBLEM, OPERATOR_EMBLEM_COLOR_HEX, type EmblemColor, type OperatorEmblemColor } from '../../../components/emblemKeys';

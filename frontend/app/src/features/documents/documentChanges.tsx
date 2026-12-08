@@ -1,3 +1,5 @@
+// A suggestion shown as the formatted document with each change marked in place, to be kept or switched
+// off one at a time. What is saved still comes from the merge, not from this view.
 import { Fragment, type ReactNode } from 'react';
 import { renderMarkdownDecorated, type BlockOverride } from './markdown';
 import type { DiffPart } from './trackChanges';

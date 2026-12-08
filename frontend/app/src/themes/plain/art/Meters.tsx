@@ -1,3 +1,5 @@
+// The plain theme's meters: the progress bar for the union drive and "Where we stand", and a bar per area
+// for coverage.
 import { useId } from 'react';
 import type { CoverageBuildingProps, PaneState, PaneSwatchProps, ThermometerProps } from '../../art';
 

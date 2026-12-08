@@ -1,5 +1,8 @@
+-- Makes the contact-move function check that the named member is a former organizer before it moves or
+-- clears anything, and fixes the search path of the legal-request log's reject function.
 -- Up Migration
 
+-- Both statements act only when the named member of the group has former_organizer_at set.
 create or replace function cva_move_organizer_contact_to_member(
   p_participant_id uuid,
   p_initiative_id text
@@ -34,6 +37,9 @@ as $$
           and p.former_organizer_at is not null
      );
 $$;
+
+-- The log's reject function, with a fixed search path. It rejects every update, delete and truncate of the
+-- log.
 
 create or replace function lawful_access_log_reject_mutation() returns trigger
   language plpgsql

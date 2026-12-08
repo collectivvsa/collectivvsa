@@ -1,3 +1,5 @@
+// The button on a group's join page for joining with the code alone. It solves the join puzzle, asks for a
+// signup token and passes it to the signup form.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/ui';
@@ -23,6 +25,8 @@ export function CodeOnlyJoin({
   const [slow, setSlow] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
+  // A full group admits a phone that holds a vouch's one-time join pass. The pass is read from this device
+  // and sent only after the group answered that it is full.
   async function join() {
     setMessage(null);
     setBusy(true);

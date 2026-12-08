@@ -1,3 +1,5 @@
+// A member's display settings in a group (language, light or dark, theme), stored on their member row
+// encrypted with the content key. Only these three values are ever stored.
 import type { Pool, PoolClient } from 'pg';
 import { LOCALES, type Locale } from '../i18n/locale.js';
 

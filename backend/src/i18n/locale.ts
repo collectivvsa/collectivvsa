@@ -1,3 +1,5 @@
+// Picks a notification's words in its reader's language. A stored language that is unknown or missing
+// means English, and a message not yet translated is sent in English.
 import { digest as digestEn, email as emailEn, push as pushEn, support as supportEn } from './en.js';
 import { es } from './es.js';
 

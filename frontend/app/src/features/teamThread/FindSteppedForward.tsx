@@ -1,3 +1,5 @@
+// For the organizers: find by name a member who stepped forward and has a conversation with the organizing
+// team to open. The names are the ones the ladder already lists, matched on this device.
 import { useId, useMemo, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TextInput } from '../../components/ui';

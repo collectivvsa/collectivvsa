@@ -1,9 +1,13 @@
+// The operator console's calls: metrics, system health, the approval screen, the support inbox, reports,
+// broadcasts, the team chat and the team roster. Reports and support threads name members only by opaque
+// handles and references.
 import { apiFetch, type Fetcher } from './client';
 import { withRefreshLock } from './refreshLock';
 import type { Broadcast, BroadcastLevel, SupportMessage } from './types';
 import { supportThreadQuery, type SupportThreadPageOpts } from './support';
 import type { SearchCursor, SearchPage } from './search';
 
+// Platform-wide counts for the operators, never per member.
 export interface AdminInitiativeActivity {
   gatheringOnly: number;
   strikeScheduled: number;
@@ -87,6 +91,8 @@ export interface AdminSystemHealth {
   generatedAt: string;
 }
 
+// The operator sign-in sends a username, password and one-time code. It and refresh run under the
+// operators' own lock.
 export function adminLogin(body: { username: string; password: string; totp: string }): Promise<{ accessToken: string }> {
   return withRefreshLock(() => apiFetch('/admin/login', { body }), 'cva-admin-refresh');
 }
@@ -99,6 +105,8 @@ export function adminLogout(): Promise<void> {
   return apiFetch<void>('/admin/logout', { method: 'POST' });
 }
 
+// The approval screen: an approver looks up a filed request by its reference and approves it. The
+// reference travels in the request body, never in the address.
 export interface ApproverIdentity {
   role: string | null;
   approverLabel: string | null;
@@ -139,6 +147,8 @@ export function fetchAdminSystem(fetcher: Fetcher): Promise<AdminSystemHealth> {
   return fetcher('/admin/system');
 }
 
+// How often each avatar and emblem was chosen: counts that name nobody, which the server updates every
+// five minutes.
 export interface AppearancePickCounts {
   asOf: string;
   avatar: Record<string, number>;
@@ -149,6 +159,8 @@ export function fetchAppearanceCounts(fetcher: Fetcher): Promise<AppearancePickC
   return fetcher('/admin/metrics/appearance');
 }
 
+// The support inbox: each conversation by an opaque handle only, never who wrote or from which group.
+// Search covers one open conversation at a time, with its words in the request body.
 export interface AdminSupportConversation {
   handle: string;
   messageCount: number;
@@ -208,6 +220,8 @@ export async function deleteAdminSupportMessage(
   );
 }
 
+// The operator's own profile: the support name, avatar and emblem colour members see, and a real name and
+// email for the other operators.
 export interface AdminProfile {
   username: string;
   supportDisplayName: string | null;
@@ -239,6 +253,7 @@ export interface SupportAvatarTile {
   dataUri: string;
 }
 
+// An uploaded picture is turned into avatar tiles by the server and stored only when one is saved.
 export function previewSupportAvatar(fetcher: Fetcher, imageBase64: string): Promise<{ tiles: SupportAvatarTile[] }> {
   return fetcher('/admin/support-avatar/preview', { method: 'POST', body: { imageBase64 } });
 }
@@ -247,6 +262,7 @@ export function saveSupportAvatar(fetcher: Fetcher, imageBase64: string, color: 
   return fetcher('/admin/support-avatar', { method: 'POST', body: { imageBase64, color } });
 }
 
+// Platform-wide messages to all members.
 export function createBroadcast(
   fetcher: Fetcher,
   input: { body: string; level: BroadcastLevel; expiresAt: string | null },
@@ -271,6 +287,8 @@ export function setBroadcastActive(fetcher: Fetcher, id: string, active: boolean
   );
 }
 
+// Reports, grouped by post: reasons, notes, a snapshot of the post and its enforcement state, with the
+// author and the group only as opaque references.
 export type ReportReason = 'illegal_csam' | 'illegal_other' | 'harassment' | 'copyright' | 'spam' | 'other';
 export type ReportGroupStatus = 'open' | 'recheck' | 'escalated' | 'resolved';
 
@@ -358,6 +376,8 @@ export function fetchQueueCounts(fetcher: Fetcher): Promise<AdminQueueCounts> {
   return fetcher('/admin/queue-counts');
 }
 
+// Resolving a report can remove the post, which deletes it, withhold it, which keeps it and can be undone,
+// and mute its author.
 export function resolveReport(
   fetcher: Fetcher,
   ref: string,
@@ -379,10 +399,13 @@ export function restoreWithheldReportPost(fetcher: Fetcher, ref: string): Promis
   return fetcher(`/admin/reports/${encodeURIComponent(ref)}/restore-post`, { body: {} });
 }
 
+// Records that the author filed a counter-notice, which keeps the withheld post from being deleted.
 export function recordReportCounterNotice(fetcher: Fetcher, ref: string): Promise<{ ok: true; marked: boolean }> {
   return fetcher(`/admin/reports/${encodeURIComponent(ref)}/counter-notice`, { body: {} });
 }
 
+// Removes the reported post's author from their group, deleting their account as if they had left. Refused
+// for the organizer.
 export function removeReportedAuthor(fetcher: Fetcher, ref: string): Promise<{ ok: true }> {
   return fetcher(`/admin/reports/${encodeURIComponent(ref)}/remove-author`, { body: {} });
 }
@@ -391,11 +414,12 @@ export function unmuteReportedAuthor(fetcher: Fetcher, ref: string): Promise<{ o
   return fetcher(`/admin/reports/${encodeURIComponent(ref)}/unmute-author`, { body: {} });
 }
 
+// Pauses or resumes all posting in the reported post's group.
 export function setReportInitiativeFrozen(
   fetcher: Fetcher,
   ref: string,
   frozen: boolean,
-): Promise<{ ok: true; reportEscalationSkipped?: 'legal_hold' }> {
+): Promise<{ ok: true; reportEscalationSkipped?: 'preserved' }> {
   return fetcher(`/admin/reports/${encodeURIComponent(ref)}/freeze`, { body: { frozen } });
 }
 
@@ -418,6 +442,7 @@ export function getReportGroup(fetcher: Fetcher, ref: string): Promise<AdminRepo
   return fetcher<{ report: AdminReportGroup }>(`/admin/reports/${encodeURIComponent(ref)}`).then((r) => r.report);
 }
 
+// The operators' private notes on a report or a conversation.
 export function saveReportNote(fetcher: Fetcher, ref: string, note: string): Promise<{ ok: true }> {
   return fetcher(`/admin/reports/${encodeURIComponent(ref)}/note`, { method: 'PATCH', body: { note } });
 }
@@ -430,6 +455,7 @@ export function saveSupportNote(fetcher: Fetcher, handle: string, note: string):
   return fetcher(`/admin/support/${encodeURIComponent(handle)}/note`, { method: 'PATCH', body: { note } });
 }
 
+// The operators' own chat. Its links carry only opaque handles and references.
 export interface OperatorChatAuthor {
   adminId: string | null;
   displayName: string;
@@ -545,6 +571,7 @@ export function deleteOperatorChat(fetcher: Fetcher, id: string): Promise<void> 
   return fetcher(`/admin/operator-chat/${id}`, { method: 'DELETE' });
 }
 
+// The operator roster: each operator's public name and avatar, and a real name and email for the team.
 export interface TeamMember {
   adminId: string | null;
   displayName: string;
@@ -560,6 +587,8 @@ export function listTeam(fetcher: Fetcher): Promise<TeamMember[]> {
   return fetcher<{ members: TeamMember[] }>('/admin/team').then((r) => r.members);
 }
 
+// A question to the reporters goes to all of them at once, and their answers come back merged, so no
+// single reporter can be picked out. Only a count of deliveries is returned.
 export function askReporters(fetcher: Fetcher, ref: string, body: string): Promise<{ delivered: number }> {
   return fetcher(`/admin/reports/${encodeURIComponent(ref)}/ask`, { body: { body } });
 }
@@ -568,6 +597,7 @@ export function fetchReportFollowup(fetcher: Fetcher, ref: string): Promise<{ me
   return fetcher(`/admin/reports/${encodeURIComponent(ref)}/followup`);
 }
 
+// The conversation with the author of a withheld post, kept apart from the reporters'.
 export function fetchReportTakedown(fetcher: Fetcher, ref: string): Promise<{ messages: SupportMessage[] }> {
   return fetcher(`/admin/reports/${encodeURIComponent(ref)}/takedown`);
 }

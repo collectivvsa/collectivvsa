@@ -1,3 +1,4 @@
+// The frame of the bookmark bar above a chat, shared by the feed and the operator chat. Visual only.
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 

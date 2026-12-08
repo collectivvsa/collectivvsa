@@ -1,3 +1,5 @@
+// Routes for the direct handover. The organizer and the accepted co-organizers see a live offer, only the
+// named co-organizer can accept or decline it, and other members are refused.
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.js';
 import { requireAuth } from './authenticate.js';
@@ -58,6 +60,8 @@ export async function registerOrganizerHandoverRoutes(app: FastifyInstance, conf
     { keyPrefix: 'organizer-handover-write', limits: WRITE_LIMITS, identify: (req) => req.auth?.subjectId ?? null },
   ]);
 
+  // Shows the live offer to the organizers by display name. The organizer also sees whom they could offer
+  // the seat to.
   app.get<{ Params: { id: string } }>(
     '/initiatives/:id/organizer-handover',
     { preHandler: requireAuth(config) },
@@ -117,6 +121,8 @@ export async function registerOrganizerHandoverRoutes(app: FastifyInstance, conf
     },
   );
 
+  // Making an offer needs the organizer key's sign-in value matched to this session's credential, and is
+  // checked again under the group's lock.
   app.post<{
     Params: { id: string };
     Body: {
@@ -189,6 +195,7 @@ export async function registerOrganizerHandoverRoutes(app: FastifyInstance, conf
     },
   );
 
+  // Withdrawing is refused under a legal hold or freeze, which keep the offer as it stands.
   app.post<{ Params: { id: string } }>(
     '/initiatives/:id/organizer-handover/withdraw',
     { preHandler: [requireAuth(config), writeRateLimit] },
@@ -213,6 +220,7 @@ export async function registerOrganizerHandoverRoutes(app: FastifyInstance, conf
     },
   );
 
+  // Only the co-organizer the offer names can decline it.
   app.post<{ Params: { id: string } }>(
     '/initiatives/:id/organizer-handover/decline',
     { preHandler: [requireAuth(config), writeRateLimit] },
@@ -238,6 +246,8 @@ export async function registerOrganizerHandoverRoutes(app: FastifyInstance, conf
     },
   );
 
+  // Acceptance takes the new organizer credential as the successor's browser made it, and issues no
+  // session.
   app.post<{ Params: { id: string }; Body: { organizerCredential?: OrganizerKeys } | undefined }>(
     '/initiatives/:id/organizer-handover/accept',
     { schema: {
@@ -273,7 +283,7 @@ export async function registerOrganizerHandoverRoutes(app: FastifyInstance, conf
       } catch (err) {
         app.log.error(
           { err },
-          'a direct organizer handover committed but the access-token denylist write failed; the retired key keeps its access for up to its token TTL',
+          'a direct organizer handover committed but the access-token denylist write failed; tokens of the retired credential are still refused by the database check',
         );
       }
       await publishDisconnectSubject(app.redis, outcome.result.formerOrganizerParticipantId).catch((err: unknown) => {

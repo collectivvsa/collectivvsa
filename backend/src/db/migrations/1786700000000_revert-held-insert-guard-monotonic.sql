@@ -1,3 +1,5 @@
+-- Sets every legal-hold guard to reject only changes and deletions, so rows can be added while a group is
+-- held. The key-reference registry stays in place.
 -- Up Migration
 
 drop trigger if exists cva_hold_guard on posts;
@@ -43,6 +45,7 @@ create trigger cva_hold_guard before update or delete on support_messages for ea
 drop trigger if exists cva_hold_guard on support_notes;
 create trigger cva_hold_guard before update or delete on support_notes for each row execute function cva_reject_support_child_write_under_legal_hold();
 
+-- The support guard covers the web server and the operator console alike.
 create or replace function cva_reject_support_child_write_under_legal_hold() returns trigger
   language plpgsql
   set search_path = pg_catalog, public, pg_temp

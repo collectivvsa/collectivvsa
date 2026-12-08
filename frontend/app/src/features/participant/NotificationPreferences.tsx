@@ -1,3 +1,5 @@
+// The member's notification settings: an email address, a phone number where SMS is on, and the language
+// they are written in. A stored address is never shown back, only whether each channel is on.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LANGUAGES, getLanguage, type Language } from '../../i18n/language';
@@ -12,6 +14,8 @@ import { stepUpProof } from '../../auth/memberRecovery';
 import type { ParticipantSelf } from '../../api/types';
 import { SMS_NOTIFICATIONS_ENABLED } from '../../config/features';
 
+// Warns, on this device, when the typed address is at the work domain, since a password reset link can be
+// sent there.
 export function isWorkAddress(value: string, domain: string | undefined): boolean {
   if (!domain) return false;
   const at = value.lastIndexOf('@');
@@ -52,6 +56,8 @@ export function NotificationPreferences({ domain }: { domain?: string }) {
   const phoneChanging = wantPhone ? phoneValue.trim().length > 0 : storedPhone;
   const changingContact = emailChanging || phoneChanging;
 
+  // Only a channel that changes is sent, and the language only while a channel is on. A contact change
+  // carries a value derived from the password on this device, never the password.
   const save = useMutation({
     mutationFn: async () =>
       updateNotifyPreference(authFetch, {

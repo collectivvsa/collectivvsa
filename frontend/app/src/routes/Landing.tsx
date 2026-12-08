@@ -1,3 +1,5 @@
+// The public front page: start or join a group, and links to the tour, the privacy page and the employer
+// page.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -13,6 +15,8 @@ interface LandingLocationState {
   left?: boolean;
 }
 
+// A notice handed over by another page (a failed sign-in, a closed group, a group left) is shown once,
+// then cleared from the history entry so a reload does not show it again.
 export default function Landing() {
   const { t } = useTranslation();
   const location = useLocation();

@@ -1,3 +1,5 @@
+// A mark in this tab's session storage, per group, left by an email reset so the invite words box can say
+// why the words are asked for again. Taken away once shown, and cleared for every group at sign-out.
 const PREFIX = 'cva-after-reset:';
 const KEY = (initiativeId: string) => `${PREFIX}${initiativeId}`;
 

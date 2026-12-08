@@ -1,3 +1,6 @@
+// The Roster tab, for the organizer alone: member counts (all, new in the last day and week, how many
+// chose notifications) and a badge per member with their name, a rough join time and the marks the
+// organizer may see.
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NoteMark } from '../../components/noteMarks';
@@ -26,6 +29,9 @@ const BUCKET_LABEL_KEY: Record<string, string> = {
   earlier: 'organizerParticipants.bucketEarlier',
 };
 
+// The list arrives a page at a time and only a bounded window of it is kept. The server answers as of a
+// recent fixed boundary, so repeated reads do not show exact join times. No contact details reach this
+// screen.
 export function Participants({
   initiativeId,
   data,
@@ -204,6 +210,7 @@ export function Participants({
   );
 }
 
+// Mute and unmute send the member's public handle.
 function ChatAccessButton({
   initiativeId,
   handle,
@@ -256,6 +263,8 @@ function ChatAccessButton({
   );
 }
 
+// Inviting a member to co-organize, or ending a co-organizer's role, sends their public handle after a
+// confirmation. An invitation waits for the member's answer.
 function CoOrganizerButton({
   initiativeId,
   handle,

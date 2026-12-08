@@ -1,3 +1,4 @@
+-- Adds "agree" reactions: one row per member who agreed with a post, at most one per member and post.
 -- Up Migration
 
 create table post_agreements (
@@ -9,6 +10,7 @@ create table post_agreements (
 
 create index post_agreements_post_id_idx on post_agreements (post_id);
 
+-- The web server may read, add and delete agreements, but not change one.
 grant select, insert, delete on post_agreements to cva_api;
 
 -- Down Migration

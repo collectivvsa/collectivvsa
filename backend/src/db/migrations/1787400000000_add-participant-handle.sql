@@ -1,7 +1,10 @@
+-- Adds a handle to each member: a random 8-character code, unique within the group, that the app uses to
+-- point at a member without using their username.
 -- Up Migration
 
 alter table participants add column handle text;
 
+-- Gives each existing member a random handle.
 do $$
 declare
   v_row    record;
@@ -24,6 +27,8 @@ end $$;
 alter table participants alter column handle set not null;
 alter table participants add constraint participants_initiative_id_handle_key unique (initiative_id, handle);
 
+-- The web server may read the handle. It is not granted to the notification sender or the operator
+-- console.
 grant select (handle) on participants to cva_api;
 
 -- Down Migration

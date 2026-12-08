@@ -1,3 +1,6 @@
+// A value shown with a copy button, used for secrets such as an organizer key or a recovery code. The
+// app's clipboard helper clears the copied value after a minute when it can tell the clipboard still holds
+// it.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../../components/marks';

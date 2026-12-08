@@ -1,3 +1,5 @@
+// The Verified chat key's calls, for the organizing team and the members it verified in person. Every key
+// is sent sealed so the server cannot open it.
 import type { Fetcher } from './client';
 
 type Copy = { epoch: number; sealedKey: string };

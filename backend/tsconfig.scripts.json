@@ -17,6 +17,7 @@
     "scripts/compliance-approver-revoke.ts",
     "scripts/compliance-request-add.ts",
     "scripts/reset-metric-counters.ts",
-    "scripts/find-shredded-initiatives.ts"
+    "scripts/find-shredded-initiatives.ts",
+    "scripts/copy-lawful-access-log.ts"
   ]
 }

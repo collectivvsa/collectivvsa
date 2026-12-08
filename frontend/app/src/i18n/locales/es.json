@@ -125,7 +125,7 @@
       "pollVotes": {
         "title": "Votos de encuestas abiertas",
         "organizerDescription": {
-          "base": "Aquí aparecen solo las encuestas abiertas. Mientras una encuesta está abierta, cada voto se guarda asociado a un identificador de integrante, pero tú ves solo los totales, nunca quién votó ni cómo. Cuando la encuesta cierra, los registros por votante se borran de forma permanente. Solo quedan los totales finales, que se muestran en la encuesta dentro del muro.",
+          "base": "Aquí aparecen solo las encuestas abiertas. Mientras una encuesta está abierta, cada voto se guarda por integrante, pero tú ves solo los totales y tu propio voto, nunca quién más votó ni cómo. El vínculo entre un voto y quien votó se cierra con la llave propia del grupo, así que desaparece para siempre cuando el grupo cierra. Cuando la encuesta cierra, los registros por votante se borran de forma permanente. Solo quedan los totales finales, que se muestran en la encuesta dentro del muro.",
           "loadOlder": "Carga las encuestas abiertas más antiguas cuando quieras."
         },
         "organizerEmptyNote": "Ahora mismo no hay encuestas abiertas.",
@@ -144,7 +144,7 @@
       },
       "commitments": {
         "title": "Compromisos y adhesiones",
-        "organizerDescription": "Todo el mundo, incluida la organización, ve solo los totales. Los conteos muestran el impulso de la iniciativa, mientras que las identidades de quienes se comprometieron, confirmaron asistencia o se adhirieron no se envían nunca a nadie.",
+        "organizerDescription": "Todo el mundo, incluida la organización, ve los totales y sus propias respuestas. Los conteos muestran el impulso de la iniciativa, mientras que quién más se comprometió, confirmó asistencia o se adhirió no se envía nunca a nadie.",
         "participantDescription": "Puedes ver tu propio compromiso, tu confirmación de asistencia o tu adhesión, y cuándo lo hiciste. Todo el mundo en la iniciativa ve los totales, pero a nadie se le muestra quién más se comprometió, confirmó asistencia o se adhirió."
       },
       "documents": {
@@ -439,7 +439,6 @@
         "when-this-was-last-edited": "Cuándo se editó esto por última vez",
         "whether-the-author-was-running-the-initiative": "Si quien escribió llevaba la iniciativa",
         "who-agreed": "Quién marcó su acuerdo",
-        "who-committed-rsvpd-pledged": "Quién se comprometió, confirmó asistencia o se adhirió",
         "who-else-committed-rsvpd-pledged": "Quién más se comprometió, confirmó asistencia o se adhirió",
         "who-last-edited-it": "Quién lo editó por última vez",
         "who-published-this-announcement": "Quién publicó este anuncio",
@@ -758,7 +757,6 @@
         "a-short-random-tag-for-this-member-unique-to": "Una etiqueta corta y aleatoria para esta persona, usada solo en esta iniciativa. El silencio actúa sobre ella, y no dice nada sobre quién es.",
         "a-short-random-tag-for-you-unique-to-this": "Una etiqueta corta y aleatoria para ti, usada solo en esta iniciativa. Aparece en tus publicaciones y las vincula con este registro. No dice nada sobre quién eres, y otra iniciativa te daría una distinta y sin relación.",
         "each-agreement-is-stored-as-a-post-participant": "Cada acuerdo se guarda por publicación e integrante, pero quién marcó su acuerdo no se muestra a nadie, tampoco a ti. Solo se muestran los totales y el conteo público de cada publicación en el muro.",
-        "each-commitment-rsvp-and-pledge-is-stored": "Cada compromiso, confirmación de asistencia y adhesión se guarda por integrante, pero no se muestra a nadie, tampoco a ti. Solo se muestran los totales.",
         "each-member-has-a-short-random-tag-for-this": "Cada integrante tiene una etiqueta corta y aleatoria para esta iniciativa. Tú solo la ves en las publicaciones que haya escrito. Quien nunca publica sigue siendo una casilla sin etiqueta.",
         "editing-a-post-records-when-and-the-feed-shows": "Cuándo se editó una publicación, que el muro muestra junto a ella. Sin esto, alguien podría reescribir lo que dijo en medio de una discusión y dejar las respuestas contestando a palabras que ya no están.",
         "emblems-mark-the-badge-of-whoever-runs-the": "Los emblemas marcan la credencial de quien lleva la iniciativa. El resto de las personas no tienen uno, y no hay forma de ponérselo.",
@@ -798,7 +796,7 @@
         "shown-to-other-members-on-the-participants": "Se muestra al resto del grupo una vez que has publicado.",
         "shown-to-other-members-on-the-participants-2": "Se muestra al resto del grupo.",
         "shown-to-you-on-the-participants-wall-once": "Se te muestra una vez que esa persona haya publicado. Entonces aparece también aquí, como su propia fila con nombre, más arriba. Quien nunca publica sigue siendo una casilla anónima.",
-        "stored-against-a-participant-id-but-revealed": "Se guarda por integrante, pero no se muestra a nadie, ni a ti ni a quien organiza. Solo se muestran los totales de abajo.",
+        "stored-against-a-participant-id-but-revealed": "Se guarda por integrante, y a nadie se le muestra el voto de otra persona, ni a ti ni a quien organiza. Ves los totales de abajo y tu propio voto.",
         "stored-against-participant-ids-and-revealed-to": "Se guarda por integrante y no se muestra a nadie. Solo se muestran los totales.",
         "stored-as-post-participant-rows-and-revealed": "Se guarda por publicación e integrante y no se muestra a nadie. Solo se muestra el total público de cada publicación en el muro.",
         "stored-only-as-a-one-way-argon2-hash-the": "Se guarda solo como una huella de un solo sentido. La contraseña en sí no se guarda nunca.",
@@ -3148,7 +3146,7 @@
     "editedByMeta": "editado por {{name}} · {{when}}"
   },
   "feedAnnouncements": {
-    "unionDriveStarted": "Aquí se abrieron las adhesiones para un sindicato. Si estás a favor de formar uno, suma tu adhesión anónima en la pestaña Sindicato. Solo se muestra el total, nunca quién se adhirió.",
+    "unionDriveStarted": "Aquí se abrieron las adhesiones para un sindicato. Si estás a favor de formar uno, suma tu adhesión en la pestaña Sindicato. Solo se muestra el total, nunca quién se adhirió.",
     "strikeScheduled": "Hay una huelga programada. Consulta la fecha y los detalles en la tarjeta de la huelga, aquí arriba, y comprométete a participar si puedes.",
     "meetingScheduled": "Hay una reunión programada. Consulta la fecha y los detalles en la tarjeta de la reunión, aquí arriba, y confirma tu asistencia si puedes ir.",
     "documentShared": "Nuevo documento compartido: {{title}}",
@@ -3936,7 +3934,7 @@
       "unfreezeInitiative": "Descongelar la iniciativa",
       "statusUnmuted": "Silencio retirado. Esa persona puede volver a publicar.",
       "statusFrozen": "Iniciativa congelada. Nadie, ni quienes organizan, puede publicar hasta que la descongeles. No se eliminó nada.",
-      "statusFrozenHeldNoEscalate": "Iniciativa congelada. Nadie, ni quienes organizan, puede publicar hasta que la descongeles. No se eliminó nada. Ya existe una retención legal, así que el reporte se conserva como evidencia y se queda en su estado actual en lugar de pasar a «En revisión».",
+      "statusFrozenHeldNoEscalate": "Iniciativa congelada. Nadie, ni quienes organizan, puede publicar hasta que la descongeles. No se eliminó nada. Este reporte se conserva, así que se queda en su estado actual en lugar de pasar a «En revisión».",
       "statusUnfrozen": "Iniciativa descongelada. Se puede publicar otra vez.",
       "errorAlreadyResolved": "Otra persona del equipo operador acaba de atender este reporte. Se actualizó con el estado actual.",
       "errorFrozenResolve": "Esta iniciativa está congelada (en revisión). Descongélala abajo antes de resolver sus reportes.",
@@ -4081,7 +4079,7 @@
         "coOrgPending": "Invitaciones de co-organización enviadas y todavía sin responder. Una invitación pendiente no otorga ningún permiso.",
         "coOrgDeclined": "Las invitaciones de co-organización rechazadas quedan registradas, así que enviar otra invitación es una decisión deliberada.",
         "posts": "Total de publicaciones del muro (novedades y encuestas) en todas las iniciativas.",
-        "pledges": "Total de adhesiones anónimas de apoyo sindical en todas las iniciativas. Solo está disponible el conteo agregado. Nunca se muestra quién se adhirió.",
+        "pledges": "Total de adhesiones de apoyo sindical en todas las iniciativas. Solo está disponible el conteo agregado. Nunca se muestra quién se adhirió.",
         "polls": "Total de encuestas publicadas en todas las iniciativas.",
         "strikesScheduled": "Iniciativas con una huelga programada ahora mismo.",
         "meetingsScheduled": "Iniciativas con una reunión programada ahora mismo.",
@@ -4324,7 +4322,7 @@
       "patch_initiatives_id_organizer_username": "Quien organiza define o borra el nombre visible que aparece en sus publicaciones. Se rechaza si la cuenta está silenciada. Borrarlo se rechaza mientras ofrece el puesto a una persona de la co-organización, porque ese nombre pasará a ser su usuario de integrante.",
       "get_initiatives_id_participants": "Carga la primera página de la lista completa de integrantes y su resumen: totales, registros de asistencia y cuántas personas activaron notificaciones. Solo quien organiza puede leerla, no las personas de la co-organización, y la fecha de incorporación aparece solo en rangos aproximados.",
       "get_initiatives_id_participants_page": "Carga otra página de la lista completa de integrantes, sin el resumen. Como con la primera, solo quien organiza puede leerla.",
-      "post_initiatives_id_pledge_commit": "Una persona integrante suma su adhesión sindical anónima, algo posible una vez que alguien de la organización empieza a medir el interés sindical. Solo se muestra el total, nunca quién se adhirió.",
+      "post_initiatives_id_pledge_commit": "Una persona integrante suma su adhesión sindical, algo posible una vez que alguien de la organización empieza a medir el interés sindical. Solo se muestra el total, nunca quién se adhirió.",
       "post_initiatives_id_pledge_withdraw": "Una persona integrante retira su adhesión sindical, y el nuevo total se envía a la iniciativa. Se rechaza mientras la iniciativa está congelada o bajo retención legal.",
       "get_initiatives_id_post_deletions": "Quien organiza carga los avisos que quedan cuando una persona de la co-organización elimina una publicación ajena, hasta 50 y el total. Cada aviso dice quién la eliminó y cuándo se escribió, nunca su contenido. Las personas de la co-organización no pueden verlos.",
       "post_initiatives_id_post_deletions_markerid_dismiss": "Quien organiza descarta un aviso de eliminación, lo que lo borra. Si el aviso ya no existe, la acción se acepta igual.",

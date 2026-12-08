@@ -1,3 +1,5 @@
+// Layout classes for the document page, shared by every theme and by the editor. Visual only.
+
 export const PAPER_MAX_WIDTH = 'max-w-[704px]';
 
 export const PAGE_META_CLASS = 'mb-1 text-center font-serif text-[12px] italic uppercase tracking-[0.12em] text-muted';

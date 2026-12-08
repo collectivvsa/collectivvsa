@@ -1,3 +1,5 @@
+// Counts in a group that takes code-only joins: each shows everyone and the confirmed part, and all move
+// only in five-minute snapshots held in Redis.
 import type { Pool, PoolClient } from 'pg';
 import type { Redis } from 'ioredis';
 
@@ -22,6 +24,8 @@ export interface CountSnapshot {
   testTookPart?: SplitCount;
 }
 
+// Below five in all, the confirmed part is left out. Below five confirmed, it is sent only as fewer than
+// five.
 export function splitCount(all: number, confirmed: number): SplitCount {
   if (all < SMALL) return { all, confirmed: null, confirmedUnder5: false };
   if (confirmed < SMALL) return { all, confirmed: null, confirmedUnder5: true };
@@ -35,6 +39,8 @@ export function snapshotWindow(now: number = Date.now()): number {
 const snapshotKey = (initiativeId: string, window: number) => `counts:${initiativeId}:${window}`;
 const splitKey = (initiativeId: string, window: number) => `counts:${initiativeId}:split:${window}`;
 
+// A group's counts are split while it takes code-only joins, and afterwards while any member is still
+// unconfirmed.
 export async function countsAreSplit(
   db: Queryable,
   redis: Redis,
@@ -59,18 +65,18 @@ async function computeSnapshot(db: Queryable, initiativeId: string): Promise<Cou
     `select
        (select count(*) from participants where initiative_id = $1) as members_all,
        (select count(*) from participants where initiative_id = $1 and confirmed) as members_conf,
-       (select count(*) from authorization_pledges a join participants p on p.id = a.participant_id where a.initiative_id = $1) as pledges_all,
-       (select count(*) from authorization_pledges a join participants p on p.id = a.participant_id where a.initiative_id = $1 and p.confirmed) as pledges_conf,
-       (select count(*) from strike_commitments s join participants p on p.id = s.participant_id where s.initiative_id = $1) as strike_all,
-       (select count(*) from strike_commitments s join participants p on p.id = s.participant_id where s.initiative_id = $1 and p.confirmed) as strike_conf,
-       (select count(*) from meeting_commitments m join participants p on p.id = m.participant_id where m.initiative_id = $1) as meeting_all,
-       (select count(*) from meeting_commitments m join participants p on p.id = m.participant_id where m.initiative_id = $1 and p.confirmed) as meeting_conf,
+       (select count(*) from authorization_pledges a left join participants p on p.id = a.participant_id where a.initiative_id = $1) as pledges_all,
+       (select count(*) from authorization_pledges a left join participants p on p.id = a.participant_id where a.initiative_id = $1 and coalesce(a.confirmed, p.confirmed)) as pledges_conf,
+       (select count(*) from strike_commitments s left join participants p on p.id = s.participant_id where s.initiative_id = $1) as strike_all,
+       (select count(*) from strike_commitments s left join participants p on p.id = s.participant_id where s.initiative_id = $1 and coalesce(s.confirmed, p.confirmed)) as strike_conf,
+       (select count(*) from meeting_commitments m left join participants p on p.id = m.participant_id where m.initiative_id = $1) as meeting_all,
+       (select count(*) from meeting_commitments m left join participants p on p.id = m.participant_id where m.initiative_id = $1 and coalesce(m.confirmed, p.confirmed)) as meeting_conf,
        (select count(*) from participants where initiative_id = $1 and checked_in_at is not null) as checkins_all,
        (select count(*) from participants where initiative_id = $1 and checked_in_at is not null and confirmed) as checkins_conf,
-       (select count(*) from test_commitments t join participants p on p.id = t.participant_id where t.initiative_id = $1 and t.committed_from is not null) as test_all,
-       (select count(*) from test_commitments t join participants p on p.id = t.participant_id where t.initiative_id = $1 and t.committed_from is not null and p.confirmed) as test_conf,
-       (select count(*) from test_commitments t join participants p on p.id = t.participant_id where t.initiative_id = $1 and t.took_part_from is not null) as took_all,
-       (select count(*) from test_commitments t join participants p on p.id = t.participant_id where t.initiative_id = $1 and t.took_part_from is not null and p.confirmed) as took_conf`,
+       (select count(*) from test_commitments t left join participants p on p.id = t.participant_id where t.initiative_id = $1 and t.committed_from is not null) as test_all,
+       (select count(*) from test_commitments t left join participants p on p.id = t.participant_id where t.initiative_id = $1 and t.committed_from is not null and coalesce(t.confirmed, p.confirmed)) as test_conf,
+       (select count(*) from test_commitments t left join participants p on p.id = t.participant_id where t.initiative_id = $1 and t.took_part_from is not null) as took_all,
+       (select count(*) from test_commitments t left join participants p on p.id = t.participant_id where t.initiative_id = $1 and t.took_part_from is not null and coalesce(t.confirmed, p.confirmed)) as took_conf`,
     [initiativeId],
   );
   const r = rows[0] ?? {};
@@ -86,6 +92,8 @@ async function computeSnapshot(db: Queryable, initiativeId: string): Promise<Cou
   };
 }
 
+// Computed on the first read in a window and held for it, so every reader in one window sees the same
+// numbers.
 export async function countSnapshot(db: Queryable, redis: Redis, initiativeId: string, now: number = Date.now()): Promise<CountSnapshot> {
   const key = snapshotKey(initiativeId, snapshotWindow(now));
   const cached = await redis.get(key);
@@ -97,6 +105,7 @@ export async function countSnapshot(db: Queryable, redis: Redis, initiativeId: s
   return winner ? (JSON.parse(winner) as CountSnapshot) : fresh;
 }
 
+// A poll's tally and a strike's shift totals move in the same five-minute steps.
 export async function pollSnapshot<T>(redis: Redis, postId: string, compute: () => Promise<T>, now: number = Date.now()): Promise<T> {
   const key = `counts:poll2:${postId}:${snapshotWindow(now)}`;
   return keyedSnapshot(redis, key, compute);

@@ -1,3 +1,4 @@
+// The shared screen parts (buttons, cards, fields, dialogs, tips, tabs), gathered in one place.
 export { Button } from './Button';
 export type { ButtonVariant } from './Button';
 export { Card } from './Card';

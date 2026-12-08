@@ -1,3 +1,4 @@
+// A member's display settings (language, light or dark, theme), kept with their account in the group.
 import type { Fetcher } from './client';
 import type { Language } from '../i18n/language';
 import type { Theme as Mode } from '../theme/theme';

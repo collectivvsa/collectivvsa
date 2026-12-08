@@ -1,3 +1,6 @@
+// The main organizer's dashboard for one group: the feed and the organizers' room, union tools, documents,
+// the roster, the Data tab, Contact us, settings, and the Manage tab with the flyer, joining settings,
+// handover and closing.
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
@@ -275,6 +278,8 @@ export default function OrganizerDashboard() {
   const mySelfName = useMyName(selfQuery.data, initiativeId);
   const summaryName = useShownName(initiativeQuery.data?.organizerName, initiativeQuery.data?.organizerUsername ?? null, ON_RECORD);
   const myName = mySelfName ?? summaryName;
+  // While a policy acceptance is owed, only the Data, Settings, Manage and Contact us tabs are offered.
+  // The server applies its own refusal to other writes.
   const mustAcceptPolicy = selfQuery.data?.policy?.mustAccept === true;
   const WIND_DOWN_TABS: Tab[] = ['data', 'settings', 'manage', 'support'];
   const tabAllowed = (key: Tab) => !mustAcceptPolicy || WIND_DOWN_TABS.includes(key);
@@ -284,6 +289,8 @@ export default function OrganizerDashboard() {
   const documentsUnread = (documentsQuery.data ?? []).reduce((n, d) => n + (d.openSuggestionCount ?? 0), 0);
   const feedPagination = useFeedPagination(initiativeId);
 
+  // Unread counts come from read marks kept on the server for this account, with a copy in this browser's
+  // local storage that sign-out removes.
   const markers = useInitiativeReadMarkers(initiativeId);
   const isMyRoomPost = (p: Post) => isSittingOrganizerPost(p);
   const room = useRoomFeed(initiativeId, true, markers.room);

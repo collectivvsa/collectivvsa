@@ -1,3 +1,5 @@
+// Member sign-in, refresh and sign-out. The browser sends a hash of the username and a value derived from
+// the password, never the typed name or the password.
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.js';
 import {
@@ -59,6 +61,8 @@ const preloginSchema = {
   },
 } as const;
 
+// Ten wrong sign-ins for one account from one IP within 15 minutes lock that IP out of that account. The
+// lockout key holds keyed hashes of the name and the IP, never either in the clear.
 const PARTICIPANT_LOGIN_LOCK_THRESHOLD = 10;
 const PARTICIPANT_LOGIN_LOCK_WINDOW_S = 15 * 60;
 const participantLoginFailKey = (initiativeId: string, username: string, ip: string): string =>
@@ -91,6 +95,8 @@ export async function registerParticipantAuthRoutes(app: FastifyInstance, config
     { keyPrefix: 'participant-prelogin:ip', limits: LOGIN_IP_VOLUME_LIMITS, identify: byIp },
   ]);
 
+  // Answers the password salt for a group and a username hash. With no account, or one never moved over to
+  // browser-made credentials, it answers the keyed salt an account under that name would be given.
   app.post<{ Body: { initiativeId: string; usernameHash: string } }>(
     '/auth/participant/prelogin',
     { schema: preloginSchema, preHandler: preloginRateLimit },
@@ -99,11 +105,12 @@ export async function registerParticipantAuthRoutes(app: FastifyInstance, config
       const credential = await findParticipantCredentialByUsername(app.db, initiativeId, { usernameHash }, app.keyManager);
       return {
         salt: credential?.passwordSalt ?? passwordSaltFor(config, initiativeId, usernameHash),
-        convert: credential !== null && credential.passwordSalt === null,
       };
     },
   );
 
+  // Sign-in. A wrong name, a wrong password and a returning former organizer each run one argon2 check.
+  // Once a return's wait is over, that person's first sign-in moves their chosen password onto their row.
   app.post<{ Body: LoginBody }>(
     '/auth/participant/login',
     { schema: loginSchema, preHandler: loginRateLimit },
@@ -220,6 +227,8 @@ export async function registerParticipantAuthRoutes(app: FastifyInstance, config
     }
   });
 
+  // Sign-out ends the account's sessions and always clears the cookie, even when the revoke fails, which
+  // it then reports.
   app.post('/auth/participant/logout', async (request, reply) => {
     const presented = request.cookies[PARTICIPANT_REFRESH_COOKIE];
     let revoked = true;

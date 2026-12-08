@@ -28,6 +28,7 @@ COPY --from=build /app/dist-cli/scripts/approve-legal-action.js ./dist-cli/scrip
 COPY --from=build /app/dist-cli/scripts/confirm-identity.js ./dist-cli/scripts/confirm-identity.js
 COPY --from=build /app/dist-cli/scripts/export-initiative.js ./dist-cli/scripts/export-initiative.js
 COPY --from=build /app/dist-cli/scripts/verify-lawful-access-log.js ./dist-cli/scripts/verify-lawful-access-log.js
+COPY --from=build /app/dist-cli/scripts/copy-lawful-access-log.js ./dist-cli/scripts/copy-lawful-access-log.js
 COPY --from=build /app/dist-cli/scripts/reset-metric-counters.js ./dist-cli/scripts/reset-metric-counters.js
 COPY --from=build /app/dist-cli/scripts/find-shredded-initiatives.js ./dist-cli/scripts/find-shredded-initiatives.js
 USER node

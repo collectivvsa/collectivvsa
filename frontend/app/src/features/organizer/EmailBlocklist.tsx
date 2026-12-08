@@ -1,3 +1,6 @@
+// For the organizers, in groups that join by email code: the list that keeps chosen work addresses from
+// being sent a join code. The server keeps each address only as its identity fingerprint, and the list
+// shows only labels.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../../components/marks';
@@ -35,6 +38,9 @@ export function EmailBlocklist({ initiativeId, codeIsEnough = false }: { initiat
 
   useOpenedTexts();
 
+  // Adding sends the address as typed, for the server to turn into a fingerprint, and an optional label
+  // sealed with the organizers' room key. Without the room key on this device, an add with a label is
+  // refused.
   const add = useMutation({
     mutationFn: async () => addBlockedEmail(authFetch, initiativeId, email.trim(), await labelBody(initiativeId, label.trim())),
     onSuccess: () => {

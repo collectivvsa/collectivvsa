@@ -1,3 +1,5 @@
+// Contact us: a member's own conversation with the operators, which the server finds from the session, and
+// the follow-ups on reports they filed or on their own withheld posts.
 import type { Fetcher } from './client';
 import type { SupportMessage } from './types';
 
@@ -38,6 +40,7 @@ export function editSupportMessage(fetcher: Fetcher, id: string, body: string) {
   return fetcher<{ message: SupportMessage }>(`/support/messages/${id}/edit`, { body: { body } }).then((r) => r.message);
 }
 
+// A report follow-up is named by an opaque handle, which the server checks against the session.
 export interface ReportThreadSummary {
   handle: string;
   kind: 'report' | 'takedown';

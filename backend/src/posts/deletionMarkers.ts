@@ -1,3 +1,5 @@
+// Records for the organizer when a co-organizer deletes someone else's post. A record holds who deleted
+// it, the channel and when the post was written, never the post's words, its ID or its author.
 import type { PostAudience } from './repository.js';
 import type { Pool, PoolClient } from 'pg';
 import { sealedNameOf, type SealedName } from '../participants/username.js';
@@ -21,6 +23,7 @@ export interface PostDeletionMarker {
   id: string;
   deletedByName: string | null;
   deletedBy: SealedName | null;
+  deletedByHandle: string | null;
   postCreatedAt: Date;
   audience: PostAudience;
 }
@@ -32,6 +35,8 @@ export interface PostDeletionPage {
   total: number;
 }
 
+// Written in the same transaction as the deletion. Nothing is recorded for the organizer's own deletions
+// or for anyone deleting their own post.
 export async function recordPostDeletion(
   client: PoolClient,
   entry: {
@@ -51,6 +56,9 @@ export async function recordPostDeletion(
   );
 }
 
+// A page of records, newest first, with the total. The deleter is shown by their display name, decrypted
+// with the content key, by their sealed name, and by their handle, which is sent even before their name is
+// sealed. All three are empty once that member has left.
 export async function listPostDeletions(
   db: Queryable,
   initiativeId: string,
@@ -85,6 +93,7 @@ export async function listPostDeletions(
       id: r.id,
       deletedByName: await decryptName(km, r.content_dek_ref, r.username_enc),
       deletedBy: await sealedNameOf(km, r.content_dek_ref, r.handle, r.username_sealed, r.username_hash_enc),
+      deletedByHandle: r.handle,
       postCreatedAt: r.post_created_at,
       audience: r.audience,
     })),
@@ -93,6 +102,7 @@ export async function listPostDeletions(
   return { markers, total: first ? Number(first.total) : 0 };
 }
 
+// Dismissing a record deletes it, one at a time or all of a group's at once.
 export async function dismissPostDeletion(db: Queryable, initiativeId: string, markerId: string): Promise<boolean> {
   const result = await db.query('delete from post_deletions where id = $1 and initiative_id = $2', [
     markerId,

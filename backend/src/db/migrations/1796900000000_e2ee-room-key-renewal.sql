@@ -1,5 +1,9 @@
+-- Adds requests for a newer room key. An organizer's app asks with a proof that it holds an earlier room
+-- key, an HMAC the server cannot make since it holds no room key.
 -- Up Migration
 
+-- One request per organizer or co-organizer, under the public key on their record, with the epoch its
+-- proof is made under.
 create table room_key_requests (
   initiative_id text not null references initiatives(id) on delete cascade,
   participant_id uuid not null references participants(id) on delete cascade,
@@ -11,8 +15,10 @@ create table room_key_requests (
   foreign key (initiative_id, proof_epoch) references room_key_epochs (initiative_id, epoch) on delete cascade
 );
 
+-- Only the web server may read and write requests.
 grant select, insert, update, delete on room_key_requests to cva_api;
 
+-- When a member's public key changes, deletes room key copies and requests made for any other key.
 create or replace function cva_room_keys_follow_public_key() returns trigger
 language plpgsql
 security definer
@@ -26,6 +32,8 @@ begin
 end;
 $$;
 
+-- When someone stops being the organizer or an accepted co-organizer, deletes their room key copies,
+-- copies left for them and their request, and makes the next room key due at once.
 create or replace function cva_room_keys_follow_standing() returns trigger
 language plpgsql
 security definer

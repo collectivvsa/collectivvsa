@@ -1,3 +1,6 @@
+// Opens the member's private key again when this device's copy is gone, with the password for a member or
+// the organizer key for an organizer. The secret is used only in the browser, and the key is then held in
+// memory only.
 import { ApiError, type Fetcher } from '../api/client';
 import { getMyKeys } from '../api/participants';
 import { getOrganizerKeys } from '../api/initiatives';

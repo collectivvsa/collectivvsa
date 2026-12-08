@@ -1,3 +1,5 @@
+// The members wall any member can open: one badge per member with their avatar. A name appears only for
+// the organizers and for members with a post others can see in the general feed.
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -34,6 +36,8 @@ export function MembersWall({
   const verifiedHandles = useVerifiedHandles();
   const { authFetch } = useAuth();
   const queryClient = useQueryClient();
+  // The server serves the wall and its count as of a fixed boundary a few minutes apart, so reading it
+  // again and again does not reveal exact join times.
   const query = useQuery({ queryKey: ['members', initiativeId], queryFn: () => getMembers(authFetch, initiativeId) });
   const fetchPage = useCallback(
     async (cursor: string | null) => {
@@ -70,6 +74,7 @@ export function MembersWall({
     );
   }
 
+  // Only the reader's own tile is marked as theirs. A tile without a name carries no handle.
   const { members, total, split } = query.data;
   const part = splitPart(t, split, method);
   const noteKey =
@@ -194,6 +199,8 @@ export function MembersWall({
   );
 }
 
+// For a co-organizer: mute or unmute a named member from the wall. Only the organizers are shown who is
+// muted.
 function WallMuteButton({
   initiativeId,
   handle,

@@ -1,3 +1,6 @@
+// Re-sealing a group's plain posts, done by the app of the organizer or a co-organizer, which holds the
+// channel keys. The server lists plain posts to them and replaces one only after checking it against the
+// text it holds.
 import { writtenAfterSealing } from './sealedSince.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
@@ -116,6 +119,7 @@ export async function registerHistoryRoutes(app: FastifyInstance, config: Config
     { keyPrefix: 'history-read', limits: WRITE_LIMITS, identify: (request) => request.auth?.subjectId ?? null },
   ]);
 
+  // Only the organizer and accepted co-organizers of this group pass. Anyone else is answered 404.
   async function teamGate(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply): Promise<boolean> {
     if (!request.auth || request.auth.initiativeId !== request.params.id || !(await isLead(app.db, request.auth, request.params.id))) {
       reply.code(404).send({ error: 'not_found' });
@@ -124,6 +128,8 @@ export async function registerHistoryRoutes(app: FastifyInstance, config: Config
     return true;
   }
 
+  // A page of the group's plain posts, oldest first, each with its words and a SHA-256 digest of them,
+  // and when the app names a moment, only those written before it.
   app.get<{ Params: { id: string }; Querystring: { afterAt?: string; afterId?: string; before?: string } }>(
     '/initiatives/:id/history',
     { schema: afterSchema, preHandler: [requireAuth(config), readRateLimit] },
@@ -140,6 +146,7 @@ export async function registerHistoryRoutes(app: FastifyInstance, config: Config
     },
   );
 
+  // How many plain posts are left, without their words.
   app.get<{ Params: { id: string }; Querystring: { before?: string } }>('/initiatives/:id/history/count', { schema: beforeSchema, preHandler: [requireAuth(config), readRateLimit] }, async (request, reply) => {
     if (!(await teamGate(request, reply))) return reply;
     let remaining = 0;
@@ -155,6 +162,9 @@ export async function registerHistoryRoutes(app: FastifyInstance, config: Config
     return { remaining, waiting };
   });
 
+  // Replaces plain posts with their sealed form. Refused to a muted organizer or co-organizer, to one who
+  // lost that standing, and while the group is frozen, under a legal hold or closing. Checked under the
+  // group's row lock.
   app.post<{ Params: { id: string }; Body: { items: SealedItem[] } }>(
     '/initiatives/:id/history',
     { schema: sealSchema, preHandler: [requireAuth(config), sealRateLimit] },
@@ -171,6 +181,8 @@ export async function registerHistoryRoutes(app: FastifyInstance, config: Config
         const sealed: string[] = [];
         const skipped: Array<{ id: string; reason: Skip }> = [];
         for (const sent of request.body.items) {
+          // A post is taken only while it is still plain: in this group, read with its row locked, not
+          // withheld, with no attachment, not one of the app's own announcements, and not sealed already.
           const found = await plainPostForHistory(client, initiativeId, sent.id, km, keyFingerprint);
           if (!found) {
             skipped.push({ id: sent.id, reason: 'not_plain' });
@@ -181,6 +193,8 @@ export async function registerHistoryRoutes(app: FastifyInstance, config: Config
             continue;
           }
           const item = found.item;
+          // It must have been written before the server's moment, and its digest must match the plain text
+          // held now, so an edit made since the app read it is never overwritten.
           if (writtenAfterSealing(config, item.createdAt)) {
             skipped.push({ id: sent.id, reason: 'after_sealing' });
             continue;
@@ -189,6 +203,8 @@ export async function registerHistoryRoutes(app: FastifyInstance, config: Config
             skipped.push({ id: sent.id, reason: 'changed' });
             continue;
           }
+          // It must carry exactly the parts its kind has, each within the length its plain limit allows
+          // once sealed, and each under the newest key of the post's channel.
           if (shapeRefusal(item, sent)) {
             skipped.push({ id: sent.id, reason: 'malformed' });
             continue;
@@ -199,6 +215,9 @@ export async function registerHistoryRoutes(app: FastifyInstance, config: Config
             skipped.push({ id: sent.id, reason: 'key_not_newest' });
             continue;
           }
+          // The franking tag, made with the key the app discloses, must match the plain words held, bound
+          // to the group, the channel, the author and the post's date as history. Each poll option is
+          // checked in its own place.
           const franking = sent.content ?? sent.question!;
           const tagged = frankingMatches({
             context: { initiativeId, purpose: sent.content ? 'post' : 'poll-question', channel, author: authorOf(item), history: item.createdAt },
@@ -220,6 +239,8 @@ export async function registerHistoryRoutes(app: FastifyInstance, config: Config
             skipped.push({ id: sent.id, reason: 'tag_mismatch' });
             continue;
           }
+          // Only then are the words replaced and marked as history, with the tag and the writer's key
+          // fingerprint kept. No edited time is written.
           await sealPostForHistory(client, sent.id, km, {
             kind: item.kind,
             ...(sent.content ? { content: sent.content.sealed } : {}),

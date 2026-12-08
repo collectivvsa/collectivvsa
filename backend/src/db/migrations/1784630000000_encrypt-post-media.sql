@@ -1,3 +1,5 @@
+-- Replaces the stored bytes of post images and files with ciphertext under the group's content key
+-- (bytes_enc).
 -- Up Migration
 alter table post_images add column bytes_enc bytea;
 alter table post_images drop column bytes;

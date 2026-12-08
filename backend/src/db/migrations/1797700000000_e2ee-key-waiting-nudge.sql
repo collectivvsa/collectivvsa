@@ -1,3 +1,6 @@
+-- Lets the notification sender tell the organizers when a newcomer has waited for the group key. It may
+-- read a request's id, group, status and time, whether it has an answer, and members' co-organizer
+-- standing, never whose request it is.
 -- Up Migration
 
 grant select (id, initiative_id, status, created_at) on group_key_requests to cva_notification_worker;

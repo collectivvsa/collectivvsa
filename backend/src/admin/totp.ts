@@ -1,3 +1,5 @@
+// Time-based one-time codes (TOTP, RFC 6238) for the operator console's second factor: six digits from
+// HMAC-SHA-1 over 30-second steps.
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -42,6 +44,7 @@ export function base32Decode(input: string): Buffer {
   return Buffer.from(bytes);
 }
 
+// A new secret is 20 bytes from a cryptographic random number generator.
 export function generateTotpSecret(): string {
   return base32Encode(randomBytes(20));
 }
@@ -63,6 +66,8 @@ export function generateTotp(secretBase32: string, atMs = Date.now()): string {
   return hotp(base32Decode(secretBase32), Math.floor(atMs / 1000 / STEP_SECONDS));
 }
 
+// Accepts a code for the current step or one step either side, and compares each candidate in
+// constant time.
 export function verifyTotp(secretBase32: string, token: string, atMs = Date.now(), window = 1): boolean {
   const normalized = token.replace(/\s+/g, '');
   if (!/^\d{6}$/.test(normalized)) {

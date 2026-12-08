@@ -1,3 +1,5 @@
+// Sends a member's check-in code, or keeps it in this device's IndexedDB queue when offline, bound to the
+// signed-in account and to this strike's check-in.
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth, type Session } from '../../auth/AuthContext';
 import { ApiError } from '../../api/client';
@@ -12,6 +14,8 @@ import {
 } from '../../pwa/checkinQueue';
 import type { CheckinConfirmResult } from '../../api/types';
 
+// A queued check-in carries the account it was made under: its subject, group and role. Without one,
+// nothing is queued.
 function checkinIdentity(session: Session | null): CheckinIdentity | null {
   if (!session) return null;
   const sub = decodeTokenClaims(session.accessToken)?.sub;
@@ -36,8 +40,11 @@ function registerBackgroundSync(): void {
     });
 }
 
+// Only a five-digit code is ever queued, since the server refuses any other.
 const CHECKIN_CODE_RE = /^[0-9]{5}$/;
 
+// Only entries the signed-in account queued are sent, through a sender bound to that account. Another
+// account's entries are left in place.
 export function useCheckinSubmit(session?: string): {
   submit: (code: string) => Promise<CheckinSubmitResult>;
   pendingCount: number;

@@ -1,3 +1,5 @@
+// Builds a Word file of a document on this device and hands it to the browser as a download. Links keep
+// their words but not their addresses, and nothing is sent.
 import {
   AlignmentType,
   BorderStyle,

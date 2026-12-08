@@ -1,3 +1,6 @@
+// Shifts for a scheduled strike and members' sign-ups. A shift's times and note are one value encrypted
+// under the content key. Sign-ups are plain rows, shown to others only as totals, and go with the shift
+// when the strike ends.
 import type { Pool, PoolClient } from 'pg';
 
 type Queryable = Pool | PoolClient;
@@ -84,6 +87,7 @@ export async function listShifts(
   return shifts.sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.endsAt.localeCompare(b.endsAt) || a.id.localeCompare(b.id));
 }
 
+// Counts the shifts a moved strike would leave outside its new time, so the move can be refused.
 export async function countShiftsOutside(
   db: Queryable,
   km: Pick<ShiftKeyManager, 'unwrapDek'>,
@@ -121,6 +125,7 @@ export async function countShifts(db: Queryable, initiativeId: string, scope: Sh
   return rows[0]?.n ?? 0;
 }
 
+// Stores a shift's times and note as one value encrypted under the content key.
 export async function insertShift(
   db: Queryable,
   km: Pick<ShiftKeyManager, 'wrapDek'>,
@@ -150,6 +155,7 @@ export async function withdrawFromShift(db: Queryable, params: { shiftId: string
   await db.query('delete from strike_shift_signups where shift_id = $1 and participant_id = $2', [params.shiftId, params.participantId]);
 }
 
+// Takes a member off every shift of one strike, when they take back their commitment to it.
 export async function withdrawFromAllShifts(db: Queryable, initiativeId: string, scope: ShiftScope, participantId: string): Promise<void> {
   await db.query(
     `delete from strike_shift_signups g using strike_shifts s
@@ -158,6 +164,7 @@ export async function withdrawFromAllShifts(db: Queryable, initiativeId: string,
   );
 }
 
+// Totals per shift: how many signed up and how many of them are confirmed members. No names.
 export async function shiftTotals(
   db: Queryable,
   initiativeId: string,
@@ -175,6 +182,7 @@ export async function shiftTotals(
   return Object.fromEntries(rows.map((r) => [r.shift_id, { all: r.all, confirmed: r.confirmed }]));
 }
 
+// The shifts one member signed up for, for that member's own view.
 export async function ownShiftIds(db: Queryable, initiativeId: string, scope: ShiftScope, participantId: string): Promise<Set<string>> {
   const { rows } = await db.query<{ shift_id: string }>(
     `select g.shift_id from strike_shift_signups g join strike_shifts s on s.id = g.shift_id
@@ -184,6 +192,7 @@ export async function ownShiftIds(db: Queryable, initiativeId: string, scope: Sh
   return new Set(rows.map((r) => r.shift_id));
 }
 
+// When a strike ends, each shift's times and total are taken, then its shifts and sign-ups are deleted.
 export async function endStrikeShifts(
   client: PoolClient,
   km: Pick<ShiftKeyManager, 'unwrapDek'>,

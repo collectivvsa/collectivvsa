@@ -1,3 +1,6 @@
+// Areas and coverage: the organizers name up to twenty departments, shifts or sites, each member may
+// choose one or none, and everyone sees each area's total, never who. A total under five shows as fewer
+// than five.
 import { useId, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -58,6 +61,9 @@ function toRow(a: Area): Row {
 }
 const estimateValid = (s: string) => s.trim() === '' || (/^\d+$/.test(s.trim()) && Number(s) >= 1 && Number(s) <= MAX_ESTIMATE);
 
+// The organizers' editor. Saving replaces the whole list: every typed name is sealed in the browser with
+// the group key, and a name this device could not open goes back as stored. The editor shows only once no
+// name is still opening or waiting for a key.
 export function AreasCard({ initiativeId }: { initiativeId: string }) {
   const { t } = useTranslation();
   const { authFetch } = useAuth();
@@ -264,6 +270,8 @@ function AreasSealLines({ areas }: { areas: readonly Area[] }) {
   );
 }
 
+// Everyone's view: each area's total and the reader's own choice, which is sent when changed. The
+// organizers alone are also told which areas none of them chose.
 export function CoverageCard({ initiativeId }: { initiativeId: string }) {
   const { t } = useTranslation();
   const { authFetch } = useAuth();

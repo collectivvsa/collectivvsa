@@ -1,3 +1,6 @@
+// The organizers' room key routes, for the organizer and accepted co-organizers only. The server checks
+// the form of each copy and who may store or read it. Whether a copy is genuine is checked in the
+// receiving app.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
 import { requireAuth } from '../auth/authenticate.js';
@@ -58,6 +61,8 @@ export async function registerRoomKeyRoutes(app: FastifyInstance, config: Config
     return me;
   };
 
+  // The caller's own view. To an app holding a live epoch it also names the other organizers still without
+  // the key.
   app.get<{ Params: { id: string } }>('/initiatives/:id/room-keys', { preHandler: requireAuth(config) }, async (request, reply) => {
     const me = await leadOr403(request.auth, request.params.id, reply);
     if (!me) return { error: 'not_a_lead' };
@@ -93,6 +98,7 @@ export async function registerRoomKeyRoutes(app: FastifyInstance, config: Config
     };
   });
 
+  // An advance request for the next room key, with a proof under an epoch the caller holds.
   app.put<{ Params: { id: string }; Body: { proofEpoch: number; proof: string } }>(
     '/initiatives/:id/room-keys/advance-request',
     {
@@ -121,6 +127,8 @@ export async function registerRoomKeyRoutes(app: FastifyInstance, config: Config
     },
   );
 
+  // The other organizers' advance requests, only to an app holding the newest live epoch while a renewal
+  // is due.
   app.get<{ Params: { id: string } }>('/initiatives/:id/room-keys/advance-requests', { preHandler: requireAuth(config) }, async (request, reply) => {
     const me = await leadOr403(request.auth, request.params.id, reply);
     if (!me) return { error: 'not_a_lead' };
@@ -135,6 +143,8 @@ export async function registerRoomKeyRoutes(app: FastifyInstance, config: Config
     return { requests: await roomAdvanceRequestsForRenewal(app.db, request.params.id, me) };
   });
 
+  // The next room key, once due, with the maker's own copy and copies for the organizers who asked in
+  // advance.
   app.post<{ Params: { id: string }; Body: { epoch: number; sealedKey: string; copies?: Array<{ handle: string; sealedKey: string }> } }>(
     '/initiatives/:id/room-keys/epochs',
     {
@@ -182,6 +192,7 @@ export async function registerRoomKeyRoutes(app: FastifyInstance, config: Config
     },
   );
 
+  // A fresh room key, only while no organizer who can sign in holds any epoch.
   app.post<{ Params: { id: string }; Body: { epoch: number; sealedKey: string } }>(
     '/initiatives/:id/room-keys/restart',
     {
@@ -213,6 +224,7 @@ export async function registerRoomKeyRoutes(app: FastifyInstance, config: Config
     },
   );
 
+  // A request for newer room keys, with a proof under an epoch the caller holds.
   app.post<{ Params: { id: string }; Body: { proofEpoch: number; proof: string } }>(
     '/initiatives/:id/room-keys/request',
     {
@@ -242,6 +254,7 @@ export async function registerRoomKeyRoutes(app: FastifyInstance, config: Config
     },
   );
 
+  // The waiting requests, only to an app holding the newest live epoch. Anyone else is told of none.
   app.get<{ Params: { id: string } }>('/initiatives/:id/room-keys/requests', { preHandler: requireAuth(config) }, async (request, reply) => {
     const me = await leadOr403(request.auth, request.params.id, reply);
     if (!me) return { error: 'not_a_lead' };
@@ -249,6 +262,7 @@ export async function registerRoomKeyRoutes(app: FastifyInstance, config: Config
     return { requests: await waitingRoomRequests(app.db, request.params.id, rosterVisibleAsOf(config.rosterVisibilityWindowMs), me) };
   });
 
+  // The room's first key, with the maker's own copy.
   app.post<{ Params: { id: string }; Body: { sealedKey: string } }>(
     '/initiatives/:id/room-keys',
     {
@@ -277,6 +291,7 @@ export async function registerRoomKeyRoutes(app: FastifyInstance, config: Config
     },
   );
 
+  // An invitee's or another organizer's public key, only to an app that holds a room key epoch.
   app.get<{ Params: { id: string; handle: string } }>(
     '/initiatives/:id/room-keys/public-key/:handle',
     { preHandler: requireAuth(config) },
@@ -296,6 +311,8 @@ export async function registerRoomKeyRoutes(app: FastifyInstance, config: Config
     },
   );
 
+  // A copy left for an invitee or another organizer, in the tagged hand-over form, for epochs the caller
+  // holds.
   app.post<{ Params: { id: string }; Body: { handle: string; copies: Array<{ epoch: number; sealedKey: string }> } }>(
     '/initiatives/:id/room-keys/hand-overs',
     {
@@ -333,6 +350,7 @@ export async function registerRoomKeyRoutes(app: FastifyInstance, config: Config
     },
   );
 
+  // The caller's own copies, in the own-copy form, for epochs left for them or already held.
   app.put<{ Params: { id: string }; Body: { copies: Array<{ epoch: number; sealedKey: string }> } }>(
     '/initiatives/:id/room-keys/mine',
     {

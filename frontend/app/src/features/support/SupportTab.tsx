@@ -1,3 +1,5 @@
+// The member's Contact us chat with the operators, on either dashboard. A message sends only its words,
+// and the server finds the member's thread from their session.
 import { Fragment, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation } from '@tanstack/react-query';
@@ -46,6 +48,8 @@ export function SupportTab({
   const [postedNonce, setPostedNonce] = useState(0);
   const { ref: messageRef, insert: insertEmoji } = useCursorInsert(message, setMessage);
 
+  // The thread is held under the signed-in account, so two members signing in on one device never see each
+  // other's.
   const subject = session ? (decodeTokenClaims(session.accessToken)?.sub ?? null) : null;
   const queryKey = ['support', initiativeId, subject];
   const fetchPage = useCallback(
@@ -81,6 +85,8 @@ export function SupportTab({
     onError: (err) => setError(describeError(t, err, 'support.errorGeneric')),
   });
 
+  // The words are not sealed on this device, since the operators read them. The operators see the
+  // conversation under an opaque reference, never the member's name or group.
   const send = useMutation({
     onMutate: () => ({ write: beginWrite() }),
     mutationFn: () => sendSupportMessage(authFetch, message.trim()),
@@ -100,6 +106,7 @@ export function SupportTab({
     send.mutate();
   }
 
+  // Search covers only this member's own thread, which the server takes from the session.
   return (
     <div className="flex flex-col gap-4">
       <Card>

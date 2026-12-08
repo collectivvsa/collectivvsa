@@ -1,3 +1,4 @@
+// Notices when a newer build of the app has taken over this tab, and checks for one every hour.
 import { useSyncExternalStore } from 'react';
 
 const POLL_MS = 60 * 60 * 1000;
@@ -11,6 +12,7 @@ function notify(): void {
   listeners.forEach((listener) => listener());
 }
 
+// Only a flag that something was typed on this page is kept. What was typed is never read.
 if (typeof document !== 'undefined') {
   document.addEventListener(
     'input',

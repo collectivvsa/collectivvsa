@@ -1,3 +1,5 @@
+// The one action the Data tab offers: withdrawing a nomination the viewer made of someone they would go
+// to. The server decides which records carry it.
 import { createContext, useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';

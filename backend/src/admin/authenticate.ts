@@ -1,3 +1,6 @@
+// Checks an operator's access token on each operator route, then reads from the database that the
+// account is not withdrawn and that its role may reach the route. If that cannot be read, the request
+// is refused.
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { AdminConfig } from '../config.js';
 import { verifyAdminAccessToken } from './jwt.js';

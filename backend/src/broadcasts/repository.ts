@@ -1,3 +1,5 @@
+// Operator broadcasts: one message from the operators to every member of every group, linked to no
+// group or member. Each shows its author's current support name, avatar and emblem colour.
 import type { Pool, PoolClient } from 'pg';
 import { adminAvatarRefSql } from '../admin/avatarRef.js';
 
@@ -78,6 +80,7 @@ export async function getBroadcastById(client: Queryable, id: string): Promise<B
   return rows[0] ? toBroadcast(rows[0]) : null;
 }
 
+// The broadcasts members see: active and not expired.
 export async function listActiveBroadcasts(client: Queryable): Promise<Broadcast[]> {
   const { rows } = await client.query<BroadcastRow>(
     `select ${SELECT_COLS} from operator_broadcasts b
@@ -106,12 +109,15 @@ export async function listBroadcastsForAdmin(
   return { broadcasts: page.map(toBroadcast), hasMore };
 }
 
+// Retracting keeps the broadcast and hides it from members. It can be restored.
 export async function setBroadcastActive(client: Queryable, id: string, active: boolean): Promise<Broadcast | null> {
   const { rowCount } = await client.query('update operator_broadcasts set active = $2 where id = $1', [id, active]);
   if (!rowCount) return null;
   return getBroadcastById(client, id);
 }
 
+// What the notification sender reads to send a broadcast: its text, whether it is active and when it
+// expires. Not its author.
 export async function getBroadcastForDigest(
   client: Queryable,
   id: string,

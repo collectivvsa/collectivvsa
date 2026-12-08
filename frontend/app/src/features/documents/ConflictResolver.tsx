@@ -1,3 +1,5 @@
+// Where a suggestion touches lines the document has changed since, each conflict is shown in place with
+// both sides, to keep one or both. It sends nothing itself.
 import { useTranslation } from 'react-i18next';
 import { renderMarkdown, type DocSegment } from './markdown';
 

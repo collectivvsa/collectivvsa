@@ -1,3 +1,5 @@
+// Holds the signed-in member's private key in two places: unexportable in this page's memory, and one copy
+// in the device's IndexedDB, locked by the session's unlock value. Sign-out clears both.
 import { endSession } from './sessionEnd';
 import { checkedPublicKey, deviceLockKey, lockPrivateKey, publicKeyOf, unlockPrivateKey, usable } from './e2ee';
 import { forgetGroupKeys } from './groupKeyStore';
@@ -6,6 +8,8 @@ import { forgetTypedName } from './typedName';
 const DB_NAME = 'cva-e2ee';
 const STORE = 'device-copies';
 
+// The device copy is one record under a fixed name. It names no group or member: its lock is bound to
+// them.
 interface DeviceCopy {
   id: string;
   deviceCopy: string;
@@ -13,6 +17,8 @@ interface DeviceCopy {
 
 const COPY_ID = 'copy';
 
+// Only writing a copy creates the device database, a read never does, and removing the copy deletes the
+// whole database.
 function openStore(createIfMissing: boolean): Promise<IDBDatabase | null> {
   return new Promise((resolve) => {
     try {
@@ -74,6 +80,8 @@ async function withStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStor
 
 let held: { initiativeId: string; subjectId: string; privateKey: CryptoKey; publicKey: string } | null = null;
 
+// A sign-out during a load wins: a load begun before it keeps nothing in memory and leaves no copy on the
+// device.
 let epoch = 0;
 
 export function memberKeysEpoch(): number {
@@ -88,6 +96,9 @@ export function heldPublicKey(initiativeId: string, subjectId: string): string |
   return held && held.initiativeId === initiativeId && held.subjectId === subjectId ? held.publicKey : null;
 }
 
+// After sign-in: opens the private key with the lock key, checks the server's public key against it,
+// replaces any device copy with one locked for this session, group and member, and keeps an unexportable
+// copy in memory.
 export async function holdAfterSignIn(params: {
   initiativeId: string;
   subjectId: string;
@@ -119,6 +130,8 @@ export async function holdAfterSignIn(params: {
   held = { initiativeId: params.initiativeId, subjectId: params.subjectId, privateKey, publicKey };
 }
 
+// After a reload: opens the device copy with the unlock value the session restore returned. With no unlock
+// value, or a copy that does not open, the copy is deleted and the password is asked for.
 export async function holdAfterRestore(params: { initiativeId: string; subjectId: string; unlockSecret?: string }): Promise<boolean> {
   const mine = epoch;
   const stored = await withStore<DeviceCopy | undefined>('readonly', (store) => store.get(COPY_ID) as IDBRequest<DeviceCopy | undefined>);
@@ -141,11 +154,15 @@ export async function holdAfterRestore(params: { initiativeId: string; subjectId
   }
 }
 
+// Deletes the device copy when this page holds no key. The app calls it when the server refuses the
+// session.
 export async function forgetLeftoverDeviceCopy(): Promise<void> {
   if (held) return;
   await dropDeviceCopy();
 }
 
+// At sign-out: every key store forgets, the member's key and the group keys leave memory, the typed name
+// is forgotten, and the device copy is deleted.
 export async function forgetMemberKeys(): Promise<void> {
   endSession();
   epoch += 1;

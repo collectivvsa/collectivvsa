@@ -1,3 +1,5 @@
+// The badge on a feed post recording that a strike, meeting or structure test was cancelled or completed.
+// Visual only.
 import { useTranslation } from 'react-i18next';
 import { NoteMark } from '../../components/noteMarks';
 

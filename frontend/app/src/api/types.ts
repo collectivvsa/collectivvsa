@@ -1,3 +1,5 @@
+// The shapes of the requests and answers the app exchanges with the server.
+
 export type VerificationMethod = 'sso_google' | 'sso_microsoft' | 'email_code' | 'in_person';
 
 export interface SplitCount {
@@ -8,6 +10,8 @@ export interface SplitCount {
 export type SubjectRole = 'organizer' | 'participant';
 export type SsoProvider = 'google' | 'microsoft';
 
+// What a verified member sees of the group: its details, the organizer's public name and avatar, and
+// counts that name nobody.
 export interface InitiativeSummary {
   id: string;
   title: string;
@@ -54,6 +58,8 @@ export interface InitiativeSummary {
   createdAt: string;
 }
 
+// What anyone else holding the invite code sees: the work domain, the sign-in method, the title, and how
+// to join.
 export type InitiativePreview = Pick<InitiativeSummary, 'id' | 'title' | 'domain' | 'verificationMethod'> & {
   codeIsEnough?: boolean;
   codeJoinPaused?: boolean;
@@ -67,6 +73,8 @@ export interface CreatedInitiativeResult {
   unlockSecret?: string;
 }
 
+// A sign-in's answer: the access token, the value that opens this session's device copy of the key, and
+// the private key locked by the password or the organizer key.
 export interface AccessTokenResult {
   accessToken: string;
   unlockSecret?: string;
@@ -74,6 +82,8 @@ export interface AccessTokenResult {
   organizerKeys?: { publicKey: string; privateKeyByKey: string };
 }
 
+// What a member's browser sends to set up its credential: a sign-in value, the salt, the public key, and
+// the private key locked under the password and under a recovery code.
 export interface MemberKeysBody {
   signIn: string;
   salt: string;
@@ -119,6 +129,8 @@ export interface SsoMembershipOutcome {
 
 export type SsoCallbackResult = SsoParticipantOutcome | CreatedInitiativeResult | SsoReturnOutcome | SsoMembershipOutcome;
 
+// Notification settings come back as on or off for each channel, with the language, never the stored
+// address.
 export interface NotifyChannels {
   notifyEmail: boolean;
   notifyEmailDigests: boolean;
@@ -128,6 +140,8 @@ export interface NotifyChannels {
 
 import type { Copy } from '../i18n/copy';
 
+// The Data tab: each value is a display string the server prepared, the real value only where the viewer
+// may read it. A sealed value opens only in the viewer's browser.
 export interface DataField {
   label: Copy;
   value: Copy;
@@ -225,6 +239,9 @@ export interface Broadcast {
   authorEmblemColor?: string | null;
 }
 
+// What joining sends: the signup token, the username's hash with a copy sealed to the new member's key,
+// the credential made in the browser, optional contacts, the attestations, and the policy version and text
+// shown.
 export interface SignupParams {
   signupToken: string;
   usernameHash: string;
@@ -256,6 +273,8 @@ export interface MajorityTestSummary {
   workforceSize: number;
 }
 
+// The member's own record: their handle and name, their settings, and their own commitments, never anyone
+// else's. Contacts come only as on or off.
 export interface ParticipantSelf {
   handle: string;
   username: string | null;
@@ -286,6 +305,7 @@ export interface ParticipantSelf {
   confirmed?: boolean;
 }
 
+// Changing a contact address needs the password's sign-in value, since a reset link can be sent there.
 export interface UpdateNotifyPreferenceParams {
   signIn?: string;
   notifyEmail?: string | null;
@@ -307,6 +327,8 @@ export interface SignupResult {
 
 export type JoinedAtBucket = 'today' | 'this_week' | 'this_month' | 'earlier';
 
+// The organizers' view of each member: handle, name, avatar and status, with the join time only as a rough
+// period. It carries no contact details.
 export interface OrganizerParticipantView {
   handle: string;
   username: string | null;
@@ -347,6 +369,8 @@ export interface ParticipantsPage {
   pagination: { hasMore: boolean; cursor: string | null };
 }
 
+// The members' wall: a tile carries a name and handle only for a member who has posted, and for the
+// organizers.
 export interface MemberTile {
   avatar: string;
   username: string | null;
@@ -394,6 +418,7 @@ export interface PollTallyEntry {
   scores?: number[];
 }
 
+// A post as the app receives it. Its author is named by public handle and name, never by internal ID.
 export interface Post {
   id: string;
   audience: 'all' | 'leads' | 'verified';
@@ -507,6 +532,7 @@ export interface DocumentSuggestion {
   frankingTags?: { proposal: string; base?: string; note?: string };
 }
 
+// A member's name sealed by their own app, with the hash a reader checks it against before showing it.
 export interface SealedName {
   handle: string;
   sealed: string;
@@ -618,6 +644,7 @@ export interface CloseInitiativeResult {
   status: 'closing';
 }
 
+// What the live connection pushes: posts, and counts as plain numbers that name nobody.
 export type RealtimeEvent =
   | { type: 'post_created'; post: Post }
   | { type: 'post_updated'; post: Post }
@@ -630,6 +657,7 @@ export type RealtimeEvent =
   | { type: 'meeting_commitment_updated'; count: number }
   | { type: 'pledge_commitment_updated'; count: number };
 
+// A blocked join address comes back as the organizer's label and the date only, never the address.
 export interface BlockedEmailEntry {
   id: string;
   label: string | null;

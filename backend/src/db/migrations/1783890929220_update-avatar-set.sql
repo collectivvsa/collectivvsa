@@ -1,3 +1,4 @@
+-- Moves avatars to a new set of picture names, setting any old name to the new default.
 -- Up Migration
 
 update participants set avatar = 'cat-teacher-teal' where avatar not like '%-%-%';

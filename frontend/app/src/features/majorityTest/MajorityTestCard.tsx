@@ -1,3 +1,6 @@
+// The structure test card: an action the group sets out to do by a date, with a target share of the
+// workforce. Each member answers privately, first whether they are in, then whether they did it. Everyone
+// sees only totals.
 import { feedLeadWords } from '../feed/sealedComposer';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -91,6 +94,8 @@ export function MajorityTestCard({
   );
 }
 
+// The reader's own answer: whether they are in, before the date, and whether they did it, after. While a
+// policy acceptance is owed, an answer can be taken back but not given.
 function MemberAnswer({
   initiativeId,
   past,
@@ -172,6 +177,8 @@ function MemberAnswer({
 
 type Ending = 'complete' | 'cancel';
 
+// The organizers mark the test done or cancel it, with words sealed in the browser. The outcome is posted
+// to the feed, or to the Verified chat for a verified-only test.
 function LeadTestControls({ initiativeId }: { initiativeId: string }) {
   const { t } = useTranslation();
   const { authFetch } = useAuth();

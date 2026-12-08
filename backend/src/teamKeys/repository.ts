@@ -1,3 +1,6 @@
+// The server side of the team key, to which members' messages to the organizing team are sealed. It stores
+// the public halves, the private halves sealed under a room key, a tag and signatures. It checks makers'
+// signatures and key confirmations, but cannot open the private halves.
 import { createPublicKey, verify } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { liveRoomEpochs, ownRoomEpochs } from '../roomKeys/repository.js';
@@ -29,6 +32,9 @@ export async function teamEpochs(db: Queryable, initiativeId: string): Promise<T
   }));
 }
 
+// The people a member's app may take a team key from: the organizer and accepted co-organizers who have a
+// signing key, by handle. The app trusts one of them only after the member compared words with that
+// person.
 export async function teamSigners(db: Queryable, initiativeId: string): Promise<Array<{ handle: string; signPublicKey: string }>> {
   const { rows } = await db.query<{ handle: string; sign_public_key: string }>(
     `select p.handle, p.sign_public_key from participants p
@@ -47,6 +53,8 @@ export async function ownSigningKey(db: Queryable, participantId: string): Promi
   return r?.sign_public_key && r.sign_private_locked ? { publicKey: r.sign_public_key, privateLocked: r.sign_private_locked } : null;
 }
 
+// Keeps a team member's signing key, made in their app: the public half, and the private half locked under
+// their own key. Only while they are on the team, and only over the key their app last saw.
 export async function setSigningKey(
   db: Queryable,
   initiativeId: string,
@@ -67,6 +75,8 @@ export function makerSignedText(initiativeId: string, epoch: number, publicKey: 
   return `cva team key maker v1|${initiativeId}|${epoch}|${publicKey}|${verifyKey}`;
 }
 
+// Checks a team key's maker signature: ECDSA P-256 over SHA-256 by the maker's signing key, over the
+// group, the epoch and both public halves.
 export function makerSignatureChecks(signPublicKey: string, initiativeId: string, next: Pick<NewTeamEpoch, 'epoch' | 'publicKey' | 'verifyKey' | 'makerSignature'>): boolean {
   try {
     const key = createPublicKey({ key: Buffer.from(signPublicKey, 'base64url'), format: 'der', type: 'spki' });
@@ -85,6 +95,8 @@ export function teamKeyUnopenable(newest: TeamEpochRow | undefined, live: readon
   return newest !== undefined && !live.includes(newest.roomEpoch);
 }
 
+// A team key is due for renewal when its mark is set, or when it is sealed under a room key older than the
+// newest live one.
 export function teamKeyDue(newest: TeamEpochRow | undefined, live: readonly number[], now = new Date()): boolean {
   if (!newest) return false;
   const marked = Boolean(newest.renewDueAt && newest.renewDueAt <= now);
@@ -108,6 +120,9 @@ export interface NewTeamEpoch {
   makerSignature: string;
 }
 
+// The next team key, by one of the organizers holding the room key epoch it is sealed under, signed by its
+// maker, which the server checks. A renewal also carries the previous key's signature, which members' apps
+// check, and uses the newest live room key, unless no organizer who can sign in can open the newest.
 export async function makeTeamEpoch(pool: Pool, initiativeId: string, participantId: string, next: NewTeamEpoch): Promise<TeamEpochOutcome> {
   const client = await pool.connect();
   try {
@@ -172,6 +187,8 @@ export async function makeTeamEpoch(pool: Pool, initiativeId: string, participan
   }
 }
 
+// A member's new key, confirmed for the group: after someone on the team compares words with the member,
+// their app signs the member's handle and key fingerprint with a team key epoch's signing half.
 export function keyConfirmedText(initiativeId: string, handle: string, fingerprint: string): string {
   return `cva key confirmed v1|${initiativeId}|${handle}|${fingerprint}`;
 }
@@ -194,6 +211,9 @@ export interface KeyConfirmation {
 
 export type KeyConfirmationOutcome = 'confirmed' | 'not_a_lead' | 'no_member' | 'not_their_key' | 'no_epoch' | 'bad_signature';
 
+// Keeps the newest confirmation, from someone on the team, for the member's current key, once the
+// signature checks against that team key epoch. Encrypted under the content key, with no confirmer and no
+// time.
 export async function confirmMemberKey(
   pool: Pool,
   initiativeId: string,
@@ -251,6 +271,7 @@ export async function confirmMemberKey(
   }
 }
 
+// Every member's confirmation, decrypted for members' apps. One that does not open is left out.
 export async function keyConfirmations(
   db: Queryable,
   initiativeId: string,

@@ -1,3 +1,5 @@
+// Every setting the server reads from its environment, checked at start. In production it refuses to start
+// with a setting that would weaken a protection, and the notes below say what each refusal protects.
 import { parse as parseConnectionString } from 'pg-connection-string';
 import { IMPLEMENTED_SMS_PROVIDERS } from './notifications/smsSender.js';
 import { COUNTRY } from './countries/index.js';
@@ -6,6 +8,8 @@ export interface OAuthCredentials {
   clientSecret: string;
 }
 
+// The operator console's settings: its own token-signing key, the key that encrypts each operator's
+// two-factor secret with AES-256-GCM, its database connection, and the origins allowed to call it.
 export interface AdminConfig {
   jwtSigningSecret: Buffer;
   totpEncKey: Buffer;
@@ -13,6 +17,8 @@ export interface AdminConfig {
   frontendOrigins: string[];
 }
 
+// Web Push settings. The public key and the subject are public values, and only the notification sender
+// signs push messages.
 export interface WebPushConfig {
   publicKey: string;
   privateKey: string | null;
@@ -35,6 +41,8 @@ export interface SesConfig {
 
 export type KeyManagerProvider = 'dev' | 'gcp-kms';
 
+// The production key store's project, and the master secret for identity fingerprints, which only the web
+// server and the legal-request tools carry.
 export interface GcpKmsConfig {
   projectId: string;
   identityHmacMaster: Buffer | null;
@@ -73,8 +81,12 @@ export interface Config {
   frontendOrigin: string;
   frontendOrigins: string[];
   closeGracePeriodMs: number;
+  // How coarsely the roster and summary the organizers see move in time: they are served as of the start
+  // of each window, five minutes by default, so reads within one window are identical.
   rosterVisibilityWindowMs: number;
   adminMetricsCacheSeconds: number;
+  // A group with no organizer or co-organizer activity for this many days is closed and deleted, 14 by
+  // default.
   inactivityAutoDeleteDays: number;
   legalHoldDays: number;
   legalHoldRenewalDays: number;
@@ -148,6 +160,8 @@ function positiveIntEnv(name: string, def: number): number {
   return n;
 }
 
+// Outside production only: the operator console's connection is derived from the web server's, with the
+// operator role's credentials swapped in.
 function deriveDevAdminDatabaseUrl(apiUrl: string): string {
   const schemeEnd = apiUrl.indexOf('://');
   if (schemeEnd === -1) {
@@ -180,6 +194,8 @@ function deriveDevAdminDatabaseUrl(apiUrl: string): string {
   return derived;
 }
 
+// The role a connection string signs in as, read with the database driver's own parser. A string naming no
+// role is refused.
 function parseDbUsername(connectionString: string, label: string): string {
   const user = parseConnectionString(connectionString).user?.trim();
   if (!user) {
@@ -194,6 +210,8 @@ function parseDbUsername(connectionString: string, label: string): string {
   return user;
 }
 
+// Every job queue key carries this deployment's prefix, so two deployments sharing one Redis never take
+// each other's jobs. A prefix with characters that would reshape the keys or match other keys is refused.
 export function resolveQueuePrefix(rawPrefix: string | undefined, nodeEnv: string): string {
   const explicit = rawPrefix?.trim();
   if (!explicit) return `cva-${nodeEnv}`;
@@ -211,6 +229,8 @@ const VALID_NODE_ENVS = ['development', 'test', 'production'] as const;
 
 export type Workload = 'api' | 'notification' | 'close' | 'compliance' | 'all';
 
+// SHA-256 of the four policy documents as this release serves them, per language. A member's acceptance
+// records the policy version, the language and this digest.
 export const POLICY_TEXT_SHA256_DEFAULT: Readonly<Record<string, string>> = {
   en: 'e09212856f781489fb580fda322f7875e75c712a5443f8f982bb1c799a205136',
   es: '2416853405a26863109fcd02eab17ac92d28a7fce4d8bf7c5adc03a6fc0902cb',
@@ -218,6 +238,7 @@ export const POLICY_TEXT_SHA256_DEFAULT: Readonly<Record<string, string>> = {
 
 export const POLICY_LANGUAGE_DEFAULT = 'en';
 
+// Each allowed origin must be exact: a scheme, host and port, with no path, credentials or wildcard.
 export function parseOriginList(raw: string, varName: string): string[] {
   const origins = raw
     .split(',')
@@ -294,6 +315,8 @@ function startOfDayUtc(date: string, timeZone: string): number {
   return utcMidnight - zoneOffsetMs(guess, timeZone);
 }
 
+// Whether the current policy edition binds yet, decided by the server's clock from midnight in the
+// configured time zone, so no device clock is involved.
 export function isPolicyInEffect(
   effectiveDate: string | null,
   timeZone: string,
@@ -326,8 +349,13 @@ function parsePolicyTexts(raw: string): Record<string, string> {
   return texts;
 }
 
+// Reads the settings for one process. The web server, the notification sender and the closing process each
+// get only their own database credential, and only the web server gets the token-signing secret, the
+// sign-in provider secrets and the operator console settings.
 export function loadConfig(workload: Workload = 'all'): Config {
   const rawNodeEnv = process.env.NODE_ENV ?? 'development';
+  // Refuses to start when no environment is named but a production key store or mail provider is chosen,
+  // since an unnamed environment would turn every production check off.
   if (process.env.NODE_ENV === undefined) {
     const prodOnly = [
       process.env.KEY_MANAGER === 'gcp-kms' ? 'KEY_MANAGER=gcp-kms' : null,
@@ -342,6 +370,7 @@ export function loadConfig(workload: Workload = 'all'): Config {
       );
     }
   }
+  // An unknown environment name is refused for the same reason.
   if (!(VALID_NODE_ENVS as readonly string[]).includes(rawNodeEnv)) {
     throw new Error(
       `Invalid NODE_ENV=${JSON.stringify(rawNodeEnv)} — must be one of ${VALID_NODE_ENVS.join(', ')}. ` +
@@ -373,6 +402,9 @@ export function loadConfig(workload: Workload = 'all'): Config {
   if (isApiWorkload && adminJwtSecret && adminTotpKey) {
     const adminDatabaseUrl =
       process.env.ADMIN_DATABASE_URL ?? (isProduction ? databaseUrl : deriveDevAdminDatabaseUrl(databaseUrl));
+    // In production the operator console must connect under its own database role, never the web server's,
+    // since the grants that limit what the console can read belong to that role. The check compares the
+    // roles the two connections sign in as.
     if (isProduction && (!process.env.ADMIN_DATABASE_URL || adminDatabaseUrl === databaseUrl)) {
       throw new Error(
         'ADMIN_DATABASE_URL must be set in production and must differ from API_DATABASE_URL, so the operator ' +
@@ -395,6 +427,8 @@ export function loadConfig(workload: Workload = 'all'): Config {
   }
 
   const trustProxyRaw = process.env.TRUST_PROXY?.trim();
+  // In production the web server must be told which proxy to trust. Unset, every client would share one
+  // rate-limit bucket.
   if (isProduction && isApiWorkload && !trustProxyRaw) {
     throw new Error(
       'TRUST_PROXY must be set explicitly in production — the IP/CIDR allowlist of your ingress (e.g. ' +
@@ -405,6 +439,8 @@ export function loadConfig(workload: Workload = 'all'): Config {
         ' ON CLOUD RUN the answer is `linklocal`: its front end connects from 169.254.169.126 and appends the real client IP LAST, so proxy-addr skips the trusted front end and stops at the client (measured 2026-09-07; see test/lib/trustProxyCloudRun.test.ts).',
     );
   }
+  // Trusting every proxy hop is refused in production, however it is written, since a client could then
+  // forge its address and get past the sign-in throttles and the operator two-factor lockout.
   const ALL_ROUTES_CIDRS = ['0.0.0.0/0', '::/0', '::ffff:0.0.0.0/0'];
   const trustProxyEntries = (trustProxyRaw ?? '').split(',').map((entry) => entry.trim().toLowerCase());
   if (isProduction && trustProxyEntries.some((entry) => ALL_ROUTES_CIDRS.includes(entry))) {
@@ -424,6 +460,8 @@ export function loadConfig(workload: Workload = 'all'): Config {
         ' ON CLOUD RUN the answer is `linklocal`: its front end connects from 169.254.169.126 and appends the real client IP LAST, so proxy-addr skips the trusted front end and stops at the client (measured 2026-09-07; see test/lib/trustProxyCloudRun.test.ts).',
     );
   }
+  // A proxy hop count is refused everywhere, since a client could pad the forwarded header and shift which
+  // address the count lands on.
   if (trustProxyRaw && /^\d+$/.test(trustProxyRaw)) {
     throw new Error(
       `TRUST_PROXY=${trustProxyRaw} is a proxy HOP COUNT, which fastify removed in 5.12.1 as spoofable ` +
@@ -464,6 +502,8 @@ export function loadConfig(workload: Workload = 'all'): Config {
 
   const keyManagerProvider: KeyManagerProvider = process.env.KEY_MANAGER?.trim() === 'gcp-kms' ? 'gcp-kms' : 'dev';
   let gcpKms: Config['gcpKms'] = null;
+  // Only the web server and the legal-request tools read the master secret for identity fingerprints. With
+  // the production key store it is required there, at least 32 bytes.
   if (process.env.GCP_PROJECT_ID) {
     const workloadDerivesIdentity = workload === 'api' || workload === 'all' || workload === 'compliance';
     let identityHmacMaster: Buffer | null = null;
@@ -488,6 +528,8 @@ export function loadConfig(workload: Workload = 'all'): Config {
     process.env.NCMEC_REPORT_ENDPOINT && process.env.NCMEC_REPORT_CREDENTIAL
       ? { endpoint: process.env.NCMEC_REPORT_ENDPOINT, credential: process.env.NCMEC_REPORT_CREDENTIAL }
       : null;
+  // In production, photo and file uploads cannot be turned on unless a child-safety scanner and a
+  // reporting channel are both configured.
   if (mediaUploadsEnabled && isProduction) {
     if (csamScanner === 'noop') {
       throw new Error(
@@ -505,6 +547,8 @@ export function loadConfig(workload: Workload = 'all'): Config {
   const namedProvider = process.env.SMS_PROVIDER?.trim();
   const smsProvider: SmsProvider =
     (SMS_PROVIDERS as readonly string[]).includes(namedProvider ?? '') ? (namedProvider as SmsProvider) : 'none';
+  // In production, text-message notifications cannot be turned on unless the server implements the
+  // provider named.
   if (smsNotificationsEnabled && isProduction && !IMPLEMENTED_SMS_PROVIDERS.includes(smsProvider)) {
     const buildable = IMPLEMENTED_SMS_PROVIDERS.join(', ') || 'none implemented yet';
     throw new Error(
@@ -513,9 +557,12 @@ export function loadConfig(workload: Workload = 'all'): Config {
   }
 
   const frontendOriginRaw = process.env.FRONTEND_ORIGIN?.trim();
+  // The member app's origins. The first is the one named in links and in the sign-in redirect.
   const frontendOrigins = parseOriginList(frontendOriginRaw || 'http://localhost:5173', 'FRONTEND_ORIGIN');
   const frontendOrigin = frontendOrigins[0]!;
   const adminOriginRaw = process.env.ADMIN_FRONTEND_ORIGIN?.trim();
+  // In production the operator console's origins must be set on their own, so the member app's origin can
+  // never call /admin with credentials.
   if (adminBase && isProduction && !adminOriginRaw) {
     throw new Error(
       'ADMIN_FRONTEND_ORIGIN must be set in production: it is the CORS allow-list for /admin/*, and '
@@ -534,6 +581,7 @@ export function loadConfig(workload: Workload = 'all'): Config {
     : null;
 
   const localhostEntry = frontendOrigins.find((entry) => /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|$)/.test(entry));
+  // In production the member app's origins must be set, and none may be a local address.
   if (isProduction && (!frontendOriginRaw || localhostEntry)) {
     throw new Error(
       'FRONTEND_ORIGIN must be set to the deployed frontend origin in production — it backs CORS and the SSO ' +
@@ -546,6 +594,8 @@ export function loadConfig(workload: Workload = 'all'): Config {
   const policyTextsRaw = process.env.POLICY_TEXT_SHA256?.trim();
   const policyTexts = policyTextsRaw ? parsePolicyTexts(policyTextsRaw) : POLICY_TEXT_SHA256_DEFAULT;
   const policyVersion = process.env.POLICY_VERSION?.trim() || '2026-11-30';
+  // In production a draft policy version is refused, since every acceptance a member records names this
+  // version.
   if (isProduction && policyVersion.startsWith('draft-')) {
     throw new Error(
       `POLICY_VERSION is "${policyVersion}" — refusing to boot in production with a draft/placeholder policy ` +
@@ -553,6 +603,8 @@ export function loadConfig(workload: Workload = 'all'): Config {
     );
   }
 
+  // Wherever the web server is deployed, the moment sealed messages went on must be set, so the history
+  // routes check every app against the server's own moment.
   const v313SealedSince = parseSealedSince(process.env.V313_SEALED_SINCE);
   const deployed = isProduction || process.env.K_SERVICE !== undefined || process.env.CLOUD_RUN_JOB !== undefined;
   const refused = isApiWorkload ? sealedSinceRefusal({ deployed, v313SealedSince }) : null;

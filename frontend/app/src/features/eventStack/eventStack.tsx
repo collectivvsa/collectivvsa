@@ -1,3 +1,5 @@
+// Folds the cards at the top of a dashboard into a stack, each showing its heading and status. A card that
+// needs action now stays open. Which card is open is held in memory only, so every visit starts folded.
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EventStackItemFrame } from './EventStackItemFrame';

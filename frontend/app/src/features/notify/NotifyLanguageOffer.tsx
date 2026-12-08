@@ -1,3 +1,6 @@
+// Offers to set the notification language to this device's language when the two differ and notifications
+// are on. Accepting saves the language only. The answer is held in memory, and nothing about it is written
+// to the device.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/ui';

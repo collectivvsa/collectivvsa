@@ -1,3 +1,6 @@
+// The approval screen for an approver account: enter a reference, read what the request asks for, and
+// approve it under the signed-in account. It shows the group's ID, not its name, which the approver's
+// database role cannot read.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -43,6 +46,8 @@ export function ApprovalSurface() {
     queryFn: () => fetchApproverIdentity(adminFetch),
   });
 
+  // Looking up sends the reference in the request body. An unknown, expired or cancelled reference gets
+  // the same message.
   const lookup = useMutation({
     mutationFn: (ref: string) => lookupApprovalRequest(adminFetch, ref),
     onSuccess: (view) => {
@@ -59,6 +64,8 @@ export function ApprovalSurface() {
     },
   });
 
+  // Approving sends only the reference. The server records the approval for the signed-in account and
+  // refuses one that is not an active approver.
   const approve = useMutation({
     mutationFn: (ref: string) => approveApprovalRequest(adminFetch, ref),
     onSuccess: (res) => {

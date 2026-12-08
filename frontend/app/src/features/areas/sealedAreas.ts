@@ -1,3 +1,5 @@
+// The area names, sealed: the organizers' browser seals each name with the group key when the list is
+// saved, and each member's app opens them for the screen. The server stores them as they come.
 import type { TFunction } from 'i18next';
 import { ApiError } from '../../api/client';
 import type { Area, AreaInput } from '../../api/noShortcuts';
@@ -29,6 +31,8 @@ export interface AreaRowToSave {
   keepSealed?: string;
 }
 
+// Every typed name is sealed. A sealed name this device could not open, left untouched, goes back as
+// stored. With no key, a typed name is refused rather than sent plain.
 export async function areaNamesBody(initiativeId: string, rows: AreaRowToSave[]): Promise<AreaInput[]> {
   const typed = (r: AreaRowToSave) => r.name.trim() !== '' || r.keepSealed === undefined;
   for (const r of rows) if (typed(r)) refuseTooLong(r.name.trim(), TEXT_LIMITS.area);

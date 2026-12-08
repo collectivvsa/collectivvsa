@@ -1,3 +1,5 @@
+// The group's description, opened in the browser for the screen and sealed there with the group key before
+// it is saved. A description this app cannot open is shown as locked or unreadable.
 import type { TFunction } from 'i18next';
 import { ApiError } from '../../api/client';
 import type { InitiativeSummary } from '../../api/types';
@@ -19,6 +21,8 @@ export function descriptionShown(initiative: Described, t: TFunction): string | 
   return opened ? shown(opened, t) : null;
 }
 
+// A save sends the description sealed with the group key, or an empty value to clear it. Without the group
+// key held for this group, nothing is sent.
 export async function descriptionBody(initiativeId: string, value: string): Promise<{ description: string } | { descriptionSealed: string }> {
   const text = value.trim();
   if (text === '') return { description: '' };

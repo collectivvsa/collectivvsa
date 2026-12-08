@@ -1,3 +1,5 @@
+// The notification sender's job queue. A job holds the kind of notice, the IDs it is about and at most
+// a date, never an address, a name or any message text. The sender reads what it needs when it runs.
 import { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
 
@@ -44,6 +46,8 @@ export type MemberNotice = 'team_message' | 'key_arrived';
 
 export type SeatRequestStage = 'requested' | 'approved';
 
+// No job is retried, since a retry would send again to everyone already reached. A recipient who
+// misses one notice gets the next. Records of finished and failed jobs are trimmed.
 export function createNotificationQueue(connection: Redis, prefix: string): Queue<NotificationDigestJobData> {
   return new Queue<NotificationDigestJobData>(NOTIFICATION_QUEUE_NAME, {
     connection,
@@ -66,11 +70,15 @@ export const KEY_WAITING_DELAY_MS = 30 * 60_000;
 
 export const keyWaitingMarker = (initiativeId: string, day: string): string => `reminder:key-waiting:${initiativeId}:${day}`;
 
+// A check for a newcomer still waiting for the group's key, run at a half-hour boundary at least 30
+// minutes later, with at most one check per group per half hour.
 export async function enqueueKeyWaitingCheck(queue: Queue<NotificationDigestJobData>, initiativeId: string, now = Date.now()): Promise<void> {
   const runSlot = Math.ceil((now + KEY_WAITING_DELAY_MS) / KEY_WAITING_DELAY_MS);
   await queue.add('digest', { kind: 'key_waiting', initiativeId }, { delay: runSlot * KEY_WAITING_DELAY_MS - now, jobId: `key-waiting-${initiativeId}-${runSlot}` });
 }
 
+// A member's own test push for one device, a reset link by its selector, a rejoin message by its
+// request ID, and the organizer's seat notice by group.
 export async function enqueueTestPush(
   queue: Queue<NotificationDigestJobData>,
   params: { initiativeId: string; endpointHash: string },
@@ -104,6 +112,7 @@ export async function enqueueSeatRequestNotice(
   });
 }
 
+// A notice to one member, queued once per message or key request.
 export async function enqueueMemberNotice(
   queue: Queue<NotificationDigestJobData>,
   params: { initiativeId: string; notice: MemberNotice; ref: string },
@@ -111,6 +120,7 @@ export async function enqueueMemberNotice(
   await queue.add('digest', { kind: 'member_notice', ...params }, { jobId: `member-notice-${params.notice}-${params.ref}` });
 }
 
+// A broadcast job names the broadcast only. The sender reads its text when it runs.
 export async function enqueueBroadcastDigest(
   queue: Queue<NotificationDigestJobData>,
   broadcastId: string,
@@ -118,6 +128,9 @@ export async function enqueueBroadcastDigest(
   await queue.add('digest', { kind: 'operator_broadcast', broadcastId });
 }
 
+// When a group closes, its waiting and delayed jobs are removed. Broadcasts, which belong to no group,
+// stay, and so do reset links and rejoin messages, whose rows are deleted with the group, so they send
+// nothing.
 export async function drainNotificationJobsForInitiative(
   queue: Queue<NotificationDigestJobData>,
   initiativeId: string,

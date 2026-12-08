@@ -1,3 +1,4 @@
+// What a page shows while its code is loading, or when that code failed to load.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigation, useRouteError } from 'react-router-dom';
@@ -50,6 +51,8 @@ function isStaleChunkError(error: unknown): boolean {
   );
 }
 
+// When a page's code is gone after an update, the page reloads once per address, marked in this tab's
+// session storage under that address, so a second failure shows a message instead of reloading again.
 function useRecoverOnce(stale: boolean, path: string): void {
   useEffect(() => {
     if (!stale) return;

@@ -1,3 +1,4 @@
+// The plain theme's icons: Lucide line icons kept as drawing data, under the ISC license.
 import type { MarkName } from '../../components/marks';
 import type { NoteMarkName } from '../../components/noteMarks';
 import type { EmblemShape } from '../../components/emblemKeys';

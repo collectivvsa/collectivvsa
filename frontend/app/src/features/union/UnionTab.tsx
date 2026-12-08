@@ -1,3 +1,5 @@
+// The Union tab, for every member: the union drive and its pledge count, a reading library, and for the
+// organizers a union directory and a printable handoff packet of group totals that names no member.
 import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -44,7 +46,9 @@ export function UnionTab({
   const countedPledges = gauge ? (gauge.confirmed ?? 0) : pledgeCount;
   const state = committeeState(countedPledges, estimatedUnitSize);
   const unlocked = state === 'past_floor' || state === 'ready';
+  const stillNeeded = estimatedUnitSize ? Math.max(0, Math.ceil(UNION_FLOOR * estimatedUnitSize) - countedPledges) : 0;
 
+  // Choosing an industry saves it on the group, which picks the example unions shown.
   const setIndustry = useMutation({
     mutationFn: (value: string | null) => updateIndustry(authFetch, initiativeId, value),
     onSuccess: (result) => {
@@ -55,6 +59,8 @@ export function UnionTab({
     },
   });
 
+  // Starts the drive, which the server announces in the feed. The pledge control is shown only once the
+  // drive has started.
   const startDrive = useMutation({
     mutationFn: () => startUnionDrive(authFetch, initiativeId),
     onSuccess: (result) => {
@@ -66,6 +72,9 @@ export function UnionTab({
     },
   });
 
+  // The packet's figures: the work domain, or for a group without one its title marked not verified, the
+  // industry, how members were checked, how many joined and pledged, the share of the workforce, and the
+  // start date.
   function packetHtml(): string {
     const pct = estimatedUnitSize && estimatedUnitSize > 0 ? Math.round((countedPledges / estimatedUnitSize) * 100) : null;
     const verifiedValue =
@@ -131,6 +140,7 @@ export function UnionTab({
     });
   }
 
+  // The packet is built and printed on this device. The app neither sends nor keeps it.
   function printPacket() {
     const win = window.open('', '_blank', 'width=760,height=900');
     if (!win) {
@@ -263,7 +273,7 @@ export function UnionTab({
                   <span>
                     {estimatedUnitSize && estimatedUnitSize > 0
                       ? t('union.lockedMeasured', {
-                          needed: Math.max(0, Math.ceil(UNION_FLOOR * estimatedUnitSize) - pledgeCount),
+                          needed: stillNeeded,
                         })
                       : t('union.lockedUnmeasured')}
                   </span>
@@ -279,6 +289,8 @@ export function UnionTab({
   );
 }
 
+// Below the pledge floor the organizers can read the packet in a frame that runs no scripts, with no print
+// control.
 function PacketPreview({ html }: { html: () => string }) {
   const { t } = useTranslation();
   const [doc, setDoc] = useState<string | null>(null);

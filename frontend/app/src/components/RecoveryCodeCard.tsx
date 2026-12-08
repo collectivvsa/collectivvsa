@@ -1,3 +1,5 @@
+// Shows a member's or the organizer's recovery code once, with a copy button and, where the screen offers
+// it, a button to confirm it was saved.
 import { useTranslation } from 'react-i18next';
 import { Button, CopyRow } from './ui';
 

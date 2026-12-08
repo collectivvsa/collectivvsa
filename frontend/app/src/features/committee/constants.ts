@@ -1,3 +1,5 @@
+// The union drive's two thresholds, as shares of the estimated workforce, from the country's settings, and
+// where a drive stands.
 import { COUNTRY } from '../../countries';
 
 export const UNION_FLOOR = COUNTRY.union.floor;

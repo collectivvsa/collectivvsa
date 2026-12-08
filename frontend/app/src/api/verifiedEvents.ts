@@ -1,3 +1,6 @@
+// The Verified chat's own meetings, strikes and structure tests, for the organizing team and the members
+// it verified in person. Details and records can be sent sealed with that chat's key, and counts come
+// without names.
 import type { Fetcher } from './client';
 import type { CheckinCodeResult, CheckinStartResult, Post } from './types';
 

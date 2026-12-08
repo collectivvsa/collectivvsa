@@ -1,3 +1,6 @@
+// The three statements a person must tick to join or create a group: their age, their location, and that
+// they accept the current policies, whose version is shown. The server refuses a join or a new group
+// unless all three are ticked.
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';

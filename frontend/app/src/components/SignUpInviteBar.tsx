@@ -1,3 +1,5 @@
+// A bar at the bottom of the long privacy and employer pages, with links to start or join a group. It can
+// be folded away and keeps nothing.
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';

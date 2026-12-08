@@ -1,3 +1,6 @@
+// The operator console's Team tab: every operator and approver account with the support name and avatar
+// members see, and the real name and contact email each operator set for the team. It shows no member or
+// group data.
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Card } from '../components/ui';

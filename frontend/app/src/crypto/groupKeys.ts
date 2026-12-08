@@ -1,3 +1,5 @@
+// The group key: one AES-256-GCM key per epoch, made in a member's browser, and the two ways it is sealed:
+// to a newcomer's public key, or as a member's own copy. Each seal is bound to the group and the epoch.
 import { b64urlDecode, b64urlEncode, randomBytes, utf8 } from './bytes';
 import { exportPublicKey, importPublicKey } from './e2ee';
 
@@ -23,6 +25,9 @@ async function sealingKey(shared: ArrayBuffer, ephemeralPublic: string, initiati
 
 const rawGroupKey = (raw: ArrayBuffer) => crypto.subtle.importKey('raw', raw, { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
 
+// A hand-over to a newcomer: ephemeral P-256 ECDH with their public key, HKDF-SHA-256 to an AES-256-GCM
+// key that seals the group key, and an HMAC-SHA-256 tag under the invite words' key over the group, the
+// epoch, the newcomer's public key and the sealed bytes.
 export async function handOverGroupKey(
   groupKey: CryptoKey,
   recipientPublicKey: string,
@@ -43,6 +48,8 @@ export async function handOverGroupKey(
   return `v2.${body}.${b64urlEncode(tag)}`;
 }
 
+// A hand-over is opened only after its tag checks against the invite words this member entered, for their
+// own public key. Otherwise nothing is decrypted.
 export async function openHandedOver(
   sealed: string,
   privateKey: CryptoKey,
@@ -62,6 +69,8 @@ export async function openHandedOver(
   );
 }
 
+// A member's own copy: AES-256-GCM under a key from ECDH of their private key with their own public key,
+// which only their private key can compute. The app keeps the group keys it trusts this way.
 async function ownKey(privateKey: CryptoKey, ownPublicKey: string, info: Uint8Array<ArrayBuffer>): Promise<CryptoKey> {
   const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: await importPublicKey(ownPublicKey) }, privateKey, 256);
   const base = await crypto.subtle.importKey('raw', shared, 'HKDF', false, ['deriveKey']);
@@ -105,6 +114,8 @@ export async function openOwnGroupKey(locked: string, privateKey: CryptoKey, own
   return rawGroupKey(await openOwn(locked, privateKey, ownPublicKey, ownGroupKeyLabel(initiativeId, epoch, ownPublicKey)));
 }
 
+// The invite words a newcomer entered are sealed to their own key the same way, so the hand-over can be
+// checked later on any device.
 export function lockOwnWords(secretText: string, privateKey: CryptoKey, ownPublicKey: string, initiativeId: string): Promise<string> {
   return lockOwn(utf8(secretText), privateKey, ownPublicKey, ownWordsLabel(initiativeId, ownPublicKey));
 }
@@ -113,6 +124,8 @@ export async function openOwnWords(locked: string, privateKey: CryptoKey, ownPub
   return new TextDecoder().decode(await openOwn(locked, privateKey, ownPublicKey, ownWordsLabel(initiativeId, ownPublicKey)));
 }
 
+// The invite words' secret, sealed with AES-256-GCM under the group key, so members' apps can check a
+// newcomer's proof.
 const secretLabel = (initiativeId: string, epoch: number) => utf8(`cva invite secret v1|${initiativeId}|${epoch}`);
 
 export async function lockInviteSecret(groupKey: CryptoKey, secretText: string, initiativeId: string, epoch: number): Promise<string> {

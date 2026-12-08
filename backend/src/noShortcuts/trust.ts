@@ -1,3 +1,5 @@
+// The keyed digests a nomination is stored under. Who named whom is held only encrypted, and each digest
+// is an HMAC-SHA-256 under a key derived from the group's content key.
 import { createHmac } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 
@@ -21,6 +23,7 @@ export function pairDigest(key: Buffer, nominatorId: string, nomineeId: string):
   return createHmac('sha256', key).update(`pair:${nominatorId}:${nomineeId}`).digest('hex');
 }
 
+// Deletes every nomination a member made or received, as they leave.
 export async function deleteTrustForMember(client: Queryable, km: TrustKeyManager, participantId: string): Promise<void> {
   const { rows } = await client.query<{ initiative_id: string; content_dek_ref: string }>(
     'select p.initiative_id, i.content_dek_ref from participants p join initiatives i on i.id = p.initiative_id where p.id = $1',

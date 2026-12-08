@@ -1,3 +1,5 @@
+// The organizers' editor for the estimated number of eligible coworkers, the figure the group's progress
+// is measured against. It sends the number, or an empty value to clear it.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';

@@ -1,3 +1,6 @@
+// Vouching in person: a lead shows a 30-second code, a coworker's phone trades it for blind signatures
+// with no session, and later attaches the token to its own seat. The lead learns only that their code was
+// used.
 import { generateQrPngBase64 } from '../lib/qr.js';
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.js';
@@ -13,6 +16,7 @@ import { currentEpoch, isAcceptedEpoch, oldestKeptWeek } from './epoch.js';
 import { getOrCreateEpochKey, publishedKeys, readPublicKey } from './keys.js';
 import { issueVouchCode, spendVouchCode, spentOrExpired, vouchCodeStatus } from './codes.js';
 import { membershipVerifyOpen } from './membership.js';
+import { confirmAnswersForMember } from '../participants/answerLink.js';
 
 const LEAD_KEY = (initiativeId: string, leadId: string) => `ratelimit:vouch-lead:${initiativeId}:${leadId}`;
 
@@ -78,6 +82,8 @@ export async function registerVouchSigningRoutes(app: FastifyInstance, config: C
     { keyPrefix: 'vouch-member', limits: WRITE_LIMITS, identify: (request) => request.auth?.subjectId ?? null },
   ]);
 
+  // Only an organizer or co-organizer who may write mints a code, one live code at a time, within a daily
+  // limit. The code and week ride in the link's fragment, after the #.
   app.post<{ Params: { id: string } }>('/initiatives/:id/vouch/code', { preHandler: [requireAuth(config), memberRateLimit] }, async (request, reply) => {
     const { id: initiativeId } = request.params;
     const refusal = await leadWriteRefusal(app.db, request.auth, initiativeId);
@@ -121,6 +127,7 @@ export async function registerVouchSigningRoutes(app: FastifyInstance, config: C
     };
   });
 
+  // Only the lead who made a code can ask whether it was used.
   app.get<{ Params: { id: string; code: string } }>('/initiatives/:id/vouch/code/:code', { preHandler: [requireAuth(config)] }, async (request, reply) => {
     const { id: initiativeId, code } = request.params;
     const leadId = await memberParticipantId(app.db, request.auth, initiativeId);
@@ -133,6 +140,7 @@ export async function registerVouchSigningRoutes(app: FastifyInstance, config: C
     return { status, remaining, limit: VOUCH_CODES_PER_LEAD_LIMITS.capacity };
   });
 
+  // The public keys, the same list for every caller.
   app.get<{ Params: { id: string } }>('/initiatives/:id/vouch/keys', { preHandler: keysRateLimit }, async (request, reply) => {
     const initiative = await findInitiativeById(app.db, request.params.id, app.keyManager);
     if (!initiative) {
@@ -143,6 +151,9 @@ export async function registerVouchSigningRoutes(app: FastifyInstance, config: C
     return { epochs: await publishedKeys(app.db, initiative.id) };
   });
 
+  // Takes no session and reads nothing about the caller but a keyed hash of the address for rate limiting.
+  // The code is spent once, both blinded values are signed under that week's keys, and the lead's weekly
+  // count goes up.
   app.post<{ Body: SignBody }>('/vouch/sign', { schema: signSchema, preHandler: signRateLimit }, async (request, reply) => {
     const { initiativeId, code, epoch, blindedVouch, blindedPass } = request.body;
     const vouchMsg = decodeFixed(blindedVouch, ACCEPTED_MODULUS_BYTES);
@@ -200,6 +211,9 @@ export async function registerVouchSigningRoutes(app: FastifyInstance, config: C
     };
   });
 
+  // Attaches a finished token to the caller's own seat: verified against the week's vouch key, recorded by
+  // hash so it works once, and the seat confirmed, in one transaction. Refused while frozen, held or
+  // closing.
   app.post<{ Params: { id: string }; Body: RedeemBody }>(
     '/initiatives/:id/vouch/redeem',
     { schema: redeemSchema, preHandler: [requireAuth(config), memberRateLimit] },
@@ -258,6 +272,7 @@ export async function registerVouchSigningRoutes(app: FastifyInstance, config: C
           return { error: 'token_used' };
         }
         await client.query('update participants set confirmed = true where id = $1', [seatId]);
+        await confirmAnswersForMember(client, app.keyManager, seatId);
         await client.query('commit');
       } catch (err) {
         await client.query('rollback');
@@ -269,6 +284,7 @@ export async function registerVouchSigningRoutes(app: FastifyInstance, config: C
     },
   );
 
+  // For the organizing team: each lead's vouch count this week, by handle, never who was vouched.
   app.get<{ Params: { id: string } }>('/initiatives/:id/vouch/weekly', { preHandler: [requireAuth(config)] }, async (request, reply) => {
     const { id: initiativeId } = request.params;
     if ((await leadWriteRefusal(app.db, request.auth, initiativeId)) === 'organizer_only') {

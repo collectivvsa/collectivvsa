@@ -1,3 +1,6 @@
+// Answers yes or no: did a member join this group with an identifier a legal request already names (an
+// email address, a sign-in account ID or a username)? It never lists members, and the legal-request log
+// records the case and the answers, never the identifier.
 import type { Pool } from 'pg';
 import { normalizeEmail } from '../auth/normalizeEmail.js';
 import { computeIdentityDigest } from '../secrets/identityDigest.js';
@@ -8,6 +11,7 @@ import { computeUsernameHashDigest, usernameHashOf, type UsernameIndexer } from 
 
 export type IdentifierType = 'email' | 'sub' | 'username';
 
+// At most 20 identifiers may be checked under one group and case. Checking more needs a new case.
 export const CONFIRM_IDENTITY_CAP_PER_CASE = 20;
 
 export class ConfirmIdentityCapError extends Error {
@@ -27,6 +31,9 @@ export interface ConfirmIdentityResult {
   approvedBy: string[];
 }
 
+// Each check uses up two approvals for this group and case and adds one entry to the log. The fingerprint
+// is computed with the group's content key, so it answers only while the group exists. A second answer
+// says whether the identifier confirmed a membership, never whose.
 export async function confirmCandidateIdentity(
   db: Pool,
   keys: IdentityKeyDeriver & UsernameIndexer,

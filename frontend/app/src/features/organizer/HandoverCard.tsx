@@ -1,3 +1,6 @@
+// On the organizer's Manage tab: offering the organizer seat to an accepted co-organizer, listed by name,
+// or withdrawing the offer. The organizer chooses a member password here, so they can still sign in after
+// the seat moves.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -102,6 +105,9 @@ export function HandoverCard({ initiativeId }: { initiativeId: string }) {
     setConfirming(true);
   }
 
+  // The offer sends the co-organizer's handle, whether the organizer stays on as a co-organizer, the new
+  // password's derived values with their own key locked under it, and the organizer key's sign-in value as
+  // proof. Neither the password nor the key is sent.
   async function confirmOffer() {
     setBusy(true);
     setError('');

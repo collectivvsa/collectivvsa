@@ -1,3 +1,5 @@
+// Writes the license text of every third-party package that ships into one file served with the app, and
+// stops the build when a shipped package's license cannot be accounted for.
 import { execSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -120,6 +122,8 @@ function readStored(file: string): { source: string; text: string } {
 const RULE = '='.repeat(80);
 const THIN = '-'.repeat(80);
 
+// What counts as shipping: every production dependency, every package found in the built files, the build
+// tools that write code into them, and code one package copies or compiles in.
 export function buildNotices(
   options: NoticeOptions = {},
 ): { text: string; packages: string[]; components: number; inBundle: string[] } {
@@ -269,6 +273,7 @@ function moduleIdsOf(bundle: Record<string, { type: string; moduleIds?: string[]
   return Object.values(bundle).flatMap((o) => (o.type === 'chunk' ? (o.moduleIds ?? []) : []));
 }
 
+// Each built script and stylesheet starts with one comment line that points to the notices file.
 export const NOTICES_POINTER = `/*! Open-source licenses for the code in this file: /${NOTICES_FILE} */\n`;
 
 export function withNoticesPointer(fileName: string, content: string): string | null {
@@ -309,6 +314,7 @@ export function thirdPartyNotices(appRoot = process.cwd()): Plugin {
   };
 }
 
+// The service worker's build is checked the same way.
 export function serviceWorkerShipsOnlyProduction(appRoot = process.cwd()): Plugin {
   return {
     name: 'third-party-notices:service-worker',

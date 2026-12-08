@@ -1,3 +1,4 @@
+-- Adds 'copyright' to the reasons a report can give, by replacing the check on the reason column.
 -- Up Migration
 do $$
 declare

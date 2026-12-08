@@ -1,3 +1,5 @@
+// Re-sealing the group's plain documents, and the announcements of deleted documents, by an
+// organizing-team app. Documents carry no franking check.
 import { writtenAfterSealing } from './sealedSince.js';
 import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
@@ -38,6 +40,8 @@ export interface PlainDocumentForHistory {
 const documentDigest = (id: string, title: string, body: string, version: number) =>
   createHash('sha256').update(JSON.stringify([id, title, body, version]), 'utf8').digest('base64url');
 
+// Lists plain documents with a digest of the title, body and version. A document with a plain suggestion
+// that could not be sealed after it is held back and counted, not listed.
 export async function plainDocumentsForHistory(db: Queryable, initiativeId: string, km: Keys, opts: { id?: string; before?: string | null } = {}): Promise<PlainDocumentForHistory[]> {
   const { rows } = await db.query<{ id: string; audience: string; title_enc: Buffer; body_enc: Buffer; version: number; created_at: Date; content_dek_ref: string }>(
     `select d.id, d.audience, d.title_enc, d.body_enc, d.version, d.created_at, i.content_dek_ref
@@ -77,6 +81,8 @@ export async function plainDocumentsForHistory(db: Queryable, initiativeId: stri
   return out;
 }
 
+// Announcements of deleted documents that still quote the title plain, written before the moment and not
+// withheld.
 export interface PlainAnnouncementForHistory {
   id: string;
   channel: 'all' | 'verified';
@@ -138,6 +144,7 @@ export async function registerHistoryDocumentRoutes(app: FastifyInstance, config
     return null;
   };
 
+  // Lists them to the organizing team only.
   app.get<{ Params: { id: string }; Querystring: { before?: string } }>(
     '/initiatives/:id/history/documents',
     { schema: beforeSchema, preHandler: [requireAuth(config), readRateLimit] },
@@ -156,6 +163,9 @@ export async function registerHistoryDocumentRoutes(app: FastifyInstance, config
     },
   );
 
+  // Takes a document under the group's row lock only while it is still plain, written before the server's
+  // moment, with the same digest, no held suggestion, exactly the suggestions the app checked, and the
+  // newest channel key.
   app.post<{ Params: { id: string }; Body: { id: string; digest: string; titleSealed: string; bodySealed: string; before: string; suggestions: string[] } }>(
     '/initiatives/:id/history/documents',
     {
@@ -201,6 +211,8 @@ export async function registerHistoryDocumentRoutes(app: FastifyInstance, config
         if (await sealedUnderOldKey(client, initiativeId, now.channel, [sent.titleSealed, sent.bodySealed])) return { skipped: 'key_not_newest' } as const;
         const { rows } = await client.query<{ content_dek_ref: string }>('select content_dek_ref from initiatives where id = $1', [initiativeId]);
         const dek = rows[0]!.content_dek_ref;
+        // Then the title and body are replaced, the version moves on, and the document's announcement
+        // quotes the sealed title.
         await client.query(
           'update documents set title_enc = $2, body_enc = $3, text_sealed = true, version = version + 1 where id = $1 and version = $4',
           [sent.id, await km.wrapDek(dek, sent.titleSealed), await km.wrapDek(dek, sent.bodySealed), now.version],
@@ -220,6 +232,8 @@ export async function registerHistoryDocumentRoutes(app: FastifyInstance, config
     },
   );
 
+  // Replaces such an announcement's quoted title with the sealed one, after the same date, digest and
+  // newest-key checks.
   app.post<{ Params: { id: string }; Body: { id: string; digest: string; titleSealed: string; before: string } }>(
     '/initiatives/:id/history/document-announcements',
     {

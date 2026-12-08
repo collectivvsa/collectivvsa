@@ -1,3 +1,5 @@
+// Shared by the organizing features: totals that move in five-minute steps, and each member's own
+// organizing record, encrypted with the group's content key.
 import type { Pool, PoolClient } from 'pg';
 import { rosterVisibleAsOf } from '../participants/repository.js';
 import { sealedNameOf, type SealedName } from '../participants/username.js';
@@ -10,6 +12,8 @@ export interface NoShortcutsKeyManager {
   deriveDekSubkey(dekRef: string, info: string): Promise<Buffer>;
 }
 
+// Totals are served as of the last window boundary, and an answer given now starts counting at the next,
+// so polling a total does not show when someone acted.
 export function totalsAsOf(windowMs: number, now: number = Date.now()): Date | null {
   return rosterVisibleAsOf(windowMs, now);
 }
@@ -31,6 +35,8 @@ export async function contentDekRef(client: Queryable, initiativeId: string): Pr
 export type LadderLevel = 0 | 1 | 2 | 3;
 export const LADDER_LEVELS: readonly LadderLevel[] = [0, 1, 2, 3];
 
+// A member's organizing record: their level and area, when a lead marked them verified in person (never
+// who), and their key material for the Verified chat, all in one encrypted value.
 export interface OrganizingMeta {
   level?: LadderLevel;
   previousLevel?: LadderLevel;
@@ -65,6 +71,7 @@ export async function decodeOrganizingMeta(km: Pick<NoShortcutsKeyManager, 'unwr
   return parsed as OrganizingMeta;
 }
 
+// A raise shows to the group only from the next boundary. A lowering shows at once.
 export function shownLevel(meta: OrganizingMeta, asOf: Date | null): LadderLevel {
   const level = isLadderLevel(meta.level) ? meta.level : 0;
   if (!asOf || !meta.levelChangedAt) return level;
@@ -72,6 +79,7 @@ export function shownLevel(meta: OrganizingMeta, asOf: Date | null): LadderLevel
   return new Date(meta.levelChangedAt) > asOf && level > previous ? previous : level;
 }
 
+// An area change counts from the next boundary.
 export function shownArea(meta: OrganizingMeta, asOf: Date | null): string | null {
   const area = meta.area ?? null;
   if (!asOf || !meta.areaChangedAt) return area;
@@ -96,6 +104,8 @@ export function withArea(meta: OrganizingMeta, area: string | null, windowMs: nu
   };
 }
 
+// Reads the members who joined before the boundary and decrypts their records in memory. Nothing here is
+// indexed. A sealed name is read only for a member a caller names.
 export async function membersWithMeta(
   client: Queryable,
   km: NoShortcutsKeyManager,

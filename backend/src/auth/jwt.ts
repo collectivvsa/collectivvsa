@@ -1,3 +1,6 @@
+// Access tokens: signed with HMAC-SHA-256 (HS256) and valid for 15 minutes. Each names the account, the
+// group, the role and the credential's generation, which is checked against the database on every
+// signed-in request.
 import { jwtVerify, SignJWT } from 'jose';
 
 const ACCESS_TOKEN_TTL = '15m';
@@ -24,6 +27,7 @@ export async function signAccessToken(secret: Buffer, claims: AccessTokenClaims)
     .sign(secret);
 }
 
+// Accepts HS256 only, and refuses a token missing any of these claims or its expiry.
 export async function verifyAccessToken(secret: Buffer, token: string): Promise<VerifiedAccessToken> {
   const { payload } = await jwtVerify(token, secret, { algorithms: ['HS256'] });
 

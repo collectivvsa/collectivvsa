@@ -1,3 +1,5 @@
+// On the create form, a side-by-side comparison of the ways a group can check who joins: what each touches
+// in the employer's systems, who can get in, blocking, and approval by IT. Fixed text only.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mark } from './marks';

@@ -1,3 +1,5 @@
+// The document editor's model, on this device: a document is markdown split into blocks, and only the
+// blocks the author edited are written again, so every other line stays exactly as it was.
 import { marked, type Token, type Tokens } from 'marked';
 
 const NBSP = /\u00a0/g;
@@ -189,6 +191,8 @@ function listItemMd(li: HTMLElement, ordered: boolean, index: number): string {
 
 const SEPARATOR: Record<string, string> = { left: ':---', center: ':---:', right: '---:' };
 
+// An edited block is turned back into markdown from a fixed list of elements, keeping only the text of
+// anything else. Only web and mail links are kept.
 export function blockToMarkdown(el: HTMLElement, kind: BlockKind): string {
   switch (kind.type) {
     case 'heading': {
@@ -337,6 +341,7 @@ function pastedKind(el: HTMLElement): BlockKind | null {
   }
 }
 
+// Pasted markup is turned into markdown blocks, and only its recognized structure is kept.
 export function markdownFromDom(root: HTMLElement): string {
   const doc = root.ownerDocument;
   const out: string[] = [];

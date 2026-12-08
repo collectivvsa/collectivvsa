@@ -1,3 +1,5 @@
+// Bookmarks on messages in the operators' team chat: private ones seen only by the operator who made them,
+// and shared ones any operator can add, rename or remove. Only a shared one can be marked high priority.
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, TextInput } from '../components/ui';

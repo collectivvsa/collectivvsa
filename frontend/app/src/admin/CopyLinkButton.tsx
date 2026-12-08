@@ -1,3 +1,5 @@
+// A button in the operator console that copies a link to a console view, for pasting into the team chat.
+// The link carries only the console's opaque references.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../components/marks';

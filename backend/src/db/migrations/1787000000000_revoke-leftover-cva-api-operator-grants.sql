@@ -1,3 +1,5 @@
+-- Takes away the web server's right to change or delete operator chat messages and to change operator
+-- avatars, and all its access to ad revenue. It keeps reading the avatars.
 -- Up Migration
 
 revoke update, delete on operator_chat_messages from cva_api;

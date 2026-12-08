@@ -1,3 +1,5 @@
+// The signing key each person on the organizing team uses to sign the team keys they make: ECDSA P-256.
+// Its private half is locked in the browser under a key only that person's own key pair can compute.
 import { b64urlDecode, b64urlEncode, randomBytes, utf8 } from './bytes';
 import { exportPublicKey } from './e2ee';
 import { ownSealingKey } from './knownKeys';
@@ -18,6 +20,8 @@ export async function newSigningKey(): Promise<{ publicKey: string; pair: Crypto
 const lockLabel = (initiativeId: string, ownPublicKey: string, signPublicKey: string) =>
   utf8(`cva team signing key own v1|${initiativeId}|${ownPublicKey}|${signPublicKey}`);
 
+// The private half is sealed with AES-256-GCM, bound to the group, the person's own public key and the
+// signing public half, so it opens only beside its own public half.
 export async function lockSigningKey(
   signPrivate: CryptoKey,
   signPublicKey: string,
@@ -56,6 +60,7 @@ export async function unlockSigningKey(
   }
 }
 
+// What a maker signs: the group, the epoch and the team key's two public halves.
 export function makerSignedText(initiativeId: string, epoch: number, publicKey: string, verifyKey: string): string {
   return `cva team key maker v1|${initiativeId}|${epoch}|${publicKey}|${verifyKey}`;
 }
@@ -64,6 +69,7 @@ export async function signAsMaker(signing: SigningKey, initiativeId: string, epo
   return b64urlEncode(new Uint8Array(await crypto.subtle.sign(SIGN, signing.privateKey, utf8(makerSignedText(initiativeId, epoch, publicKey, verifyKey)))));
 }
 
+// Checks a maker's signature, remembering the last 512 results.
 const CHECKED_KEPT = 512;
 const checked = new Map<string, boolean>();
 function rememberCheck(key: string, ok: boolean): boolean {

@@ -1,3 +1,6 @@
+// The refresh-token cookies, one each for members, organizers and operators. Each is httpOnly,
+// SameSite=Strict, Secure unless the server runs on a plain-http local machine, limited to its own sign-in
+// path, and set without an expiry date (a session cookie).
 import type { FastifyReply } from 'fastify';
 import type { Config } from '../config.js';
 
@@ -10,6 +13,10 @@ const PARTICIPANT_AUTH_PATH = '/auth/participant';
 export const ADMIN_REFRESH_COOKIE = 'cva_admin_refresh';
 const ADMIN_AUTH_PATH = '/admin';
 
+function onLocalMachine(config: Config): boolean {
+  return config.isDevelopment && config.frontendOrigins.every((o) => /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o));
+}
+
 function setRefreshCookie(
   reply: FastifyReply,
   config: Config,
@@ -20,7 +27,7 @@ function setRefreshCookie(
 ): void {
   reply.setCookie(name, refreshToken, {
     httpOnly: true,
-    secure: !config.isDevelopment,
+    secure: !onLocalMachine(config),
     sameSite: 'strict',
     path,
   });
@@ -29,7 +36,7 @@ function setRefreshCookie(
 function clearRefreshCookie(reply: FastifyReply, config: Config, name: string, path: string): void {
   reply.clearCookie(name, {
     path,
-    secure: !config.isDevelopment,
+    secure: !onLocalMachine(config),
     sameSite: 'strict',
     httpOnly: true,
   });

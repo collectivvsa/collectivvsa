@@ -1,3 +1,5 @@
+-- Replaces the plain strike and meeting details with ciphertext under the group's content key
+-- (strike_details_enc, meeting_details_enc).
 -- Up Migration
 alter table initiatives add column strike_details_enc bytea;
 alter table initiatives add column meeting_details_enc bytea;

@@ -1,3 +1,4 @@
+-- Adds a reply link between operator chat messages.
 -- Up Migration
 
 alter table operator_chat_messages

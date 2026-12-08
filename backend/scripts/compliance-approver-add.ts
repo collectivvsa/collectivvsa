@@ -1,3 +1,6 @@
+// The legal-request tool that enrolls an approver and, if asked, links them to an operator console
+// account, which then loses the rest of the console. In a cloud job it refuses to generate the secret, so
+// no secret is printed to the logs.
 import { createPool } from '../src/db/pool.js';
 import {
   enrollApprover,

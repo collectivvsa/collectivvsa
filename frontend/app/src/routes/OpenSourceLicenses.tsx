@@ -1,3 +1,5 @@
+// Shows the build's open-source license notices inside the app, fetched as a text file from the app's own
+// site.
 import { useLayoutEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLoaderData, useLocation, useNavigate } from 'react-router-dom';

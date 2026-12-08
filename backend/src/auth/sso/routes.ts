@@ -1,3 +1,6 @@
+// Google and Microsoft sign-in (OpenID Connect, with PKCE, a nonce and a single-use state). From the ID
+// token only the account ID and the employer's Google domain or Microsoft tenant are used. The account ID
+// becomes the identity fingerprint, and the email Google includes is dropped when the token is checked.
 import { randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Config, OAuthCredentials } from '../../config.js';
@@ -93,6 +96,8 @@ function ssoRedirectUri(config: Config): string {
   return `${config.frontendOrigin}/auth/sso/callback`;
 }
 
+// Logs why a domain or tenant check failed: claim names and the employer's domain or tenant, never the
+// account ID.
 function logSsoRefusal(
   request: FastifyRequest,
   phase: 'create' | 'join' | 'return' | 'membership',
@@ -117,11 +122,13 @@ export async function registerSsoRoutes(app: FastifyInstance, config: Config): P
     },
   ]);
 
+  // Says which providers this server can use, and nothing else.
   app.get('/auth/sso/availability', async () => ({
     google: credentialsFor(config, 'google') !== null,
     microsoft: credentialsFor(config, 'microsoft') !== null,
   }));
 
+  // Asks Microsoft, from the server, whether a domain is a Microsoft tenant. The answer is advisory only.
   const discoveryRateLimit = rateLimit(app.redis, [
     { keyPrefix: 'sso-discovery:ip', limits: SSO_START_LIMITS, identify: byIp },
   ]);
@@ -144,6 +151,8 @@ export async function registerSsoRoutes(app: FastifyInstance, config: Config): P
     }),
   );
 
+  // Starts a sign-in: checks the group or draft and the provider, and stores the flow's state in Redis.
+  // Nothing is compared with members here.
   app.get<{ Querystring: StartQuery }>(
     '/auth/sso/start',
     { schema: startQuerySchema, preHandler: ssoStartRateLimit },
@@ -265,7 +274,11 @@ export async function registerSsoRoutes(app: FastifyInstance, config: Config): P
       authorizeUrl.searchParams.set('response_type', 'code');
       authorizeUrl.searchParams.set('client_id', oauthCredentials.clientId);
       authorizeUrl.searchParams.set('redirect_uri', ssoRedirectUri(config));
+      // Google is asked for openid and email, because it sends the domain claim only with email. Microsoft
+      // is asked for openid alone. Neither is asked for profile.
       authorizeUrl.searchParams.set('scope', provider === 'google' ? 'openid email' : 'openid');
+      // Each sign-in sends prompt=select_account and max_age=0 to Google and prompt=login to Microsoft,
+      // asking the provider not to reuse a signed-in account silently.
       if (provider === 'google') {
         authorizeUrl.searchParams.set('prompt', 'select_account');
         authorizeUrl.searchParams.set('max_age', '0');
@@ -284,6 +297,8 @@ export async function registerSsoRoutes(app: FastifyInstance, config: Config): P
     },
   );
 
+  // The callback trades the code for an ID token and checks its signature, audience, issuer and nonce. It
+  // logs only the claim names and the employer's domain or tenant.
   const callbackHandler = async (
     request: FastifyRequest,
     reply: FastifyReply,
@@ -331,6 +346,8 @@ export async function registerSsoRoutes(app: FastifyInstance, config: Config): P
         return { error: 'invalid_nonce' };
       }
 
+      // Creating a group: the Google domain must match the draft's, or the Microsoft tenant must be a work
+      // tenant, which becomes the group's. The account ID becomes the organizer's identity fingerprint.
       if (stateEntry.purpose === 'organizer_create') {
         const draft = await peekInitiativeDraft(app.redis, stateEntry.draftToken);
         if (!draft) {
@@ -412,6 +429,8 @@ export async function registerSsoRoutes(app: FastifyInstance, config: Config): P
         return result;
       }
 
+      // A former organizer's work proof: the employer is checked first, then the account's fingerprint is
+      // compared with theirs.
       if (stateEntry.purpose === 'organizer_return') {
         const initiative = await findInitiativeById(app.db, stateEntry.initiativeId, app.keyManager);
         if (!initiative) {
@@ -461,6 +480,8 @@ export async function registerSsoRoutes(app: FastifyInstance, config: Config): P
         };
       }
 
+      // Confirming a code-only membership: the employer is checked, then the member's blinded request is
+      // signed.
       if (stateEntry.purpose === 'membership_verify') {
         const refuse = (status: number, error: string) => {
           reply.code(status);
@@ -495,6 +516,8 @@ export async function registerSsoRoutes(app: FastifyInstance, config: Config): P
         return { outcome: 'membership_verified', initiativeId: initiative.id, epoch: signed.epoch, signature: signed.signature };
       }
 
+      // Joining: the employer's domain or tenant must match the group's. Only then is the fingerprint
+      // compared with the group's members, and a new account gets a signup token.
       const { initiativeId, provider: stateProvider } = stateEntry;
       const initiative = await findInitiativeById(app.db, initiativeId, app.keyManager);
       if (!initiative) {

@@ -1,3 +1,5 @@
+// The web server's database pool, under the restricted role its own connection names, closed with the
+// server.
 import type { FastifyInstance } from 'fastify';
 import { createPool } from '../db/pool.js';
 

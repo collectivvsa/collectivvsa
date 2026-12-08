@@ -1,3 +1,4 @@
+// The small marks used across the screens, drawn by the active theme. Decorative.
 import type { CSSProperties } from 'react';
 import { getActiveTheme, useActiveTheme } from '../themes/store';
 

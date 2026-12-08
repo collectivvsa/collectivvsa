@@ -1,3 +1,5 @@
+// The strike check-in for a member: scan the check-in QR code or type the code. A code that cannot be sent
+// yet is kept on this device and sent when the connection returns.
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../../components/marks';

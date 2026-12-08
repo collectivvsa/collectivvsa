@@ -1,3 +1,4 @@
+-- Adds an optional emblem the organizer may show on their avatar.
 -- Up Migration
 
 alter table initiatives add column organizer_emblem text;

@@ -1,3 +1,5 @@
+// The organizers' card on the Manage tab for the workforce estimate, which the app's counts are shown
+// against.
 import { useTranslation } from 'react-i18next';
 import { Card } from '../../components/ui';
 import { NoteMark } from '../../components/noteMarks';

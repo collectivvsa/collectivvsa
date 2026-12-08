@@ -1,3 +1,5 @@
+// Who may read the Verified chat: the organizers, and members the organizing team verified in person. The
+// mark is kept inside the member's encrypted organizing record, and is read again on every check.
 import type { Queryable } from '../noShortcuts/common.js';
 import { contentDekRef, decodeOrganizingMeta, isVerifiedMeta } from '../noShortcuts/common.js';
 import { isLead } from './lead.js';

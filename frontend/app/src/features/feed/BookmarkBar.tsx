@@ -1,3 +1,5 @@
+// The bookmark bar above a chat: the group's shared bookmarks on one side and the reader's private ones on
+// the other. Pressing one takes the reader to its post.
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BookmarkRibbon } from './BookmarkRibbon';

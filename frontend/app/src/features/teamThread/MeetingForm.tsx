@@ -1,8 +1,11 @@
+// The form for a meeting invitation: time, in person or virtual, the place or link, and a note. Used in a
+// member's conversation with the organizing team and in the organizers' room.
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, DateTimePicker, Field, TextInput, type DateTimePickerHandle } from '../../components/ui';
 import type { TeamMeeting } from '../../api/noShortcuts';
 
+// The server's own bounds, checked here before sending: a time in the next 90 days, and a place.
 export const MEETING_DAYS_AHEAD = 90;
 export const MEETING_WHERE_MAX = 300;
 const NOTE_MAX = 2000;

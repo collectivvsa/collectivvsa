@@ -1,3 +1,5 @@
+// The member app's pages and their addresses. The operator console is not among them: it is a separate
+// build on its own origin.
 import { lazy, type ComponentType } from 'react';
 import { createBrowserRouter, type LoaderFunction } from 'react-router-dom';
 import App from '../App';
@@ -30,6 +32,8 @@ const legalDoc = (path: string, docKey: LegalDocKey) => ({
   HydrateFallback: RouteLoading,
 });
 
+// The two dashboards open only through RequireRole, which checks that the session's role and group match
+// the address. The other pages are public.
 export const router = createBrowserRouter([
   {
     path: '/',

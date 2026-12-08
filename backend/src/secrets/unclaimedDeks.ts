@@ -1,8 +1,11 @@
+// The cleanup list for group keys created before their group is saved. A key that no group claims, for
+// example after a failed creation, is destroyed by the closing process after an hour or more.
 import type { Pool, PoolClient } from 'pg';
 import type { CloseWorkerKeyManager } from './keyManager.js';
 
 export const UNCLAIMED_DEK_GRACE_MS = 60 * 60 * 1000;
 
+// Adds keys to the cleanup list.
 export async function noteUnclaimedDeks(db: Pool | PoolClient, dekRefs: string[]): Promise<void> {
   if (dekRefs.length === 0) return;
   await db.query(
@@ -18,6 +21,8 @@ export class DeksAlreadyReclaimedError extends Error {
   }
 }
 
+// Takes a group's keys off the list in the same transaction that saves the group. If the cleanup has
+// already claimed them, saving the group fails instead.
 export async function claimDeks(client: PoolClient, dekRefs: string[]): Promise<void> {
   if (dekRefs.length === 0) return;
   const { rowCount } = await client.query(
@@ -27,6 +32,8 @@ export async function claimDeks(client: PoolClient, dekRefs: string[]): Promise<
   if ((rowCount ?? 0) !== dekRefs.length) throw new DeksAlreadyReclaimedError();
 }
 
+// Destroys the listed keys that are past the waiting time and belong to no group, then takes them off the
+// list. A key that cannot be destroyed stays listed for the next run.
 export async function reconcileUnclaimedDeks(
   db: Pool,
   km: CloseWorkerKeyManager,

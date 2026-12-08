@@ -1,3 +1,5 @@
+// The ads-support page's counter: a request carrying only an event's name and no access token. Also the
+// operators' totals and their revenue entries.
 import { apiFetch, type Fetcher } from './client';
 
 export type AdsEvent = 'warning_shown' | 'consented' | 'declined' | 'ad_session';

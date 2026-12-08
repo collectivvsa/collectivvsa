@@ -1,3 +1,4 @@
+// A plain box that holds part of a screen. Purely visual: it keeps and sends nothing.
 import type { HTMLAttributes } from 'react';
 
 export function Card({ className = '', ...props }: HTMLAttributes<HTMLDivElement>) {

@@ -1,3 +1,5 @@
+// Getting a new organizer key after losing one: with the recovery code, with a link emailed to the
+// organizer's own notification contact, or by asking for that link. It does not sign them in.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -24,6 +26,8 @@ export default function OrganizerRecover() {
   const [sent, setSent] = useState(false);
   const [done, setDone] = useState<{ initiativeId: string; organizerKey: string; recoveryCode: string } | null>(null);
 
+  // A link's token is removed from the address bar as soon as it is read, and kept only in this page's
+  // memory.
   useEffect(() => {
     if (!tokenFromLink) return;
     const next = new URLSearchParams(searchParams);
@@ -39,6 +43,8 @@ export default function OrganizerRecover() {
       : t('organizerRecover.errorGeneric', { code: err.code });
   }
 
+  // With the code, the new organizer key and recovery code are made in this browser, and only derived
+  // values and locked keys are sent.
   async function submitCode() {
     setError('');
     if (!code.trim()) {
@@ -55,6 +61,8 @@ export default function OrganizerRecover() {
     }
   }
 
+  // With the emailed link, a new key pair, organizer key and recovery code are made here, and a mark in
+  // this tab's session storage lets the invite words box say why the words are asked for again.
   async function submitLink() {
     setError('');
     setBusy(true);
@@ -69,6 +77,7 @@ export default function OrganizerRecover() {
     }
   }
 
+  // Asking for the link sends only the invite code, and the answer is the same whatever the server found.
   async function requestLink() {
     setError('');
     if (!inviteCode.trim()) {

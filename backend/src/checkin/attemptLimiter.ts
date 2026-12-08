@@ -1,3 +1,5 @@
+// Limits each member to ten check-in code attempts in fifteen minutes from the first, counted in Redis
+// before each code is compared.
 import type { Redis } from 'ioredis';
 
 export const CHECKIN_MAX_ATTEMPTS = 10;

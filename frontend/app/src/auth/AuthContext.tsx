@@ -1,3 +1,5 @@
+// The member app's session. The access token is held only in this page's memory, and after a reload the
+// session is restored through the refresh cookie.
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
@@ -48,6 +50,8 @@ interface AuthContextValue {
   restoreSession: (role: SubjectRole) => Promise<Session | null>;
 }
 
+// Removes the app's local storage entries that could show which group this device was used for: read
+// markers, dismissed notices and hint states. Display settings are reset separately.
 function clearClientTraces(): void {
   const IDENTIFYING_PREFIXES = ['read:', 'strike-change-dismissed:', 'chat-identity-notice-dismissed-at:', 'dismissed:'];
   const IDENTIFYING_KEYS = ['collectivvsa-guide-collapsed', 'collectivvsa-anchor-used', 'collectivvsa-anchor-hint-dismissed'];
@@ -63,6 +67,8 @@ function clearClientTraces(): void {
   }
 }
 
+// The whole offline check-in database is deleted only at a member's own sign-out, never at a sign-in or an
+// automatic sign-out, so attendance still waiting to be sent is kept.
 async function clearOfflineCheckinQueue(): Promise<boolean> {
   try {
     return await deleteCheckinQueue();
@@ -76,6 +82,8 @@ function checkinIdentityOf(session: Session): CheckinIdentity | null {
   return sub ? { sub, initiativeId: session.initiativeId, role: session.role } : null;
 }
 
+// At every sign-in and sign-out: empties the server data cached in memory and removes those local storage
+// entries.
 function purgeIdentityScopedState(): void {
   try {
     queryClient.clear();
@@ -101,6 +109,8 @@ export function AuthProvider({
   const restorePromiseRef = useRef<Promise<Session | null> | null>(null);
   const restoreBlockedRef = useRef(false);
 
+  // A sign-in. When it replaces another account, that account's display settings and keys are cleared. It
+  // also signs this browser out of the other role, so one account is signed in per browser.
   const login = useCallback((next: Session) => {
     clearLogoutPending(next.role);
     const previous = sessionRef.current;
@@ -136,6 +146,9 @@ export function AuthProvider({
     await runWipe(pending);
   }, [runWipe]);
 
+  // Every sign-out, explicit or automatic: clears the cached data, resets the display settings, and
+  // forgets the member's keys, an unfinished join's invite words and the email-reset mark. The session is
+  // then not restored in this page.
   const clearSession = useCallback(() => {
     purgeIdentityScopedState();
     resetDisplaySettings();
@@ -148,6 +161,9 @@ export function AuthProvider({
     setSession(null);
   }, []);
 
+  // An explicit sign-out: marked unconfirmed first, then the session is cleared and offline check-ins are
+  // deleted (the whole database for a member, only their own for an organizer). Then the server is asked
+  // to revoke the session, and if that fails the mark stays, so a reload does not restore it.
   const logout = useCallback(async () => {
     const current = sessionRef.current;
     if (current) markLogoutPending(current.role);
@@ -165,6 +181,8 @@ export function AuthProvider({
     }
   }, [clearSession, runWipe]);
 
+  // One refresh at a time, shared with other tabs and the service worker through a lock. A new token is
+  // kept only if it is for the same account that asked.
   const refreshAccessToken = useCallback((role: SubjectRole): Promise<string> => {
     if (!refreshPromiseRef.current) {
       const startedGen = authGenRef.current;
@@ -191,6 +209,9 @@ export function AuthProvider({
     return refreshPromiseRef.current;
   }, []);
 
+  // After a reload: rebuilds the session from the refresh cookie, taking the group and role from the
+  // token, never from the address. Refused after a sign-out in this page or one the server has not
+  // confirmed.
   const restoreSession = useCallback(async (role: SubjectRole): Promise<Session | null> => {
     if (sessionRef.current) return sessionRef.current;
     if (restoreBlockedRef.current) return null;
@@ -214,6 +235,7 @@ export function AuthProvider({
           }
           return next;
         } catch (err) {
+          // A refused session deletes the device copy of the member's key.
           if (err instanceof ApiError && (err.status === 401 || err.status === 403)) void forgetLeftoverDeviceCopy();
           return null;
         } finally {
@@ -224,11 +246,15 @@ export function AuthProvider({
     return restorePromiseRef.current;
   }, []);
 
+  // An answer is delivered only if no sign-in or sign-out happened while it was on its way, so one
+  // account's data cannot reach the next account's screen.
   const ownAnswer = useCallback(<R,>(startedGen: number, value: R): R => {
     if (authGenRef.current !== startedGen) throw new SubjectChangedError();
     return value;
   }, []);
 
+  // Signed-in requests carry the access token. On a 401 the token is refreshed once and the request
+  // retried, but only if the same account is still signed in. A 401 after that ends the session.
   const authFetch = useCallback(async function authFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
     const current = sessionRef.current;
     if (!current) {
@@ -274,6 +300,8 @@ export function AuthProvider({
     }
   }, [clearSession, ownAnswer, refreshAccessToken]) as Fetcher;
 
+  // For the offline check-in queue: sends only while the signed-in account is the one that queued the
+  // entry, checked again after a refresh.
   const authFetchAs = useCallback(
     async (expected: TokenClaims, path: string, options?: ApiFetchOptions): Promise<unknown> => {
       const boundToken = (): string => {
@@ -300,6 +328,8 @@ export function AuthProvider({
     [refreshAccessToken],
   );
 
+  // Files and downloads, fetched with the same token, refresh and account checks as other signed-in
+  // requests.
   const authBlob = useCallback(
     async function authBlob(path: string): Promise<Blob> {
       const current = sessionRef.current;

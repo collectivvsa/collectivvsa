@@ -1,3 +1,5 @@
+// The web server's Redis connection, for short-lived state such as rate limits and email codes, closed
+// with the server.
 import type { FastifyInstance } from 'fastify';
 import { createRedisClient } from '../lib/redis.js';
 

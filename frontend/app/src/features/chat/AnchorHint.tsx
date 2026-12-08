@@ -1,3 +1,5 @@
+// A one-time line above the anchor saying what it is for. Once the anchor is used or the line put away,
+// this device does not show it again.
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../../components/marks';
 import { NoteMark } from '../../components/noteMarks';

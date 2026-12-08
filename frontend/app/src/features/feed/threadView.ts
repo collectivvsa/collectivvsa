@@ -1,3 +1,5 @@
+// Helpers for moving through reply threads on screen: whether a post's time lies outside the loaded posts,
+// and taking the reader to a post with a brief highlight. Visual only.
 import { landOnElement } from '../../lib/landOnElement';
 
 import { formatDateTime } from '../../i18n/dates';

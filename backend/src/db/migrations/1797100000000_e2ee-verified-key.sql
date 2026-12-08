@@ -1,5 +1,10 @@
+-- End-to-end encryption, the Verified chat's key, for the organizing team and the members it verified in
+-- person. These tables hold only the team's copies. A verified member's are in their organizing record,
+-- under the content key.
 -- Up Migration
 
+-- One row per epoch of the Verified chat's key, with when the next one is due. No maker and no time are
+-- kept.
 create table verified_key_epochs (
   initiative_id text not null references initiatives(id) on delete cascade,
   epoch integer not null check (epoch >= 1),
@@ -7,6 +12,8 @@ create table verified_key_epochs (
   primary key (initiative_id, epoch)
 );
 
+-- An organizer's or co-organizer's own copy, sealed so only their private key opens it, under the public
+-- key on their record.
 create table verified_key_lead_grants (
   initiative_id text not null,
   epoch integer not null,
@@ -19,6 +26,8 @@ create table verified_key_lead_grants (
 );
 create index verified_key_lead_grants_participant_idx on verified_key_lead_grants (participant_id);
 
+-- A copy one organizer's app left for another, tagged under the room key. Neither who left it nor when is
+-- kept.
 create table verified_key_lead_hand_overs (
   initiative_id text not null,
   epoch integer not null,
@@ -30,10 +39,12 @@ create table verified_key_lead_hand_overs (
 );
 create index verified_key_lead_hand_overs_to_idx on verified_key_lead_hand_overs (to_participant_id);
 
+-- Only the web server may read and write these tables.
 grant select, insert, update, delete on verified_key_epochs to cva_api;
 grant select, insert, update, delete on verified_key_lead_grants to cva_api;
 grant select, insert, update, delete on verified_key_lead_hand_overs to cva_api;
 
+-- When a member's public key changes, deletes the team's copies sealed to any other key.
 create function cva_verified_keys_follow_public_key() returns trigger
 language plpgsql
 security definer
@@ -51,6 +62,8 @@ create trigger verified_keys_follow_public_key
   for each row when (old.public_key is distinct from new.public_key)
   execute function cva_verified_keys_follow_public_key();
 
+-- When someone stops being the organizer or an accepted co-organizer, deletes their copies and those left
+-- for them, and makes the next key due at once.
 create function cva_verified_keys_follow_standing() returns trigger
 language plpgsql
 security definer
@@ -77,6 +90,8 @@ create trigger verified_keys_follow_standing
   for each row when ((old.is_organizer, old.co_organizer_state) is distinct from (new.is_organizer, new.co_organizer_state))
   execute function cva_verified_keys_follow_standing();
 
+-- When member records are deleted, the next key is due at once if one was the organizer or a co-organizer,
+-- and within a day otherwise, since any member might have been verified.
 create function cva_verified_key_renewal_after_leave() returns trigger
 language plpgsql
 security definer

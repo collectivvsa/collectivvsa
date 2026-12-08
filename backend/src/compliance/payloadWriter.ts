@@ -1,3 +1,5 @@
+// Writes an export's payload as it is produced, byte for byte as JSON.stringify would, and computes its
+// SHA-256 over exactly the bytes written.
 import { createHash, type Hash } from 'node:crypto';
 
 export type PayloadSink = (chunk: string) => void;
@@ -83,6 +85,7 @@ export function createPayloadWriter(sink: PayloadSink): PayloadWriter {
   };
 }
 
+// Reads a table 500 rows at a time, each page starting after the last row of the one before.
 export const EXPORT_PAGE_SIZE = 500;
 
 export async function forEachPage<T>(

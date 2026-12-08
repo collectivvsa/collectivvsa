@@ -1,3 +1,6 @@
+// Checks a provider's ID token: its signature against the provider's published keys (RS256 or ES256 only),
+// its audience, and its issuer (fixed for Google, tied to the tenant for Microsoft). Only the account ID,
+// nonce, Google domain, Microsoft tenant and claim names are returned.
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 
 const jwksCache = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
@@ -41,6 +44,7 @@ export async function verifySsoIdToken(params: {
     throw new Error('ID token issuer does not match its tenant');
   }
 
+  // A fixed list of fields is returned, so the email and the values of every other claim stop here.
   return {
     sub: payload.sub,
     nonce: typeof payload.nonce === 'string' ? payload.nonce : undefined,

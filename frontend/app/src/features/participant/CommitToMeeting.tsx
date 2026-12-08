@@ -1,3 +1,5 @@
+// A member's I'll come control for the group meeting, or for a meeting only verified members see. The
+// answer returns the new total, which replaces the one on screen.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -50,6 +52,7 @@ export function CommitToMeeting({
     },
   });
 
+  // While a policy acceptance is owed, only withdrawing is offered.
   if (windingDown && !committed) return null;
 
   return (

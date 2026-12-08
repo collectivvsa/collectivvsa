@@ -1,3 +1,5 @@
+// The organizer sign-in: invite code and organizer key. The key stays in this browser, and only a sign-in
+// value derived from it is sent.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -27,6 +29,9 @@ export default function OrganizerLogin() {
   const [error, setError] = useState('');
   const [replaced, setReplaced] = useState<{ initiativeId: string; organizerKey: string; memberLogin: boolean } | null>(null);
 
+  // After sign-in, the organizer's private key is opened with the organizer key and held. A key retired
+  // when the organizer seat moved to someone else instead opens the request to rejoin as a member, with
+  // the key kept in this page's memory.
   async function submit() {
     setError('');
     const cleanId = initiativeId.trim().toLowerCase();

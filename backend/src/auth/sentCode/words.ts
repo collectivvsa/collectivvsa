@@ -1,3 +1,6 @@
+// The word lists for the send-a-code proof, chosen to read as ordinary personal mail, and the matching
+// rules: case and accents ignored, the four words whole and in order, and a limit on how many list words
+// one message holds.
 import { randomInt } from 'node:crypto';
 
 export type SentCodeLanguage = 'en' | 'es';
@@ -348,6 +351,7 @@ export const WORD_LISTS: Readonly<Record<SentCodeLanguage, readonly string[]>> =
   es: CATEGORY_LISTS.es.mixed,
 });
 
+// Words are drawn with a cryptographic random number generator.
 export function generateWord(lang: SentCodeLanguage, category: WordCategory, avoid: readonly string[] = []): string {
   const list = CATEGORY_LISTS[lang][category];
   const taken = new Set(avoid.map(tokenOf));
@@ -363,6 +367,8 @@ export function generateWords(lang: SentCodeLanguage, category: WordCategory = '
   return words;
 }
 
+// A message is refused when its chance of fitting a set of words it was not written for is over 1 in
+// 30,000.
 export const MAX_FIT_CHANCE = 1 / 30_000;
 
 interface GuardList {

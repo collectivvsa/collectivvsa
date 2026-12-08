@@ -1,3 +1,4 @@
+// One action in a post's menu. Visual only.
 import { NoteMark, type NoteMarkName } from '../../components/noteMarks';
 import { POST_ACTION_ORDER, type PostAction } from './postActionOrder';
 

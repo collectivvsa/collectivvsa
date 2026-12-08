@@ -1,3 +1,5 @@
+// The password box for taking the organizer seat. The member's own key is opened with this password in the
+// browser and locked under the new organizer key made there, so it comes with them into the seat.
 import { useTranslation } from 'react-i18next';
 import { TextInput } from '../../components/ui';
 

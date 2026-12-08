@@ -1,3 +1,5 @@
+// The @ picker in a composer. Names come from the organizers and from the authors of the posts already
+// loaded, never from a search of members, and the reader's own name is left out.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Post } from '../../api/types';
@@ -9,6 +11,8 @@ const MAX_SUGGESTIONS = 6;
 
 const MENTIONABLE = /^[a-zA-Z0-9_.-]{3,32}$/;
 
+// An author's name is offered only once their sealed name opens and checks under their handle, and only if
+// it follows the username rule.
 export function mentionCandidates(posts: Post[], myUsername: string | null, always: string[] = []): string[] {
   const seen = new Set<string>();
   const out: string[] = [];

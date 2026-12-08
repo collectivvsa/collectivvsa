@@ -1,3 +1,5 @@
+// Builds the printable union handoff packet as HTML from the totals it is given, with an optional
+// worksheet of blank fields filled in by hand on paper. Every value is escaped.
 function escapeHtml(value: string): string {
   return value.replace(
     /[&<>"']/g,

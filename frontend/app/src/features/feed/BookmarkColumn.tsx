@@ -1,3 +1,4 @@
+// One column of the bookmark bar, shared or private, scrolling sideways when full. Visual only.
 import { useCallback, useContext, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { BookmarkLabelsHidden } from './bookmarkLabels';
 

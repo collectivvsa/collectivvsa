@@ -1,3 +1,6 @@
+-- Encrypts the group's title, description and a bundle of smaller details (check-in code, organizer
+-- display name and avatar, end times and more) under the group's content key, and drops the plain columns.
+-- The dates and status the server schedules by stay plain.
 -- Up Migration
 
 alter table initiatives add column title_enc       bytea;

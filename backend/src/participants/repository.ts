@@ -1,4 +1,8 @@
+// How member rows are stored and read: the identity fingerprint, the name's encrypted and sealed forms
+// with their keyed lookup values, a random handle, sign-in secrets as hashes, and contact details
+// encrypted with the contact key. Also what the organizers and other members may read of a member.
 import { deleteTrustForMember, type TrustKeyManager } from '../noShortcuts/trust.js';
+import { answerLink, answerLinkKey, deleteAnswersForMember, type AnswerKeyManager } from './answerLink.js';
 import type { Pool, PoolClient } from 'pg';
 import { DEFAULT_AVATAR } from '../avatars.js';
 import { UNDECRYPTABLE_USERNAME, bothUsernameDigests, computeUsernameDigest, computeUsernameHashDigest, decryptUsername, nameColumns, sealedNameOf, storedNameHash, type NameKey, type SealedName } from './username.js';
@@ -99,6 +103,9 @@ function pgErrorInfo(err: unknown): { code?: string; constraint?: string } {
   return {};
 }
 
+// Saves a new member: identity fingerprint, the name's lookup values, password hash, contact details as
+// given (encrypted with the contact key) and a signup record encrypted with the content key. A join with
+// the code alone starts unconfirmed. Each new member adds one to a platform-wide count, nothing more.
 export async function insertParticipant(
   client: Queryable,
   params: InsertParticipantParams,
@@ -178,6 +185,8 @@ export async function insertParticipant(
   throw new Error(`Could not allocate a unique participant handle after ${MAX_HANDLE_ATTEMPTS} attempts`);
 }
 
+// The organizer's own member seat: no name or password, confirmed from the start, and carrying the
+// identity fingerprint they proved, so the same person cannot also join as a second member.
 export async function insertOrganizerParticipant(
   client: Queryable,
   params: {
@@ -221,6 +230,7 @@ export async function insertOrganizerParticipant(
   throw new Error(`Could not allocate a unique participant handle after ${MAX_HANDLE_ATTEMPTS} attempts`);
 }
 
+// The seat an identity fingerprint already holds in a group, if any, and whether it is the organizer's.
 export async function findParticipantByDigest(
   client: Queryable,
   initiativeId: string,
@@ -244,6 +254,8 @@ export interface ParticipantCredential {
   isOrganizer: boolean;
 }
 
+// Accounts are found by the keyed lookup value of a name or of its hash, never by decrypting names. A
+// seat with no password, such as the organizer's own, is never returned for a member sign-in.
 export async function isUsernameTaken(
   client: Queryable,
   initiativeId: string,
@@ -329,6 +341,8 @@ export async function findParticipantCredentialById(
   return row ? { passwordHash: row.password_hash, passwordSalt: row.password_salt } : null;
 }
 
+// A member's public key and their private key as locked by their password in the browser, which the
+// server cannot open, for their own browser to unlock after sign-in.
 export async function findMemberKeysById(
   client: Queryable,
   participantId: string,
@@ -341,6 +355,8 @@ export async function findMemberKeysById(
   return row ? { passwordSalt: row.password_salt, publicKey: row.public_key, privateKeyByPassword: row.private_key_by_password } : null;
 }
 
+// A recovery code is found by its selector and checked against a stored hash of its verifier. The key it
+// unlocks is stored as the browser locked it, and nothing here is decrypted.
 export async function findRecoveryKeysBySelector(
   client: Queryable,
   selector: string,
@@ -409,6 +425,8 @@ export async function findRedeemedBySpentSelector(
   };
 }
 
+// Spending a recovery code stores the new password hash and the key as the browser locked it again, once
+// only, and moves the account's sign-in generation, which ends its older sessions.
 export async function redeemRecoveryCodeKeepingKeys(
   client: Queryable,
   participantId: string,
@@ -448,6 +466,8 @@ export async function redeemRecoveryCodeKeepingKeys(
   return rows.length > 0;
 }
 
+// The email reset sets a new password and a new key pair, since the old private key opens only with the
+// forgotten password or the recovery code. It never applies to the organizer's seat.
 export async function resetPasswordWithNewKeys(
   client: Queryable,
   participantId: string,
@@ -544,6 +564,8 @@ export async function recoverySelectorTaken(client: Queryable, selector: string)
   return (rowCount ?? 0) > 0;
 }
 
+// Stores a new member's sign-in hash and keys at sign-up: the public key, and the private key as the
+// browser locked it by password and by recovery code. Only onto a row that has none yet.
 export async function storeMemberKeys(
   client: Queryable,
   participantId: string,
@@ -600,6 +622,8 @@ export async function acknowledgeRecoveryCode(client: Queryable, participantId: 
   await client.query('update participants set recovery_code_acknowledged = true where id = $1', [participantId]);
 }
 
+// Finds a member for a reset through their own contact, by the name's lookup value. Never the organizer's
+// seat.
 export async function findParticipantForContactReset(
   client: Queryable,
   initiativeId: string,
@@ -650,10 +674,47 @@ export async function readUsernameForRecovery(
   return decryptUsername(km, row.content_dek_ref, row.username_enc);
 }
 
+async function ownAnswerFlags(
+  client: Queryable,
+  km: AnswerKeyManager,
+  dekRef: string,
+  participantId: string,
+): Promise<{ strike_committed: boolean; meeting_committed: boolean; test_committed: boolean; test_took_part: boolean; pledged: boolean; strike_changed_at: Date | null }> {
+  const key = await answerLinkKey(km, dekRef);
+  const link = (table: 'strike' | 'meeting' | 'test' | 'pledge') => answerLink(key, table, '', participantId);
+  const { rows } = await client.query<{
+    strike_committed: boolean;
+    meeting_committed: boolean;
+    test_committed: boolean;
+    test_took_part: boolean;
+    pledged: boolean;
+    strike_changed_at: Date | null;
+  }>(
+    `select exists(select 1 from strike_commitments where member_link = $1 or participant_id = $5) as strike_committed,
+            exists(select 1 from meeting_commitments where member_link = $2 or participant_id = $5) as meeting_committed,
+            exists(select 1 from test_commitments where (member_link = $3 or participant_id = $5) and committed_from is not null) as test_committed,
+            exists(select 1 from test_commitments where (member_link = $3 or participant_id = $5) and took_part_from is not null) as test_took_part,
+            exists(select 1 from authorization_pledges where member_link = $4 or participant_id = $5) as pledged,
+            (select i.strike_rescheduled_at
+               from participants p
+               join initiatives i on i.id = p.initiative_id
+               join strike_commitments sc2 on sc2.member_link = $1 or sc2.participant_id = $5
+              where p.id = $5
+                and i.strike_rescheduled_at is not null
+                and sc2.committed_at <= i.strike_rescheduled_at
+              limit 1) as strike_changed_at`,
+    [link('strike'), link('meeting'), link('test'), link('pledge'), participantId],
+  );
+  return rows[0]!;
+}
+
+// A member's own record, for them: handle, name, which notification channels are on (never the contact
+// itself), their own commitments and pledge, whether they are confirmed, and which kind of mute applies,
+// never who muted them.
 export async function findParticipantSelf(
   client: Queryable,
   participantId: string,
-  km: Pick<ParticipantKeyManager, 'unwrapDek'>,
+  km: Pick<ParticipantKeyManager, 'unwrapDek'> & AnswerKeyManager,
 ): Promise<ParticipantSelf | null> {
   const { rows } = await client.query<{
     handle: string;
@@ -691,22 +752,13 @@ export async function findParticipantSelf(
             p.recovery_code_acknowledged,
             p.identity_notice_dismissed_at,
             p.signup_meta_enc,
-            ini.content_dek_ref,
-            exists(select 1 from strike_commitments sc where sc.participant_id = p.id) as strike_committed,
-            exists(select 1 from meeting_commitments mc where mc.participant_id = p.id) as meeting_committed,
-            exists(select 1 from test_commitments tc where tc.participant_id = p.id and tc.committed_from is not null) as test_committed,
-            exists(select 1 from test_commitments tc where tc.participant_id = p.id and tc.took_part_from is not null) as test_took_part,
-            exists(select 1 from authorization_pledges ap where ap.participant_id = p.id) as pledged,
-            (select i.strike_rescheduled_at
-             from initiatives i
-             join strike_commitments sc2 on sc2.participant_id = p.id
-             where i.id = p.initiative_id
-               and i.strike_rescheduled_at is not null
-               and sc2.committed_at <= i.strike_rescheduled_at) as strike_changed_at
+            ini.content_dek_ref
      from participants p join initiatives ini on ini.id = p.initiative_id where p.id = $1`,
     [participantId],
   );
-  const row = rows[0];
+  const found = rows[0];
+  const answers = found ? await ownAnswerFlags(client, km, found.content_dek_ref, participantId) : null;
+  const row = found && answers ? { ...found, ...answers } : undefined;
   return row
     ? {
         handle: row.handle,
@@ -798,6 +850,9 @@ export class AttestationUnreadableError extends Error {
   }
 }
 
+// A member's acceptance of the terms is kept in their signup record, encrypted with the content key: the
+// version, the SHA-256 of the text shown, its language and the time, with each earlier acceptance kept. A
+// record that cannot be read is never overwritten.
 export async function recordPolicyAcceptance(
   db: Queryable,
   participantId: string,
@@ -851,6 +906,8 @@ export async function recordPolicyAcceptance(
   return { changed: true };
 }
 
+// A rename writes the new name's lookup values and its copy sealed to the member's own key, and drops the
+// copy of the old name sealed with the group key. The new name must be free in the group.
 export async function updateParticipantUsername(
   client: Queryable,
   participantId: string,
@@ -879,6 +936,8 @@ export async function updateParticipantUsername(
   }
 }
 
+// The sealed copies of one member's name, as their app wrote them. The server removes only its own layer
+// of encryption and cannot open them.
 export async function readSealedUsername(
   client: Queryable,
   participantId: string,
@@ -900,6 +959,8 @@ export async function readSealedUsername(
   return { sealed, self, hasName: row.has_name, hash };
 }
 
+// Stores the app's sealed copies of a member's name, only if they are of the name held now. Once both
+// copies are held, the readable name and its lookup value are deleted.
 export async function writeSealedUsername(
   client: Queryable,
   participantId: string,
@@ -944,6 +1005,8 @@ export async function writeSealedUsername(
 
 export type CoOrganizerState = 'none' | 'pending' | 'accepted' | 'declined';
 
+// Invites a member to become a co-organizer, by handle, never the organizer's own seat. Ending the role
+// or withdrawing the invitation also removes their emblem, and they are told only if they held the role.
 export async function inviteCoOrganizer(client: Queryable, initiativeId: string, handle: string): Promise<boolean> {
   const result = await client.query(
     `update participants
@@ -969,6 +1032,8 @@ export async function revokeCoOrganizer(client: Queryable, initiativeId: string,
   return result.rows[0]?.id ?? null;
 }
 
+// Removes a member's Verified mark and their copies of the Verified chat's keys from their encrypted
+// organizing record, when they become a co-organizer and again when that role ends.
 export async function endVerifiedMark(client: Queryable, km: Pick<ParticipantKeyManager, 'wrapDek' | 'unwrapDek'>, participantId: string): Promise<boolean> {
   const { rows } = await client.query<{ organizing_meta_enc: Buffer | null; content_dek_ref: string }>(
     `select p.organizing_meta_enc, i.content_dek_ref from participants p join initiatives i on i.id = p.initiative_id
@@ -996,6 +1061,7 @@ export async function endVerifiedMark(client: Queryable, km: Pick<ParticipantKey
   return true;
 }
 
+// A co-organizer may set their own emblem, encrypted with the content key, only while they hold the role.
 export async function setCoOrganizerEmblem(
   client: Queryable,
   participantId: string,
@@ -1012,6 +1078,8 @@ export async function setCoOrganizerEmblem(
   return (result.rowCount ?? 0) > 0;
 }
 
+// The invited member accepts or declines a pending invitation. Accepting ends any Verified mark and gives
+// them the default emblem. The organizer then sees the outcome by handle and name until dismissing it.
 export async function answerCoOrganizerInvite(
   client: Queryable,
   participantId: string,
@@ -1090,6 +1158,7 @@ export async function setParticipantAvatar(
   await client.query('update participants set avatar_enc = $2 where id = $1', [participantId, avatarEnc]);
 }
 
+// A member may post only while neither the organizers' posting switch nor an operator's mute stops them.
 export async function getParticipantCanPost(client: Queryable, participantId: string): Promise<boolean | null> {
   const { rows } = await client.query<{ can_post: boolean }>(
     'select (can_post and not operator_muted) as can_post from participants where id = $1',
@@ -1106,6 +1175,7 @@ export async function isParticipantLead(client: Queryable, participantId: string
   return rows[0]?.is_lead ?? false;
 }
 
+// An operator's mute is stored with the report case it was made on. The organizers cannot lift it.
 export async function setOperatorMute(
   client: Queryable,
   participantId: string,
@@ -1118,6 +1188,8 @@ export async function setOperatorMute(
   return (result.rowCount ?? 0) > 0;
 }
 
+// The organizers' posting switch for a member, by handle. It never applies to the organizer or an accepted
+// co-organizer, and it leaves an operator's mute alone.
 export async function setParticipantCanPostByHandle(
   client: Queryable,
   initiativeId: string,
@@ -1132,6 +1204,9 @@ export async function setParticipantCanPostByHandle(
   return (result.rowCount ?? 0) > 0;
 }
 
+// Sets a member's own notification contact, which arrives encrypted with the contact key. The web server
+// can write the contact but not read it, so only the on or off flags and the language come back. A new
+// address clears an earlier undeliverable mark.
 export async function updateNotifyPreference(
   client: Queryable,
   initiativeId: string,
@@ -1192,6 +1267,8 @@ export async function updateNotifyPreference(
   };
 }
 
+// Marks a member present at a strike, keeping the time of their first check-in. Ending or scheduling a
+// strike clears every check-in, and the group's check-ins are read here only as a count.
 export async function markCheckedIn(
   client: Queryable,
   initiativeId: string,
@@ -1206,6 +1283,8 @@ export async function markCheckedIn(
   return rows[0]?.checked_in_at ?? null;
 }
 
+// The member count. Shown beside a members list, it counts only members who joined before that list's
+// cut-off time.
 export async function countParticipants(
   client: Queryable,
   initiativeId: string,
@@ -1261,6 +1340,9 @@ function encParticipantOffset(offset: number): string {
   return `o:${offset}`;
 }
 
+// The organizer's members list, a page at a time: handle, name, standing, emblem, avatar, whether they can
+// post, and the join time only as a coarse bucket. Never contact details or check-ins. Leads first, then a
+// random order, and only members who joined before the visibility cut-off.
 export async function findParticipantsForOrganizer(
   client: Queryable,
   initiativeId: string,
@@ -1347,6 +1429,8 @@ export interface MembersWallPage {
   cursor: string | null;
 }
 
+// The names of the organizer and the accepted co-organizers, who are named to members wherever they
+// appear, for the @ picker.
 export async function findLeadNames(
   client: Queryable,
   initiativeId: string,
@@ -1377,6 +1461,9 @@ export async function findLeadNames(
   return leads.filter((l) => (l.username !== null && l.username !== UNDECRYPTABLE_USERNAME) || l.name !== null);
 }
 
+// The members wall: every member's avatar, but a name and handle only for the organizers and for members
+// with a visible post in the feed, and only those names are decrypted. Leads first, then a random order,
+// and only members who joined before the visibility cut-off. The reader's own tile is marked for them.
 export async function findMembersForWall(
   client: Queryable,
   initiativeId: string,
@@ -1462,6 +1549,8 @@ const UNUSUAL_JOIN_FIXED_THRESHOLD = 20;
 const UNUSUAL_JOIN_RATE_MULTIPLIER = 5;
 const UNUSUAL_JOIN_MIN_ABSOLUTE = 5;
 
+// The visibility cut-off: the start of the current window, the same for every reader, so reading again
+// within a window shows nothing new about when anyone joined.
 export function rosterVisibleAsOf(windowMs: number, now: number = Date.now()): Date | null {
   if (windowMs <= 0) return null;
   return new Date(Math.floor(now / windowMs) * windowMs);
@@ -1477,6 +1566,8 @@ export function msUntilShownAtRosterMark(madeAt: Date, windowMs: number, now: nu
   return Math.ceil(madeAt.getTime() / windowMs) * windowMs - now;
 }
 
+// The group's counts: members, check-ins, notification channels on, recent joins and an unusual-join flag,
+// all as of the visibility cut-off. Never anything per member.
 export async function summarizeParticipants(
   client: Queryable,
   initiativeId: string,
@@ -1541,6 +1632,8 @@ export async function summarizeParticipants(
   };
 }
 
+// What a leaver had posted, agreed to and voted on, so each channel's readers can be told what changed.
+// Room and Verified chat posts are listed apart, to be announced only to their own readers.
 export interface LeaveImpact {
   authoredPostIds: string[];
   authoredRoomPostIds: string[];
@@ -1557,6 +1650,9 @@ export class OrganizerCannotLeaveError extends Error {
   }
 }
 
+// Leaving deletes the member row and all that hangs on it (posts, agreements), their votes, commitments
+// and other answers, their nominations and every session, in one transaction. Refused while the group is
+// frozen or held, and for the sitting organizer. An operator's removal makes a new group key due at once.
 export async function leaveInitiative(
   pool: Pool,
   participantId: string,
@@ -1614,7 +1710,7 @@ export async function leaveInitiative(
       'select distinct poll_id from poll_responses where participant_id = $1',
       [participantId],
     );
-    const votedPollIds = voted.rows.map((r) => r.poll_id);
+    const legacyVotedPollIds = voted.rows.map((r) => r.poll_id);
 
     const self = await client.query<{ checked_in_at: Date | null }>(
       'select checked_in_at from participants where id = $1',
@@ -1623,6 +1719,8 @@ export async function leaveInitiative(
     const wasCheckedIn = Boolean(self.rows[0]?.checked_in_at);
 
     await deleteTrustForMember(client, km, participantId);
+    const fingerprintedVotes = await deleteAnswersForMember(client, km, participantId);
+    const votedPollIds = [...new Set([...legacyVotedPollIds, ...fingerprintedVotes])];
     const removed = await client.query<{ initiative_id: string }>(
       'delete from participants where id = $1 returning initiative_id',
       [participantId],
@@ -1653,6 +1751,8 @@ export async function leaveInitiative(
   }
 }
 
+// For the organizers' moderation: only the handles of members whose posting is switched off, and the
+// check-in count. No names, no join times, and nothing about any other member.
 export async function leadModerationContext(
   client: Queryable,
   initiativeId: string,
@@ -1688,6 +1788,8 @@ const RETIRED_SECTION_MARKER = null;
 
 const NO_MARKERS: ReadMarkers = { feed: null, room: null, support: null, reportThreads: null, team: null, verified: null };
 
+// A member's read markers: one time per chat, on their own member row, read and moved for that member.
+// They only move forward.
 export async function readMarkersFor(db: Queryable, participantId: string): Promise<ReadMarkers> {
   const { rows } = await db.query<{ read_feed_at: Date | null; read_room_at: Date | null; read_support_at: Date | null; read_team_at: Date | null; read_verified_at: Date | null }>(
     'select read_feed_at, read_room_at, read_support_at, read_team_at, read_verified_at from participants where id = $1',
@@ -1742,6 +1844,8 @@ export interface UnreadCounts {
   verified: number;
 }
 
+// Unread counts per chat, against the member's own markers, leaving out their own and withheld posts. The
+// room counts only for the organizers and the Verified chat only for its readers.
 export async function unreadCountsFor(
   db: Queryable,
   initiativeId: string,

@@ -1,3 +1,5 @@
+// A note on the union drive's progress card, with an explainer of how privacy changes as a drive moves on:
+// the app protects the quiet early stage, and later legal steps happen outside it, under real names.
 import { useState } from 'react';
 import { Mark } from './marks';
 import { useTranslation } from 'react-i18next';

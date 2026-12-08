@@ -1,3 +1,6 @@
+// The "Someone you'd go to" card: a member names a coworker they would go to with a problem at work. The
+// named member is told how many named them, from two up, never who, and the organizers only how many
+// members two or more named. Namings last 30 days, and the namer can see and withdraw their own.
 import { useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -30,6 +33,8 @@ export function TrustCard({ initiativeId, myUsername = null }: { initiativeId: s
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
 
+  // Suggestions come from the members wall, fetched only once the reader starts typing, and are held in
+  // memory.
   const [wanted, setWanted] = useState(false);
   const names = useInfiniteQuery({
     queryKey: ['trust-names', initiativeId],
@@ -101,6 +106,8 @@ export function TrustCard({ initiativeId, myUsername = null }: { initiativeId: s
     if (e.key === 'Enter') submit();
   }
   const refresh = () => queryClient.invalidateQueries({ queryKey: key });
+  // Naming sends a hash of the typed name, and the name itself only when it has the form of a public
+  // handle.
   const add = useMutation({
     mutationFn: (typed: string) => nameTrusted(authFetch, initiativeId, typed),
     onSuccess: () => {
@@ -232,6 +239,8 @@ export function TrustCard({ initiativeId, myUsername = null }: { initiativeId: s
   );
 }
 
+// The named member may choose to post their number into their own conversation with the organizing team.
+// The server writes the number.
 function ShareWithTeam({ initiativeId }: { initiativeId: string }) {
   const { t } = useTranslation();
   const { authFetch } = useAuth();

@@ -1,3 +1,6 @@
+// Sealing a group's earlier history: the organizing team's app reads the plain posts, documents, fields
+// and team messages written before sealed messages went on, and sends each back sealed with the digest of
+// what it read.
 import type { Fetcher } from './client';
 
 export type HistoryPostKind = 'message' | 'poll' | 'closed-poll' | 'room-meeting';
@@ -132,6 +135,8 @@ export function getHistorySuggestions(fetcher: Fetcher, initiativeId: string, be
   return fetcher<{ items: HistorySuggestion[] }>(`/initiatives/${initiativeId}/history/suggestions?before=${encodeURIComponent(before)}`);
 }
 
+// Marks the history as sealed. The server checks that nothing plain is left first, and afterwards accepts
+// members' words only sealed.
 export function markHistoryDone(fetcher: Fetcher, initiativeId: string, before: string) {
   return fetcher<{ done: boolean }>(`/initiatives/${initiativeId}/history/done`, { body: { before } });
 }
@@ -140,6 +145,8 @@ export function sealHistorySuggestion(fetcher: Fetcher, initiativeId: string, it
   return fetcher<{ sealed: string[]; skipped: Array<{ id: string; reason: string }> }>(`/initiatives/${initiativeId}/history/suggestions`, { body: item });
 }
 
+// A member's own private bookmark names and labels, sealed by their own app to their own key, which no
+// organizer's app holds.
 export interface OwnPlainBookmark {
   postId: string;
   channel: 'all' | 'leads' | 'verified';

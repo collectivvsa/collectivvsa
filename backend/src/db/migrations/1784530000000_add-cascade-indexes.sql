@@ -1,3 +1,4 @@
+-- Adds indexes on member and group references, so deleting a member or a group finds their rows quickly.
 -- Up Migration
 
 create index if not exists posts_author_participant_id_idx on posts (author_participant_id);

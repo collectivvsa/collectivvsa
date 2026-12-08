@@ -1,3 +1,5 @@
+// The lines under a post about its sealing: re-sealed history says so, a plain post where none should be
+// says it was not sealed on the writer's device, and otherwise the author's key check.
 import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Post } from '../../api/types';
@@ -15,6 +17,8 @@ subscribeGroupKeys(() => {
 });
 export const useGroupKeys = () => useSyncExternalStore(subscribeGroupKeys, () => version);
 
+// An announcement counts as the app's own only when its words match an announcement the app knows, since
+// the server's flag alone could be set on any plain words. A post is dated by its last edit.
 export function unsealedWhereNoneShould(
   initiativeId: string,
   post: Pick<Post, 'textSealed' | 'automated' | 'createdAt' | 'authorType' | 'content'> & { editedAt?: string | null; documentRef?: Post['documentRef'] },
@@ -24,6 +28,8 @@ export function unsealedWhereNoneShould(
   return plainWhereNoneShould(initiativeId, { sealed: post.textSealed === true, ours, writtenAt: post.editedAt ?? post.createdAt });
 }
 
+// The same lines for documents, suggestions, document titles in announcements, quoted posts and bookmark
+// names.
 export function DocumentSealNote({ initiativeId, doc }: { initiativeId: string; doc: { textSealed?: true; historySealed?: true; updatedAt: string } }) {
   const { t } = useTranslation();
   useGroupKeys();

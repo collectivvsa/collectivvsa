@@ -1,3 +1,5 @@
+// After the build, adds the API's origin to the Content-Security-Policy in the output's headers file: to
+// connect-src (as https and wss) and to img-src. With no API address set, connect-src stays 'self'.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 const HEADERS = 'dist/_headers';
@@ -21,6 +23,7 @@ try {
 }
 const wsOrigin = origin.replace(/^http/, 'ws');
 
+// Only the Content-Security-Policy line is changed, and the build fails if its directives are not found.
 const lines = readFileSync(HEADERS, 'utf8').split('\n');
 let changed = false;
 for (let i = 0; i < lines.length; i++) {

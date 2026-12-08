@@ -1,3 +1,5 @@
+// Shows the member their sign-in ID, the invite code and username together, to copy into a password
+// manager. Nothing is stored on the device.
 import { useTranslation } from 'react-i18next';
 import { Card, CopyRow } from '../../components/ui';
 import { NoteMark } from '../../components/noteMarks';

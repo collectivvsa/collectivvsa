@@ -1,3 +1,5 @@
+// Sends email through Postmark's API. Notification emails go on its broadcast stream, and every other
+// message on the transactional stream.
 import type { Config } from '../config.js';
 import {
   digestEmailBody,
@@ -31,6 +33,8 @@ export class PostmarkEmailSender implements EmailSender {
     this.fetchFn = fetchFn;
   }
 
+  // A failed send reports only the HTTP status and Postmark's error code, never the response body,
+  // which can contain the address. Each send gives up after 10 seconds.
   private async send(to: string, subject: string, textBody: string, stream: string): Promise<void> {
     const res = await this.fetchFn(POSTMARK_URL, {
       method: 'POST',
@@ -56,6 +60,9 @@ export class PostmarkEmailSender implements EmailSender {
     }
   }
 
+  // Sign-in codes, reset and rejoin links and the rejoin notice are written in English. A notification
+  // email has an English subject over a body in the recipient's language. The seat notice is all in
+  // their language.
   async sendVerificationCode(params: { to: string; code: string }): Promise<void> {
     await this.send(
       params.to,

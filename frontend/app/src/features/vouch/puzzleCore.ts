@@ -1,3 +1,7 @@
+// The join puzzle's work: find a nonce so that SHA-256 of the salt and the nonce begins with the asked
+// number of zero bits. Shared by the background worker and the page, so both count the same thing as
+// solved.
+
 export interface PuzzleInput {
   salt: string;
   difficulty: number;

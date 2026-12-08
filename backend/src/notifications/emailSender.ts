@@ -1,3 +1,5 @@
+// The email interface: sign-in codes, notification emails, reset and rejoin links, the rejoin notice
+// and the organizer's seat notice. Every provider sends the same text.
 import type { Redis } from 'ioredis';
 import type { Config } from '../config.js';
 import { copyFor, type Locale } from '../i18n/locale.js';
@@ -21,6 +23,8 @@ export type SeatRequestNotice =
       eligibleAt: Date | null;
     };
 
+// The organizer's seat notice, in the recipient's language. It has no opt-out footer, since it goes to
+// their stored address whether or not updates are on.
 export function seatRequestEmail(notice: SeatRequestNotice): { subject: string; text: string } {
   const copy = copyFor(notice.locale).email;
   if (notice.stage === 'requested') {
@@ -32,6 +36,8 @@ export function seatRequestEmail(notice: SeatRequestNotice): { subject: string; 
 
 const BLANK_LINE = '\n\n';
 
+// A failed send carries the provider's error code, and whether the provider has stopped delivering to
+// that address for good.
 export const INACTIVE_RECIPIENT_ERROR_CODE = 406;
 
 export class EmailSendError extends Error {
@@ -45,6 +51,8 @@ export class EmailSendError extends Error {
   }
 }
 
+// A notification email is the rendered message followed by the opt-out footer, in the recipient's
+// language.
 export function digestEmailBody(message: string, locale: Locale): string {
   return message + BLANK_LINE + copyFor(locale).digest.emailFooter;
 }
@@ -52,6 +60,8 @@ export function digestEmailBody(message: string, locale: Locale): string {
 export const devEmailCodeKey = (to: string): string => `dev:email-code:${to.toLowerCase()}`;
 const DEV_EMAIL_CODE_TTL_SECONDS = 10 * 60;
 
+// For development: prints each message, address and code included, to the console, and when given
+// Redis keeps the last code per address there for ten minutes. It refuses to run in production.
 export class ConsoleEmailSender implements EmailSender {
   constructor(private readonly redis?: Redis) {}
 

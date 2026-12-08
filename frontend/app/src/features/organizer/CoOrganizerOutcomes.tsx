@@ -1,3 +1,6 @@
+// For the organizer: one line per member who accepted or declined the invitation to co-organize, naming
+// them, until it is dismissed. A dismissal is recorded on the server, so the line stays gone on the
+// organizer's other devices.
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../auth/AuthContext';

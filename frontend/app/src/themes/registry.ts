@@ -1,3 +1,4 @@
+// The themes this build carries and the ones a member may choose, the first being the default.
 import { THEMES as BUILT, THEME_IDS, OFFERED_IDS } from 'virtual:cva-themes';
 import type { ThemeDefinition } from './types';
 

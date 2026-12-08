@@ -1,3 +1,5 @@
+// A markdown text box with formatting tips and a preview drawn on this device as the text is typed. It
+// sends nothing itself.
 import { useTranslation } from 'react-i18next';
 import { renderMarkdownWithConflicts } from './markdown';
 

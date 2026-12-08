@@ -1,3 +1,5 @@
+// The plain theme's decorative tiles for the strike, the meeting, the sign-in clipboard, the flyer, the
+// pen and the structure test.
 import type { FlyerPostProps, MeetingCalendarProps, StructureTestMarkProps } from '../../art';
 import { LINE_ART, LINE_NOTE_MARKS, type IconNode } from '../icons';
 import { LineIcon } from '../LineMark';

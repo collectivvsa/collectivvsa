@@ -1,3 +1,5 @@
+-- Encrypts poll options under the group's content key (options_enc), and stores each vote as the position
+-- of the chosen option rather than its text.
 -- Up Migration
 alter table posts add column options_enc bytea;
 alter table posts drop column options;

@@ -1,3 +1,5 @@
+// The "View document" button on the feed post announcing a shared document. A sealed title is shown once
+// it opens with the key of the announcement's channel, and while it is locked the button names no title.
 import { useTranslation } from 'react-i18next';
 import type { Post } from '../../api/types';
 import { Mark } from '../../components/marks';

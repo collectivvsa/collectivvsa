@@ -1,3 +1,4 @@
+// The explanation, behind an info mark, of why two people compare words before a key is trusted.
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../../components/marks';

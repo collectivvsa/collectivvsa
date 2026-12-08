@@ -1,10 +1,16 @@
+-- Clears the password hashes and email-link secrets of lapsed organizer return requests and handover
+-- offers on a timed sweep, rather than when someone next opens them. Adds an 'expired' status for return
+-- requests.
 -- Up Migration
 
+-- A return request can also end as 'expired'.
 alter table organizer_returns
   drop constraint organizer_returns_status_check,
   add constraint organizer_returns_status_check
     check (status in ('awaiting_proof', 'pending', 'completed', 'stopped', 'proof_failed', 'superseded', 'expired'));
 
+-- Ends return requests whose proof window or available period has run out and clears their password hash
+-- and link secrets. In a group that is frozen or under a legal hold only the secrets are cleared.
 create or replace function cva_settle_lapsed_return_requests(p_pending_days integer, p_initiative_id text default null)
 returns integer
 language plpgsql
@@ -61,10 +67,14 @@ begin
 end;
 $$;
 
+-- The closing process may run it on its timed sweep without any access to the table, and the web server
+-- may run it for one group.
 revoke all on function cva_settle_lapsed_return_requests(integer, text) from public;
 grant execute on function cva_settle_lapsed_return_requests(integer, text) to cva_close_worker;
 grant execute on function cva_settle_lapsed_return_requests(integer, text) to cva_api;
 
+-- Ends handover offers past their deadline, or whose maker does not hold the seat under the same key
+-- version, and clears the password hash. In a frozen or legally held group only the hash is cleared.
 create or replace function cva_settle_dead_handover_offers(p_initiative_id text default null)
 returns integer
 language plpgsql
@@ -118,6 +128,7 @@ begin
 end;
 $$;
 
+-- The same callers: the closing process on its sweep, and the web server for one group.
 revoke all on function cva_settle_dead_handover_offers(text) from public;
 grant execute on function cva_settle_dead_handover_offers(text) to cva_close_worker;
 grant execute on function cva_settle_dead_handover_offers(text) to cva_api;

@@ -1,3 +1,5 @@
+// A private meeting in a member's conversation with the organizing team: when, in person or virtual,
+// where, and the note. The member answers until it starts, and the team can mark it held.
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/ui';
@@ -56,6 +58,8 @@ export function MeetingCard({
     );
   }
 
+  // The organizing team sees the member's answer, and can mark the meeting held once its time has passed
+  // and the member said they can come.
   function leadSide() {
     const name = memberName ?? '';
     const answer =

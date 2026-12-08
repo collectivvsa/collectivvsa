@@ -1,5 +1,9 @@
+-- Extends the web server's guard on the groups table: while a group is under a legal hold, the web server
+-- may change only its freeze flag, and may not delete it.
 -- Up Migration
 
+-- Applies only to cva_api. A held row is compared as a whole, so every column is covered without being
+-- listed.
 create or replace function cva_guard_initiatives_api_immutable() returns trigger
 language plpgsql
 set search_path to 'pg_catalog', 'public', 'pg_temp'

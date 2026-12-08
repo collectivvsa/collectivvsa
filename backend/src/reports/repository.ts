@@ -1,7 +1,13 @@
+// Reports of posts and their review by the operators. A report names its group, reporter, post and
+// author, with a reason and, encrypted with the group's content key, the reporter's note, a copy of the
+// reported text and its details. The operator console sees reports only through opaque references.
 import type { Pool, PoolClient } from 'pg';
 
 type Queryable = Pool | PoolClient;
 
+// A report's details, encrypted as one blob: the kind of post, the outcome, whether the author held
+// organizing authority when they wrote it, and for an end-to-end encrypted post, that the copy came
+// from the reporter and whether it matched the author's words.
 export interface ReportMeta {
   snapshotKind: string;
   resolution: string | null;
@@ -51,6 +57,9 @@ const GROUP_STATUS_SQL = `
     else 'resolved'
   end`;
 
+// What the operator sees of a reported post: its reports folded into one entry under an opaque
+// reference, with reasons, counts and times, and random tokens shared by reports about the same author
+// or in the same group. The text and notes arrive encrypted and are decrypted by the web server.
 export interface AdminReportGroup {
   ref: string;
   status: ReportGroupStatus;
@@ -93,6 +102,9 @@ export class ReportBudgetExceededError extends Error {
   }
 }
 
+// Files a report. The copy of the text, the reporter's note and the details are encrypted with the
+// group's content key. Reports in one group are filed one at a time, and the limit on a member's open
+// reports is checked under the same lock.
 export async function createReport(
   client: Queryable,
   input: CreateReportInput,
@@ -219,6 +231,9 @@ function toGroup(r: GroupRow): AdminReportGroup {
   };
 }
 
+// The review queue, through the operator console's database role, which can read a report's reference
+// tokens, reason, status, times and ciphertext, but not who reported, which post, its author or group.
+// A withheld case whose reports are all gone is listed with only its reference and time.
 export async function listReportGroupsForAdmin(
   client: Queryable,
   opts?: {
@@ -322,6 +337,8 @@ export async function getReportGroupByRef(client: Queryable, ref: string): Promi
   return reports[0] ?? null;
 }
 
+// Finds each case's content key through the web server's database role, so the web server can decrypt
+// the text for the operator without the queue learning the group.
 export async function getContentDekRefsByReportRef(client: Queryable, refs: string[]): Promise<Map<string, string>> {
   if (refs.length === 0) return new Map();
   const { rows } = await client.query<{ post_ref: string; content_dek_ref: string }>(
@@ -333,6 +350,7 @@ export async function getContentDekRefsByReportRef(client: Queryable, refs: stri
   return new Map(rows.map((r) => [r.post_ref, r.content_dek_ref]));
 }
 
+// Report counts per author token or per group token, on the opaque tokens only.
 export interface AdminReportCluster {
   kind: 'author' | 'initiative' | 'organizer';
   authorRef: string | null;
@@ -393,6 +411,7 @@ export async function listReportClusters(client: Queryable, by: 'author' | 'init
   }));
 }
 
+// How many reported posts have an open report, for the console's badge.
 export async function countOpenReports(client: Queryable): Promise<number> {
   const { rows } = await client.query<{ count: string }>(
     `select count(*)::int as count from (
@@ -402,6 +421,8 @@ export async function countOpenReports(client: Queryable): Promise<number> {
   return Number(rows[0]?.count ?? 0);
 }
 
+// Finds a case's group and the member a mute would reach, on the web server's database role. The
+// answer is used for the action and never sent to the operator. A departed author resolves to nobody.
 export async function getReportTargetByRef(
   client: Queryable,
   ref: string,
@@ -438,6 +459,9 @@ export async function getReportTargetByRef(
   return c ? { initiativeId: c.initiative_id, muteTargetParticipantId: null } : null;
 }
 
+// What is in effect on a case, as yes-or-no answers and one date: group frozen, post removed or
+// withheld, author mutable, muted or holding organizing authority now, and when a counter-notification
+// was recorded. Never who or which group.
 export interface ReportEnforcementState {
   frozen: boolean;
   postRemoved: boolean;
@@ -549,6 +573,7 @@ export async function getReportEnforcementStates(
   return map;
 }
 
+// Marks every report of a post resolved and writes the outcome into each report's encrypted details.
 export async function resolveReportGroup(
   client: Queryable,
   ref: string,
@@ -572,11 +597,13 @@ export async function resolveReportGroup(
   return true;
 }
 
+// Moves every report of a post under review, when the operator freezes its group.
 export async function escalateReportGroup(client: Queryable, ref: string): Promise<boolean> {
   const { rowCount } = await client.query("update reports set status = 'escalated' where post_ref = $1", [ref]);
   return (rowCount ?? 0) > 0;
 }
 
+// Operator actions on one case run one at a time, under a lock on the case's reference.
 export async function withReportGroupLock<T>(pool: Pool, ref: string, fn: (client: PoolClient) => Promise<T>): Promise<T> {
   const client = await pool.connect();
   try {
@@ -593,6 +620,9 @@ export async function withReportGroupLock<T>(pool: Pool, ref: string, fn: (clien
   }
 }
 
+// What a resolve needs, read on the web server's database role: the post, the group, who a mute would
+// reach, who wrote the post, whether the group is frozen, and whether any reporter gave copyright as
+// the reason. None of it is returned to the operator.
 export interface ReportGroupResolveState {
   exists: boolean;
   postId: string | null;
@@ -697,6 +727,8 @@ export async function readReportGroupResolveState(client: Queryable, ref: string
   };
 }
 
+// The operator's private note on a case, encrypted with the group's content key. A reporter's own
+// record shows only whether a note exists, never its text.
 export async function setReportGroupAdminNote(
   client: Queryable,
   ref: string,
@@ -714,6 +746,8 @@ export async function setReportGroupAdminNote(
   return (rowCount ?? 0) > 0;
 }
 
+// A member's own report, for their Data tab, with whether the reported post is withheld, in which case
+// its words are held back.
 export interface OwnReport {
   reason: ReportReason;
   snapshotBodyEnc: Buffer | null;
@@ -726,6 +760,8 @@ export interface OwnReport {
   postWithheld: boolean;
 }
 
+// The posts a member has reported, found by the member and never by the organizer seat, so the feed
+// can hide Report on them.
 export async function reportedPostIdsForViewer(
   client: Queryable,
   reporterParticipantId: string | null,
@@ -738,6 +774,7 @@ export async function reportedPostIdsForViewer(
   return new Set(rows.map((r) => r.post_id));
 }
 
+// How many of a member's reports are still open or under review, for the limit on open reports.
 export async function countActiveReportsForReporter(
   client: Queryable,
   reporterParticipantId: string | null,
@@ -750,6 +787,7 @@ export async function countActiveReportsForReporter(
   return Number(rows[0]?.count ?? 0);
 }
 
+// The reports a member filed, found by the member. A report that names no filer is shown to no one.
 export async function listOwnReports(
   client: Queryable,
   key: { reporterParticipantId: string | null },

@@ -1,3 +1,5 @@
+// The group's current state as badges (gathering support, a strike, a check-in, a meeting, a structure
+// test, a union drive), read from the group's summary.
 import { useTranslation } from 'react-i18next';
 import type { InitiativeSummary } from '../api/types';
 

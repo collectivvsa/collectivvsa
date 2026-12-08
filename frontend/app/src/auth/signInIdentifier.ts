@@ -1,3 +1,6 @@
+// Splits a combined "code/username" sign-in value, which a password manager can store and fill, into the
+// group's invite code and the username. Nothing is stored.
+
 const CODE_ALPHABET = '23456789abcdefghjkmnpqrstuvwxyz';
 const CODE_LENGTH = 8;
 const CODE = new RegExp(`^[${CODE_ALPHABET}]{${CODE_LENGTH}}$`);

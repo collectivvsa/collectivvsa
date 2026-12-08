@@ -1,3 +1,6 @@
+// Re-sealing plain conversations between members and the organizing team, by an organizing-team app. A
+// member's conversation stays plain while they have no key pair, since the sealed form is sealed to them
+// too.
 import { writtenAfterSealing } from './sealedSince.js';
 import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
@@ -41,6 +44,8 @@ export interface PlainTeamMessageForHistory {
 const teamDigest = (id: string, text: string, where: string | null) =>
   createHash('sha256').update(JSON.stringify([id, text, where]), 'utf8').digest('base64url');
 
+// Lists plain messages a page at a time, leaving out messages sharing a count, invitations whose place is
+// already sealed, and rows that will not open.
 export async function plainTeamMessagesForHistory(
   db: Queryable,
   initiativeId: string,
@@ -158,6 +163,9 @@ export async function registerHistoryTeamRoutes(app: FastifyInstance, config: Co
   );
 
   const teamSealed = { type: 'string', pattern: TEAM_SEALED_TEXT, maxLength: ENVELOPE_MAX } as const;
+  // Checks each message under the group's row lock: still plain, written before the server's moment, the
+  // same digest, a place only for a meeting, envelopes under the newest team key and the words under the
+  // newest group key.
   app.post<{ Params: { id: string }; Body: { items: SealedTeamItem[] } }>(
     '/initiatives/:id/history/team',
     {
@@ -232,6 +240,8 @@ export async function registerHistoryTeamRoutes(app: FastifyInstance, config: Co
             skipped.push({ id: sent.id, reason: 'key_not_newest' });
             continue;
           }
+          // The franking tag over the plain words held must match, bound to the writer, the member's
+          // conversation and the message's date as history.
           const tagged = frankingMatches({
             context: { initiativeId, purpose: 'team-message', channel: 'all', author: `@${now.author}`, place: now.thread, history: now.createdAt },
             sealed: sent.inner,
@@ -243,6 +253,8 @@ export async function registerHistoryTeamRoutes(app: FastifyInstance, config: Co
             skipped.push({ id: sent.id, reason: 'tag_mismatch' });
             continue;
           }
+          // Then the sealed form replaces the words, and the tag is kept, encrypted with the group's
+          // content key.
           await client.query('update team_messages set body_enc = $2, body_sealed = true, franking_tag_enc = $3 where id = $1', [
             sent.id, await km.wrapDek(dek, sent.bodySealed), await km.wrapDek(dek, sent.frankingTag),
           ]);

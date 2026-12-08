@@ -1,3 +1,5 @@
+// Checks the key fingerprint sent beside a sealed text that names its writer. A member's must be the
+// fingerprint of the public key on their member row. Text in the organizer's voice must carry none.
 import type { Pool, PoolClient } from 'pg';
 import { keyFingerprint } from './sealedText.js';
 

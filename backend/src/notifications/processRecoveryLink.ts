@@ -1,3 +1,6 @@
+// Sends a reset link to a member's or organizer's own notification email, by email only. The job holds
+// only the request's selector, and nothing is sent once the request has expired or the group is
+// closing.
 import type { NotificationWorkerDeps } from './processDigest.js';
 import { EmailSendError } from './emailSender.js';
 import { markAddressUndeliverable } from './undeliverable.js';
@@ -14,11 +17,14 @@ interface ContactRow {
   contact_dek_ref: string;
 }
 
+// The link carries its token in the query string and opens the member's or organizer's reset screen.
 function recoveryUrl(frontendOrigin: string, isOrganizer: boolean, token: string): string {
   const path = isOrganizer ? '/organizer/recover' : '/participant/recover';
   return `${frontendOrigin}${path}?token=${encodeURIComponent(token)}`;
 }
 
+// The address is found through a database function keyed by the request's selector, since this role
+// cannot read member IDs, and decrypted with the group's contact key just before sending.
 export async function processRecoveryLink(
   deps: NotificationWorkerDeps & { frontendOrigin: string },
   selector: string,

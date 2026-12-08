@@ -1,3 +1,4 @@
+// Builds the key manager for each server process, limited to the operations that process's role needs.
 import type { Pool } from 'pg';
 import type { Config } from '../config.js';
 import type { ApiKeyManager, CloseWorkerKeyManager, NotificationWorkerKeyManager } from './keyManager.js';
@@ -9,6 +10,8 @@ export type FullKeyManager = ApiKeyManager & NotificationWorkerKeyManager & Clos
 
 export type KeyManagerRole = 'api' | 'notification' | 'close';
 
+// Limits each process to its role: the web server may create keys, encrypt, decrypt and derive, the
+// notification sender may only decrypt, and the closing process may only destroy keys. Other calls fail.
 function narrowKeyManager(km: FullKeyManager, role: KeyManagerRole): FullKeyManager {
   const denied =
     (name: string) =>
@@ -46,6 +49,7 @@ function narrowKeyManager(km: FullKeyManager, role: KeyManagerRole): FullKeyMana
 
 export async function createKeyManager(pool: Pool, config: Config, role: KeyManagerRole): Promise<FullKeyManager> {
   let km: FullKeyManager;
+  // Every new key is added to the cleanup list as soon as it is created.
   const noteDek = (dekRef: string): Promise<void> => noteUnclaimedDeks(pool, [dekRef]);
   if (config.keyManagerProvider === 'gcp-kms') {
     if (!config.gcpKms) {
@@ -54,6 +58,7 @@ export async function createKeyManager(pool: Pool, config: Config, role: KeyMana
     const { SecretManagerKeyManager } = await import('./secretManagerKeyManager.js');
     const { createGcpSecretManagerStore } = await import('./secretStore.js');
     const store = await createGcpSecretManagerStore(config.gcpKms.projectId, config.queuePrefix);
+    // Only the web server is given the master secret for identity fingerprints.
     const identityHmacMaster = role === 'api' ? config.gcpKms.identityHmacMaster : null;
     km = new SecretManagerKeyManager(store, identityHmacMaster, Date.now, noteDek);
   } else {
@@ -62,6 +67,8 @@ export async function createKeyManager(pool: Pool, config: Config, role: KeyMana
   return narrowKeyManager(km, role);
 }
 
+// The key manager for the legal-request tools. It offers only decrypting and deriving, and in production
+// its secret store also refuses to create or destroy a key.
 export type ComplianceKeyManager = DekUnwrapper & Pick<ApiKeyManager, 'deriveIdentityKey' | 'deriveDekSubkey'>;
 
 export async function createComplianceKeyManager(pool: Pool, config: Config): Promise<ComplianceKeyManager> {

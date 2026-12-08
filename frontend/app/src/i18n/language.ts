@@ -1,3 +1,5 @@
+// The interface language on this device. It follows the browser's language, and only a choice the member
+// makes is kept in local storage. A sign-out removes that choice and returns to the browser's language.
 import { useSyncExternalStore } from 'react';
 import i18next from 'i18next';
 import { onDisplayReset } from '../display/reset';

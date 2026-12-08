@@ -1,3 +1,5 @@
+// The banner every member sees while posting is paused for the group, with a reference to quote when
+// writing to the operators. It reads the same whatever caused the pause.
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/ui/Button';
 import { CaseReference } from './CaseReference';

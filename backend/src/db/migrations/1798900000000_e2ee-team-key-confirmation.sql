@@ -1,8 +1,13 @@
+-- Adds the organizing team's signed confirmation of a member's new key, so apps that trust the team's key
+-- accept it. Stored under the group's content key, with no record of who confirmed it or when.
 -- Up Migration
 
+-- The newest confirmation: the key's fingerprint, the team key epoch and the team's signature, encrypted
+-- under the content key. Only the web server may read it.
 alter table participants add column key_confirmed_enc bytea;
 grant select (key_confirmed_enc) on participants to cva_api;
 
+-- Clears the confirmation in the same change that replaces the member's key pair.
 create function cva_clear_key_confirmation() returns trigger
 language plpgsql
 set search_path = pg_catalog, public, pg_temp
@@ -20,6 +25,8 @@ create trigger cva_clear_key_confirmation
   for each row when (old.public_key is distinct from new.public_key)
   execute function cva_clear_key_confirmation();
 
+-- Under a legal hold, the confirmation may also be made or cleared, when nothing else on the record
+-- changes.
 create or replace function cva_reject_write_under_legal_hold() returns trigger
   language plpgsql
   set search_path = pg_catalog, public, pg_temp

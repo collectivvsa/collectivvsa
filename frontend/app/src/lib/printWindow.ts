@@ -1,3 +1,5 @@
+// Prints a page from a popup the app opens, such as the flyer, the check-in sheet or the union packet. The
+// print call and a close button are added from the app, so no script is written into the popup.
 const CLOSE_ID = 'cva-print-close';
 
 function addCloseControl(win: Window, label: string): void {

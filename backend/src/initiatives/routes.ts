@@ -1,3 +1,6 @@
+// The web server's routes for a group: its public preview and members' summary, the Data tab, the
+// organizers' settings, the join blocklist, strikes, meetings, union pledges, structure tests, and
+// creating and closing a group.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { policyAssentIncomplete, policyAssentMismatch } from '../lib/policyAssent.js';
 import { POLICY_LANGUAGE_DEFAULT, isPolicyInEffect } from '../config.js';
@@ -94,9 +97,10 @@ import { AVATAR_KEYS } from '../avatars.js';
 import { recordAppearancePick } from '../admin/appearancePicks.js';
 import { generateQrPngBase64 } from '../lib/qr.js';
 import { buildDataInventory, buildKeyViewPage, getCategoryPage, DATA_PAGE_SIZE, DATA_MAX_PAGE_SIZE } from './dataInventory.js';
+import { adoptLegacyAnswer, answerSeat, seatLink } from '../participants/answerLink.js';
 
 const UNION_DRIVE_ANNOUNCEMENT =
-  "Pledges for a union are open here. If you'd support forming a union, add your anonymous pledge in the Union tab. Only the total is ever shown, never who pledged.";
+  "Pledges for a union are open here. If you'd support forming a union, add your pledge in the Union tab. Only the total is ever shown, never who pledged.";
 
 export const STRIKE_SCHEDULED_ANNOUNCEMENT =
   'A strike is scheduled. See the date and details on the strike card above, and commit to join if you can.';
@@ -285,8 +289,12 @@ interface ScheduleMeetingBody {
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
+// A strike or meeting can be set at most 90 days ahead, so a far-off date cannot keep an abandoned group's
+// data from being deleted for inactivity.
 const MAX_EVENT_HORIZON_MS = 90 * MS_PER_DAY;
 
+// The date the dashboards show for deletion after inactivity. It follows the same rule as the deletion
+// itself, and is left empty while a strike or meeting is still ahead.
 function computeAutoDeleteAt(
   initiative: { lastOrganizerActivityAt: Date; strikeDate: Date | null; meetingDate: Date | null },
   days: number,
@@ -320,6 +328,9 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     { keyPrefix: 'initiative-data', limits: WRITE_LIMITS, identify: (request) => request.auth?.subjectId ?? null },
   ]);
 
+  // The group's preview and summary. A caller with no session in this group, an invite-code holder
+  // included, gets only the ID, title, workplace domain and sign-in method, and whether joining by the
+  // code alone is on and paused. Nothing about activity, counts, dates or members.
   app.get<{ Params: { id: string } }>(
     '/initiatives/:id',
     { preHandler: [publicSummaryRateLimit, optionalAuth(config)] },
@@ -341,6 +352,9 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
       };
     }
 
+    // Every member, the organizers included, gets the full summary. Its counts are totals, never who is
+    // behind them. While a group takes joins by the code alone, or has unconfirmed members, they move in
+    // five-minute steps. Only the main organizer is also told, as a yes or no, of a burst of such joins.
     const snapshot = (await countsAreSplit(app.db, app.redis, initiative.id, initiative.codeIsEnough))
       ? await countSnapshot(app.db, app.redis, initiative.id)
       : null;
@@ -410,12 +424,17 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
       organizerName: await findOrganizerSealedName(app.db, initiative.id, initiative.contentDekRef, app.keyManager),
       autoDeleteAt: computeAutoDeleteAt(initiative, config.inactivityAutoDeleteDays),
       autoDeleteDays: config.inactivityAutoDeleteDays,
+      // One flag for paused posting, whether a freeze or a legal hold caused it, so the summary does not
+      // say which. The banner's reference looks the same either way.
       frozen: initiative.frozen || initiative.legalHold,
       pauseReference: initiative.pauseReference,
       createdAt: initiative.createdAt,
     };
   });
 
+  // The Data tab, for this group's members and organizers only: the full listing, one page of a category,
+  // or everything one key protects. The server decides for each viewer what is shown and what is withheld,
+  // and the full listing is marked not to be cached.
   app.get<{ Params: { id: string } }>(
     '/initiatives/:id/data',
     { preHandler: [requireAuth(config), dataRateLimit] },
@@ -536,6 +555,8 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     },
   );
 
+  // For the organizers: the handles of members who are muted, and the check-in count. It does not return
+  // the member list.
   app.get<{ Params: { id: string } }>(
     '/initiatives/:id/lead-context',
     { preHandler: requireAuth(config) },
@@ -555,6 +576,8 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     },
   );
 
+  // For every member: each finished poll, strike, meeting and structure test with how many took part, as
+  // totals only. Entries from the Verified chat go only to those who can read it.
   app.get<{ Params: { id: string } }>(
     '/initiatives/:id/participation',
     { preHandler: requireAuth(config) },
@@ -573,6 +596,7 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     },
   );
 
+  // For the organizers: the group's join link, which carries the group's ID, and a QR code of it.
   app.get<{ Params: { id: string } }>(
     '/initiatives/:id/join-qr',
     { preHandler: requireAuth(config) },
@@ -592,6 +616,8 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     },
   );
 
+  // The organizers set or clear the group's description, plain or sealed in a browser. A muted organizer
+  // is refused, and once the group's history is marked sealed only a sealed description is accepted.
   app.patch<{ Body: { description?: string; descriptionSealed?: string }; Params: { id: string } }>(
     '/initiatives/:id',
     {
@@ -659,6 +685,8 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     },
   );
 
+  // The main organizer's own avatar and mark. Each choice is also added to a platform-wide tally of
+  // choices that names no group and no member.
   app.patch<{ Body: { avatar: string }; Params: { id: string } }>(
     '/initiatives/:id/avatar',
     {
@@ -726,6 +754,9 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     },
   );
 
+  // The join blocklist, for groups that join by email code, managed by the organizers. An address must be
+  // at the group's domain and is kept only as its identity fingerprint, made as a joiner's is. A label
+  // must arrive sealed with the organizers' room key, and the list never shows the fingerprint.
   app.get<{ Params: { id: string } }>(
     '/initiatives/:id/email-blocklist',
     { preHandler: requireAuth(config) },
@@ -849,6 +880,8 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     },
   );
 
+  // The main organizer's optional display name. It arrives only as a hash, with a copy sealed to their own
+  // key, so this route never receives the name itself. It cannot be cleared while a handover is on offer.
   app.patch<{ Body: { username: string }; Params: { id: string } }>(
     '/initiatives/:id/organizer-username',
     {
@@ -911,6 +944,7 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     },
   );
 
+  // The organizers set the estimated number of eligible coworkers and the workplace industry.
   app.patch<{ Body: { estimatedUnitSize: number | null }; Params: { id: string } }>(
     '/initiatives/:id/estimated-unit-size',
     {
@@ -992,6 +1026,8 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     },
   );
 
+  // Starting the union drive opens pledges, posts an announcement and queues a notification. It needs an
+  // estimate and no existing union, and happens once.
   app.post<{ Params: { id: string } }>(
     '/initiatives/:id/union-drive/start',
     { preHandler: requireAuth(config) },
@@ -1083,6 +1119,9 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     },
   );
 
+  // The main organizer's own notification contact. Only they may see which channels are on or change them,
+  // and the address is encrypted with the contact key and never sent back. Changing it needs their key's
+  // sign-in value and cancels any reset link in flight. A phone number is refused while texts are off.
   const organizerNotifySchema = {
     body: {
       type: 'object',
@@ -1201,6 +1240,8 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     },
   );
 
+  // The policy edition in force, open to anyone, with a digest of its text in each published language. The
+  // create and join forms show it and send it back with an acceptance.
   app.get('/policy', async () => ({
     version: config.policyVersion,
     textSha256: config.policyTexts[POLICY_LANGUAGE_DEFAULT] ?? '',
@@ -1209,6 +1250,9 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     inEffect: isPolicyInEffect(config.policyEffectiveDate, config.policyEffectiveTimeZone),
   }));
 
+  // The first step of creating a group. The age, location and policy attestations must all be given, and
+  // the edition accepted must be the one in force. Only a draft is stored, until the organizer proves they
+  // belong to the workplace.
   app.post<{ Body: DraftBody }>('/initiatives/draft', { schema: draftSchema, preHandler: draftRateLimit }, async (request, reply) => {
     const { title, domain, verificationMethod, hasExistingUnion, codeIsEnough, ageAttested, usAttested, acceptTerms,
       acceptedPolicyVersion, acceptedPolicyTextSha256, acceptedPolicyLanguage } = request.body;
@@ -1241,6 +1285,9 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     return { draftToken };
   });
 
+  // Closing a group, by the main organizer only, while they still hold the seat. It is refused while the
+  // group is frozen or under a legal hold. Once it is recorded, a closure notice is queued and the closing
+  // process is asked to destroy the group's keys and delete its data after a grace period.
   app.post<{ Body: CloseBody; Params: { id: string } }>(
     '/initiatives/:id/close',
     { schema: closeSchema, preHandler: [requireAuth(config), organizerBroadcastRateLimit] },
@@ -1323,6 +1370,8 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     }
   }
 
+  // An announcement carrying a co-organizer's own words reads in the group's voice, but records that
+  // co-organizer as the one who acted, so moderation and the legal-request tools name the right person.
   async function announcementActorId(auth: FastifyRequest['auth'], initiativeId: string): Promise<string | null> {
     if (isMainOrganizer(auth, initiativeId)) return null;
     return memberParticipantId(app.db, auth, initiativeId);
@@ -1352,6 +1401,8 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
       app.keyManager,
     );
 
+  // The organizers schedule or reschedule a strike. The change and its feed announcement are saved
+  // together under the group's lock, and only then are members notified. A muted organizer is refused.
   app.post<{ Body: ScheduleBody; Params: { id: string } }>(
     '/initiatives/:id/schedule',
     { schema: scheduleSchema, preHandler: [requireAuth(config), organizerBroadcastRateLimit] },
@@ -1470,6 +1521,8 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     },
   );
 
+  // Cancelling or completing a strike posts the organizer's words with the final totals and keeps those
+  // totals in the group's history. Then every commitment, check-in and shift sign-up for it is deleted.
   async function leadWordsFrom(initiativeId: string, body: LeadWordsBody, field: 'reason' | 'summary'): Promise<LeadWords | { refusal: string }> {
     const plain = body[field];
     const sealed = field === 'reason' ? body.reasonSealed : body.summarySealed;
@@ -1629,6 +1682,9 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     },
   );
 
+  // A member commits to a strike, or takes it back, before it starts. Taking it back also takes them off
+  // their shifts. Only the count goes out to the group, and in a small group it is sent after a short
+  // random delay, so its timing does not point to who acted.
   async function guardStrikeCommitment(
     request: FastifyRequest,
     reply: FastifyReply,
@@ -1676,7 +1732,7 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
         const s = rows[0];
         if (!s || s.status !== 'strike_scheduled' || !s.strike_date) return 'no_strike';
         if (s.strike_date.getTime() <= Date.now()) return 'started';
-        await commitToStrike(client, initiativeId, subjectId);
+        await commitToStrike(client, initiativeId, subjectId, app.keyManager);
         return 'ok';
       });
       if (outcome === 'frozen') {
@@ -1705,7 +1761,7 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
 
       const subjectId = (await memberParticipantId(app.db, request.auth, initiativeId))!;
       const outcome = await mutateUnlessInitiativeFrozen(app.db, initiativeId, async (client) => {
-        await withdrawFromStrike(client, subjectId);
+        await withdrawFromStrike(client, subjectId, app.keyManager);
         await withdrawFromAllShifts(client, initiativeId, 'group', subjectId);
       });
       if (outcome === 'frozen') {
@@ -1717,6 +1773,8 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     },
   );
 
+  // A member pledges support for a union, or takes it back, once the drive has started and only where no
+  // union exists. Only the count goes out, delayed in a small group as above.
   async function guardPledge(
     request: FastifyRequest,
     reply: FastifyReply,
@@ -1790,7 +1848,7 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
 
       const subjectId = (await memberParticipantId(app.db, request.auth, initiativeId))!;
       const outcome = await mutateUnlessInitiativeFrozen(app.db, initiativeId, (client) =>
-        withdrawPledge(client, subjectId));
+        withdrawPledge(client, subjectId, app.keyManager));
       if (outcome === 'frozen') {
         reply.code(403);
         return { error: 'initiative_frozen' };
@@ -1799,6 +1857,8 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
       return { pledged: false, count };
     },
   );
+
+  // The organizers schedule or reschedule a meeting, as for a strike, with its feed announcement.
 
   app.post<{ Body: ScheduleMeetingBody; Params: { id: string } }>(
     '/initiatives/:id/meeting/schedule',
@@ -1891,6 +1951,8 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     },
   );
 
+  // Cancelling or completing a meeting posts the organizer's words with the final count, and keeps it in
+  // the group's history. Then every reply to the meeting is deleted.
   async function endScheduledMeeting(
     reply: FastifyReply,
     auth: FastifyRequest['auth'],
@@ -2027,6 +2089,8 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     },
   );
 
+  // A member says they will come to a meeting, or takes it back, before it starts. Only the count goes
+  // out, delayed in a small group as for a strike.
   async function guardMeetingCommitment(
     request: FastifyRequest,
     reply: FastifyReply,
@@ -2117,7 +2181,7 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
 
       const subjectId = (await memberParticipantId(app.db, request.auth, initiativeId))!;
       const outcome = await mutateUnlessInitiativeFrozen(app.db, initiativeId, (client) =>
-        withdrawFromMeeting(client, subjectId));
+        withdrawFromMeeting(client, subjectId, app.keyManager));
       if (outcome === 'frozen') {
         reply.code(403);
         return { error: 'initiative_frozen' };
@@ -2127,6 +2191,8 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     },
   );
 
+  // The organizers start a structure test: what to do, plain or sealed in a browser, a date, and a target
+  // share of the estimated workforce. It is stored encrypted, and its feed announcement is saved with it.
   app.post<{ Params: { id: string }; Body: { action?: string; actionSealed?: string; date: string; targetPct: number } }>(
     '/initiatives/:id/test/start',
     { schema: startTestSchema, preHandler: [requireAuth(config), organizerBroadcastRateLimit] },
@@ -2214,6 +2280,9 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     },
   );
 
+  // A member's private answers about a structure test: that they are in, before the date, and that
+  // they took part, after it. An answer counts from the next five-minute boundary, and the totals never
+  // show who answered.
   async function answerTest(
     request: FastifyRequest<{ Params: { id: string } }>,
     reply: FastifyReply,
@@ -2236,15 +2305,19 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
       if (change.step === 'commit' && past) return 'test_date_passed' as const;
       if (change.step === 'tookPart' && !past) return 'test_date_not_reached' as const;
       const column = change.step === 'commit' ? 'committed_from' : 'took_part_from';
+      const seat = await answerSeat(client, app.keyManager, me);
+      if (!seat || seat.initiativeId !== initiativeId) return 'no_test' as const;
+      await adoptLegacyAnswer(client, seat, 'test');
+      const link = seatLink(seat, 'test');
       if (change.value) {
         await client.query(
-          `insert into test_commitments (participant_id, initiative_id, ${column}) values ($1, $2, $3)
-           on conflict (participant_id) do update set ${column} = coalesce(test_commitments.${column}, excluded.${column})`,
-          [me, initiativeId, countsFrom(config.rosterVisibilityWindowMs)],
+          `insert into test_commitments (member_link, confirmed, initiative_id, ${column}) values ($1, $2, $3, $4)
+           on conflict (member_link) do update set ${column} = coalesce(test_commitments.${column}, excluded.${column})`,
+          [link, seat.confirmed, initiativeId, countsFrom(config.rosterVisibilityWindowMs)],
         );
       } else {
-        await client.query(`update test_commitments set ${column} = null where participant_id = $1`, [me]);
-        await client.query('delete from test_commitments where participant_id = $1 and committed_from is null and took_part_from is null', [me]);
+        await client.query(`update test_commitments set ${column} = null where member_link = $1`, [link]);
+        await client.query('delete from test_commitments where member_link = $1 and committed_from is null and took_part_from is null', [link]);
       }
       return 'ok' as const;
     });
@@ -2274,6 +2347,8 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     (request, reply) => answerTest(request, reply, { step: 'tookPart', value: request.body.tookPart }),
   );
 
+  // Completing or cancelling a structure test posts the organizer's words with the final totals and
+  // deletes every answer. Only a completed one is kept in the group's history.
   async function endMajorityTest(reply: FastifyReply, auth: FastifyRequest['auth'], initiativeId: string, words: LeadWords, outcome: 'completed' | 'cancelled') {
     const actorParticipantId = await announcementActorId(auth, initiativeId);
     const result = await mutateUnlessInitiativeFrozen(app.db, initiativeId, async (client) => {

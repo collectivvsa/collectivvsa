@@ -1,3 +1,5 @@
+// Chooses how a document is edited: the formatted editor, or its markdown source, which is used while
+// conflict markers remain. It sends nothing itself.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hasConflictMarkers } from './markdown';

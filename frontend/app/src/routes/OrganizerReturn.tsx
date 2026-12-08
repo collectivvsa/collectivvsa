@@ -1,3 +1,6 @@
+// Where a former organizer's request to rejoin as a member lands after its proof: a single-use link from
+// their personal email, redeemed here, or a work-account sign-in already finished. It says when they can
+// sign in as a member.
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -38,6 +41,8 @@ export default function OrganizerReturn() {
     return err instanceof ApiError ? describeError(t, err, 'organizerReturn.errorGeneric') : t('organizerReturn.errorGeneric', { code });
   }
 
+  // The link's token is removed from the address bar as soon as it is read, and the username a sign-in
+  // handed over leaves the history entry.
   useEffect(() => {
     if (!tokenFromLink) return;
     const next = new URLSearchParams(searchParams);

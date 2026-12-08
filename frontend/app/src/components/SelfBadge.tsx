@@ -1,3 +1,5 @@
+// The signed-in person's own badge, on their dashboard or in the operator console: their name (or their
+// role, when they have none), role, avatar, emblem and the marks they hold. Tapping it opens Settings.
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { avatarSrc } from './avatars';

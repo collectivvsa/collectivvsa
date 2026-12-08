@@ -1,3 +1,5 @@
+// Draws a QR code in the browser, so the flyer's join link, invite words included, does not go to the
+// server to be drawn.
 import qrcode from 'qrcode-generator';
 
 export function qrDataUrl(text: string): string {

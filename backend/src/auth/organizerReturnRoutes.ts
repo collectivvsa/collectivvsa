@@ -1,3 +1,5 @@
+// Routes for a former organizer rejoining as a member with their retired key. None issues a session. The
+// key is sent again on each call that needs it, never traded for a ticket.
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
 import { requireAuth } from './authenticate.js';
@@ -128,6 +130,8 @@ export async function registerOrganizerReturnRoutes(app: FastifyInstance, config
   const retiredProof = (body: { signIn?: string }): { error: string; status: number } | { secret: string } =>
     body.signIn === undefined ? ({ error: 'invalid_request', status: 400 } as const) : { secret: body.signIn };
 
+  // Answers only to the exact retired key. The locked private key is returned only to a former organizer
+  // with no member login.
   app.post<{ Body: { initiativeId: string; signIn?: string } }>(
     '/auth/organizer/return/status',
     { schema: statusSchema, preHandler: keyedRateLimit },
@@ -149,6 +153,8 @@ export async function registerOrganizerReturnRoutes(app: FastifyInstance, config
     },
   );
 
+  // Opens a request with the chosen member password as the browser derived it. A personal-email request is
+  // sent its link, and a key-only request a notice that the key was used.
   app.post<{
     Body: {
       initiativeId: string;
@@ -221,6 +227,8 @@ export async function registerOrganizerReturnRoutes(app: FastifyInstance, config
     },
   );
 
+  // Work proof by email code. The address is fingerprinted at once and compared with the former
+  // organizer's only after the code is confirmed.
   app.post<{ Body: { returnRef: string; email: string } }>(
     '/auth/organizer/return/email/start',
     { schema: emailStartSchema, preHandler: emailStartRateLimit },
@@ -320,6 +328,7 @@ export async function registerOrganizerReturnRoutes(app: FastifyInstance, config
     },
   );
 
+  // The personal-email proof link, redeemed once.
   app.post<{ Body: { token: string } }>(
     '/auth/organizer/return/link',
     { schema: linkSchema, preHandler: keyedRateLimit },
@@ -342,6 +351,7 @@ export async function registerOrganizerReturnRoutes(app: FastifyInstance, config
     },
   );
 
+  // The organizers see each return whose wait is running, by display name.
   app.get<{ Params: { id: string } }>(
     '/initiatives/:id/organizer-returns',
     { preHandler: requireAuth(config) },
@@ -367,6 +377,7 @@ export async function registerOrganizerReturnRoutes(app: FastifyInstance, config
     },
   );
 
+  // The organizer or any co-organizer can stop a return.
   app.post<{ Params: { id: string; returnId: string } }>(
     '/initiatives/:id/organizer-returns/:returnId/stop',
     { preHandler: [requireAuth(config), leadWriteRateLimit] },

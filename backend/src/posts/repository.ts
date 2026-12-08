@@ -1,3 +1,6 @@
+// How posts are stored and read. A post's text, poll, labels and details are stored encrypted with the
+// group's content key, and text sealed in a member's browser is kept as sealed inside that. Every list of
+// posts reads one channel: the feed, the organizers' room or the Verified chat.
 import { createHash } from 'node:crypto';
 import type { SealedName } from '../participants/username.js';
 import type { Pool, PoolClient } from 'pg';
@@ -11,6 +14,7 @@ import { runDetached } from '../secrets/requestDekCache.js';
 import { extractMentionHandles, insertMentions, replaceMentions, resolveMentions } from './mentions.js';
 import { notWithheld } from './visibility.js';
 import type { ShiftFinalTotal } from '../strike/shifts.js';
+import { adoptLegacyAnswer, answerSeat, seatLink, type AnswerKeyManager } from '../participants/answerLink.js';
 import {
   answerColumns,
   answerFromRow,
@@ -49,6 +53,8 @@ export interface DocumentRef {
   titleSealed?: true;
 }
 
+// A post's details, kept in one blob encrypted with the content key, which no query searches or sorts
+// by: event markers, labels, the franking tag, the writer's key fingerprint, a poll's kind and result.
 interface PostMeta {
   strikeEvent?: StrikeEvent | null;
   meetingEvent?: MeetingEvent | null;
@@ -58,6 +64,8 @@ interface PostMeta {
   notify?: boolean;
   automated?: boolean;
   organizerAgreed?: boolean;
+  // Whether the author was one of the organizers when they wrote it. Read for reports only, and not sent
+  // with the post.
   authorLead?: boolean;
   textSealed?: boolean;
   historySealed?: true;
@@ -127,6 +135,8 @@ export interface CreatePostParams {
   authorKey?: string;
 }
 
+// A post's channel: the feed every member reads, the organizers' room, or the Verified chat, which the
+// organizers and the members verified in person read.
 export type PostAudience = 'all' | 'leads' | 'verified';
 
 export interface Post {
@@ -232,6 +242,9 @@ interface PostRow {
   editor_username_hash_enc: Buffer | null;
 }
 
+// What a post read returns: the encrypted text and details, the author's handle and encrypted name,
+// avatar and emblem, the parent post's author and time, the reply count and the members it mentions. A
+// withheld parent reads as none, and withheld replies are not counted.
 const POST_SELECT = `p.id, p.initiative_id, p.audience, p.type, p.content_enc, p.question_enc, p.options_enc, p.meta_enc, p.created_at,
   p.author_type, p.author_participant_id, p.reply_to_post_id,
   init.content_dek_ref,
@@ -299,6 +312,7 @@ const POST_SELECT = `p.id, p.initiative_id, p.audience, p.type, p.content_enc, p
   left join participants parent_author on parent_author.id = parent.author_participant_id
   left join participants editor on editor.id = p.edited_by_participant_id`;
 
+// On a read, a field that cannot be decrypted shows a placeholder rather than failing the whole page.
 async function safeUnwrap(km: PostKeyManager, dekRef: string, enc: Buffer, fallback: string): Promise<string> {
   try {
     return await km.unwrapDek(dekRef, enc);
@@ -335,6 +349,8 @@ async function safeUnwrapMeta(km: Pick<PostKeyManager, 'unwrapDek'>, dekRef: str
   }
 }
 
+// Writes that rewrite a post's encrypted fields decrypt strictly and stop on failure, so a field that
+// could not be read is never saved back blank.
 async function strictUnwrap(km: PostKeyManager, dekRef: string, enc: Buffer): Promise<string> {
   return km.unwrapDek(dekRef, enc);
 }
@@ -352,6 +368,8 @@ async function strictUnwrapMeta(km: PostKeyManager, dekRef: string, enc: Buffer 
   return parsed as PostMeta;
 }
 
+// Builds a post for its readers. An edit names the editor only when it was not the author's own, a post
+// by one of the organizers never reads as endorsed, and a post by an earlier organizer keeps their name.
 async function toPost(
   row: PostRow,
   km: PostKeyManager,
@@ -506,6 +524,7 @@ async function contentDekRefForPost(client: Queryable, postId: string): Promise<
   return ref;
 }
 
+// An attached image is stored with its type and time, all encrypted with the content key.
 export async function storePostImage(
   client: Queryable,
   postId: string,
@@ -553,6 +572,7 @@ export interface PostFile {
   bytes: Buffer;
 }
 
+// An attached PDF is stored with its name, size and time, all encrypted with the content key.
 export async function storePostFile(
   client: Queryable,
   postId: string,
@@ -598,6 +618,8 @@ export async function getPostFile(client: Queryable, postId: string, km: PostKey
   return { fileName, bytes: await km.decryptBytes(row.content_dek_ref, row.bytes_enc) };
 }
 
+// For reports: whether the author was one of the organizers when writing, which co-organizer triggered
+// an announcement, and who last edited the text, read together with the franking tag.
 export async function getPostAttribution(
   client: Queryable,
   postId: string,
@@ -646,6 +668,9 @@ export function isPollClosed(post: Post): boolean {
   return post.closesAt !== null && post.closesAt.getTime() <= Date.now();
 }
 
+// Stores a new post encrypted with the content key. A meeting of the organizing team is kept only on a
+// room post. Mentions are found in the same transaction, from the text, or for sealed text from the name
+// hashes its app sent. A new poll adds one to a platform-wide poll count.
 export async function insertPost(client: Queryable, params: CreatePostParams, km: PostKeyManager): Promise<Post> {
   const dekRes = await client.query<{ content_dek_ref: string }>(
     'select content_dek_ref from initiatives where id = $1',
@@ -723,8 +748,12 @@ export async function insertPost(client: Queryable, params: CreatePostParams, km
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// A post withheld under a copyright notice is kept with everything attached, so it can be restored, and
+// the reads members see leave it out.
 export const NOT_WITHHELD = notWithheld('p');
 
+// Withholding keeps the time a post was first withheld. Restoring clears it and any counter-notification
+// mark, and a filed counter-notification is recorded on the post.
 export async function withholdPost(client: Queryable, id: string): Promise<boolean> {
   const result = await client.query(
     'update posts set withheld_at = now() where id = $1 and withheld_at is null',
@@ -749,8 +778,11 @@ export async function markCounterNotice(client: Queryable, id: string): Promise<
   return (result.rowCount ?? 0) > 0;
 }
 
+// A withheld post is destroyed 30 days after it was withheld, unless a counter-notification was filed.
 export const WITHHELD_POST_RETENTION_DAYS = 30;
 
+// A withheld post's case record: its case reference, group and post, and when a counter-notification was
+// filed or access restored. It is a row of its own, so it outlasts both the reports and the post.
 export async function recordWithheldCase(
   client: Queryable,
   groupRef: string,
@@ -777,6 +809,9 @@ export async function markCaseRestored(client: Queryable, groupRef: string): Pro
   await client.query('update withheld_cases set restored_at = now() where post_ref = $1', [groupRef]);
 }
 
+// Run by the closing process: destroys withheld posts past their 30 days, except in groups that are frozen
+// or under a legal hold and posts with a counter-notification. It returns only a count, and that process
+// can read nothing of a post but its ID and withholding times.
 export async function purgeExpiredWithheldPosts(
   client: Queryable,
   retentionDays: number = WITHHELD_POST_RETENTION_DAYS,
@@ -788,6 +823,7 @@ export async function purgeExpiredWithheldPosts(
   return rows[0]?.destroyed ?? 0;
 }
 
+// Reads one post. Every caller must say whether a withheld post counts, and member reads leave it out.
 export async function findPostById(
   client: Queryable,
   id: string,
@@ -812,6 +848,7 @@ export async function countRepliesToPost(client: Queryable, parentPostId: string
   return Number(rows[0]?.count ?? 0);
 }
 
+// A post's direct replies, oldest first, at most 500, with withheld replies left out.
 export async function findRepliesToPost(client: Queryable, parentPostId: string, km: PostKeyManager): Promise<Post[]> {
   if (!UUID_RE.test(parentPostId)) return [];
   const { rows } = await client.query<PostRow>(
@@ -836,6 +873,8 @@ export interface ListPostsOptions {
   after?: { createdAt: Date; id: string };
 }
 
+// A page of one channel's posts, newest first, never a withheld post. The channel has no default, so
+// every caller names the one it reads.
 export async function listPosts(client: Queryable, initiativeId: string, opts: ListPostsOptions, km: PostKeyManager): Promise<Post[]> {
   const params: unknown[] = [initiativeId, opts.limit, opts.audience];
   let cursor = '';
@@ -863,6 +902,8 @@ export async function deletePost(client: Queryable, id: string): Promise<boolean
   return (result.rowCount ?? 0) > 0;
 }
 
+// Deletes a post under the group's lock: refused while the group is frozen or under a legal hold, and
+// when the caller has lost the right to delete it. A deletion record is written in the same transaction.
 export async function deletePostUnlessFrozen(
   pool: Pool,
   id: string,
@@ -926,6 +967,8 @@ export async function currentEditedAt(
   }
 }
 
+// Rewrites a post's text and records the edit time, encrypted, and the editing member. A sealed post's new
+// text brings its own franking tag and key fingerprint, and the post's mentions are worked out again.
 export async function updatePostContent(
   client: Queryable,
   id: string,
@@ -988,6 +1031,8 @@ export async function updatePostContent(
   return findPostById(client, id, km, { includeWithheld: true });
 }
 
+// Posts written before sealed messages, for re-sealing by the app of the organizer or a co-organizer.
+// Announcements the server wrote, withheld posts and posts with an attachment are left as they are.
 export type HistoryPostKind = 'message' | 'poll' | 'closed-poll' | 'room-meeting';
 export interface PlainPostForHistory {
   id: string;
@@ -1170,6 +1215,8 @@ function plainHistoryLabel(meta: PostMeta): 'management' | PostLabel | null {
   return meta.postLabel === 'win' || meta.postLabel === 'whyIn' ? meta.postLabel : null;
 }
 
+// A writer's own feed messages whose words were re-sealed but whose label is still plain, for their own
+// app to seal. Storing the sealed label removes the plain one, and is not an edit.
 export async function ownPlainHistoryLabels(
   db: Queryable,
   initiativeId: string,
@@ -1215,6 +1262,8 @@ export async function sealHistoryLabel(client: PoolClient, postId: string, km: P
   await client.query('update posts set meta_enc = $2 where id = $1', [postId, await km.wrapDek(dek, JSON.stringify(meta))]);
 }
 
+// Replaces a plain post's texts with their sealed forms in one write, with the history mark, the franking
+// tag and the writer's key fingerprint. It is not an edit, so no edit time is written.
 export async function sealPostForHistory(
   client: PoolClient,
   postId: string,
@@ -1249,6 +1298,8 @@ export async function sealPostForHistory(
   }
 }
 
+// An agreement row holds the post, the member and the time, the time encrypted. Agreeing twice counts
+// once.
 export async function addAgreement(
   client: Queryable,
   postId: string,
@@ -1267,6 +1318,7 @@ export async function removeAgreement(client: Queryable, postId: string, partici
   await client.query('delete from post_agreements where post_id = $1 and participant_id = $2', [postId, participantId]);
 }
 
+// The organizers' endorsement of a post is a flag inside its encrypted details.
 export async function setOrganizerAgreed(client: Queryable, postId: string, agreed: boolean, km: PostKeyManager): Promise<void> {
   const { rows } = await client.query<{ meta_enc: Buffer | null; content_dek_ref: string }>(
     'select p.meta_enc, i.content_dek_ref from posts p join initiatives i on i.id = p.initiative_id where p.id = $1',
@@ -1280,6 +1332,8 @@ export async function setOrganizerAgreed(client: Queryable, postId: string, agre
   await client.query('update posts set meta_enc = $2 where id = $1', [postId, metaEnc]);
 }
 
+// Clears the endorsement from every post by one member, when they become or stop being a co-organizer.
+// Each post is rewritten under the group's lock, and the work stops at a freeze or legal hold.
 export async function clearEndorsementsByAuthor(
   pool: Pool,
   participantId: string,
@@ -1314,6 +1368,7 @@ export async function clearEndorsementsByAuthor(
   return cleared;
 }
 
+// Agreements are read as counts per post, or as the posts that one given member agreed to.
 export async function countAgreements(client: Queryable, postId: string): Promise<number> {
   const { rows } = await client.query<{ count: string }>(
     'select count(*) as count from post_agreements where post_id = $1',
@@ -1356,16 +1411,21 @@ export async function agreedPostIdsForParticipant(
   return new Set(rows.map((row) => row.post_id));
 }
 
+// One member's own answers to a set of polls. A member's answer is one row per poll, replaced when they
+// vote again.
 export async function ownPollAnswersForPosts(
   client: Queryable,
   pollIds: string[],
   participantId: string,
+  km: AnswerKeyManager,
 ): Promise<Map<string, StoredPollAnswer>> {
   if (pollIds.length === 0) return new Map();
+  const seat = await answerSeat(client, km, participantId);
+  if (!seat) return new Map();
   const { rows } = await client.query<{ poll_id: string; option_index: number | null; choices: number[] | null; ratings: number[] | null }>(
     `select poll_id, option_index, choices, ratings from poll_responses
-     where poll_id = any($1::uuid[]) and participant_id = $2`,
-    [pollIds, participantId],
+     where poll_id = any($1::uuid[]) and (member_link = any($2::text[]) or participant_id = $3)`,
+    [pollIds, pollIds.map((pollId) => seatLink(seat, 'poll', pollId)), participantId],
   );
   const own = new Map<string, StoredPollAnswer>();
   for (const row of rows) {
@@ -1378,17 +1438,23 @@ export async function ownPollAnswersForPosts(
 export async function upsertPollResponse(
   client: Queryable,
   params: { pollId: string; participantId: string; answer: StoredPollAnswer },
+  km: AnswerKeyManager,
 ): Promise<void> {
   const columns = answerColumns(params.answer);
+  const seat = await answerSeat(client, km, params.participantId);
+  if (!seat) return;
+  await adoptLegacyAnswer(client, seat, 'poll', params.pollId);
   await client.query(
-    `insert into poll_responses (poll_id, participant_id, option_index, choices, ratings)
-     values ($1, $2, $3, $4, $5)
-     on conflict (poll_id, participant_id)
+    `insert into poll_responses (poll_id, member_link, confirmed, option_index, choices, ratings)
+     values ($1, $2, $3, $4, $5, $6)
+     on conflict (poll_id, member_link)
      do update set option_index = excluded.option_index, choices = excluded.choices, ratings = excluded.ratings, responded_at = now()`,
-    [params.pollId, params.participantId, columns.option_index, columns.choices, columns.ratings],
+    [params.pollId, seatLink(seat, 'poll', params.pollId), seat.confirmed, columns.option_index, columns.choices, columns.ratings],
   );
 }
 
+// Records a vote under the group's lock. Refused once the poll's time has passed, and while the group is
+// frozen, under a legal hold or closing.
 export async function castPollVote(
   pool: Pool,
   params: { pollId: string; participantId: string; answer: StoredPollAnswer },
@@ -1435,7 +1501,7 @@ export async function castPollVote(
       await client.query('rollback');
       return 'closed';
     }
-    await upsertPollResponse(client, params);
+    await upsertPollResponse(client, params, km);
     await client.query('commit');
     return 'ok';
   } catch (err) {
@@ -1446,6 +1512,9 @@ export async function castPollVote(
   }
 }
 
+// Closes a poll for good, in one transaction: the question and totals are kept, encrypted with the content
+// key, every member's answer is deleted, and the number who answered joins the channel's participation
+// history (never the room's). Nothing happens while the group is frozen or under a legal hold.
 export function collapsePoll(pool: Pool, postId: string, km: PostKeyManager): Promise<void> {
   return runDetached(() => collapsePollUncached(pool, postId, km));
 }
@@ -1524,6 +1593,7 @@ async function countsSplitAtClose(client: Queryable, initiativeId: string, km: P
   return rows[0]?.unconfirmed === true;
 }
 
+// Opening the feed or the Data tab also closes for good any poll there whose time has passed.
 export async function collapseClosedPolls(pool: Pool, postIds: string[], km: PostKeyManager): Promise<void> {
   for (const id of postIds) {
     await collapsePoll(pool, id, km);
@@ -1546,6 +1616,8 @@ export async function collapseClosedPollsForInitiative(pool: Pool, initiativeId:
   await collapseClosedPolls(pool, closed, km);
 }
 
+// The scheduled job closes a poll for good only once its close time, read again from its details, has
+// passed. An earlier run waits for the time remaining.
 export async function collapsePollIfDue(
   pool: Pool,
   postId: string,
@@ -1585,6 +1657,8 @@ async function livePollBatch(pool: Pool, cursor: { createdAt: Date; id: string }
   return rows;
 }
 
+// A timed sweep across all groups, 200 polls at a time, closes for good every poll whose time has passed,
+// so answers are deleted even in a group nobody opens again. Frozen and held groups are skipped.
 export async function collapseAllClosedPolls(pool: Pool, km: PostKeyManager): Promise<number> {
   let collapsedTotal = 0;
   let after: { createdAt: Date; id: string } | null = null;

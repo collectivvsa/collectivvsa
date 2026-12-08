@@ -1,3 +1,5 @@
+// Prints a document from this device: its title and body are written into a new window for the browser's
+// print dialog, which can also save a PDF. Nothing is sent.
 import { writeAndPrint } from '../../lib/printWindow';
 import { markdownToHtml } from './markdown';
 

@@ -1,3 +1,5 @@
+-- A function that tells an approver how many different approvers have approved a matter so far, counting
+-- only unused, unexpired approvals by unrevoked approvers. It returns a number, never the approvals.
 -- Up Migration
 
 create or replace function count_distinct_approvals(
@@ -21,6 +23,7 @@ as $$
      and ap.revoked_at is null;
 $$;
 
+-- Only the approver role may call it. That role cannot read the approvals table itself.
 revoke execute on function count_distinct_approvals(text, text, text) from public;
 grant execute on function count_distinct_approvals(text, text, text) to cva_compliance_approver;
 

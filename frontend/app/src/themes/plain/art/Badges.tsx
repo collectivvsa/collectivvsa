@@ -1,3 +1,5 @@
+// The plain theme's member badges for the roster, the members wall and the reader's own badge. It draws
+// only what it is given and sends nothing.
 import type { ParticipantBadgeProps, SelfBadgeCardProps } from '../../art';
 import { SELF_LEVEL_TILE } from '../../art';
 import { badgeFill } from '../../../components/badgeRole';

@@ -1,3 +1,5 @@
+-- Adds operator broadcasts: one row per message from the operator to every member, linked to no group or
+-- member.
 -- Up Migration
 
 create table operator_broadcasts (
@@ -13,10 +15,13 @@ create table operator_broadcasts (
 create index operator_broadcasts_active_created_idx
   on operator_broadcasts (active, created_at desc);
 
+-- The operator console may write and read broadcasts.
 grant select, insert, update on operator_broadcasts to cva_admin;
 
+-- The web server may read broadcasts, to show them to members, and may also write them.
 grant select, insert, update on operator_broadcasts to cva_api;
 
+-- The notification sender may read broadcasts, to send them to members who chose to be notified.
 grant select on operator_broadcasts to cva_notification_worker;
 
 -- Down Migration

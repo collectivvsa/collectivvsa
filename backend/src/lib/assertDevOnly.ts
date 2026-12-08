@@ -1,3 +1,5 @@
+// A guard for development helpers that read live secrets: they run only when NODE_ENV is exactly
+// development and every database and Redis address they would reach is on this machine.
 export function assertDevOnly(opts: { purpose: string; localResourceUrls: string[] }): void {
   if (process.env.NODE_ENV !== 'development') {
     throw new Error(

@@ -1,3 +1,6 @@
+// A short explanation, for the chosen way of verifying, of what happens to the work email or work account
+// a person joins with, and the technical details behind an info mark. Shows nothing for a group that does
+// not verify work accounts.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../components/marks';

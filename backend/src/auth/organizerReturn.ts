@@ -1,3 +1,6 @@
+// A former organizer with no member login rejoining with their retired key. The key opens a request, never
+// a session: after a wait (3 days with a work or personal email proof, 7 with the key alone) that the
+// organizers can stop, their next sign-in moves their chosen password onto their member row.
 import type { Pool, PoolClient } from 'pg';
 import argon2 from 'argon2';
 import { verifyPasswordOrDummy } from './passwordVerify.js';
@@ -9,6 +12,8 @@ import { findInitiativeById, type InitiativeKeyManager } from '../initiatives/re
 
 type Queryable = Pool | PoolClient;
 
+// A proof must arrive within an hour. A request never completed lapses 30 days after its wait ends, and
+// the closing process clears what it held.
 export const RETURN_WAIT_VERIFIED_DAYS = 3;
 export const RETURN_WAIT_KEY_ONLY_DAYS = 7;
 export const RETURN_PROOF_WINDOW_MS = 60 * 60 * 1000;
@@ -27,6 +32,7 @@ export function returnShownStatus(alias: string): string {
     end)`;
 }
 
+// After three failed proofs or stops against one retired key, that key may not ask again.
 export const RETURN_ATTEMPT_LIMIT = 3;
 const RETIRED_CANDIDATES = 2;
 
@@ -38,6 +44,8 @@ export interface RetiredKeyMatch {
   hasMemberLogin: boolean;
 }
 
+// Checks a key against the two most recently retired organizer credentials, always running two argon2
+// checks, so timing does not show how many former organizers a group has.
 export async function verifyRetiredOrganizerKey(
   db: Queryable,
   initiativeId: string,
@@ -72,6 +80,7 @@ export async function verifyRetiredOrganizerKey(
   return match;
 }
 
+// Reads the returner's private key as locked under a retired credential, and its public half.
 export async function findRetiredOrganizerKeys(
   db: Queryable,
   credentialId: string,
@@ -86,6 +95,8 @@ export async function findRetiredOrganizerKeys(
   return row?.public_key && row.private_key_by_key ? { publicKey: row.public_key, privateKeyByKey: row.private_key_by_key } : null;
 }
 
+// Expires lapsed requests and clears their password, key and link. Under a legal hold or freeze only those
+// are cleared. The closing process also runs it on its regular sweep.
 export async function settleLapsedReturnRequests(db: Queryable, initiativeId: string | null): Promise<number> {
   const { rows } = await db.query<{ settled: number }>(
     'select cva_settle_lapsed_return_requests($1::int, $2::text) as settled',
@@ -151,6 +162,8 @@ async function readSubject(db: Queryable, participantId: string): Promise<Return
   return rows[0] ?? null;
 }
 
+// What the return screen offers the holder of a retired key: the possible proofs, attempts left and any
+// open request.
 export async function readReturnStatus(
   db: Queryable,
   match: RetiredKeyMatch,
@@ -223,6 +236,8 @@ export type CreateReturnOutcome =
         | 'stale_salt';
     };
 
+// Opens a request, refused under a legal hold or freeze, once the key has used up its attempts, or if the
+// member row has a login. The chosen password is held as an argon2id hash only until the request ends.
 export async function createReturnRequest(
   pool: Pool,
   km: Pick<ParticipantKeyManager, 'wrapDek' | 'deriveDekSubkey' | 'unwrapDek'>,
@@ -421,6 +436,9 @@ async function requestInitiativeHeld(
   return rows[0]?.held ?? false;
 }
 
+// A work identity proved by email code or a sign-in provider is compared with the former organizer's
+// stored fingerprint only here. A match starts the 3-day wait, and a mismatch ends the request as a failed
+// attempt.
 export async function applyWorkProof(
   pool: Pool,
   km: UsernameDecryptor,
@@ -499,6 +517,7 @@ async function usernameOf(db: Queryable, participantId: string, km: UsernameDecr
   return row ? decryptUsername(km, row.content_dek_ref, row.username_enc) : null;
 }
 
+// The personal-email proof: a link valid for an hour, used once, and checked against an argon2id hash.
 export async function redeemReturnLink(
   pool: Pool,
   km: UsernameDecryptor,
@@ -564,6 +583,7 @@ export interface PendingReturnForLeads {
   createdAt: Date;
 }
 
+// The returns whose wait is running, for the organizers.
 export async function listPendingReturns(db: Queryable, initiativeId: string): Promise<PendingReturnForLeads[]> {
   const { rows } = await db.query<{
     id: string;
@@ -588,6 +608,8 @@ export async function listPendingReturns(db: Queryable, initiativeId: string): P
   }));
 }
 
+// Stops a pending return and clears its password. Under a legal hold or freeze only its secrets are
+// cleared, and the request then counts as stopped.
 export async function stopReturn(
   pool: Pool,
   initiativeId: string,
@@ -688,6 +710,8 @@ export class ReturnNoLongerValidError extends Error {
   }
 }
 
+// Runs inside the sign-in's own transaction: the password moves onto the row and the request closes, or
+// the sign-in is refused. The retired credentials then drop their locked copies of the private key.
 export async function completeReturnInside(
   client: PoolClient,
   participantId: string,

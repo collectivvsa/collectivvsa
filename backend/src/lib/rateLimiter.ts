@@ -1,3 +1,5 @@
+// A token-bucket rate limit kept in Redis. A bucket holds a token count and a time, nothing else, and
+// expires about a minute after it would have refilled.
 import type { Redis } from 'ioredis';
 
 const TOKEN_BUCKET_SCRIPT = `

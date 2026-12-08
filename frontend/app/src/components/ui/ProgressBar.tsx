@@ -1,3 +1,4 @@
+// A progress bar with optional marked thresholds. It shows only the numbers it is given.
 export interface ProgressMarker {
   pct: number;
   label: string;

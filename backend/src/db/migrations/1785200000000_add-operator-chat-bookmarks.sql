@@ -1,3 +1,5 @@
+-- Adds bookmarks on operator chat messages: private ones owned by one operator, and shared ones owned by
+-- none.
 -- Up Migration
 
 create table operator_chat_bookmarks (
@@ -14,6 +16,7 @@ create unique index operator_chat_bookmarks_private_uniq on operator_chat_bookma
 create unique index operator_chat_bookmarks_shared_uniq  on operator_chat_bookmarks (message_id) where scope = 'shared';
 create index operator_chat_bookmarks_message_idx on operator_chat_bookmarks (message_id);
 
+-- The operator console may read and write these bookmarks, and so may the web server.
 grant select, insert, update, delete on operator_chat_bookmarks to cva_admin;
 grant select, insert, update, delete on operator_chat_bookmarks to cva_api;
 

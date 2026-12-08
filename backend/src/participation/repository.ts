@@ -1,3 +1,6 @@
+// The group's participation history: one entry per ended poll, strike, meeting or structure test, with
+// totals only, encrypted under the content key. An entry marked verified-only is listed only when the
+// caller asks.
 import type { Pool, PoolClient } from 'pg';
 import type { ApiKeyManager, NotificationWorkerKeyManager } from '../secrets/keyManager.js';
 
@@ -25,6 +28,8 @@ async function dekRefFor(client: Queryable, initiativeId: string): Promise<strin
   return ref;
 }
 
+// Records an ended event's totals, encrypted under the content key, marked for the whole group or
+// verified-only.
 export async function recordParticipation(
   client: Queryable,
   km: ParticipationKeyManager,
@@ -38,6 +43,7 @@ export async function recordParticipation(
 
 export const MAX_PARTICIPATION_ENTRIES = 500;
 
+// Lists the entries oldest first, at most 500, leaving out any that does not open.
 export async function listParticipation(
   client: Queryable,
   km: ParticipationKeyManager,
@@ -60,6 +66,7 @@ export async function listParticipation(
   return out;
 }
 
+// How many entries are stored, for the Data tab.
 export async function countParticipation(client: Queryable, initiativeId: string, includeVerified: boolean): Promise<number> {
   const { rows } = await client.query<{ count: string }>(
     "select count(*) as count from participation_events where initiative_id = $1 and (audience = 'all' or $2)",

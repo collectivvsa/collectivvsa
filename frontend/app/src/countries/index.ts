@@ -1,3 +1,4 @@
+// The active country, which the app reads only through here.
 import type { CountryDefinition } from './types';
 import us from './us';
 import { ACTIVE_COUNTRY } from './active.mjs';

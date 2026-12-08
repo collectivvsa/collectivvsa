@@ -1,3 +1,5 @@
+// Re-sealing the plain labels the organizing team gave to addresses blocked from joining, with the
+// organizers' room key, by an organizing-team app.
 import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.js';
@@ -58,6 +60,7 @@ export async function registerBlocklistLabelHistoryRoutes(app: FastifyInstance, 
     return null;
   };
 
+  // Lists the plain labels written before the server's moment, to the organizing team only.
   app.get<{ Params: { id: string } }>('/initiatives/:id/history/blocklist-labels', { preHandler: [requireAuth(config), readRateLimit] }, async (request, reply) => {
     const refused = await gate(request.auth, request.params.id);
     if (refused) {
@@ -72,6 +75,8 @@ export async function registerBlocklistLabelHistoryRoutes(app: FastifyInstance, 
     };
   });
 
+  // Takes a label under the group's row lock only while it is still plain, dated before the server's
+  // moment, with the same digest, and under the room's newest key.
   app.post<{ Params: { id: string }; Body: { items: SealedLabel[] } }>(
     '/initiatives/:id/history/blocklist-labels',
     { schema: sealSchema, preHandler: [requireAuth(config), sealRateLimit] },

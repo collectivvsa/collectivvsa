@@ -1,3 +1,4 @@
+// A short explanation that opens on a tap, a press or a hover. Purely visual.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 

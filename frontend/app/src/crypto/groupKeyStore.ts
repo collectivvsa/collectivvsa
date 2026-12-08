@@ -1,3 +1,6 @@
+// The group's keys in this browser, held in memory only, for the signed-in member of one group, and
+// forgotten when the session ends. Besides keys it makes, this app keeps a key only from the member's own
+// copy or from a hand-over that passes the invite words checks.
 import { boundToSession, onSessionEnd } from './sessionEnd';
 import { ApiError, type Fetcher } from '../api/client';
 import {
@@ -67,6 +70,7 @@ export function nextHandOverMark(): number | null {
   return nextMarkAt;
 }
 
+// Forgets the keys, the invite words and the key worked out from the words the member entered.
 export function forgetGroupKeys(): void {
   epoch += 1;
   held = null;
@@ -104,6 +108,9 @@ async function enteredWordsKey(request: GroupKeyState['request'], params: Member
   return key;
 }
 
+// Opens the member's own copies and ignores a copy in any other form. A hand-over is kept only if its tag
+// checks against the words the member entered and its key opens the words locked under its epoch, and it
+// is then saved as the member's own copy.
 export async function loadGroupKeys(
   fetcher: Fetcher,
   params: MemberKeys,
@@ -235,6 +242,8 @@ export async function loadGroupKeys(
   };
 }
 
+// Asks in advance for the group's next key, with a proof made from the invite words, so the app that
+// renews the key can leave this member a copy at once.
 export async function askForNextInAdvance(fetcher: Fetcher, params: MemberKeys): Promise<boolean> {
   fetcher = boundToSession(fetcher);
   if (!held || held.initiativeId !== params.initiativeId || held.subjectId !== params.subjectId || !held.invite) return false;
@@ -242,6 +251,8 @@ export async function askForNextInAdvance(fetcher: Fetcher, params: MemberKeys):
   return true;
 }
 
+// At a renewal, a request made in advance gets a copy of the new key only if its proof checks against the
+// invite words this app holds.
 async function advanceRequestsChecked(fetcher: Fetcher, initiativeId: string, proofKey: CryptoKey): Promise<Array<{ handle: string; publicKey: string }>> {
   let requests: Array<{ handle: string; publicKey: string; proof: string }>;
   try {
@@ -273,6 +284,8 @@ async function sealForEach(
   return copies;
 }
 
+// A fresh key with new invite words, for when nobody who can sign in holds any of the group's keys. Never
+// made while this tab holds one. What was sealed under the old keys stays unreadable.
 export async function startFreshGroupKey(fetcher: Fetcher, params: MemberKeys): Promise<number[] | null> {
   fetcher = boundToSession(fetcher);
   const mine = epoch;
@@ -302,6 +315,8 @@ export async function startFreshGroupKey(fetcher: Fetcher, params: MemberKeys): 
   return secret;
 }
 
+// Renewal, when the server says one is due: an app holding the newest key makes a new key, locks the same
+// invite words under it, and seals copies for members whose advance request checked.
 export async function renewGroupKey(fetcher: Fetcher, params: MemberKeys): Promise<'made' | 'taken' | 'not_due'> {
   fetcher = boundToSession(fetcher);
   const mine = epoch;
@@ -351,6 +366,8 @@ export async function askWithHeldWords(fetcher: Fetcher, params: MemberKeys): Pr
   return true;
 }
 
+// The group's first key and its invite words, made in the browser. The server is sent only the invite
+// words locked under the key and the maker's own sealed copy of the key.
 export async function makeFirstGroupKey(fetcher: Fetcher, params: MemberKeys, createdSealed: boolean): Promise<number[] | null> {
   fetcher = boundToSession(fetcher);
   const mine = epoch;
@@ -397,6 +414,8 @@ export function heldInviteSecret(initiativeId: string, subjectId: string): numbe
   return inviteSecretFromText(held.invite.text);
 }
 
+// A newcomer's request: the proof, and the words sealed to their own key so their app can check the
+// hand-over later. The words themselves are not sent.
 export async function askWithWords(fetcher: Fetcher, params: Omit<MemberKeys, 'subjectId'> & { secret: readonly number[] }): Promise<void> {
   fetcher = boundToSession(fetcher);
   const key = await inviteProofKey(params.secret, params.initiativeId);
@@ -406,6 +425,8 @@ export async function askWithWords(fetcher: Fetcher, params: Omit<MemberKeys, 's
   });
 }
 
+// Answers waiting newcomers: a request whose proof checks gets this app's epochs (only those it lacks,
+// when listed) sealed to its public key, and one that does not is refused.
 export async function handOverWaiting(fetcher: Fetcher, initiativeId: string, subjectId: string): Promise<number> {
   fetcher = boundToSession(fetcher);
   if (!held || held.initiativeId !== initiativeId || held.subjectId !== subjectId || !held.invite || held.keys.size === 0) return 0;

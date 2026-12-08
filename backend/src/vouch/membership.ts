@@ -1,3 +1,6 @@
+// Confirming a code-only membership later with a work account. The proof runs without the member's session
+// and what is signed is blinded, so the request names no seat. The phone attaches the token to its seat
+// later.
 import type { Pool, PoolClient } from 'pg';
 import type { Initiative } from '../initiatives/repository.js';
 import type { ApiKeyManager, NotificationWorkerKeyManager } from '../secrets/keyManager.js';
@@ -12,6 +15,7 @@ export function membershipVerifyOpen(initiative: Pick<Initiative, 'verificationM
   return initiative.verificationMethod !== 'in_person';
 }
 
+// An account that verified a membership cannot also join with a sign-in.
 export async function membershipAlreadyVerified(db: Queryable, initiativeId: string, digest: string): Promise<boolean> {
   const { rows } = await db.query('select 1 from confirmed_identities where initiative_id = $1 and digest = $2', [initiativeId, digest]);
   return rows.length > 0;
@@ -29,6 +33,8 @@ export type MembershipVerifyResult =
   | { outcome: 'frozen' }
   | { outcome: 'invalid' };
 
+// Only after the proof: records the account's identity fingerprint, refused if a seat joined with it or it
+// was used before, and signs, all in one transaction.
 export async function verifyMembershipAndSign(
   db: Pool,
   km: KeyCrypto,

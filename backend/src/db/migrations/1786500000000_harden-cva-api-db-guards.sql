@@ -1,5 +1,9 @@
+-- Strengthens the legal-hold and key guards: a key reference belongs to one group only, a guarded row
+-- cannot be moved to another group, and the hold check waits for a hold being placed at the same time.
 -- Up Migration
 
+-- A new group's content and contact key references must differ from each other and from every other
+-- group's.
 create index if not exists initiatives_content_dek_ref_idx on initiatives (content_dek_ref);
 create index if not exists initiatives_contact_dek_ref_idx on initiatives (contact_dek_ref);
 
@@ -24,6 +28,7 @@ end;
 $$;
 create trigger cva_dek_ref_ownership before insert on initiatives for each row execute function cva_enforce_dek_ref_ownership();
 
+-- The web server's group guard, with the session's temporary tables searched last.
 create or replace function cva_guard_initiatives_api_immutable() returns trigger
   language plpgsql
   set search_path = pg_catalog, public, pg_temp
@@ -50,6 +55,8 @@ begin
 end;
 $$;
 
+-- Reads whether a group is under a legal hold, waiting for any hold being placed on it at the same time.
+-- It runs with its owner's rights, so the operator console needs no read access to holds.
 create or replace function cva_read_hold_serialized(iid text, invoker text) returns boolean
   language plpgsql
   security definer
@@ -68,6 +75,8 @@ begin
 end;
 $$;
 
+-- Tables with a direct group reference: the web server may not move a row to another group, nor change or
+-- delete it while the group is under a legal hold.
 create or replace function cva_reject_write_under_legal_hold() returns trigger
   language plpgsql
   set search_path = pg_catalog, public, pg_temp
@@ -89,6 +98,7 @@ begin
 end;
 $$;
 
+-- Poll answers, found through their poll, under the same rules.
 create or replace function cva_reject_poll_response_write_under_legal_hold() returns trigger
   language plpgsql
   set search_path = pg_catalog, public, pg_temp
@@ -112,6 +122,7 @@ begin
 end;
 $$;
 
+-- Push subscriptions, under the same rules for the web server and the notification sender.
 create or replace function cva_reject_push_write_under_legal_hold() returns trigger
   language plpgsql
   set search_path = pg_catalog, public, pg_temp
@@ -133,6 +144,8 @@ begin
 end;
 $$;
 
+-- Post images, files, agreements and bookmarks, found through their post, under the same rules for the web
+-- server.
 create or replace function cva_reject_post_child_write_under_legal_hold() returns trigger
   language plpgsql
   set search_path = pg_catalog, public, pg_temp
@@ -156,6 +169,8 @@ begin
 end;
 $$;
 
+-- Support messages and notes, found through their thread, under the same rules for the web server and the
+-- operator console.
 create or replace function cva_reject_support_child_write_under_legal_hold() returns trigger
   language plpgsql
   set search_path = pg_catalog, public, pg_temp

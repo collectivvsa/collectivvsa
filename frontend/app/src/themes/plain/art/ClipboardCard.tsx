@@ -1,3 +1,4 @@
+// The plain theme's top card on the Union tab, drawing the heading, action and note it is given.
 import type { ClipboardCardProps } from '../../art';
 import { Card } from '../../../components/ui/Card';
 import { cardMark } from '../../../components/cardMark';

@@ -1,3 +1,7 @@
+// Two refusals for the send-a-code proof: messages from shared or no-reply addresses, and replies,
+// forwards and automatic replies, since an outsider could get either to carry the words under the
+// company's signature.
+
 const SHARED_LOCAL_PARTS = new Set([
   'abuse', 'accounts', 'accounting', 'admin', 'administrator', 'alerts', 'billing', 'bounce', 'bounces',
   'careers', 'contact', 'customercare', 'customerservice', 'customer-service', 'customer.service',

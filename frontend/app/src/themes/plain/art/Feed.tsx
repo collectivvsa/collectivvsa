@@ -1,3 +1,5 @@
+// The plain theme's feed pieces: the bookmark clip and ribbon, the reply mark and the note's actions
+// corner.
 import type { BookmarkClipProps, BookmarkRibbonProps, NoteFoldProps } from '../../art';
 import { LINE_ART, LINE_MARKS } from '../icons';
 import { LineIcon } from '../LineMark';

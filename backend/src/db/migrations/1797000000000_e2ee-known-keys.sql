@@ -1,5 +1,8 @@
+-- Stores each member app's memory of which key each handle first wrote with, so a changed key can be
+-- shown. One value sealed to the member's own key, which the server cannot open.
 -- Up Migration
 
+-- One row per member, under the public key on their record, of at most 400,000 characters.
 create table member_known_keys (
   initiative_id text not null references initiatives(id) on delete cascade,
   participant_id uuid not null references participants(id) on delete cascade,
@@ -9,8 +12,10 @@ create table member_known_keys (
   primary key (initiative_id, participant_id)
 );
 
+-- Only the web server may read and write it.
 grant select, insert, update, delete on member_known_keys to cva_api;
 
+-- When a member's public key changes, deletes a memory sealed to any other key.
 create function cva_known_keys_follow_public_key() returns trigger
 language plpgsql
 security definer

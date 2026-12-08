@@ -1,3 +1,6 @@
+// The join page for one group, from an invite link or a typed code. A visitor sees only the group's public
+// preview, proves workplace access as the group requires or joins with the code alone where allowed, then
+// picks a username and password.
 import { useEffect, useRef, useState } from 'react';
 import { AttestationFields, attestationsComplete, EMPTY_ATTESTATIONS, type AttestationState } from '../components/AttestationFields';
 import { useTranslation } from 'react-i18next';
@@ -37,6 +40,8 @@ function providerLabel(method: VerificationMethod): string {
 export default function VerifyAndJoin() {
   const { code } = useParams<{ code: string }>();
   const initiativeId = (code ?? '').trim().toLowerCase();
+  // Invite words carried after the # of a join link are read once, kept in this tab's session storage for
+  // the dashboard, and taken out of the address bar.
   useState(() => {
     if (initiativeId) captureInviteWordsFromLocation(initiativeId);
     return true;
@@ -47,6 +52,8 @@ export default function VerifyAndJoin() {
   const { login } = useAuth();
   const [signedUp, setSignedUp] = useState<{ recoveryCode: string | null } | null>(null);
 
+  // The public preview: the group's title, work domain, sign-in method and whether the code alone lets
+  // someone join. Nothing about the group's activity.
   const { data: initiative, isLoading, isError } = useQuery({
     queryKey: ['initiative-preview', initiativeId],
     queryFn: () => getInitiativePreview(initiativeId),
@@ -76,6 +83,8 @@ export default function VerifyAndJoin() {
   const [error, setError] = useState('');
   const [alreadyOrganizer, setAlreadyOrganizer] = useState(false);
 
+  // The result of a work-account sign-in, handed back by the sign-in page, is read once, and a sign-up
+  // token in it is removed from the history entry.
   const handledSsoOutcome = useRef(false);
   useEffect(() => {
     if (handledSsoOutcome.current) return;
@@ -177,6 +186,9 @@ export default function VerifyAndJoin() {
     }
   }
 
+  // An email group's member proves the work address one of two ways: the app sends a code to it, after the
+  // address is typed twice and compared, or they send an everyday email from it with the words shown, and
+  // the saved message is read on this device.
   async function requestCode() {
     setError('');
     const clean = email.trim();
@@ -218,6 +230,8 @@ export default function VerifyAndJoin() {
     }
   }
 
+  // A Google or Microsoft group sends the browser to the server's sign-in start for that provider, with
+  // the group's invite code in the address.
   function continueWithSso() {
     const provider = initiative!.verificationMethod === 'sso_google' ? 'google' : 'microsoft';
     window.location.href = buildSsoStartUrl({ provider, initiativeId });
@@ -397,6 +411,8 @@ export default function VerifyAndJoin() {
   );
 }
 
+// Choosing a username and password, with the three statements and the policy version, text digest and
+// language this page showed.
 function SignupForm({
   signupToken,
   initiativeId,
@@ -453,6 +469,8 @@ function SignupForm({
         acceptedPolicyTextSha256: displayedTextSha256,
         acceptedPolicyLanguage: displayedLanguage,
       };
+      // The password never leaves this browser: a sign-in value, a new key pair and a recovery code are
+      // made here. The username is sent only as its hash, with a copy sealed to the member's own key.
       let token = activeToken;
       for (let attempt = 0; ; attempt += 1) {
         const derived = await forSignIn(initiativeId, name, password);
@@ -532,6 +550,8 @@ function SignupForm({
   );
 }
 
+// Shown once after joining: the recovery code made in this browser. Saying it was saved is recorded on the
+// server, so Settings stops asking.
 function SignedUp({
   initiativeId,
   initiativeTitle,

@@ -1,3 +1,5 @@
+// Posts in the general feed, the organizers' room and the Verified chat: listing, writing, editing,
+// replies, polls, agreeing, reporting and muting. Message text can be sent sealed in the browser.
 import type { Fetcher } from './client';
 import type { FeedChannel } from './postsCache';
 import type { AgreeResult, CreatePostParams, Post, PostAuthorType, RoomMeetingView, SubmitPollResponseResult, PollAnswers } from './types';
@@ -25,6 +27,8 @@ function cursorParams(params: URLSearchParams, opts?: ListPostsOptions): void {
   }
 }
 
+// Every post listed in a channel is treated as that channel's, so it opens, and is sealed again, only with
+// that channel's keys.
 export function inChannel(post: Post, channel: FeedChannel): Post {
   const audience = channel === 'room' ? 'leads' : channel === 'verified' ? 'verified' : 'all';
   return post.audience === audience ? post : { ...post, audience };
@@ -41,6 +45,7 @@ export function createPost(fetcher: Fetcher, initiativeId: string, params: Creat
   return fetcher<Post>(`/initiatives/${initiativeId}/posts`, { body: params });
 }
 
+// The organizers' room has its own addresses, which the server refuses to anyone who is not a lead.
 export function listRoomPosts(fetcher: Fetcher, initiativeId: string, opts?: ListPostsOptions) {
   const params = new URLSearchParams();
   cursorParams(params, opts);
@@ -59,6 +64,8 @@ export function createRoomPost(
   return fetcher<Post>(`/initiatives/${initiativeId}/room/posts`, { body: params });
 }
 
+// The Verified chat has its own addresses too, for the organizing team and the members it verified in
+// person.
 export function listVerifiedPosts(fetcher: Fetcher, initiativeId: string, opts?: ListPostsOptions) {
   const params = new URLSearchParams();
   cursorParams(params, opts);
@@ -114,6 +121,7 @@ export function editPost(fetcher: Fetcher, postId: string, content: string, expe
   return fetcher<Post>(`/posts/${postId}/edit`, { body: { content, expectedEditedAt } });
 }
 
+// A sealed message is edited only with sealed text, the names found in it and a new franking tag.
 export function editSealedPost(
   fetcher: Fetcher,
   postId: string,
@@ -150,6 +158,8 @@ export function unendorsePost(fetcher: Fetcher, postId: string) {
 
 export type ReportReason = 'illegal_csam' | 'illegal_other' | 'harassment' | 'copyright' | 'spam' | 'other';
 
+// A report sends the reason and an optional note. For a sealed message it adds the text as this app opened
+// it, and the key that lets the server check that copy against the writer's tag.
 export function reportPost(
   fetcher: Fetcher,
   postId: string,
@@ -170,10 +180,13 @@ export function unmuteParticipant(fetcher: Fetcher, initiativeId: string, handle
   });
 }
 
+// Notes for the main organizer that a lead deleted a post they did not write. Dismissing a note deletes
+// it.
 export interface PostDeletionMarker {
   id: string;
   deletedByName: string | null;
   deletedBy?: SealedName | null;
+  deletedByHandle?: string | null;
   audience: 'all' | 'leads';
   postCreatedAt: string;
 }

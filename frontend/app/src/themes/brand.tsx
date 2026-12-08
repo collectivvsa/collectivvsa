@@ -1,3 +1,5 @@
+// The logo. Printed pages carry the build's own logo whatever theme their maker wears, so a printout does
+// not show which theme was chosen. The header shows the worn theme's wordmark.
 import type { ComponentType } from 'react';
 import { CARRIED_THEMES, DEFAULT_THEME } from './registry';
 import { useActiveTheme } from './store';

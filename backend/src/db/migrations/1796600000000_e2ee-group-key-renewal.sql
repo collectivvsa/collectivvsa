@@ -1,7 +1,13 @@
+-- Records when a group's key is due for renewal, so a member's app holding the newest key can make the
+-- next epoch. The key itself is made in a member's app, never on the server.
 -- Up Migration
 
+-- On the group's newest epoch: the time from which a member's app holding it may make the next one.
 alter table group_key_epochs add column renew_due_at timestamptz;
 
+-- Whenever member records are deleted, sets renewal due at the later of now and a day after the newest
+-- epoch was made, never moving an earlier time later. Runs with its owner's rights and writes only this
+-- column.
 create function cva_group_key_renewal_after_leave() returns trigger
 language plpgsql
 security definer

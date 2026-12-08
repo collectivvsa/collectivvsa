@@ -1,3 +1,5 @@
+// The Union tab's reading library: short explanations, each with a link to an outside source, the same for
+// every member. A link opens in a new tab without sending this page's address.
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../../components/marks';
 import { Card } from '../../components/ui';

@@ -1,3 +1,5 @@
+// The legal-request tool an approver uses to record one approval with their ID and secret. Approvals are
+// single-use and expire within seven days.
 import { createPool } from '../src/db/pool.js';
 import {
   recordAuthorization,
@@ -42,6 +44,8 @@ async function main(): Promise<void> {
     return;
   }
 
+  // In a cloud job it connects only as the approver's restricted database role, which cannot export or
+  // read content, and refuses to fall back to the privileged connection.
   const ON_CLOUD_RUN = process.env.K_SERVICE !== undefined || process.env.CLOUD_RUN_JOB !== undefined;
   const fallbackUrl = process.env.COMPLIANCE_DATABASE_URL ?? process.env.DATABASE_URL;
   const approverUrl = process.env.COMPLIANCE_APPROVER_DATABASE_URL;

@@ -1,3 +1,6 @@
+// The search routes. A search term travels in the request body, never the address, and no search history
+// is kept. A search may also come without a term: the member's app is then sent the batch's plain texts
+// and matches them itself.
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.js';
 import { requireAuth } from '../auth/authenticate.js';
@@ -23,11 +26,16 @@ import {
 
 type Scope = 'feed' | 'room' | 'verified' | 'documents' | 'support' | 'reportThread' | 'team' | 'teamThread';
 
+// Each member's searches draw on a rate limit kept in Redis for a few minutes, which holds a count and a
+// time, never a term.
 export function registerSearchRoutes(app: FastifyInstance, config: Config): void {
   const searchRateLimit = rateLimit(app.redis, [
     { keyPrefix: 'search', limits: SEARCH_LIMITS, identify: (req) => req.auth?.subjectId ?? null },
   ]);
 
+  // Searches one place the member may read, a batch at a time. The organizers' room and other members'
+  // conversations with the organizing team are for the organizers only, the Verified chat for its readers,
+  // and a support or report thread must be the caller's own.
   app.post<{
     Params: { id: string };
     Body: { scope: Scope; query?: string; cursor?: SearchCursor; handle?: string };
@@ -168,6 +176,8 @@ export function registerSearchRoutes(app: FastifyInstance, config: Config): void
     },
   );
 
+  // Searches one section of the member's Data tab by walking the pages that tab shows this member, so it
+  // finds only what the tab would show them.
   app.post<{
     Params: { id: string };
     Body: { category: string; query: string; resume?: string };

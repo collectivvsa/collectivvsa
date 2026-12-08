@@ -1,3 +1,6 @@
+// Creates an operator console account, or an approver account. The password is hashed with argon2 and the
+// one-time-code secret is stored encrypted. In a cloud job it refuses to generate either, so neither is
+// printed to the logs.
 import { randomBytes } from 'node:crypto';
 import argon2 from 'argon2';
 import { loadConfig } from '../dist/config.js';

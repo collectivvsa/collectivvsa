@@ -1,3 +1,5 @@
+// The Settings card for choosing the app's look, shown only when this build offers more than one. The
+// choice is kept on this device and, when made on a member's dashboard, with their account in the group.
 import { useTranslation } from 'react-i18next';
 import { Button, Card } from './ui';
 import { NoteMark } from './noteMarks';

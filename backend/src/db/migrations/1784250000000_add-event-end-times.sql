@@ -1,3 +1,4 @@
+-- Adds optional end times for a scheduled strike and a scheduled meeting.
 -- Up Migration
 
 alter table initiatives add column strike_end  timestamptz;

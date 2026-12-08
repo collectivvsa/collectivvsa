@@ -1,3 +1,5 @@
+// In a group from before sealed messages, seals labels that were still readable to the server: each
+// author's message labels with the group key, and the blocklist's labels with the room key.
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../auth/AuthContext';
@@ -24,6 +26,8 @@ export function resetLabelSealing(): void {
 
 const ownDone = new Set<string>();
 
+// Only the author's own app seals their labels, as their composer seals a new one, and only labels written
+// before sealing began.
 export function OwnLabelSealing({ initiativeId, author }: { initiativeId: string; author: string | null }) {
   const { authFetch, session } = useAuth();
   const queryClient = useQueryClient();
@@ -59,6 +63,8 @@ export function OwnLabelSealing({ initiativeId, author }: { initiativeId: string
 
 const blocklistDone = new Set<string>();
 
+// For the organizing team only: the blocklist's labels, sealed with the room key once it is on this
+// device.
 export function BlocklistLabelSealing({ initiativeId, enabled }: { initiativeId: string; enabled: boolean }) {
   const { authFetch, session } = useAuth();
   const queryClient = useQueryClient();

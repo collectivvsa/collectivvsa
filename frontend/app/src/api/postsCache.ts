@@ -1,3 +1,5 @@
+// The posts held in memory for each channel (general feed, organizers' room, Verified chat), in separate
+// caches so a post never shows in the wrong channel. At most 150 per channel are kept.
 import type { QueryClient } from '@tanstack/react-query';
 import type { Post } from './types';
 import { inChannel, isSittingOrganizerPost } from './posts';
@@ -99,6 +101,7 @@ export function replacePostInCache(queryClient: QueryClient, initiativeId: strin
   );
 }
 
+// A live count update changes only the number, never whether this reader agreed.
 export function setAgreeCount(queryClient: QueryClient, initiativeId: string, postId: string, count: number, channel: FeedChannel = 'feed'): void {
   queryClient.setQueryData<Post[]>(postsQueryKey(initiativeId, channel), (old) =>
     old ? old.map((post) => (post.id === postId ? { ...post, agreeCount: count } : post)) : old,

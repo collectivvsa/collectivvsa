@@ -1,3 +1,5 @@
+// The two automatic feed notices posted when the organizer turns joining with the invite code alone on or
+// off.
 import { insertPost } from '../posts/repository.js';
 
 const CODE_IS_ENOUGH_ON_ANNOUNCEMENT =

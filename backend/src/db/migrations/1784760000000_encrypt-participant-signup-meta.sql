@@ -1,7 +1,10 @@
+-- Moves a member's sign-in method and signup confirmations (age, location, terms version) into one column
+-- encrypted under the group's content key (signup_meta_enc), and drops the plain columns.
 -- Up Migration
 
 alter table participants add column signup_meta_enc bytea;
 
+-- Grants the web server read access to the new column.
 grant select (signup_meta_enc) on participants to cva_api;
 
 revoke select (age_attested_at, us_attested_at, terms_version, terms_accepted_at) on participants from cva_api;

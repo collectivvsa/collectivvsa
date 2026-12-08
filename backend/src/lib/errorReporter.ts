@@ -1,3 +1,6 @@
+// Optional error reporting to Sentry, off unless configured. A report carries the error's message and
+// stack and a few tags (the process, a queue name, counts), but no request data (address, headers, body,
+// cookies) or user.
 import type { Config } from '../config.js';
 
 export type ErrorTags = Record<string, string | number | boolean>;
@@ -5,6 +8,8 @@ export type ErrorTags = Record<string, string | number | boolean>;
 let capture: ((err: unknown, tags?: ErrorTags) => void) | null = null;
 let flushFn: (() => Promise<void>) | null = null;
 
+// Turns off every kind of data the Sentry SDK could gather, and removes the request and the user from
+// each event before it is sent.
 export async function initErrorReporter(config: Config, component: string): Promise<void> {
   const dsn = process.env.SENTRY_DSN;
   if (!dsn || capture) return;

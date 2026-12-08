@@ -1,3 +1,6 @@
+// The team keys in this browser, held in memory only, and which team key this app seals a member's
+// conversation to. The organizers' apps take an epoch only by opening its private halves with a room key
+// they hold.
 import { boundToSession, onSessionEnd } from './sessionEnd';
 import { useSyncExternalStore } from 'react';
 import { ApiError, type Fetcher } from '../api/client';
@@ -61,6 +64,8 @@ export function useTeamKeys(): number {
   return useSyncExternalStore(subscribeTeamKeys, () => version);
 }
 
+// Forgotten at every session's end, and whenever the group keys held belong to another member or to
+// nobody.
 export function forgetTeamKeys(): void {
   generation += 1;
   decidedOnSigners = null;
@@ -115,6 +120,7 @@ async function tagChecks(initiativeId: string, subjectId: string, e: TeamKeyEpoc
   return Boolean(group && (await checkTeamGroupTag(group, initiativeId, e.groupEpoch, e.epoch, e.publicKey, e.verifyKey, e.groupTag)));
 }
 
+// An epoch number the server lists twice is taken for neither listing.
 function listedOnce(state: TeamKeyState): TeamKeyEpoch[] {
   const seen = new Map<number, number>();
   for (const e of state.epochs) seen.set(e.epoch, (seen.get(e.epoch) ?? 0) + 1);
@@ -129,6 +135,8 @@ async function listedSigners(state: TeamKeyState): Promise<Map<string, TeamSigne
   return out;
 }
 
+// A member's app takes an epoch only if its group-key tag checks and it is signed by the epoch before it,
+// as taken, or by someone on the team this member checked. Nothing is taken on first sight.
 async function decideForMember(
   initiativeId: string,
   subjectId: string,
@@ -167,6 +175,8 @@ async function decideForMember(
   return { accepted, check };
 }
 
+// Reads the listing and decides what this app takes. An epoch this tab took stays taken, whatever a later
+// listing leaves out.
 export async function loadTeamKeys(fetcher: Fetcher, params: OwnKeys): Promise<Readonly<Held>> {
   fetcher = boundToSession(fetcher);
   const mine = generation;
@@ -235,6 +245,8 @@ async function decideAgain(): Promise<void> {
   changed();
 }
 
+// After a matching word check, that person's signing key is remembered as checked, and the team key is
+// decided again.
 export async function checkSigner(params: Pick<OwnKeys, 'initiativeId' | 'subjectId'>, signer: TeamSigner): Promise<void> {
   const now = heldTeamKeys(params.initiativeId, params.subjectId);
   if (!now?.check?.signers.some((s) => s.handle === signer.handle && s.signPublicKey === signer.signPublicKey)) return;
@@ -250,6 +262,8 @@ export type FlyerCheck =
   | 'not-needed'
   | 'later';
 
+// A check from the flyer's QR code: the fingerprint came after the "#", which never reaches the server, so
+// the person listed on the team with that signing key counts as checked.
 export async function checkSignerFromFlyer(fetcher: Fetcher, params: Pick<OwnKeys, 'initiativeId' | 'subjectId'>, fingerprint: string): Promise<FlyerCheck> {
   fetcher = boundToSession(fetcher);
   if (knownKeysMark(params.initiativeId, params.subjectId) === null) return 'later';
@@ -265,6 +279,8 @@ export async function checkSignerFromFlyer(fetcher: Fetcher, params: Pick<OwnKey
   return after && !after.check ? 'checked' : 'not-enough';
 }
 
+// The app of someone on the organizing team signs a member's changed key with the newest team key it
+// holds, for the server to keep.
 export async function confirmKeyForTeam(fetcher: Fetcher, params: Pick<OwnKeys, 'initiativeId' | 'subjectId'>, handle: string, fingerprint: string): Promise<boolean> {
   fetcher = boundToSession(fetcher);
   const now = heldTeamKeys(params.initiativeId, params.subjectId);
@@ -280,6 +296,8 @@ export async function confirmKeyForTeam(fetcher: Fetcher, params: Pick<OwnKeys, 
   }
 }
 
+// A confirmation is taken only when it is signed by a team epoch this app took, and only for a key that
+// would otherwise read as changed.
 export async function applyTeamConfirmations(params: Pick<OwnKeys, 'initiativeId' | 'subjectId'>): Promise<number> {
   const now = heldTeamKeys(params.initiativeId, params.subjectId);
   if (!now) return 0;
@@ -300,6 +318,8 @@ export function heldSigningKey(initiativeId: string, subjectId: string): Signing
   return heldTeamKeys(initiativeId, subjectId)?.signing ?? null;
 }
 
+// For someone on the organizing team: opens their signing key with their own key pair, or makes, locks and
+// keeps a new one.
 export function ensureSigningKey(fetcher: Fetcher, params: OwnKeys): Promise<SigningKey | null> {
   const now = heldTeamKeys(params.initiativeId, params.subjectId);
   if (!now?.state.lead) return Promise.resolve(null);
@@ -360,6 +380,8 @@ async function vouchedFor(initiativeId: string, e: TeamKeyEpoch, signers: readon
   return false;
 }
 
+// The organizers' apps make the first epoch, the next when due, or a fresh one: a new pair, its private
+// halves sealed under the newest room key, tagged under the newest group key, and signed.
 export async function keepTeamKeyCurrent(fetcher: Fetcher, params: OwnKeys): Promise<boolean> {
   fetcher = boundToSession(fetcher);
   const now = heldTeamKeys(params.initiativeId, params.subjectId);
@@ -402,6 +424,8 @@ export async function keepTeamKeyCurrent(fetcher: Fetcher, params: OwnKeys): Pro
   return true;
 }
 
+// A new message is sealed only to the newest epoch, and only if this app took it. Otherwise nothing is
+// sealed.
 export function sealingEpoch(initiativeId: string, subjectId: string): TeamKeyEpoch | null {
   const now = heldTeamKeys(initiativeId, subjectId);
   if (!now) return null;
@@ -409,6 +433,7 @@ export function sealingEpoch(initiativeId: string, subjectId: string): TeamKeyEp
   return now.accepted.get(newestNumber) ?? null;
 }
 
+// Opened team messages are kept in memory only, and dropped with the keys.
 export type OpenedTeam = { state: 'pending' } | { state: 'open'; text: string; authorKey: string | null } | { state: 'locked' } | { state: 'unreadable' };
 const opened = new Map<string, OpenedTeam>();
 const retry = () => {
@@ -418,6 +443,8 @@ const retry = () => {
 subscribeRoomKeys(retry);
 subscribeGroupKeys(retry);
 
+// The organizers' apps open a message with the team's private half of its epoch, and the member whose
+// conversation it is opens it with their own key.
 export function openedTeamMessage(
   sealed: string,
   binding: TeamBinding,

@@ -1,3 +1,5 @@
+// Chooses the privacy page's drawings of how the encryption works, from the themes this build carries. A
+// build without them shows the page's words alone.
 import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { EncryptionDiagramCopy, EncryptionDiagramName, EncryptionDiagramProps } from '../../themes/art';

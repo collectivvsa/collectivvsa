@@ -1,3 +1,7 @@
+// Counts the window for putting a withheld post back after its author's counter-notice: 10 to 14 business
+// days after the day an operator recorded it. Business days are Monday to Friday in the operator's own
+// time zone, and holidays are not skipped.
+
 export const RESTORE_MIN_BUSINESS_DAYS = 10;
 export const RESTORE_MAX_BUSINESS_DAYS = 14;
 

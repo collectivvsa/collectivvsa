@@ -1,3 +1,6 @@
+// Timing for the wait for the group key: when an app holding the key looks for newcomers' requests, how
+// often a waiting app looks, and when the key should arrive.
+
 export const HAND_OVER_SPREAD_MS: readonly [number, number] = [2_000, 30_000];
 export const HAND_OVER_FALLBACK_MS = 120_000;
 export const WAITING_FAST_MS = 15_000;
@@ -21,6 +24,8 @@ export function expectedArrival(visibleInMs: number | null, now: number): number
   return at > now ? at : null;
 }
 
+// A notification shown by this app on this device when the key arrives while the page is hidden, only
+// where notifications are already allowed. The server sends nothing for it.
 export function notifyKeyArrived(title: string, body: string): void {
   try {
     if (typeof document === 'undefined' || document.visibilityState !== 'hidden') return;

@@ -1,3 +1,5 @@
+// A dialog in the operator console showing how often each avatar and emblem has been picked. Each count
+// names a drawing only, with no member, group or time, and is fetched only while the dialog is open.
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Dialog } from '../components/ui';

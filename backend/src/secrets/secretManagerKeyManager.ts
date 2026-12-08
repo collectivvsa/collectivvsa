@@ -1,3 +1,5 @@
+// The production key manager. Each group's keys are held in Google Cloud Secret Manager, outside the
+// database, and data is encrypted with them on the server using AES-256-GCM.
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
 import type { ApiKeyManager, CloseWorkerKeyManager, InitiativeDekRefs, NotificationWorkerKeyManager } from './keyManager.js';
 import type { SecretStore } from './secretStore.js';
@@ -6,6 +8,8 @@ import { createBothDeks } from './createBothDeks.js';
 const IV_LENGTH = 12;
 const AUTH_TAG_LENGTH = 16;
 const DEK_BYTES = 32;
+// A key read from the secret store is kept in memory for at most five minutes, and at most 512 at a time.
+// A key leaving memory is zeroed first.
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 512;
 
@@ -20,6 +24,7 @@ export class SecretManagerKeyManager implements ApiKeyManager, NotificationWorke
     private readonly onDekCreated: (dekRef: string) => Promise<void> = async () => {},
   ) {}
 
+  // Each operation works on its own copy of the key and zeroes that copy when it is done.
   private async withDek<T>(dekRef: string, use: (dek: Buffer) => T): Promise<T> {
     const dek = await this.loadDek(dekRef);
     try {
@@ -35,6 +40,8 @@ export class SecretManagerKeyManager implements ApiKeyManager, NotificationWorke
     );
   }
 
+  // The identity fingerprint key is derived (HKDF) from the group's content key, with a separate master
+  // secret as the salt, so a fingerprint can be checked only while the group's content key exists.
   async deriveIdentityKey(dekRef: string, initiativeId: string): Promise<Buffer> {
     if (!this.identityHmacMaster) {
       throw new Error(
@@ -47,6 +54,8 @@ export class SecretManagerKeyManager implements ApiKeyManager, NotificationWorke
     );
   }
 
+  // A group's two keys are two separate secrets, named by purpose (content or contact) so that access to
+  // each can be granted separately.
   async generateInitiativeDeks(): Promise<InitiativeDekRefs> {
     const purposes = ['content', 'contact'] as const;
     let next = 0;
@@ -97,11 +106,13 @@ export class SecretManagerKeyManager implements ApiKeyManager, NotificationWorke
     });
   }
 
+  // Destroys the key in the secret store, then zeroes this process's cached copy.
   async destroyDek(dekRef: string): Promise<void> {
     await this.store.destroy(dekRef);
     this.evict(dekRef);
   }
 
+  // Concurrent reads of the same key share one fetch from the secret store.
   private async loadDek(dekRef: string): Promise<Buffer> {
     this.sweepExpired();
     const cached = this.cache.get(dekRef);

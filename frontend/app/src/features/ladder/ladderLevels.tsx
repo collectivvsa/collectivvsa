@@ -1,3 +1,6 @@
+// The Stepping forward mark on members' avatars, for exactly the levels the server sends this reader:
+// level 1 to the organizers only, levels 2 and 3 to every member, and the reader's own level, shown to
+// them alone.
 import { createContext, useContext, useId, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -29,6 +32,8 @@ export function levelLabel(t: TFunction, level: ShownLevel): string {
 const EMPTY: ReadonlyMap<string, LevelEntry> = new Map();
 const LadderLevelsContext = createContext<ReadonlyMap<string, LevelEntry>>(EMPTY);
 
+// One read per dashboard. A name is the sealed one once it opens and checks, otherwise the member's
+// handle.
 export function LadderLevelsProvider({
   initiativeId,
   me,
@@ -74,6 +79,8 @@ export function useLadderLevel(handle: string | null | undefined): LevelEntry | 
   return handle ? (map.get(handle) ?? null) : null;
 }
 
+// For the organizers, a stepped-forward member's badge opens that member's conversation with the
+// organizing team.
 export function BadgeWriteTarget({ handle, children }: { handle: string | null; children: ReactNode }) {
   const { t } = useTranslation();
   const entry = useLadderLevel(handle);

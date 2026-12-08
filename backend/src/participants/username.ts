@@ -1,3 +1,5 @@
+// How a member's display name is held. The app sends a hash of the typed name, and the server finds the
+// account by an HMAC-SHA-256 of that hash under a key derived (HKDF) from the group's content key.
 import { createHmac, pbkdf2 } from 'node:crypto';
 import { promisify } from 'node:util';
 import { memoizeByCiphertext } from '../lib/memoizeByCiphertext.js';
@@ -10,6 +12,8 @@ export type UsernameDecryptor = { unwrapDek(dekRef: string, wrapped: Buffer): Pr
 
 export const UNDECRYPTABLE_USERNAME = 'unknown';
 
+// The lookup value of a typed name: HMAC-SHA-256 of the lowercased name under a key derived from the
+// content key, so two names that differ only in letter case collide.
 export async function computeUsernameDigest(
   km: UsernameIndexer,
   contentDekRef: string,
@@ -25,6 +29,8 @@ const USERNAME_HASH_INDEX_INFO = 'username-hash-index';
 
 const pbkdf2Async = promisify(pbkdf2);
 
+// The hash the app makes of a typed name: PBKDF2-SHA-256 with 10,000 rounds over the lowercased name,
+// salted with the group.
 export async function usernameHashOf(initiativeId: string, username: string): Promise<string> {
   const salt = Buffer.concat([Buffer.from('cva username v1', 'utf8'), Buffer.from([0]), Buffer.from(initiativeId, 'utf8')]);
   return (await pbkdf2Async(username.toLowerCase(), salt, USERNAME_HASH_ROUNDS, 32, 'sha256')).toString('base64url');
@@ -37,6 +43,7 @@ export async function computeUsernameHashDigest(km: UsernameIndexer, contentDekR
 
 export type NameKey = { username: string } | { usernameHash: string };
 
+// Routes take a name only as the app's hash. A body that also carries the typed name gives no name.
 export function nameKeyFrom(body: { username?: string; usernameHash?: string }): { usernameHash: string } | null {
   return body.usernameHash !== undefined && body.username === undefined ? { usernameHash: body.usernameHash } : null;
 }
@@ -61,6 +68,9 @@ export interface NameColumns {
   usernameHash: string;
 }
 
+// What writing a name stores. From the app's hash: its lookup value and the hash encrypted with the
+// content key, and no name. From a typed name: also the name encrypted with the content key, and its
+// lookup value.
 export async function nameColumns(
   km: UsernameIndexer & UsernameEncryptor,
   contentDekRef: string,
@@ -112,6 +122,8 @@ export interface SealedName {
   hash: string;
 }
 
+// A member's name as their own app sealed it, and its hash, both decrypted from the content key so that
+// readers' apps can open the name and check it. Empty until that app has sealed it.
 export async function sealedNameOf(
   km: UsernameDecryptor,
   contentDekRef: string,

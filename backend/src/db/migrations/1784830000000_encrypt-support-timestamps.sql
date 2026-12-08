@@ -1,3 +1,5 @@
+-- Moves the creation time of a support thread and the update time of a support note into columns encrypted
+-- under the group's content key.
 -- Up Migration
 
 alter table support_conversations add column created_at_enc bytea;

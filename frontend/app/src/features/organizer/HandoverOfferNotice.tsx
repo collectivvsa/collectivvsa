@@ -1,3 +1,5 @@
+// For the organizers: a live offer to hand the organizer seat to a co-organizer, naming who offers it to
+// whom and when it lapses. Only the co-organizer it names can accept or decline.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -58,6 +60,8 @@ export function HandoverOfferNotice({
     return describeError(t, err, 'handoverOffer.errorGeneric');
   }
 
+  // Accepting makes the new organizer key and recovery code in this browser, with the member's own key
+  // carried into the seat, and shows them once. They are held only in this screen's memory.
   async function accept() {
     setBusy(true);
     setError('');

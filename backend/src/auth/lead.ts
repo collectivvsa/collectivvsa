@@ -1,13 +1,19 @@
+// Who may act with organizing authority: the organizer and the accepted co-organizers, read from the
+// database on each check, so a revocation or a recovery takes effect on the next request.
 import type { Pool, PoolClient } from 'pg';
 import { isPublishingBlocked, type MemberAuth } from './memberSeat.js';
 import { organizerCredentialStillLive } from './organizerCredentials.js';
 
 type Queryable = Pool | PoolClient;
 
+// The organizer as the token says, without reading the database.
 export function isMainOrganizer(auth: MemberAuth | undefined, initiativeId: string): boolean {
   return auth?.role === 'organizer' && auth.initiativeId === initiativeId;
 }
 
+// Organizing authority belongs to the organizer with a live credential at the token's generation, or to a
+// member who accepted a co-organizer invitation, at the token's generation. A pending or declined
+// invitation gives none.
 export async function isLead(db: Queryable, auth: MemberAuth | undefined, initiativeId: string): Promise<boolean> {
   if (auth?.role === 'organizer') {
     if (auth.initiativeId !== initiativeId || !auth.subjectId || auth.gen === undefined) return false;
@@ -37,6 +43,7 @@ export async function refuseUnlessLead(
   return true;
 }
 
+// Refuses a write reserved to the organizers when the caller has lost that standing or is muted.
 export type LeadWriteRefusal = 'organizer_only' | 'chat_disabled' | null;
 
 export async function leadWriteRefusal(
@@ -49,6 +56,7 @@ export async function leadWriteRefusal(
   return null;
 }
 
+// Refuses a member's write while that member is muted.
 export async function memberWriteRefusal(
   db: Queryable,
   auth: MemberAuth | undefined,

@@ -1,7 +1,12 @@
+-- Extends the legal-hold guard to pledges, push subscriptions, post attachments, agreements and bookmarks,
+-- and support messages and notes.
 -- Up Migration
 
+-- Pledges get the shared guard for the web server.
 create trigger cva_hold_guard before update or delete on authorization_pledges for each row execute function cva_reject_write_under_legal_hold();
 
+-- Under a legal hold, neither the web server nor the notification sender may change or delete a push
+-- subscription.
 create or replace function cva_reject_push_write_under_legal_hold() returns trigger as $$
 declare
   is_held boolean;
@@ -19,6 +24,8 @@ end;
 $$ language plpgsql;
 create trigger cva_hold_guard before update or delete on push_subscriptions for each row execute function cva_reject_push_write_under_legal_hold();
 
+-- Under a legal hold, the web server may not change or delete a post's images, files, agreements or
+-- bookmarks.
 create or replace function cva_reject_post_child_write_under_legal_hold() returns trigger as $$
 declare
   is_held boolean;
@@ -40,6 +47,8 @@ create trigger cva_hold_guard before update or delete on post_files     for each
 create trigger cva_hold_guard before update or delete on post_agreements for each row execute function cva_reject_post_child_write_under_legal_hold();
 create trigger cva_hold_guard before update or delete on post_bookmarks for each row execute function cva_reject_post_child_write_under_legal_hold();
 
+-- Under a legal hold, neither the web server nor the operator console may change or delete support
+-- messages or notes.
 create or replace function cva_reject_support_child_write_under_legal_hold() returns trigger as $$
 declare
   is_held boolean;

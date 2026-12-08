@@ -1,3 +1,5 @@
+-- A function that records an approval for the approver linked to a signed-in account, instead of checking
+-- a presented secret. It refuses an account with no linked, unrevoked approver.
 -- Up Migration
 
 create or replace function record_authorization_by_account(
@@ -30,6 +32,7 @@ begin
 end;
 $$;
 
+-- Only the approver role may call it.
 revoke execute on function record_authorization_by_account(uuid, text, text, text, timestamptz) from public;
 grant execute on function record_authorization_by_account(uuid, text, text, text, timestamptz)
   to cva_compliance_approver;

@@ -1,3 +1,6 @@
+// Prepares a photo chosen for a post: re-drawn on this device at most 1600 pixels on its longest side and
+// saved as JPEG, which leaves out its metadata (such as GPS location). The photo is not sealed.
+
 const MAX_DIMENSION = 1600;
 export const MAX_FILE_BYTES = 15 * 1024 * 1024;
 

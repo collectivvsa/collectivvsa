@@ -1,3 +1,5 @@
+// The public page on what an employer can and cannot see when a worker uses the app. A sign-up bar is
+// shown only when no one is signed in on this page.
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { Mark, type MarkName } from '../components/marks';

@@ -1,3 +1,5 @@
+// The ways back into an account after a lost password, listed under one question on the sign-in screens.
+// Each option opens its own form, and this list sends nothing.
 export interface RecoverOption {
   label: string;
   onClick: () => void;

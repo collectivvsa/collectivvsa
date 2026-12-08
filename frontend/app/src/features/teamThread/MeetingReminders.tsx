@@ -1,3 +1,6 @@
+// Cards for the organizer or co-organizer who sent a meeting invitation: its time has passed, the member
+// said they can come, and it is not yet marked held. The server lists these for a week after the meeting's
+// time.
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Button, Card } from '../../components/ui';

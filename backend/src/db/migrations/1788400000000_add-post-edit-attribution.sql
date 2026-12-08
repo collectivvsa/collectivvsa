@@ -1,3 +1,5 @@
+-- Records that a post was edited and by whom: the edit time, encrypted under the group's content key
+-- (edited_at_enc), and a link to the member who edited it, cleared if that member leaves.
 -- Up Migration
 
 alter table posts add column edited_at_enc bytea;

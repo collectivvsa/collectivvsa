@@ -1,3 +1,6 @@
+// On a report case: asks every member who reported the post the same question and shows the answers
+// merged. Each reply shows only whether the team or a reporter wrote it, so reporters cannot be told
+// apart.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -35,6 +38,7 @@ export function ReportFollowup({
     refetchInterval: watching ? 20_000 : false,
   });
 
+  // Sends only the question text. The answer is a count of conversations reached, never which ones.
   const ask = useMutation({
     mutationFn: (body: string) => askReporters(adminFetch, reportRef, body),
     onSuccess: (res) => {

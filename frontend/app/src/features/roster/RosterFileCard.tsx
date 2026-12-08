@@ -1,3 +1,6 @@
+// The organizer's card for their own member files on their computer: a names workbook and a member file.
+// The app reads only the member file or an older sync file, never the workbook or the older list, which
+// hold names. Nothing from these files is sent to the server.
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -106,6 +109,7 @@ async function writeWhole(dir: DirectoryHandle, name: string, data: string | Blo
 
 type Status = { kind: 'ok' | 'error'; text: string } | null;
 
+// The file names are fixed, the same in every language, and name neither the app nor the group.
 const LIST_NAME = 'members.csv';
 const SYNC_NAME = 'members-sync.json';
 const newRowsName = (date: string) => `new-members-${date}.csv`;
@@ -119,6 +123,8 @@ export function RosterFileCard({ initiativeId }: { initiativeId: string }) {
   const pick = directoryPicker();
   const language = (i18n.resolvedLanguage ?? i18n.language ?? 'en').startsWith('es') ? 'es' : 'en';
 
+  // Every member except the organizer, a page at a time: each handle with the name this device opened and
+  // checked. A name that does not open goes into the file empty.
   async function members(): Promise<RosterMember[]> {
     const out: RosterMember[] = [];
     let cursor: string | null = null;
@@ -156,6 +162,8 @@ export function RosterFileCard({ initiativeId }: { initiativeId: string }) {
     return next;
   }
 
+  // Making the files: with folder access both go into the chosen folder, never over an existing workbook,
+  // and a member file already there is brought up to date. Without it, both are downloaded.
   const create = () =>
     run(async () => {
       if (!pick) {
@@ -174,6 +182,8 @@ export function RosterFileCard({ initiativeId }: { initiativeId: string }) {
       return { kind: 'ok', text: t('rosterFile.created', { count: next.rows.length }) };
     });
 
+  // Updating rewrites only the member file. An older folder gets new rows added at the end of its list,
+  // which is opened for writing at its end and never read.
   const update = () =>
     run(async () => {
       if (!pick) {
@@ -207,10 +217,12 @@ export function RosterFileCard({ initiativeId }: { initiativeId: string }) {
     await w.seek(size);
     await w.write(appendBlock(rows, wordsFor(t), today()));
     await w.close();
-    await writeWhole(dir, SYNC_NAME, JSON.stringify(syncFor(initiativeId, list, new Date())));
+    await writeWhole(dir, SYNC_NAME, JSON.stringify(syncFor(initiativeId, list, new Date(), sync.written)));
     return { kind: 'ok', text: t('rosterFile.added', { count: rows.length }) };
   }
 
+  // Without folder access, a file chosen by hand is read only if its name ends in .json or is named like
+  // the member file. Anything else, the workbook included, is not read.
   const updateFromFile = (file: File) =>
     run(async () => {
       if (file.name.toLowerCase().endsWith('.json')) {
@@ -220,7 +232,7 @@ export function RosterFileCard({ initiativeId }: { initiativeId: string }) {
         const rows = rowsSince(sync.written, list);
         if (rows.length === 0) return { kind: 'ok', text: t('rosterFile.nothingNew') };
         download(newRowsName(today()), CSV_BOM + appendBlock(rows, wordsFor(t), today()).replace(/^\r\n/, ''));
-        download(SYNC_NAME, JSON.stringify(syncFor(initiativeId, list, new Date())), 'application/json');
+        download(SYNC_NAME, JSON.stringify(syncFor(initiativeId, list, new Date(), sync.written)), 'application/json');
         return { kind: 'ok', text: t('rosterFile.downloadedNew', { count: rows.length }) };
       }
       if (!isMemberFileName(file.name)) return { kind: 'error', text: t('rosterFile.errorPickMemberFile') };

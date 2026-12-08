@@ -1,3 +1,5 @@
+// The Settings card for light or dark. On a member's dashboard its text says the choice is kept with their
+// account in the group, and in the operator console that it stays on the device.
 import { useTranslation } from 'react-i18next';
 import { Card } from './ui';
 import { ThemeToggle } from './ThemeToggle';

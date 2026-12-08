@@ -1,3 +1,5 @@
+// Draws the emblem an organizer or co-organizer chose for themselves, in the active theme. A stored value
+// that is not a known emblem draws nothing.
 import type { CSSProperties } from 'react';
 import { useActiveTheme } from '../themes/store';
 import { parseEmblem } from './emblemKeys';

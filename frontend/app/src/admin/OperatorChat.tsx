@@ -1,3 +1,5 @@
+// The operators' team chat: messages between operators, linked to no group or member, with replies,
+// mentions, bookmarks and search.
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../components/marks';
@@ -67,6 +69,8 @@ function markMentions(text: string, resolved: Set<string>, keyBase: number): Rea
   );
 }
 
+// A pasted console link becomes a button that opens that view in this console. Every other part of a
+// message, other links included, is shown as plain text.
 function MessageBody({
   body,
   mentions = [],
@@ -236,6 +240,8 @@ function ChatMessageRow({
   );
 }
 
+// Polled every 8 seconds, with at most 200 messages loaded at a time. A read mark in this browser's local
+// storage places the New divider and the tab's unread count.
 export function OperatorChat() {
   const { t } = useTranslation();
   const { adminFetch } = useAdminAuth();
@@ -295,6 +301,8 @@ export function OperatorChat() {
   const firstUnreadId = messages.find((m) => m.createdAt > openMarkerRef.current && !m.own)?.id ?? null;
   const markRead = marker.markRead;
 
+  // Posting sends the text and, for a reply, the message it answers. An operator can edit or delete only
+  // their own messages, which the server also enforces.
   const post = useMutation({
     mutationFn: () => postOperatorChat(adminFetch, body.trim(), replyingTo?.id),
     onSuccess: () => {
@@ -345,6 +353,7 @@ export function OperatorChat() {
   });
   const me = [...messages].reverse().find((m) => m.own)?.author ?? null;
   const [clearedAlerts, setClearedAlerts] = useState<Set<string>>(new Set());
+  // The @ picker offers operators on the team, leaving out withdrawn accounts and approvers.
   const mentionNames = (() => {
     const seen = new Set<string>();
     const out: string[] = [];

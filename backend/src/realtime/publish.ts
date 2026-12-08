@@ -1,9 +1,13 @@
+// Publishes a realtime event to every web server, tagged with the audience allowed to receive it. In a
+// group whose counts move in five-minute snapshots, the web server sends no event carrying a count.
 import type { PostAudience } from '../posts/repository.js';
 import type { Redis } from 'ioredis';
 import { DISCONNECT_SUBJECT_CHANNEL, initiativeChannel, type RealtimeAudience, type RealtimeEnvelope, type RealtimeEvent } from './pubsub.js';
 
 export type { RealtimeAudience, RealtimeEvent } from './pubsub.js';
 
+// The events that carry a count. In the web server they are dropped where a group's counts are
+// snapshotted, and when that cannot be checked.
 const COUNT_EVENT_TYPES: ReadonlySet<RealtimeEvent['type']> = new Set([
   'poll_tally_updated',
   'checkin_count_updated',
@@ -17,6 +21,7 @@ export function setCountsSnapshottedResolver(resolver: ((initiativeId: string) =
   countsSnapshotted = resolver;
 }
 
+// Every event names its audience: the whole group, one sign-in role, the organizers, or the Verified chat.
 export async function publishRealtimeEvent(
   redis: Redis,
   initiativeId: string,
@@ -36,6 +41,8 @@ export async function publishRealtimeEvent(
   await redis.publish(initiativeChannel(initiativeId), JSON.stringify(envelope));
 }
 
+// A post's events go to its channel's audience: the whole group for the feed, the organizers for their
+// room, and the organizers and verified members for the Verified chat.
 export function audienceForPost(postAudience: PostAudience): RealtimeAudience {
   switch (postAudience) {
     case 'all':
@@ -47,6 +54,7 @@ export function audienceForPost(postAudience: PostAudience): RealtimeAudience {
   }
 }
 
+// A failed publish after a stored change is logged without the group's id and does not fail the request.
 export async function publishCommitted(
   redis: Redis,
   log: { warn: (obj: unknown, msg: string) => void },
@@ -62,6 +70,7 @@ export async function publishCommitted(
   }
 }
 
+// Asks every web server to close one account's live sockets, for example when a member leaves.
 export async function publishDisconnectSubject(redis: Redis, subjectId: string): Promise<void> {
   await redis.publish(DISCONNECT_SUBJECT_CHANNEL, JSON.stringify({ subjectId }));
 }

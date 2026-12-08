@@ -1,3 +1,5 @@
+// The member's identity settings: their name, the placeholder avatar shown on their messages and badge,
+// and for a co-organizer an emblem. A choice is saved only on Save.
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AvatarPicker } from '../../components/avatars';

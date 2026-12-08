@@ -1,3 +1,6 @@
+// The single-use signup token handed out once an identity is proved. Kept in Redis with the group and the
+// identity fingerprint (a random value for a join by invite code alone) for at most 15 minutes from the
+// first proof, and deleted as it is read.
 import { randomBytes } from 'node:crypto';
 import type { Redis } from 'ioredis';
 
@@ -15,6 +18,8 @@ export interface SignupTokenPayload {
   conflicts?: number;
 }
 
+// A token reissued after a taken username keeps the first one's expiry, so retrying never extends the
+// proof.
 export async function issueSignupToken(redis: Redis, payload: SignupTokenPayload): Promise<string> {
   const token = randomBytes(32).toString('base64url');
   const now = Date.now();

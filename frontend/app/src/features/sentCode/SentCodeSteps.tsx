@@ -1,3 +1,6 @@
+// The send-a-code steps, for joining, for confirming a code-only membership and for creating a group:
+// shows four words to put in an email, then reads the saved message on the device and sends only the part
+// the server checks.
 import { Fragment, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/ui';
@@ -28,6 +31,8 @@ const NEEDS_NEW_WORDS = new Set(['invalid_or_expired_challenge', 'too_many_attem
 
 type Challenge = { challengeId: string; words: string[] };
 
+// The words are fetched only on a press. When the caller asks, they are kept in this tab across a reload,
+// and forgotten once the message is confirmed or the words are spent.
 export function SentCodeSteps({
   domain,
   start,
@@ -108,6 +113,8 @@ export function SentCodeSteps({
     if (keepAs && challenge) keepWords(keepAs, { ...challenge, kinds, kind: next });
   }
 
+  // Copying puts the words on the clipboard, cleared after a minute if they are still there, where the
+  // browser allows.
   async function copy(text: string) {
     if (await copySecret(text)) setCopied(text);
   }
@@ -132,6 +139,7 @@ export function SentCodeSteps({
     }
   }
 
+  // A pasted message is checked at once and never shown: the field stays empty.
   function onPaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
     e.preventDefault();
     const text = e.clipboardData.getData('text/plain');

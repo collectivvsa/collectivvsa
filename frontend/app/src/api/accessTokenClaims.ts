@@ -1,3 +1,5 @@
+// Reads the account, group and role from an access token without checking its signature, only to compare
+// sessions in the browser. The server checks every token itself.
 export interface TokenClaims {
   sub?: string;
   initiativeId?: string;
@@ -21,6 +23,8 @@ export function decodeTokenClaims(token: string): TokenClaims | null {
   }
 }
 
+// Two sets of claims match only when both name an account and the account, group and role are all the
+// same.
 export function claimsMatch(a: TokenClaims | null, b: TokenClaims | null): boolean {
   if (!a || !b || !a.sub || !b.sub) return false;
   return a.sub === b.sub && a.initiativeId === b.initiativeId && a.role === b.role;

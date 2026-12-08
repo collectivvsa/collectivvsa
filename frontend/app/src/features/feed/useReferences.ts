@@ -1,3 +1,5 @@
+// Fetches the replies and mentions that reference this member in one channel, and dismisses them all at
+// once. Dismissing moves the one dismissal time the server keeps for this member in that channel.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../auth/AuthContext';
 import { dismissReferences, listReferences, type ReferenceChannel, type ReferenceSummary } from '../../api/references';

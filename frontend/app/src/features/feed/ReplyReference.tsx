@@ -1,3 +1,5 @@
+// The "In reply to" row on a reply. It can take the reader to the parent post, or show the parent above
+// the reply, opened on this device.
 import { pollShown } from './sealedPoll';
 import { useEffect, useRef, useState } from 'react';
 import { useOpenedTexts } from '../../crypto/openedTexts';
@@ -42,6 +44,8 @@ export function ReplyReference({
     else setExpanded(true);
   };
 
+  // The parent is fetched only when it is shown, and is read as a post of the channel on screen, whatever
+  // channel the server names for it.
   const channel = useFeedChannel();
   const parentQuery = useQuery({
     queryKey: ['post', channel, replyTo.id],

@@ -1,3 +1,6 @@
+// Routes for members: joining, recovery, the members list and wall, a member's own settings, read
+// markers, accepting the terms, co-organizers, path C for the organizer seat, and leaving. Writes and
+// recovery attempts are rate limited.
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { Config } from '../config.js';
 import { requireAuth } from '../auth/authenticate.js';
@@ -245,6 +248,8 @@ function countCommitments(app: FastifyInstance, kind: CommitmentKind, initiative
   return countPledges(app.db, initiativeId);
 }
 
+// After a leave, the commitment and pledge totals are broadcast as counts only, in a small group after a
+// random delay.
 async function broadcastCommitmentCount(app: FastifyInstance, initiativeId: string, kind: CommitmentKind): Promise<void> {
   const [count, participants] = await Promise.all([
     countCommitments(app, kind, initiativeId),
@@ -259,6 +264,8 @@ async function broadcastCommitmentCount(app: FastifyInstance, initiativeId: stri
   }
 }
 
+// After a leave, each channel's readers are told which of the leaver's posts are gone, and only their
+// own channel's. What the leaver agreed to or voted for is not announced.
 async function broadcastLeaveEffects(app: FastifyInstance, initiativeId: string, impact: LeaveImpact): Promise<void> {
   try {
     for (const postId of impact.authoredPostIds) {
@@ -379,6 +386,9 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     return { error, signupToken: await issueSignupToken(app.redis, { ...payload, conflicts }) };
   };
 
+  // Joining a group after the identity proof. The browser sends its credential, the name sealed to its
+  // own key and the hash of the chosen name, never the name itself. The member must attest their age and
+  // location and accept the terms in force, checked against the version, digest and language shown.
   app.post<{ Body: SignupBody }>('/participants', { schema: signupSchema, preHandler: signupIpRateLimit }, async (request, reply) => {
     const { signupToken, credential, notifyEmail = null, notifyPhone = null, ageAttested, usAttested,
       acceptTerms, acceptedPolicyVersion, acceptedPolicyTextSha256, acceptedPolicyLanguage, usernameSelf } = request.body;
@@ -415,6 +425,8 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
       return { error: 'invalid_or_expired_signup_token' };
     }
 
+    // Attempts are limited per IP address and per proven identity, and a taken name hands back a fresh
+    // proof a limited number of times.
     if (!(await consumeToken(app.redis, `ratelimit:participant-signup-id:${payload.digest}`, SIGNUP_IDENTITY_LIMITS))) {
       reply.code(429);
       return { error: 'too_many_requests' };
@@ -453,6 +465,9 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
       privateKeyByRecovery: credential.recovery.privateKeyByRecovery,
     };
 
+    // Contact details are encrypted with the contact key before they are stored. The member row, its
+    // keys and its own sealed name are written in one transaction, refused while the group is frozen,
+    // under a legal hold or closing, and the new member is then signed in.
     const wrapContact = async (value: string | null): Promise<Buffer | null> =>
       value ? app.keyManager.wrapDek(initiative.contactDekRef, value) : null;
     const [notifyEmailEnc, notifyPhoneEnc] = await Promise.all([wrapContact(notifyEmail), wrapContact(notifyPhone)]);
@@ -526,6 +541,9 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
       readsVerified: await canReadVerified(app.db, app.keyManager, request.auth, initiativeId),
     });
 
+  // First step of using a recovery code: the code is checked by its selector and a value derived from
+  // the rest, and the reply carries the key as that code locked it. Nothing changes. Limited per IP
+  // address and per code.
   app.post<{ Body: { selector: string; signIn: string } }>(
     '/auth/participant/recover/begin',
     {
@@ -554,6 +572,9 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // Second step: spends the code, stores the new password hash and the key as the browser locked it
+  // again, ends every session of that member and closes their live connections. A repeated request that
+  // already succeeded is confirmed, not applied twice. No session is issued.
   app.post<{
     Body: {
       selector?: string;
@@ -637,6 +658,9 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // Asks for a reset link to the member's own notification contact. The answer is always the same, so it
+  // says nothing about whether the member exists. The web server cannot read the contact, so the
+  // notification sender mails the link. Limited per IP address and, silently, per member.
   app.post<{ Body: { initiativeId: string; username?: string; usernameHash?: string } }>(
     '/auth/participant/recover/contact',
     {
@@ -695,6 +719,8 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // Using the emailed link: a new password and a new key pair made in the browser, and every session of
+  // that member ended. Because the key pair is new, the group's keys must reach it again.
   app.post<{ Body: { token: string } }>(
     '/auth/participant/recover/link/begin',
     {
@@ -787,6 +813,7 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // A member's own keys as locked in their browser, for their own member session only.
   app.get<{ Params: { id: string } }>(
     '/initiatives/:id/me/keys',
     { preHandler: [requireAuth(config)] },
@@ -805,6 +832,8 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // A new recovery code made in the browser, with the password's sign-in value as proof. The server stores
+  // the selector, a hash of the code's sign-in value and the key the code locks, and sends nothing back.
   app.post<{ Params: { id: string }; Body: { signIn?: unknown; recovery?: unknown } | undefined }>(
     '/initiatives/:id/recovery-code',
     { preHandler: [requireAuth(config), selfWriteRateLimit] },
@@ -875,6 +904,7 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // The organizers' names, for any member of the group.
   app.get<{ Params: { id: string } }>(
     '/initiatives/:id/leads',
     { preHandler: requireAuth(config) },
@@ -904,6 +934,8 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // A member's own read markers and unread counts. There is no way to ask for another member's. Moving
+  // them forward is rate limited per account.
   app.get<{ Params: { id: string } }>(
     '/initiatives/:id/read-markers',
     { preHandler: requireAuth(config) },
@@ -938,6 +970,8 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // The members list, for the organizer alone and never a co-organizer, rate limited. The list and its
+  // counts share one visibility cut-off, and each further page has the same gate and cut-off.
   app.get<{ Params: { id: string } }>(
     '/initiatives/:id/participants',
     { preHandler: [requireAuth(config), rosterReadRateLimit] },
@@ -1013,6 +1047,8 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // The members wall and its total, for anyone signed in to the group, with the same visibility cut-off
+  // as the organizer's list on every page.
   app.get<{ Params: { id: string } }>(
     '/initiatives/:id/members',
     { preHandler: requireAuth(config) },
@@ -1089,6 +1125,8 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // A member's own record, the organizer included, with the terms version they accepted and whether they
+  // must accept the one in force. The organizer's acceptance is read from their credential.
   app.get('/participants/me', { preHandler: requireAuth(config) }, async (request, reply) => {
     const initiativeId = request.auth?.initiativeId;
     const participantId = initiativeId ? await memberParticipantId(app.db, request.auth, initiativeId) : null;
@@ -1116,6 +1154,8 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     };
   });
 
+  // Records acceptance of the terms in force, once the version, digest and language the app showed match
+  // them. The organizer's acceptance is kept on their credential, a member's in their signup record.
   app.post<{
     Body: { acceptedPolicyVersion?: string; acceptedPolicyTextSha256?: string; acceptedPolicyLanguage?: string };
   }>(
@@ -1166,6 +1206,9 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // A member changes their own notification settings. Changing or removing a contact needs their
+  // password's sign-in value, checked again under the lock, and cancels a reset link in flight. Contacts
+  // are encrypted with the contact key and never sent back, and nothing changes while the group is frozen.
   app.patch<{ Body: NotifyPreferenceBody }>(
     '/participants/me/notify-preference',
     { schema: notifyPreferenceSchema, preHandler: [requireAuth(config), selfWriteRateLimit] },
@@ -1232,6 +1275,8 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // Inviting and revoking co-organizers is for the organizer alone, checked against a live organizer
+  // credential under the group's lock. Only a confirmed member can be invited.
   const coOrgSchema = {
     body: { type: 'object', required: ['handle'], additionalProperties: false, properties: { handle: { type: 'string', minLength: 1, maxLength: 32 } } },
     params: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
@@ -1297,6 +1342,11 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     }
   }
 
+  // Path C: one accepted co-organizer asks, a different one approves, and after a 7-day wait the one who
+  // asked may take the organizer seat. The organizers see the live request, by name, throughout.
+
+  // The organizer is told, by the notification sender's email and push, when a request is opened or
+  // approved.
   async function tellOrganizerAboutSeatRequest(
     request: { log: { warn: (obj: object, msg: string) => void } },
     initiativeId: string,
@@ -1308,6 +1358,8 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     );
   }
 
+  // The organizers see the live request with the names of who asked and who approved. A member who has
+  // just taken the seat sees only whether they may set the credential again.
   app.get<{ Params: { id: string } }>(
     '/initiatives/:id/organizer-reissue',
     { preHandler: requireAuth(config) },
@@ -1354,6 +1406,7 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // Only an accepted co-organizer may ask or approve, never the organizer, and one person cannot do both.
   app.post<{ Params: { id: string } }>(
     '/initiatives/:id/organizer-reissue',
     { preHandler: [requireAuth(config), selfWriteRateLimit] },
@@ -1398,6 +1451,7 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // The organizer or any co-organizer can stop a request before it is claimed.
   app.post<{ Params: { id: string } }>(
     '/initiatives/:id/organizer-reissue/cancel',
     { preHandler: [requireAuth(config), selfWriteRateLimit] },
@@ -1416,6 +1470,9 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // After the wait, the co-organizer who asked takes the seat with an organizer credential their browser
+  // made. The former organizer's sessions are ended. Within 30 minutes they may set the credential again
+  // if the reply was lost.
   app.post<{ Params: { id: string }; Body: { organizerCredential?: OrganizerKeys } | undefined }>(
     '/initiatives/:id/organizer-reissue/claim',
     { schema: {
@@ -1451,7 +1508,7 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
       } catch (err) {
         app.log.error(
           { err },
-          'an organizer transfer committed but the access-token denylist write failed; the retired key keeps its access for up to its token TTL',
+          'an organizer transfer committed but the access-token denylist write failed; tokens of the retired credential are still refused by the database check',
         );
       }
       return { organizerKey: outcome.result.organizerKey, recoveryCode: outcome.result.recoveryCode };
@@ -1492,6 +1549,8 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // The organizer ends a co-organizer's role. Their Verified mark and the endorsements on their posts are
+  // cleared, and their live connections are closed so they lose the organizers' room at once.
   app.post<{ Body: { handle: string }; Params: { id: string } }>(
     '/initiatives/:id/co-organizers/revoke',
     { schema: coOrgSchema, preHandler: [requireAuth(config), selfWriteRateLimit] },
@@ -1529,6 +1588,7 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // The answers to invitations, shown to and dismissed by the organizer alone.
   app.get<{ Params: { id: string } }>(
     '/initiatives/:id/co-organizers/outcomes',
     { preHandler: requireAuth(config) },
@@ -1556,6 +1616,8 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // The invited member answers their own invitation, and nothing changes while the group is frozen.
+  // Accepting then clears the endorsements on their posts.
   app.post<{ Body: { accept: boolean } }>(
     '/participants/me/co-organizer',
     {
@@ -1584,6 +1646,8 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // A member's own sealed name copies, read and written for their own seat only. A copy sealed with the
+  // group key must use its newest epoch, and nothing is written while the group is frozen.
   app.get<{ Params: { id: string } }>(
     '/initiatives/:id/me/username-sealed',
     { preHandler: [requireAuth(config)] },
@@ -1649,6 +1713,8 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // A member renames themselves with the new name's hash and its copy sealed to their own key, never the
+  // name itself. Refused while muted or frozen, checked again under the lock, and the name must be free.
   app.patch<{ Body: { username: string } }>(
     '/participants/me/username',
     {
@@ -1711,6 +1777,8 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // A member sets their own avatar, encrypted with the content key, refused while the group is frozen. The
+  // choice also adds one to a platform-wide count per avatar, which holds no member or group.
   app.patch<{ Body: AvatarBody }>(
     '/participants/me/avatar',
     { schema: avatarSchema, preHandler: [requireAuth(config), selfWriteRateLimit] },
@@ -1740,6 +1808,8 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     return { acknowledged: true };
   });
 
+  // A co-organizer sets their own emblem. Anyone else is refused, and nothing changes while frozen. Like
+  // an avatar, the choice is counted platform-wide without a member or group.
   app.patch<{ Body: { emblem: string } }>(
     '/participants/me/emblem',
     {
@@ -1779,6 +1849,8 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     },
   );
 
+  // A member leaves: their row and everything on it are deleted and they are signed out. Refused while the
+  // group is frozen, and for the sitting organizer. Open feeds drop the leaver's posts at the same moment.
   app.delete('/participants/me', { preHandler: [requireAuth(config), leaveRateLimit] }, async (request, reply) => {
     if (request.auth?.role !== 'participant') {
       reply.code(403);
@@ -1812,6 +1884,8 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
   });
 }
 
+// After a leave, by the member or by an operator's removal: their access tokens are revoked, their live
+// connections closed and the changes broadcast.
 export async function afterLeave(
   app: FastifyInstance,
   initiativeId: string,

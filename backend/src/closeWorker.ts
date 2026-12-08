@@ -1,3 +1,5 @@
+// The closing process, the only process allowed to destroy a group's keys. It closes groups and runs the
+// periodic sweeps, and its log lines name job IDs and counts rather than groups.
 import { Queue, Worker } from 'bullmq';
 import { failToBoot } from './lib/bootFailure.js';
 import { loadConfig } from './config.js';
@@ -48,6 +50,7 @@ async function main(): Promise<void> {
     prefix: config.queuePrefix,
   });
 
+  // Each close job waits briefly if the group's closure notice is still going out, then closes the group.
   const worker = new Worker(
     CLOSE_INITIATIVE_QUEUE_NAME,
     async (job, token) => {
@@ -65,10 +68,14 @@ async function main(): Promise<void> {
     { connection: bullConnection, prefix: config.queuePrefix },
   );
 
+  // A failed close job is logged and reported on every attempt, with only the queue name, the attempt
+  // count and whether retries are used up.
   worker.on('failed', (job, err) => {
     handleJobFailure(log, CLOSE_INITIATIVE_QUEUE_NAME, job, err, 'close job failed');
   });
 
+  // Every sweep interval, and once at start: inactive groups are queued for closing, then the other
+  // clean-ups below run in turn.
   const closeQueue = createCloseInitiativeQueue(bullConnection, config.queuePrefix);
   const sweepQueue = new Queue(INACTIVITY_SWEEP_QUEUE_NAME, { connection: bullConnection, prefix: config.queuePrefix });
   await sweepQueue.add('sweep', {}, { repeat: { every: config.inactivitySweepIntervalMs }, jobId: 'inactivity-sweep' });
@@ -80,6 +87,7 @@ async function main(): Promise<void> {
       if (count > 0) {
         log.info({ count }, 'swept inactive initiatives for deletion');
       }
+      // Deletes sign-in sessions that can never be used again.
       const deadSessions = await sweepDeadRefreshTokens(db);
       if (deadSessions > 0) {
         log.info({ count: deadSessions }, 'deleted refresh tokens that can no longer be redeemed');
@@ -92,6 +100,7 @@ async function main(): Promise<void> {
       if (resumed > 0) {
         log.warn({ count: resumed }, 're-enqueued initiative(s) stuck mid-close — the crypto-shred deletion promise is still owed');
       }
+      // Destroys keys left behind by a group creation that never completed.
       const strayDeks = await reconcileUnclaimedDeks(db, keyManager, UNCLAIMED_DEK_GRACE_MS);
       if (strayDeks.destroyed > 0) {
         log.warn({ count: strayDeks.destroyed }, 'destroyed DEK(s) from initiative creations that never committed');
@@ -103,6 +112,7 @@ async function main(): Promise<void> {
       if (reminders > 0) {
         log.info({ count: reminders }, 'enqueued reminders');
       }
+      // Logs only the number of legal holds past their review date. Nothing here releases a hold.
       const overdueHolds = await countOverdueLegalHolds(db);
       if (overdueHolds > 0) {
         log.warn({ count: overdueHolds }, 'legal holds past their review date — run list-legal-holds');
@@ -111,10 +121,14 @@ async function main(): Promise<void> {
       if (purgedAdsEvents > 0) {
         log.info({ count: purgedAdsEvents }, 'purged expired ad funnel counters');
       }
+      // Deletes posts withheld after a copyright notice once their withholding period is over, except in
+      // a held group or where a counter-notice is on file.
       const purgedWithheld = await purgeExpiredWithheldPosts(db);
       if (purgedWithheld > 0) {
         log.info({ count: purgedWithheld }, 'destroyed withheld posts past their retention window');
       }
+      // Clears the password hashes and link secrets that lapsed organizer handover offers and return
+      // requests held.
       const settledOffers = await sweepDeadHandoverOffers(db);
       if (settledOffers > 0) {
         log.info({ count: settledOffers }, 'settled lapsed organizer handover offers and cleared their secrets');
@@ -123,6 +137,8 @@ async function main(): Promise<void> {
       if (settledReturns > 0) {
         log.info({ count: settledReturns }, 'settled lapsed organizer return requests and cleared their secrets');
       }
+      // Deletes vouch records, weekly organizing totals and nominations once past their time limits, in
+      // groups that are not held or frozen.
       const vouch = await sweepExpiredVouchRecords(db);
       if (vouch.keys + vouch.spentVouches + vouch.spentPasses + vouch.weeklyCounts > 0) {
         log.info(vouch, 'purged expired vouch records');

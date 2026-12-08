@@ -1,3 +1,6 @@
+-- Replaces the plain franking tag columns of re-sealed team messages and suggestions with columns
+-- encrypted under the group's content key, dropping the plain columns and their values. The web server may
+-- set the new team message tag.
 -- Up Migration
 
 alter table team_messages drop column franking_tag;

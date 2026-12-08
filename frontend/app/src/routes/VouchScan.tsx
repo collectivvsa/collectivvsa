@@ -1,3 +1,6 @@
+// The page a lead's vouch QR code opens in the phone's browser. It reads the code from the link's
+// fragment, removes it from the address bar, and trades it for a vouch kept in this browser, without a
+// session. It shows no name.
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card } from '../components/ui';

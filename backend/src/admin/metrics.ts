@@ -1,3 +1,5 @@
+// The operator console's usage figures: counts across all groups only, never a row for one group, its
+// title or domain, or any member's identity or contact.
 import type { Pool } from 'pg';
 
 export interface InitiativeActivity {
@@ -55,6 +57,9 @@ export interface UsageMetrics {
   generatedAt: string;
 }
 
+// Group counts, through the operator console's database role. Frozen groups and groups under a legal
+// hold are counted like any other, since that role cannot see either state. Counts by sign-in method,
+// industry and union status are running totals, which a group's closing does not reduce.
 async function getInitiativeMetrics(db: Pool, inactivityDays: number): Promise<InitiativeMetrics> {
   const warnDays = Math.max(0, inactivityDays - 3);
 
@@ -127,6 +132,9 @@ async function getInitiativeMetrics(db: Pool, inactivityDays: number): Promise<I
   };
 }
 
+// Member and co-organizer counts, through the web server's database role, because the operator
+// console's role cannot read who is an organizer. It returns totals only: members, new members,
+// notification choices, organizer seats, co-organizer states and member accounts ever made.
 async function getParticipantMetrics(apiDb: Pool): Promise<{ participants: ParticipantMetrics; coOrganizers: CoOrganizerMetrics }> {
   const { rows } = await apiDb.query<{
     total: number;
@@ -180,6 +188,8 @@ async function getParticipantMetrics(apiDb: Pool): Promise<{ participants: Parti
   };
 }
 
+// Counts of posts, polls ever made, strike and meeting dates, commitments and pledges across all
+// groups.
 async function getEngagementMetrics(db: Pool): Promise<EngagementMetrics> {
   const { rows } = await db.query<{
     posts: number;

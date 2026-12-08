@@ -1,3 +1,5 @@
+// The forms the organizers use to schedule a strike or a meeting, for the whole group or, from the
+// verified chat, for its readers only.
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -39,6 +41,9 @@ function ErrorBox({ text }: { text: string }) {
   ) : null;
 }
 
+// Scheduling a strike sends its start, an optional end on the same day, and the details sealed in this
+// browser: with the group key for the group's strike, with the verified chat's key for a verified-only
+// one. Empty details are not sent.
 export function StrikeScheduleForm({
   initiativeId,
   verifiedOnly = false,
@@ -206,6 +211,7 @@ export function StrikeScheduleForm({
   );
 }
 
+// The same for a meeting: its start, an optional end, and the details sealed as a strike's are.
 export function MeetingScheduleForm({
   initiativeId,
   verifiedOnly = false,

@@ -1,3 +1,6 @@
+// In the organizer's Settings: their own notification contact. The app reads back only which channels are
+// on, never the address, and changing a contact needs the organizer key, proved by a value derived from it
+// in this browser.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LANGUAGES, getLanguage, type Language } from '../../i18n/language';
@@ -45,6 +48,9 @@ export function OrganizerNotificationSetting({ initiativeId }: { initiativeId: s
   const phoneChanging = wantPhone ? phoneValue.trim().length > 0 : storedPhone;
   const changingContact = emailChanging || phoneChanging;
 
+  // A save sends only what changes: a new address or none to remove it, whether it gets updates, and the
+  // language while a channel is on. Where text messages are not offered, a phone number stored earlier is
+  // removed on the next save.
   const save = useMutation({
     mutationFn: async () =>
       updateOrganizerNotifyPreference(authFetch, initiativeId, {

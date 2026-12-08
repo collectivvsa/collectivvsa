@@ -1,3 +1,6 @@
+// The banner a member sees when their posting is paused, saying whether the organizers or the operators
+// paused it, never which person. A pause by the operators offers Contact us and a case reference. One by
+// the organizers alone does not.
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/ui/Button';
 import type { MuteState } from '../../api/types';

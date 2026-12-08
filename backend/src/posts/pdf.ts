@@ -1,3 +1,5 @@
+// Prepares an uploaded PDF by copying only its pages into a new file. Document metadata, scripts, embedded
+// files and forms are left behind, page links and actions are removed, and the author and title are blank.
 import { PDFDocument, PDFName } from 'pdf-lib';
 
 const MAX_INPUT_BYTES = 8 * 1024 * 1024;
@@ -12,6 +14,7 @@ export interface ProcessedPdf {
   bytes: Buffer;
 }
 
+// The stored file name keeps only its base name, in plain letters, digits and a few marks, ending in .pdf.
 export function sanitizeFileName(raw: string): string {
   const base = raw.replace(/^.*[\\/]/, '');
   const cleaned = base
@@ -23,6 +26,7 @@ export function sanitizeFileName(raw: string): string {
   return /\.pdf$/i.test(name) ? name : `${name}.pdf`;
 }
 
+// Refuses a file over 8 MiB, one that is not a PDF, an encrypted one, and one with no pages or over 200.
 export async function processUploadedPdf(dataBase64: string, rawFileName: string): Promise<ProcessedPdf> {
   const input = Buffer.from(dataBase64, 'base64');
   if (input.length === 0 || input.length > MAX_INPUT_BYTES) {

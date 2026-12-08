@@ -1,3 +1,4 @@
+// The plain theme's list of group documents and the sheet a document is shown on.
 import type { BookPageProps, BookshelfProps, PaperSheetProps } from '../../art';
 import { PAGE_META_CLASS, PAGE_TITLE_CLASS, PAPER_MAX_WIDTH } from '../../../features/documents/pageClasses';
 import { LINE_ART } from '../icons';

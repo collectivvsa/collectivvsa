@@ -1,3 +1,5 @@
+// The plain theme: line icons, neutral colours and simple versions of the drawn features. In a copy built
+// from the public code it is the only theme.
 import './tokens.css';
 import type { ThemeDefinition } from '../types';
 import { CARD_MARK_BANDS } from './cardMarkBands';

@@ -1,3 +1,5 @@
+// The operator console after sign-in: the overview, support inbox, reports, broadcasts, team chat, Team
+// tab and settings. The open tab and any case a pasted link opens are kept in the address bar.
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../components/marks';
@@ -171,6 +173,8 @@ function QueueRow({ queue }: { queue: AdminQueueHealth }) {
 type AdminTab = 'overview' | 'support' | 'broadcast' | 'reports' | 'chat' | 'team' | 'settings';
 const ADMIN_TABS: AdminTab[] = ['overview', 'support', 'reports', 'broadcast', 'chat', 'team', 'settings'];
 
+// Tab badges are polled every 15 seconds: open reports, threads awaiting a reply, and teammates' messages
+// newer than this browser's read mark.
 export function AdminDashboard() {
   const { t } = useTranslation();
   const { logout, adminFetch } = useAdminAuth();
@@ -308,6 +312,8 @@ function AttentionTile({ label, value, alert, onClick }: { label: string; value:
   );
 }
 
+// The overview: counts across all groups, cases that need attention and system health, polled every 15
+// seconds. The server sends totals only, never a row for one group or member.
 function OverviewTab() {
   const { t, i18n } = useTranslation();
   const { adminFetch } = useAdminAuth();

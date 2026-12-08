@@ -1,7 +1,10 @@
+// The value the app sends in place of a typed username: PBKDF2-SHA-256 with 10,000 rounds over the
+// lowercased name, salted with the group's id. The name itself is not sent.
 import { b64urlEncode } from './bytes';
 
 export const USERNAME_HASH_ROUNDS = 10_000;
 
+// The username rule. The app applies it before hashing, since the server receives only the hash.
 export const NAME_RULE = /^[a-zA-Z0-9_.-]{3,32}$/;
 
 export async function usernameHash(initiativeId: string, username: string): Promise<string> {

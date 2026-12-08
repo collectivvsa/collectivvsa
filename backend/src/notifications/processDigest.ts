@@ -1,3 +1,6 @@
+// The notification sender's main job: fixed notices about a group's events and reminders, and operator
+// broadcasts. Each contact is decrypted with the group's contact key just before its send, and the
+// logs hold counts only.
 import type { Pool } from 'pg';
 import type { Logger } from 'pino';
 import type { NotificationWorkerKeyManager } from '../secrets/keyManager.js';
@@ -44,6 +47,8 @@ interface OptedInContactRow {
 
 type Kind = InitiativeDigestKind;
 
+// Who gets each notice. Event notices go to members, the strike and meeting reminders to members and
+// the organizer, and the rest to the organizer alone.
 const KIND_RECIPIENTS: Record<Kind, { participants: boolean; organizer: boolean }> = {
   update: { participants: true, organizer: false },
   poll: { participants: true, organizer: false },
@@ -64,6 +69,8 @@ const KIND_RECIPIENTS: Record<Kind, { participants: boolean; organizer: boolean 
   key_waiting: { participants: false, organizer: true },
 };
 
+// The text is a fixed sentence per kind of notice, in the recipient's notification language, never a
+// post's title, text or question.
 function digestMessage(kind: Kind, locale: Locale): string {
   const digest = copyFor(locale).digest;
   switch (kind) {
@@ -107,6 +114,8 @@ function digestMessage(kind: Kind, locale: Locale): string {
 
 const SEND_CONCURRENCY = 20;
 
+// Sending stops once a group starts closing, checked before any contact is decrypted and before each
+// batch of 20. The closure notice's email is the exception: it goes on until the group's row is deleted.
 async function initiativeStillOpen(deps: NotificationWorkerDeps, initiativeId: string): Promise<boolean> {
   const { rows } = await deps.db.query("select 1 from initiatives where id = $1 and status <> 'closing'", [initiativeId]);
   return rows.length > 0;
@@ -117,6 +126,9 @@ async function initiativeRowExists(deps: NotificationWorkerDeps, initiativeId: s
   return rows.length > 0;
 }
 
+// Each email or phone contact is decrypted just before its own send, at most 20 at once. In production
+// SMS has no provider, so a phone recipient is skipped. A failed send skips that recipient only, and an
+// address the provider refused for good is marked.
 async function sendDigestTo(
   deps: NotificationWorkerDeps,
   rows: OptedInContactRow[],
@@ -157,6 +169,8 @@ function undeliverableTable(row: OptedInContactRow): UndeliverableTable {
   return row.source === 'organizer_contact' ? 'organizer_contacts' : 'participants';
 }
 
+// One push to one device. Its subscription is decrypted with the group's contact key, and the push opens
+// the recipient's dashboard, so its path carries the group's ID. A device reported gone is removed.
 export async function sendOnePush(
   deps: NotificationWorkerDeps,
   row: PushSubscriptionRow,
@@ -186,9 +200,11 @@ export async function sendOnePush(
   return 'sent';
 }
 
+// Pushes go to the group's subscribed devices by role, each in the device's own language. Logs hold
+// counts and the push service's status code only.
 export async function sendPushTo(
   deps: NotificationWorkerDeps,
-  opts: { initiativeId?: string; participants: boolean; organizer: boolean },
+  opts: { initiativeId?: string; participants: boolean; organizer: boolean; includeClosing?: boolean },
   contentFor: (locale: Locale) => { title: string; body: string },
   shouldContinue?: () => Promise<boolean>,
   filterChunk?: (rows: PushSubscriptionRow[]) => Promise<PushSubscriptionRow[]>,
@@ -220,6 +236,8 @@ async function newcomerStillWaiting(deps: NotificationWorkerDeps, initiativeId: 
   return rows[0]?.waiting === true;
 }
 
+// Runs one job. A test push goes only to the device that asked for it. Reset links, rejoin messages,
+// member notices and seat notices have their own senders.
 export async function processNotificationDigest(
   deps: NotificationWorkerDeps,
   data: NotificationDigestJobData,
@@ -274,6 +292,8 @@ export async function processNotificationDigest(
   if (!(await stillSendable())) return;
   const shouldContinue = stillSendable;
 
+  // The key-waiting notice is sent only while a newcomer's key request has waited 30 minutes or more with
+  // no answer, and at most once a day per group.
   if (data.kind === 'key_waiting') {
     if (!(await newcomerStillWaiting(deps, data.initiativeId))) return;
     if (!deps.claimOnce) return;
@@ -281,6 +301,7 @@ export async function processNotificationDigest(
     if (!(await deps.claimOnce(keyWaitingMarker(data.initiativeId, day), 2 * 24 * 3600))) return;
   }
 
+  // A group closed automatically for inactivity also tells its organizer.
   const automaticClosure = data.kind === 'closure' && data.reason === 'inactivity';
   const recipients = automaticClosure ? { participants: true, organizer: true } : KIND_RECIPIENTS[data.kind];
   const bodyFor = (locale: Locale): string =>
@@ -288,6 +309,8 @@ export async function processNotificationDigest(
 
   const rows: OptedInContactRow[] = [];
 
+  // Email goes to those with email and updates on, and a phone number is read for those with phone on.
+  // The key-waiting notice also reaches the co-organizers by email.
   if (recipients.participants) {
     const { rows: participantRows } = await deps.db.query<OptedInContactRow>(
       `select 'email' as notify_method, 'participant' as source, p.notify_email_enc as notify_value_enc, i.contact_dek_ref, p.notify_lang
@@ -334,12 +357,15 @@ export async function processNotificationDigest(
   await sendDigestTo(deps, rows, bodyFor, shouldContinue);
   await sendPushTo(
     deps,
-    { initiativeId: data.initiativeId, participants: recipients.participants, organizer: recipients.organizer },
+    { initiativeId: data.initiativeId, participants: recipients.participants, organizer: recipients.organizer, includeClosing: data.kind === 'closure' },
     (locale) => ({ title: pushTitleFor(locale), body: bodyFor(locale) }),
     shouldContinue,
   );
 }
 
+// A broadcast sends the operator's own text to every member and organizer who gets notifications, in
+// every group that is not closing, checked again for each batch. It is read at send time, so a
+// retracted or expired broadcast sends nothing.
 async function processBroadcastDigest(deps: NotificationWorkerDeps, broadcastId: string): Promise<void> {
   const broadcast = await getBroadcastForDigest(deps.db, broadcastId);
   if (!broadcast || !broadcast.active) return;

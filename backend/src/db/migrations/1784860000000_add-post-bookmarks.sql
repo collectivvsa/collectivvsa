@@ -1,4 +1,8 @@
+-- Adds bookmarks: one row per bookmark a member or organizer puts on a post, with its name encrypted under
+-- the group's content key (name_enc). A bookmark is deleted with its post or its owner.
 -- Up Migration
+-- A member's bookmark is always private. An organizer's may be private or shown to every member of the
+-- group.
 create table post_bookmarks (
   post_id              uuid        not null references posts(id) on delete cascade,
   scope                text        not null check (scope in ('private', 'global')),
@@ -14,6 +18,7 @@ create unique index post_bookmarks_org_private_uniq on post_bookmarks (post_id) 
 create unique index post_bookmarks_global_uniq      on post_bookmarks (post_id) where scope = 'global';
 create index post_bookmarks_post_id_idx              on post_bookmarks (post_id);
 create index post_bookmarks_owner_participant_id_idx on post_bookmarks (owner_participant_id);
+-- The web server may read and write bookmarks. The operator console is given no access.
 grant select, insert, update, delete on post_bookmarks to cva_api;
 
 -- Down Migration

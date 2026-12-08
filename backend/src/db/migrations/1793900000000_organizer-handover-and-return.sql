@@ -1,5 +1,10 @@
+-- Adds two ways the organizer seat can move: a direct handover from the sitting organizer to an accepted
+-- co-organizer, and a former organizer's request to come back as a member with their old key.
 -- Up Migration
 
+-- One row per handover offer: who offers, to whom, whether the outgoing organizer stays a co-organizer,
+-- its status and expiry. The outgoing organizer's new member password is held as an argon2 hash, only
+-- while the offer is open.
 create table organizer_handover_offers (
   id                  uuid primary key default gen_random_uuid(),
   initiative_id       text not null references initiatives(id) on delete cascade,
@@ -20,6 +25,7 @@ create table organizer_handover_offers (
     check (from_participant_id <> to_participant_id)
 );
 
+-- At most one open offer per group.
 create unique index organizer_handover_offers_live_uniq
   on organizer_handover_offers (initiative_id)
   where status = 'offered';
@@ -27,8 +33,11 @@ create unique index organizer_handover_offers_live_uniq
 create index organizer_handover_offers_initiative_idx
   on organizer_handover_offers (initiative_id, created_at);
 
+-- Only the web server may read, add or change offers. The operator console gets no access.
 grant select, insert, update on organizer_handover_offers to cva_api;
 
+-- One row per return request from a former organizer: how they prove who they are (work sign-in, a link to
+-- their personal email, or the key alone), its status and the wait before it can complete.
 create table organizer_returns (
   id                 uuid primary key default gen_random_uuid(),
   initiative_id      text not null references initiatives(id) on delete cascade,
@@ -37,6 +46,8 @@ create table organizer_returns (
   method             text not null check (method in ('work', 'contact', 'key')),
   status             text not null
     check (status in ('awaiting_proof', 'pending', 'completed', 'stopped', 'proof_failed', 'superseded')),
+  -- The member password they chose, as an argon2 hash, and the email link's secrets. All are cleared once
+  -- the request is decided.
   pending_password_hash text,
   set_username       boolean not null default false,
   link_selector      text,
@@ -54,6 +65,7 @@ create table organizer_returns (
     check (status <> 'pending' or eligible_at is not null)
 );
 
+-- At most one live request per member.
 create unique index organizer_returns_live_uniq
   on organizer_returns (participant_id)
   where status in ('awaiting_proof', 'pending');
@@ -65,8 +77,13 @@ create unique index organizer_returns_link_selector_uniq
 create index organizer_returns_initiative_idx on organizer_returns (initiative_id, created_at);
 create index organizer_returns_credential_idx on organizer_returns (credential_id);
 
+-- Only the web server may read, add or change return requests. The operator console and the notification
+-- sender get no access to the table.
 grant select, insert, update on organizer_returns to cva_api;
 
+-- Gives the notification sender what it needs to email about a live return request: the encrypted address,
+-- its key reference and, for an email proof, the link token. Nothing that names the member, and nothing
+-- while the group is closing.
 create or replace function organizer_return_delivery(p_return_id uuid)
 returns table (purpose text, link_token text, notify_email_enc bytea, contact_dek_ref text)
 language plpgsql
@@ -94,6 +111,7 @@ begin
 end;
 $$;
 
+-- Only the notification sender may call it.
 revoke all on function organizer_return_delivery(uuid) from public;
 grant execute on function organizer_return_delivery(uuid) to cva_notification_worker;
 

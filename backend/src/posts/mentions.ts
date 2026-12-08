@@ -1,3 +1,5 @@
+// Works out which members a post mentions with @. Only the organizer, accepted co-organizers and members
+// who have a visible post in that same channel can be mentioned, whoever is writing.
 import type { Pool, PoolClient } from 'pg';
 import { computeUsernameDigest, computeUsernameHashDigest, USERNAME_HASH_PATTERN, type UsernameIndexer } from '../participants/username.js';
 import type { PostAudience } from './repository.js';
@@ -7,6 +9,8 @@ type Queryable = Pool | PoolClient;
 
 const MENTION_RE = /(?:^|[^\w@.-])@([a-zA-Z0-9_.-]{3,32})(?![\w.-])/g;
 
+// The server cannot read a sealed message, so its app sends each name it mentions as the name's hash,
+// never the name, at most 1,000 of them.
 export const SENT_MENTION_PATTERN = USERNAME_HASH_PATTERN;
 export const MAX_SENT_MENTIONS = 1000;
 
@@ -26,6 +30,8 @@ export function extractMentionHandles(...texts: Array<string | null | undefined>
   return [...found];
 }
 
+// Finds members by the keyed lookup value of a name, never by decrypting names. A name that matches no one
+// who may be mentioned gives no result, and the writer is left out.
 export async function resolveMentions(
   client: Queryable,
   km: UsernameIndexer,
@@ -62,6 +68,8 @@ export async function resolveMentions(
   return rows.map((r) => r.id);
 }
 
+// A mention row holds only the post and the member it names. After an edit a post's mentions are worked
+// out again, so a name taken out removes its row.
 export async function insertMentions(client: Queryable, postId: string, participantIds: string[]): Promise<void> {
   if (participantIds.length === 0) return;
   await client.query(

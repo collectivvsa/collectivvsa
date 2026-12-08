@@ -1,3 +1,5 @@
+// Runs one close job: while the group's closure notice is still going out it waits, for a bounded time,
+// and then it closes the group. Waiting does not use up the job's retries.
 import { DelayedError, type Job } from 'bullmq';
 import { closeInitiative, type CloseWorkerDeps } from './closeInitiative.js';
 import { shouldWaitForClosureNotice } from './closureNoticeGate.js';

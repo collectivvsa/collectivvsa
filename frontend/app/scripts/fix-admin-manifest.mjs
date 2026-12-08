@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// After the build, removes the member app's manifest link from the operator console's page, and fails the
+// build unless exactly one link, the console's own, remains.
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const FILE = new URL('../dist/admin.html', import.meta.url);

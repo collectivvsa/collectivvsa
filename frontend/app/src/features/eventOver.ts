@@ -1,3 +1,6 @@
+// When a strike, meeting or structure test counts as over, and when its own day is open, by calendar day
+// in the reader's time zone.
+
 export function isEventOver(start: string | null | undefined, end?: string | null, now: Date = new Date()): boolean {
   const last = end ?? start;
   if (!last) return false;
@@ -7,6 +10,7 @@ export function isEventOver(start: string | null | undefined, end?: string | nul
   return now.getTime() >= dayEnd.getTime();
 }
 
+// The app offers to start a check-in only while the event's own day is open.
 export function isEventWindowOpen(
   start: string | null | undefined,
   end?: string | null,

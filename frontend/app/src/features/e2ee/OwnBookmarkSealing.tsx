@@ -1,3 +1,5 @@
+// In the member's own app, seals their private bookmark names written before sealed messages began, to
+// their own key and marked as history. Renders nothing.
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../auth/AuthContext';
@@ -27,6 +29,8 @@ export function OwnBookmarkSealing({ initiativeId }: { initiativeId: string }) {
     const run = `${initiativeId}|${subjectId}|${own.publicKey}`;
     if (done.has(run)) return;
     done.add(run);
+    // Each batch is sent only while this app holds the same key pair for the same member, and names that
+    // key for the server to check.
     const stillOurs = () => {
       const now = heldOwnPair(initiativeId);
       return now !== null && now.subjectId === subjectId && now.publicKey === own.publicKey;

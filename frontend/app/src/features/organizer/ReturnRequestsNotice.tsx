@@ -1,3 +1,6 @@
+// Shown to the organizer and every co-organizer: a former organizer's request to rejoin as a member with
+// their retired organizer key, naming them, saying how they proved it and when it takes effect. It cannot
+// be dismissed while pending.
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui';
@@ -22,6 +25,7 @@ export function ReturnRequestsNotice({ initiativeId, enabled }: { initiativeId: 
     refetchInterval: POLL_MS,
     retry: false,
   });
+  // Any of the organizers can stop a request. Stopping sends only the request's id.
   const stop = useMutation({
     mutationFn: (returnId: string) => stopOrganizerReturn(authFetch, initiativeId, returnId),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['organizer-returns', initiativeId] }),

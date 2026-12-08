@@ -1,3 +1,5 @@
+// Documents and suggested edits, stored encrypted with the group's content key, as plain text or as text
+// sealed in the browser.
 import type { Pool, PoolClient } from 'pg';
 import type { ApiKeyManager, NotificationWorkerKeyManager } from '../secrets/keyManager.js';
 import { decryptUsername, sealedNameOf, type SealedName } from '../participants/username.js';
@@ -118,6 +120,8 @@ export async function createDocument(
 
 export const MAX_DOCUMENTS_PER_INITIATIVE = 200;
 
+// Lists titles only, never bodies. Documents shared only with verified members are listed only when asked
+// for, and open suggestion counts likewise.
 export async function listDocuments(
   client: Queryable,
   initiativeId: string,
@@ -170,6 +174,8 @@ export async function getDocument(client: Queryable, id: string, km: DocumentKey
   return row ? await toDocument(row, km) : null;
 }
 
+// Replaces a document's body, and its title when given, only while it is still at the version the editor
+// loaded. A document moves from plain to sealed only, never back.
 export async function updateDocument(
   client: Queryable,
   id: string,
@@ -206,6 +212,7 @@ export async function updateDocument(
   return getDocument(client, id, km);
 }
 
+// Deletes a document for good, and its suggestions with it.
 export async function deleteDocument(client: Queryable, id: string): Promise<boolean> {
   if (!UUID_RE.test(id)) return false;
   const result = await client.query('delete from documents where id = $1', [id]);
@@ -219,6 +226,7 @@ export async function countDocuments(client: Queryable, initiativeId: string): P
   return Number(rows[0]?.count ?? 0);
 }
 
+// Only open suggestions are stored: at most 300 per document, and 20 per member per document.
 export const MAX_OPEN_SUGGESTIONS_PER_DOCUMENT = 300;
 export const MAX_OPEN_SUGGESTIONS_PER_MEMBER_PER_DOCUMENT = 20;
 
@@ -345,6 +353,8 @@ export async function getSuggestion(client: Queryable, id: string, km: DocumentK
 
 export const SUGGESTIONS_PAGE = 25;
 
+// A page of a document's suggestions. When given a member, only that member's own are read, in the query
+// itself.
 export async function listSuggestionsForDocument(
   client: Queryable,
   documentId: string,
@@ -384,6 +394,7 @@ export async function listSuggestionsForDocument(
   };
 }
 
+// Resolving a suggestion, accepted or dismissed, deletes it.
 export async function resolveSuggestion(client: Queryable, id: string): Promise<boolean> {
   if (!UUID_RE.test(id)) return false;
   const result = await client.query(`delete from document_suggestions where id = $1 and status = 'open'`, [id]);

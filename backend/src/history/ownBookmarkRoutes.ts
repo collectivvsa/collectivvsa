@@ -1,3 +1,5 @@
+// A member's private bookmark names, sealed to their own key by their own app. Only the caller's own
+// bookmarks, in channels they read now, are listed or written.
 import { writtenAfterSealing } from './sealedSince.js';
 import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -81,6 +83,8 @@ export async function registerOwnBookmarkHistoryRoutes(app: FastifyInstance, con
     };
   });
 
+  // Refused whole unless the key the names were sealed to is still the caller's, read with their row
+  // locked. Each name must still be plain, written before the server's moment, and match its digest.
   app.post<{ Params: { id: string }; Body: { items: SealedOwnName[]; publicKey: string } }>(
     '/initiatives/:id/history/own-bookmarks',
     { schema: sealSchema, preHandler: [requireAuth(config), sealRateLimit] },

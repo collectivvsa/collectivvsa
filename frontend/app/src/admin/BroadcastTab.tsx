@@ -1,3 +1,5 @@
+// The operator console's broadcast tab: write a message for every member of every group, and retract or
+// restore past ones. The operator chooses no recipients.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../components/marks';
@@ -76,6 +78,8 @@ export function BroadcastTab() {
     retry: false,
   });
 
+  // Sends the text, the level (information or warning) and an optional expiry time, after a confirmation.
+  // The server also passes a warning to the notification sender.
   const create = useMutation({
     mutationFn: () =>
       createBroadcast(adminFetch, {
@@ -94,6 +98,7 @@ export function BroadcastTab() {
     onError: (err) => setError(describeError(t, err, 'admin.dashboard.error')),
   });
 
+  // Retracting hides a broadcast from members, and restoring shows it again.
   const toggle = useMutation({
     mutationFn: ({ id, active }: { id: string; active: boolean }) => setBroadcastActive(adminFetch, id, active),
     onSuccess: () => {

@@ -1,3 +1,5 @@
+// The realtime hub on each web server. It relays a group's events from Redis to that group's open sockets,
+// each only to sockets whose standing matches the event's audience. The audience tag itself is never sent.
 import { Redis } from 'ioredis';
 import type { WebSocket } from 'ws';
 import type { SubjectRole } from '../auth/jwt.js';
@@ -21,6 +23,7 @@ export type RealtimeEvent =
   | { type: 'meeting_commitment_updated'; count: number }
   | { type: 'pledge_commitment_updated'; count: number };
 
+// Who an event may reach: everyone in the group, one sign-in role, the organizers, or the Verified chat.
 export type RealtimeAudience = SubjectRole | 'all' | 'lead' | 'verified';
 
 export interface RealtimeEnvelope {
@@ -28,6 +31,8 @@ export interface RealtimeEnvelope {
   event: RealtimeEvent;
 }
 
+// What the hub keeps per socket: the role and generation from the signed token, and the standing read at
+// connection.
 interface SocketIdentity {
   role: SubjectRole;
   lead: boolean;
@@ -66,6 +71,8 @@ export class RealtimeHub {
       }
       const { audience, event } = JSON.parse(message) as RealtimeEnvelope;
       const payload = JSON.stringify(event);
+      // 'lead' reaches the organizer and accepted co-organizers, 'verified' reaches them and verified
+      // members, and a role reaches sockets signed in with that role.
       for (const [socket, identity] of clients) {
         const wanted = audience === 'all'
           || (audience === 'lead'
@@ -139,6 +146,8 @@ export class RealtimeHub {
     return out;
   }
 
+  // Closes every socket whose account is gone, or whose credential generation or standing differs from the
+  // database's.
   closeSupersededSockets(current: Map<string, { gen: number; lead: boolean; verified: boolean }>): number {
     let closed = 0;
     for (const [subjectId, sockets] of this.socketsBySubject) {
@@ -154,6 +163,7 @@ export class RealtimeHub {
     return closed;
   }
 
+  // Closes all of one account's sockets on this web server.
   disconnectSubject(subjectId: string): void {
     const sockets = this.socketsBySubject.get(subjectId);
     if (!sockets) {

@@ -1,3 +1,6 @@
+// After a database restore, lists groups whose keys are gone from the secret store and, when asked, sends
+// them through the ordinary close path. Its access to the secret store is read-only, and it names only
+// the groups that are held or uncertain.
 import { loadConfig } from '../src/config.js';
 import { createPool } from '../src/db/pool.js';
 import { createBullMqRedisClient } from '../src/lib/redis.js';

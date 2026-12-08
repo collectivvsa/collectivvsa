@@ -1,3 +1,5 @@
+// An organizer's sign-in. The organizer key stays in the browser: only a sign-in value derived from it is
+// sent. Once the session is in place, the organizer's private key is opened with it and held.
 import { organizerLogin } from '../api/auth';
 import type { AccessTokenResult } from '../api/types';
 import { decodeTokenClaims } from '../api/accessTokenClaims';

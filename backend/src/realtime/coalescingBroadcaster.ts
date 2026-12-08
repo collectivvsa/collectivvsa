@@ -1,3 +1,5 @@
+// Used for small groups' count updates: each is sent after a random delay, and updates within it merge
+// into one, so the moment it arrives does not point to who just acted. The count is read when it is sent.
 import { runDetached } from '../secrets/requestDekCache.js';
 
 export class CoalescingBroadcaster {

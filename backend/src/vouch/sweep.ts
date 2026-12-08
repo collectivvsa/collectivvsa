@@ -1,3 +1,5 @@
+// Deletes vouch signing keys and spent token and join-pass hashes older than the accepted weeks, and
+// weekly vouch counts after four weeks.
 import type { Pool, PoolClient } from 'pg';
 import { oldestAcceptedEpoch, oldestKeptWeek } from './epoch.js';
 
@@ -10,6 +12,7 @@ export interface VouchSweepCounts {
   weeklyCounts: number;
 }
 
+// Skips a group that is frozen or under a legal hold, and returns counts only.
 export async function sweepExpiredVouchRecords(db: Queryable, now: number = Date.now()): Promise<VouchSweepCounts> {
   const oldestEpoch = oldestAcceptedEpoch(now);
   const oldestWeek = oldestKeptWeek(now);

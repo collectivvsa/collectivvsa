@@ -1,3 +1,5 @@
+// A dashboard card for a member with no notification email whose recovery code is missing or not confirmed
+// as saved, since a forgotten password then has no way back. Confirming records only that it was saved.
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Button, Card } from '../../components/ui';

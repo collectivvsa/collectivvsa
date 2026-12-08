@@ -1,3 +1,6 @@
+// The group's own fields that an organizing-team app can re-seal: the description, event details, area
+// names, a structure test's action, shift notes and shared bookmark names, read plain, and the write of
+// each sealed form.
 import type { Pool, PoolClient } from 'pg';
 import { createHash } from 'node:crypto';
 import { decodeInitiativeDetailMetaStrict, updateInitiativeDescription, type InitiativeArea } from '../initiatives/repository.js';
@@ -61,6 +64,8 @@ interface Keys {
   wrapDek(dekRef: string, plaintext: string): Promise<Buffer>;
 }
 
+// Lists every field still plain, each with a SHA-256 digest of its kind, ID and text. A field that cannot
+// be decrypted is left out.
 export async function plainFieldsForHistory(db: Queryable, initiativeId: string, km: Keys): Promise<PlainFieldForHistory[]> {
   const { rows } = await db.query<{
     content_dek_ref: string;
@@ -142,6 +147,8 @@ export async function plainFieldsForHistory(db: Queryable, initiativeId: string,
   return out;
 }
 
+// Replaces one field with the sealed form the app sent, encrypted at rest with the group's content key,
+// and marks it sealed. The route has already checked it.
 export async function sealFieldForHistory(client: PoolClient, initiativeId: string, km: Keys, item: { kind: HistoryFieldKind; id: string }, sealed: string): Promise<void> {
   const { rows } = await client.query<{ content_dek_ref: string; detail_meta_enc: Buffer | null; majority_test_enc: Buffer | null }>(
     'select content_dek_ref, detail_meta_enc, majority_test_enc from initiatives where id = $1',

@@ -1,3 +1,6 @@
+// The operator console's report queue. All reports of one post form one case under an opaque reference,
+// with the reported text, the reasons and the reporters' notes, and opaque clusters by author and by
+// group.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../components/marks';
@@ -124,6 +127,9 @@ const REMOVE_ERROR_COPY: Record<string, string> = {
   initiative_closing: 'reports.admin.errorRemoveClosing',
 };
 
+// For a sealed message, the reported text is the reporter's own copy, sent by their app. The console says
+// whether the server found it matched the franking tag the writer's app stored, or that it could not
+// check.
 export function reporterCopyNote(t: TFunction, verified: boolean | undefined): string {
   if (verified === true) return t('reports.admin.reporterCopyMatched');
   if (verified === false) return t('reports.admin.reporterCopyNotMatched');
@@ -206,6 +212,8 @@ function RestoreWindowNote({ recordedAt }: { recordedAt: string }) {
   );
 }
 
+// One case and its actions. Each action sends the case reference and the operator's choices only, and the
+// server finds the post, its author and the group from that reference.
 function ReportDetail({ report }: { report: AdminReportGroup }) {
   const { t } = useTranslation();
   const { hasNew, markSeen } = useFollowupSeen();
@@ -214,6 +222,8 @@ function ReportDetail({ report }: { report: AdminReportGroup }) {
   const queryClient = useQueryClient();
   const [removePost, setRemovePost] = useState(false);
   const [withhold, setWithhold] = useState(false);
+  // The complainant's notice, if the operator enters one, is quoted in the message the app sends the
+  // author about the withhold.
   const [withholdNote, setWithholdNote] = useState('');
   const [copyrightConfirmed, setCopyrightConfirmed] = useState(false);
   const [muteAuthor, setMuteAuthor] = useState(false);
@@ -273,6 +283,9 @@ function ReportDetail({ report }: { report: AdminReportGroup }) {
     onError(err);
   };
 
+  // Resolving can delete the post for good, or withhold it (hidden but kept, so it can be restored), and
+  // can stop the author posting. A withhold needs the operator's statement that it answers a copyright
+  // notice, and a copyright report offers no delete.
   const resolve = useMutation({
     mutationFn: (actions: {
       removePost?: boolean;
@@ -295,6 +308,9 @@ function ReportDetail({ report }: { report: AdminReportGroup }) {
     },
     onError: onResolveError,
   });
+  // The other actions: let the author post again, remove the author (their account is deleted as if they
+  // had left), restore a withheld post, record that a counter-notice was filed (one way only), and freeze
+  // or unfreeze all posting in the group.
   const unmute = useMutation({
     mutationFn: () => unmuteReportedAuthor(adminFetch, report.ref),
     onSuccess: () => afterEnforce(t('reports.admin.statusUnmuted')),
@@ -333,7 +349,7 @@ function ReportDetail({ report }: { report: AdminReportGroup }) {
     onSuccess: (data, frozen) => {
       if (!frozen) return afterEnforce(t('reports.admin.statusUnfrozen'));
       return afterEnforce(
-        data.reportEscalationSkipped === 'legal_hold'
+        data.reportEscalationSkipped === 'preserved'
           ? t('reports.admin.statusFrozenHeldNoEscalate')
           : t('reports.admin.statusFrozen'),
       );
@@ -714,6 +730,8 @@ function focusKeyOf(f: FocusedCluster): string {
   return f.kind === 'author' ? `a:${f.authorRef}` : `${f.kind === 'organizer' ? 'o' : 'i'}:${f.initiativeRef}`;
 }
 
+// Cluster chips gather the cases of one author or one group through opaque references, with counts. They
+// name nobody.
 function ClusterChips({ r, onOpen }: { r: AdminReportGroup; onOpen: (c: FocusedCluster) => void }) {
   const { t } = useTranslation();
   const base = 'inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-sm border';
@@ -945,6 +963,7 @@ function ClusterList({ by, onOpen }: { by: 'author' | 'initiative'; onOpen: (c: 
   );
 }
 
+// Opens one case by a reference pasted from a message or a console link.
 function RefLookup({ onOpen, notFound }: { onOpen: (ref: string) => void; notFound: boolean }) {
   const { t } = useTranslation();
   const [raw, setRaw] = useState('');

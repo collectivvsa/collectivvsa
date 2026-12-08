@@ -1,3 +1,6 @@
+// The six-digit email code, kept in Redis for ten minutes as an argon2id hash beside what it is for: the
+// group and the identity fingerprint of the address, or for a new group the address sealed with
+// AES-256-GCM. Never the plain address. At most five tries.
 import { randomBytes, randomInt } from 'node:crypto';
 import argon2 from 'argon2';
 import type { Redis } from 'ioredis';
@@ -19,6 +22,7 @@ local context = redis.call('HGET', KEYS[1], 'context')
 return {attempts, codeHash, context}
 `;
 
+// The code is drawn with a cryptographic random number generator.
 export function generateVerificationCode(): string {
   return String(randomInt(0, 1_000_000)).padStart(6, '0');
 }
@@ -33,6 +37,7 @@ export type ChallengeContext =
       sealedIdentity?: string;
     };
 
+// Stores the challenge under a random 16-byte ID. The code itself is never stored, only its argon2id hash.
 export async function createEmailChallenge(
   redis: Redis,
   params: { code: string; context: ChallengeContext },
@@ -56,6 +61,8 @@ export type ConfirmResult =
   | { outcome: 'incorrect_code' }
   | { outcome: 'verified'; context: ChallengeContext };
 
+// Each try is counted before the code is checked, so parallel guesses cannot pass five. A right code, or
+// the fifth wrong one, deletes the challenge. This step reads only Redis and looks nobody up.
 export async function confirmEmailChallenge(redis: Redis, challengeId: string, code: string): Promise<ConfirmResult> {
   const key = challengeKey(challengeId);
 

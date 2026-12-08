@@ -1,3 +1,5 @@
+// The workplace industries an organizer may choose for a group. The choice filters the union directory and
+// labels the union handoff packet.
 export const INDUSTRIES = [
   'healthcare',
   'education',

@@ -1,4 +1,8 @@
+-- Adds shared documents and members' suggested edits, with their text encrypted under the group's content
+-- key.
 -- Up Migration
+-- One row per shared document in a group, with its title and body encrypted (title_enc, body_enc) and a
+-- version.
 create table documents (
   id            uuid        primary key default gen_random_uuid(),
   initiative_id text        not null references initiatives(id) on delete cascade,
@@ -10,6 +14,8 @@ create table documents (
 );
 create index documents_initiative_created_idx on documents (initiative_id, created_at desc);
 
+-- One row per suggested edit, with the proposed text and an optional note encrypted. It is deleted with
+-- its document, its group, or the member who made it.
 create table document_suggestions (
   id                       uuid        primary key default gen_random_uuid(),
   document_id              uuid        not null references documents(id) on delete cascade,
@@ -26,6 +32,7 @@ create index document_suggestions_document_idx    on document_suggestions (docum
 create index document_suggestions_initiative_idx  on document_suggestions (initiative_id);
 create index document_suggestions_suggester_idx   on document_suggestions (suggester_participant_id);
 
+-- The web server may read and write documents and suggestions. The operator console is given no access.
 grant select, insert, update, delete on documents to cva_api;
 grant select, insert, update, delete on document_suggestions to cva_api;
 

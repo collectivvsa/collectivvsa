@@ -1,3 +1,6 @@
+// Reset links sent to a member's or organizer's own notification email. The web server writes the request,
+// and the notification sender, which can read the address, sends the link. The token is kept in plain text
+// for its hour so it can be sent, beside an argon2id hash of its secret half.
 import { randomBytes } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { hashRecoveryVerifier, verifyRecoveryVerifier } from './recoveryCode.js';
@@ -34,6 +37,7 @@ export type RecoveryRequestSubject =
   | { participantId: string; organizerCredentialId?: undefined }
   | { organizerCredentialId: string; participantId?: undefined };
 
+// Finds the live link for a repeat ask, so the same link is sent again instead of being replaced.
 export async function findLiveRecoveryRequest(
   client: Pool | PoolClient,
   subject: RecoveryRequestSubject,
@@ -53,6 +57,8 @@ export async function findLiveRecoveryRequest(
   return rows[0] ?? null;
 }
 
+// One live link per account: a new one replaces the old, and expired requests are deleted. Each request
+// records the credential generation it was issued against.
 export async function createRecoveryRequest(
   client: Pool | PoolClient,
   params: {
@@ -99,6 +105,8 @@ export interface FoundRecoveryRequest {
   authGeneration: number;
 }
 
+// A link is honoured only within its hour and while its credential is unchanged. Any other link gets the
+// same answer as an unknown one.
 export async function findRecoveryRequest(
   client: Pool | PoolClient,
   selector: string,
@@ -134,6 +142,8 @@ export async function findRecoveryRequest(
   };
 }
 
+// Deletes every pending link of an account, its plain-text token included, when the account's credential
+// changes.
 export async function forgetRecoveryRequestsForSubject(
   client: Pool | PoolClient,
   subject: RecoveryRequestSubject,
@@ -147,6 +157,7 @@ export async function forgetRecoveryRequestsForSubject(
   );
 }
 
+// Spends a link once, and only at the generation it was checked at.
 export async function consumeRecoveryRequest(
   client: Pool | PoolClient,
   selector: string,
@@ -166,6 +177,7 @@ export async function verifyRecoveryRequest(
   return verifyRecoveryVerifier(found?.verifierHash ?? null, verifier);
 }
 
+// For the Data tab: only whether a live link exists, never the token.
 export async function hasLiveRecoveryRequest(
   client: Pool | PoolClient,
   subject: RecoveryRequestSubject,

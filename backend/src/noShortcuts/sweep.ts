@@ -1,3 +1,5 @@
+// Deletes each week's count of organizing conversations after four weeks, and each nomination 30 days
+// after it was made.
 import type { Pool, PoolClient } from 'pg';
 import { oldestKeptWeek } from '../vouch/epoch.js';
 
@@ -8,6 +10,7 @@ export interface NoShortcutsSweepCounts {
   nominations: number;
 }
 
+// Skips a group that is frozen or under a legal hold, and returns counts only.
 export async function sweepExpiredNoShortcutsRecords(db: Queryable, now: number = Date.now()): Promise<NoShortcutsSweepCounts> {
   const weeks = await db.query(
     `delete from organizing_conversations_weekly t using initiatives i

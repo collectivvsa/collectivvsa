@@ -1,3 +1,5 @@
+// Participation over time, for every member: each ended poll, meeting, strike and structure test with how
+// many took part, never who, and this week's count of organizing conversations, from meetings marked held.
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Card } from '../../components/ui';

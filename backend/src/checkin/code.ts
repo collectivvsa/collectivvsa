@@ -1,3 +1,4 @@
+// A check-in code: five digits drawn with a cryptographic random number generator.
 import { randomInt } from 'node:crypto';
 
 export function generateCheckinCode(): string {

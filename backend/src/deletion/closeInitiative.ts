@@ -1,3 +1,6 @@
+// Closes a group: marks it as closing, destroys its content key and contact key, clears its queued
+// notifications and Redis records, and deletes its row, which the database cascades to every table that
+// references the group.
 import type { Pool } from 'pg';
 import type { Redis } from 'ioredis';
 import type { Queue } from 'bullmq';
@@ -18,6 +21,9 @@ export interface CloseWorkerDeps {
 
 export type CloseOutcome = 'preserved' | 'announced' | 'closed';
 
+// The decision to close is committed before any key is destroyed, so a failure part way leaves a close
+// that resumes. A held or frozen group is never claimed, an organizer's close must still be requested,
+// and an inactivity close is checked again against the same rule the sweep used.
 export async function closeInitiative(
   deps: CloseWorkerDeps,
   initiativeId: string,
@@ -64,10 +70,14 @@ export async function closeInitiative(
   if (!refs) {
     return 'preserved';
   }
+  // A close for inactivity first queues the members' closure notice and stops. Keys are destroyed on a
+  // later run.
   if (announce) {
     await enqueueNotificationDigest(deps.notificationQueue, { kind: 'closure', initiativeId, reason: 'inactivity' });
     return 'announced';
   }
+  // Both keys are destroyed first. Then the queued notifications and Redis records naming the group are
+  // removed, and the group's row is deleted last, so the close can still resume until then.
   if (refs.content_dek_ref) await deps.keyManager.destroyDek(refs.content_dek_ref);
   if (refs.contact_dek_ref) await deps.keyManager.destroyDek(refs.contact_dek_ref);
   await drainNotificationJobsForInitiative(deps.notificationQueue, initiativeId);

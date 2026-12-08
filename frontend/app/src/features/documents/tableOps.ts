@@ -1,3 +1,6 @@
+// Adds and removes rows and columns of a table in the document editor. The header row, the last body row
+// and the last column are kept.
+
 const cellsOf = (row: Element): HTMLElement[] =>
   Array.from(row.children).filter((c) => c.tagName === 'TH' || c.tagName === 'TD') as HTMLElement[];
 

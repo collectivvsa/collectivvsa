@@ -1,3 +1,5 @@
+// Searches one Data-tab section by walking the pages the tab itself shows this viewer, so it can only
+// find what the tab would show.
 import type { Pool } from 'pg';
 import type { Initiative } from '../initiatives/repository.js';
 import {
@@ -31,6 +33,7 @@ export interface DataSearchPage {
   resume: string | null;
 }
 
+// Only values the viewer may read are matched, so a search cannot confirm a value withheld from them.
 function matchIn(record: DataRecord, query: string): { field: string; snippet: string } | null {
   for (const field of record.fields) {
     if (!field.accessibleToYou) continue;
@@ -47,6 +50,8 @@ function matchIn(record: DataRecord, query: string): { field: string; snippet: s
   return null;
 }
 
+// Walks at most eight pages per request, reads each page in full, and returns the page and position of
+// each match so the tab can open that page.
 export async function searchDataCategory(
   db: Pool,
   initiative: Initiative,

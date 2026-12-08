@@ -1,3 +1,5 @@
+// Tells the shared event controls whether they serve the group's own event or the verified-only one, so
+// they call its routes.
 import { createContext, useContext, type ReactNode } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import { verifiedEventsKey } from '../../api/verifiedEvents';

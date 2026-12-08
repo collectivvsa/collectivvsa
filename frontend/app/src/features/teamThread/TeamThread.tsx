@@ -1,3 +1,5 @@
+// A member's conversation with the organizing team, from either side. Messages, edits and a meeting's
+// place and note are sealed on this device to the team key and the member's own key.
 import { Fragment, useCallback, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
@@ -109,6 +111,8 @@ function TeamChat({
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [postedNonce, setPostedNonce] = useState(0);
+  // A member's app that takes no team key it could seal to asks them to check someone on the team, in
+  // place of the composer.
   const teamCheck = useTeamCheck(initiativeId);
   const checkHere = side === 'member' && teamCheck !== null;
   const [justChecked, setJustChecked] = useState(false);
@@ -200,6 +204,7 @@ function TeamChat({
     post.mutate();
   }
 
+  // Search returns sealed messages as stored, and they are opened and matched on this device.
   return (
     <AnchoredChat
       className="flex flex-col gap-4"
@@ -341,6 +346,8 @@ function TeamChat({
   );
 }
 
+// The member's own conversation, held under their account, so two members signing in on one device never
+// share it.
 export function MemberTeamThread({
   initiativeId,
   active,
@@ -387,6 +394,8 @@ export function MemberTeamThread({
   );
 }
 
+// The organizers' view: every member's conversation, the most recent first, one open at a time. It says
+// when a member's app has reported that it cannot write back yet.
 export function LeadTeamThreads({
   initiativeId,
   active,

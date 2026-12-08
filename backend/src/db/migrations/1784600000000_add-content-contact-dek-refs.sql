@@ -1,8 +1,11 @@
+-- Gives each group two key references, one to its content key and one to its contact key, in place of the
+-- single key reference, and drops the production key table.
 -- Up Migration
 
 alter table initiatives add column content_dek_ref text;
 alter table initiatives add column contact_dek_ref text;
 
+-- Existing groups use their one key for both references.
 update initiatives set content_dek_ref = kms_dek_id, contact_dek_ref = kms_dek_id;
 
 alter table initiatives alter column content_dek_ref set not null;

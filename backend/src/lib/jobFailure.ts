@@ -1,3 +1,5 @@
+// Logs and reports a failed background job. The report's tags are only the queue name, the attempt count
+// and whether retries are used up, never a group or post ID.
 import { reportError, type ErrorTags } from './errorReporter.js';
 
 export interface FailedJobFacts {

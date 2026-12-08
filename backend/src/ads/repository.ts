@@ -1,3 +1,5 @@
+// Counters for the ad page of the support section: a count per day and event, and the revenue an
+// operator enters per day. Neither is linked to a group or member.
 import type { Pool, PoolClient } from 'pg';
 
 type Queryable = Pick<Pool | PoolClient, 'query'>;
@@ -5,6 +7,8 @@ type Queryable = Pick<Pool | PoolClient, 'query'>;
 export const ADS_EVENTS = ['warning_shown', 'consented', 'declined', 'ad_session'] as const;
 export type AdsEvent = (typeof ADS_EVENTS)[number];
 
+// Event counts are kept for 180 days, after which the closing process deletes them. Revenue rows are
+// not deleted.
 export const ADS_EVENTS_RETENTION_DAYS = 180;
 
 export async function purgeExpiredAdsEvents(
@@ -18,6 +22,7 @@ export async function purgeExpiredAdsEvents(
   return rowCount ?? 0;
 }
 
+// Adds one to today's count for an event. Nothing about who sent it is stored here.
 export async function recordAdsEvent(client: Queryable, event: AdsEvent): Promise<void> {
   await client.query(
     `insert into ads_events_daily (day, event, event_count) values (current_date, $1, 1)
@@ -82,6 +87,7 @@ export interface SetAdsRevenueInput {
   adminId: string;
 }
 
+// Saves one day's revenue, with the account ID of the operator who entered it.
 export async function setAdsRevenue(client: Queryable, input: SetAdsRevenueInput): Promise<void> {
   await client.query(
     `insert into ads_revenue_daily (day, revenue_cents, impressions, note, updated_by, updated_at)

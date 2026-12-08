@@ -1,3 +1,5 @@
+// Each member's app keeps a memory of which key each handle writes with, sealed to the member's own key.
+// The server stores it under the key now on their record and cannot open it.
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.js';
 import { requireAuth } from '../auth/authenticate.js';
@@ -12,6 +14,7 @@ export async function registerKnownKeyRoutes(app: FastifyInstance, config: Confi
     { keyPrefix: 'known-keys-write', limits: WRITE_LIMITS, identify: (req) => req.auth?.subjectId ?? null },
   ]);
 
+  // Returns the caller's own memory, only if it was stored under the key now on their record.
   app.get<{ Params: { id: string } }>('/initiatives/:id/known-keys', { preHandler: requireAuth(config) }, async (request, reply) => {
     const me = await memberParticipantId(app.db, request.auth, request.params.id);
     if (!me) {
@@ -26,6 +29,7 @@ export async function registerKnownKeyRoutes(app: FastifyInstance, config: Confi
     return { locked: rows[0]?.locked ?? null };
   });
 
+  // Replaces the caller's memory, stored under the key read from their record in the same statement.
   app.put<{ Params: { id: string }; Body: { locked: string } }>(
     '/initiatives/:id/known-keys',
     {
@@ -55,6 +59,7 @@ export async function registerKnownKeyRoutes(app: FastifyInstance, config: Confi
     },
   );
 
+  // Any member may fetch another member's public key by handle, for comparing words with them.
   app.get<{ Params: { id: string; handle: string } }>(
     '/initiatives/:id/members/:handle/public-key',
     { preHandler: requireAuth(config) },

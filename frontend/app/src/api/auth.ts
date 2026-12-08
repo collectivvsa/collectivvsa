@@ -1,3 +1,6 @@
+// The calls for signing in, refreshing and signing out, email and sent codes, single sign-on, and an
+// organizer's recovery and return. A password or organizer key is never sent, only a sign-in value derived
+// from it.
 import { apiFetch } from './client';
 
 export interface SsoAvailability {
@@ -9,6 +12,8 @@ export function getSsoAvailability(): Promise<SsoAvailability> {
   return apiFetch<SsoAvailability>('/auth/sso/availability', { anonymous: true });
 }
 
+// Asks this app's server, not the provider, whether the employer's domain uses Microsoft, so the lookup
+// does not go from the organizer's browser to the provider. The answer only adds sign-in options.
 export interface WorkplaceProviders {
   google: null;
   microsoft: boolean | null;
@@ -21,9 +26,16 @@ import { withRefreshLock } from './refreshLock';
 import { usernameHash } from '../crypto/usernameHash';
 import type { AccessTokenResult, EmailConfirmResult, EmailStartResult, SsoCallbackResult, SubjectRole, OrganizerKeysBody } from './types';
 
+// Calls that set a refresh cookie run under the same lock as refresh, so only one changes the cookie at a
+// time.
+
 export function organizerLogin(params: { initiativeId: string; signIn: string }) {
   return withRefreshLock(() => apiFetch<AccessTokenResult>('/auth/organizer/login', { body: params }));
 }
+
+// An organizer's recovery: the first step returns their private key locked by the recovery code. The
+// second sends a new organizer key's sign-in value and the same private key locked under the new key and
+// under a new code.
 
 export function beginOrganizerRecovery(params: { selector: string; signIn: string }) {
   return apiFetch<{ initiativeId: string; publicKey: string; privateKeyByRecovery: string }>('/auth/organizer/recover/begin', { body: params });
@@ -42,9 +54,13 @@ export function redeemOrganizerRecoveryLinkWithKeys(params: { token: string; cre
   return apiFetch<{ initiativeId: string }>('/auth/organizer/recover/link', { body: params });
 }
 
+// Asks for a recovery link sent to the organizer's own notification contact.
 export function requestOrganizerRecoveryLink(params: { initiativeId: string }) {
   return apiFetch<{ accepted: true }>('/auth/organizer/recover/contact', { body: params });
 }
+
+// A former organizer's return. None of these calls signs anyone in: they describe, open and prove a
+// request to rejoin as a member.
 
 export type ReturnMethod = 'work' | 'contact' | 'key';
 
@@ -99,6 +115,7 @@ export function redeemReturnLink(params: { token: string }) {
   return apiFetch<ReturnProved>('/auth/organizer/return/link', { body: params });
 }
 
+// Refresh and sign-out send no body: the browser sends that role's refresh cookie.
 export function organizerRefresh() {
   return apiFetch<AccessTokenResult>('/auth/organizer/refresh', { method: 'POST' });
 }
@@ -107,6 +124,8 @@ export function organizerLogout() {
   return apiFetch<void>('/auth/organizer/logout', { method: 'POST' });
 }
 
+// A member's sign-in sends the username's hash, never the name, and the password's sign-in value, never
+// the password.
 export async function participantLogin(params: {
   initiativeId: string;
   username: string;
@@ -117,9 +136,10 @@ export async function participantLogin(params: {
   return withRefreshLock(() => apiFetch<AccessTokenResult>('/auth/participant/login', { body }));
 }
 
+// The password's salt is asked for by the username's hash.
 export async function participantPrelogin(params: { initiativeId: string; username: string }) {
   const body = { initiativeId: params.initiativeId, usernameHash: await usernameHash(params.initiativeId, params.username) };
-  return apiFetch<{ salt: string; convert: boolean }>('/auth/participant/prelogin', { body });
+  return apiFetch<{ salt: string }>('/auth/participant/prelogin', { body });
 }
 
 export function participantRefresh() {
@@ -138,6 +158,8 @@ export function logoutFor(role: SubjectRole) {
   return role === 'organizer' ? organizerLogout() : participantLogout();
 }
 
+// Joining by work email: the address is sent so a code is mailed to it, then that code is sent back to
+// confirm.
 export function emailStart(params: { initiativeId: string; email: string }) {
   return apiFetch<EmailStartResult>('/auth/email/start', { body: params });
 }
@@ -146,6 +168,8 @@ export function emailConfirm(params: { challengeId: string; code: string }) {
   return apiFetch<EmailConfirmResult>('/auth/email/confirm', { body: params });
 }
 
+// Joining by a sent code: the server gives four words for the member to email from their work address,
+// then the confirm sends the saved message's signed header lines and, when given, its body.
 export function sentCodeStart(params: { initiativeId: string; lang: 'en' | 'es'; category: WordKind }) {
   return apiFetch<{ challengeId: string; words: string[] }>('/auth/email/sent/start', { body: params });
 }
@@ -161,6 +185,8 @@ export function sentCodeConfirm(params: { challengeId: string; headers: string; 
   return apiFetch<EmailConfirmResult>('/auth/email/sent/confirm', { body: params });
 }
 
+// The single sign-on return. A create's browser-made credential goes in the request body, never in the
+// address.
 export function ssoCallback(params: { code: string; state: string; organizerCredential?: OrganizerKeysBody }) {
   if (params.organizerCredential) {
     return withRefreshLock(() => apiFetch<SsoCallbackResult>('/auth/sso/callback', { body: params }));
@@ -169,6 +195,7 @@ export function ssoCallback(params: { code: string; state: string; organizerCred
   return withRefreshLock(() => apiFetch<SsoCallbackResult>(`/auth/sso/callback?${query}`, { method: 'GET' }));
 }
 
+// Verifying a code-only membership by single sign-on: sent with no cookie, during the quiet window.
 export function membershipSsoCallback(params: { code: string; state: string }) {
   const query = new URLSearchParams(params).toString();
   return apiFetch<SsoCallbackResult>(`/auth/sso/callback?${query}`, { method: 'GET', anonymous: true });

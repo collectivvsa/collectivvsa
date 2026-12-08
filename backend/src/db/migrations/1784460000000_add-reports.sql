@@ -1,5 +1,9 @@
+-- Adds reports of feed posts for the operator to review. Who reported, which post, its author and the
+-- group are kept in columns the operator console cannot read.
 -- Up Migration
 
+-- One row per report: the group, the reporter, the post and its author, a reason and note, and a copy of
+-- the reported text. A report is deleted with its group or its reporter.
 create table reports (
   handle                  uuid primary key default gen_random_uuid(),
   initiative_id           text not null references initiatives(id) on delete cascade,
@@ -25,8 +29,11 @@ create unique index reports_organizer_post_uniq
   where reporter_role = 'organizer';
 create index reports_status_created_idx on reports (status, created_at desc);
 
+-- The web server may read and write reports.
 grant select, insert, update, delete on reports to cva_api;
 
+-- The operator console may read only the handle, reason, note, copied text, status and times, never who
+-- reported, which post, its author or the group.
 grant select (handle, reason, note, snapshot_kind, snapshot_body, status, resolution, created_at, resolved_at)
   on reports to cva_admin;
 

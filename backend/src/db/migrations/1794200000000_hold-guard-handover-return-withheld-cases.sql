@@ -1,5 +1,10 @@
+-- Extends the legal-hold guard to handover offers, return requests and takedown cases. While a group is
+-- frozen or under a legal hold, no app role may add, change or delete these rows, except to clear a held
+-- secret.
 -- Up Migration
 
+-- Tells the guard whether a group is frozen or under a legal hold. It takes a lock that applying a hold or
+-- a freeze also needs, so the answer stands for the rest of the write.
 create or replace function cva_read_hold_or_freeze_serialized(iid text, invoker text) returns boolean
   language plpgsql
   security definer
@@ -18,9 +23,13 @@ begin
 end;
 $$;
 
+-- Each app role may call it, since the guard runs as the role making the write.
 revoke all on function cva_read_hold_or_freeze_serialized(text, text) from public;
 grant execute on function cva_read_hold_or_freeze_serialized(text, text) to cva_api, cva_close_worker, cva_admin, cva_notification_worker;
 
+-- For the web server, the closing process, the operator console and the notification sender: refuses
+-- moving a row to another group, and in a frozen or held group refuses every write except emptying a held
+-- secret.
 create or replace function cva_reject_held_write_except_secret_clear() returns trigger
   language plpgsql
   set search_path = pg_catalog, public, pg_temp
@@ -65,6 +74,7 @@ begin
 end;
 $$;
 
+-- Applies the guard to every insert, change and deletion on the three tables.
 create trigger cva_hold_guard before insert or update or delete on organizer_handover_offers
   for each row execute function cva_reject_held_write_except_secret_clear();
 create trigger cva_hold_guard before insert or update or delete on organizer_returns
@@ -72,6 +82,8 @@ create trigger cva_hold_guard before insert or update or delete on organizer_ret
 create trigger cva_hold_guard before insert or update or delete on withheld_cases
   for each row execute function cva_reject_held_write_except_secret_clear();
 
+-- Extends the sweep of lapsed return requests: once a group is neither frozen nor held, a pending request
+-- left with no password hash, which is what a stop during a hold leaves, is recorded as stopped.
 create or replace function cva_settle_lapsed_return_requests(p_pending_days integer, p_initiative_id text default null)
 returns integer
 language plpgsql

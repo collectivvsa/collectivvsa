@@ -1,3 +1,5 @@
+-- Adds an attempt id to the legal-request log, linking an export's start row to its completion row so an
+-- unfinished export can be found.
 -- Up Migration
 
 alter table lawful_access_log add column attempt_id uuid;

@@ -1,3 +1,5 @@
+// A warning mark that explains itself when tapped. One tone is for what an employer could notice, the
+// other for who could join the group.
 import type { ReactNode } from 'react';
 import { Mark } from './marks';
 import { Tip } from './ui/Tip';

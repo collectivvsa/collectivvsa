@@ -1,3 +1,5 @@
+// A one-time job for accounts that have only a stored name: it opens each name with its group's content
+// key, makes the hash the app would send, and stores that hash's lookup value and the hash, encrypted.
 import type { Pool } from 'pg';
 import {
   computeUsernameHashDigest,

@@ -1,3 +1,5 @@
+// The "New messages" line drawn before the first unread entry in a chat, where the chat opens on return.
+// Visual only.
 import { useTranslation } from 'react-i18next';
 
 export const NEW_DIVIDER_ID = 'chat-new-divider';

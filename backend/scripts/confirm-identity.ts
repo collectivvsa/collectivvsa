@@ -1,5 +1,9 @@
+// The legal-request tool that checks whether a member joined a group with an identifier a legal request
+// names. The identifier is read from the environment, never the command line, and the legal-request log
+// records the case and the answers, never the identifier.
 import { loadConfig } from '../src/config.js';
 import { createPool } from '../src/db/pool.js';
+import { copyAfterAction, requireCopyStore } from '../src/compliance/lawfulLogCopies.js';
 import { createComplianceKeyManager } from '../src/secrets/keyManagerFactory.js';
 import { confirmCandidateIdentity, type IdentifierType } from '../src/compliance/confirmIdentity.js';
 import { arg, hasFlag } from './cliArg.js';
@@ -37,6 +41,7 @@ async function main(): Promise<void> {
     return;
   }
 
+  const copyStore = await requireCopyStore();
   const pool = createPool(url);
   const keyManager = await createComplianceKeyManager(pool, config);
   const generatedAt = new Date().toISOString();
@@ -62,6 +67,7 @@ async function main(): Promise<void> {
     );
     console.log('\nRecorded in lawful_access_log (case + results only; the candidate is not stored). Handle per docs/lawful-access-and-csam-response.md.');
   } finally {
+    await copyAfterAction(pool, copyStore);
     await pool.end();
   }
 }

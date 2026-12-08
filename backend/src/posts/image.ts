@@ -1,3 +1,5 @@
+// Prepares an uploaded photo: it is decoded and re-encoded as JPEG, which drops its metadata (such as GPS
+// location and device details), and scaled to at most 1600 pixels on its longest side.
 import sharp from 'sharp';
 
 const MAX_DIMENSION = 1600;

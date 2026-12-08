@@ -1,3 +1,5 @@
+// The search box for one place: sends the term to that place's own search, a batch at a time, and says how
+// much was searched and how far back. The results are held in this screen's memory only.
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../../components/marks';

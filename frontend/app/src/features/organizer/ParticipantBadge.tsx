@@ -1,3 +1,6 @@
+// One member's badge on the roster and the members wall: their name and a line under it, their avatar, the
+// group's domain, an organizer's emblem, whether they are muted, and their level and in-person check as
+// far as this reader may see them.
 import { useTranslation } from 'react-i18next';
 import { avatarSrc } from '../../components/avatars';
 import type { BadgeRole } from '../../components/badgeRole';

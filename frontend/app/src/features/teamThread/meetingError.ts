@@ -1,3 +1,4 @@
+// The words shown when a meeting invitation, an answer or a held mark does not go through.
 import type { TFunction } from 'i18next';
 import { ApiError, describeError } from '../../api/client';
 import { sealingLockedMessage } from '../feed/composerError';

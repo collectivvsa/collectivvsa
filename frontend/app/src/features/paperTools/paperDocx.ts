@@ -1,3 +1,5 @@
+// Builds the paper sheets as Word files on this device, to type into or to stretch before printing.
+// Nothing is sent.
 import {
   BorderStyle,
   Document as DocxDocument,
@@ -244,6 +246,7 @@ export async function downloadPaperDocx(sheet: PaperSheetCopy): Promise<void> {
   URL.revokeObjectURL(url);
 }
 
+// The file name comes from the sheet's title alone.
 export function paperFileName(title: string): string {
   return (
     title

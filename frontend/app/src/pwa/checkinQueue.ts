@@ -1,3 +1,6 @@
+// The offline check-in queue, in this device's IndexedDB: a check-in made without a connection waits here
+// to be sent. An entry holds the check-in code, the time, and the account, group and role that made it.
+// Entries and results older than 24 hours are deleted at app start and when they are next read.
 import { ApiError } from '../api/client';
 import { claimsMatch } from '../api/accessTokenClaims';
 
@@ -6,6 +9,8 @@ const STORE_NAME = 'pending';
 const OUTCOME_STORE = 'outcomes';
 const DB_VERSION = 2;
 const DELETE_TIMEOUT_MS = 2_000;
+// The device's sign-in marker in local storage: one random value shared by the tabs, or "signed-out" after
+// a sign-out. It names no account or group.
 const SESSION_KEY = 'cva:checkin-queue-session';
 const SIGNED_OUT = 'signed-out';
 
@@ -71,6 +76,8 @@ function open(createIfMissing: boolean): Promise<IDBDatabase | null> {
 
 let tabSession: string | null = null;
 
+// A tab may add to the queue only while it holds the device's current marker. A member's sign-in makes a
+// new marker and a reload adopts the existing one, so a tab left from an earlier sign-in is refused.
 export function joinDeviceSession(): void {
   setDeviceSession(false);
 }
@@ -91,6 +98,8 @@ function setDeviceSession(rotate: boolean): void {
   }
 }
 
+// Accounts that signed out in this tab, kept in memory only, so a check-in still in flight for one of them
+// is not written afterwards.
 const signedOutAccounts = new Set<string>();
 
 function accountKey(identity: CheckinIdentity): string {
@@ -141,6 +150,9 @@ interface DeviceMarkerStore {
   removeItem(key: string): void;
 }
 
+// Adds a check-in, bound to the account and to the check-in round it was for. Refused when this tab is not
+// part of the device's current sign-in or the account signed out here. Only this call creates the
+// database.
 export async function enqueueCheckin(code: string, identity: CheckinIdentity, session?: string): Promise<void> {
   if (queueIsClosed()) throw new Error('this tab does not belong to the current sign-in on this device');
   if (signedOutAccounts.has(accountKey(identity))) throw new Error('this account has signed out on this device');
@@ -164,6 +176,7 @@ export async function enqueueCheckin(code: string, identity: CheckinIdentity, se
   }
 }
 
+// Reads the queue and deletes entries older than 24 hours. Reading never creates the database.
 export async function listPendingCheckins(): Promise<QueuedCheckin[]> {
   const db = await openExistingDb();
   if (!db) return [];
@@ -188,6 +201,8 @@ export async function listPendingCheckins(): Promise<QueuedCheckin[]> {
   return fresh;
 }
 
+// Run at app start: deletes queued entries and results older than 24 hours, even if the check-in screen is
+// never opened.
 export async function purgeExpiredCheckins(): Promise<void> {
   try {
     await listPendingCheckins();
@@ -214,6 +229,7 @@ async function purgeExpiredOutcomes(): Promise<void> {
   await Promise.all(all.filter((o) => now - o.at > MAX_AGE_MS).map((o) => removeOutcome(o.id)));
 }
 
+// The waiting count shown on screen counts only the signed-in account's entries for the current check-in.
 export async function countPendingCheckinsFor(current: CheckinIdentity | null, session?: string): Promise<number> {
   const all = await listPendingCheckins();
   return all.filter((item) => item.sub && claimsMatch(item, current) && item.session === session).length;
@@ -224,6 +240,8 @@ export async function countAllPendingCheckinsFor(current: CheckinIdentity | null
   return all.filter((item) => item.sub && claimsMatch(item, current)).length;
 }
 
+// Each result is shown once: the signed-in account's results are read and deleted, results from an earlier
+// check-in are deleted unshown, and other accounts' results are left alone.
 export async function takeCheckinOutcomesFor(
   current: CheckinIdentity | null,
   session?: string,
@@ -288,6 +306,9 @@ function isSameQueuedCheckin(row: QueuedCheckin | undefined, item: QueuedCheckin
   );
 }
 
+// After a send, the result is written and the entry removed in one transaction, and only if the stored
+// entry is still the one that was sent. Nothing is written if the database is gone or the account has
+// signed out in this tab.
 async function settleDrainedCheckin(item: QueuedCheckin, outcome: Omit<CheckinOutcome, 'id'> | null): Promise<void> {
   if (outcome && signedOutAccounts.has(accountKey(outcome))) return;
   const db = await openExistingDb();
@@ -325,6 +346,8 @@ async function removePendingCheckin(id: number): Promise<void> {
   }
 }
 
+// Only answers that a retry cannot change delete a queued check-in: a wrong code, a check-in that is not
+// open, a malformed request, or a session that is not a member's. Any other failure keeps it.
 const TERMINAL_CHECKIN_ERRORS = new Set(['incorrect_code', 'checkin_not_active', 'participant_only']);
 
 function isTerminalCheckinFailure(err: unknown): boolean {
@@ -358,6 +381,8 @@ async function listOutcomes(): Promise<CheckinOutcome[]> {
   }
 }
 
+// At an organizer's sign-out: deletes only that organizer's own queued entries and results, leaving other
+// accounts' alone. Reports whether the deletion finished.
 export async function clearCheckinsFor(current: CheckinIdentity | null): Promise<boolean> {
   if (!current?.sub) return true;
   closeCheckinQueueFor(current);
@@ -374,6 +399,8 @@ export async function clearCheckinsFor(current: CheckinIdentity | null): Promise
   }
 }
 
+// At a member's sign-out: stops every tab on the device from queueing, then deletes the whole database.
+// Reports whether the deletion was confirmed within two seconds.
 export async function deleteCheckinQueue(): Promise<boolean> {
   closeCheckinQueue();
   try {
@@ -392,6 +419,9 @@ export async function deleteCheckinQueue(): Promise<boolean> {
   }
 }
 
+// Sends queued check-ins in order, only those made by the signed-in account. An entry with no owner is
+// deleted unsent. It stops at a network, sign-in, rate-limit or server failure and keeps the rest for
+// later.
 export async function drainPendingCheckins<T>(
   confirmFn: (code: string) => Promise<T>,
   current: CheckinIdentity | null,

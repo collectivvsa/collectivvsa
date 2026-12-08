@@ -1,3 +1,5 @@
+// The keys for the organizers' room and for the Verified chat: one AES-256-GCM key per epoch, made in the
+// browser. Every seal and tag is bound to the group, the epoch and which of the two keys it is.
 import { b64urlDecode, b64urlEncode, randomBytes, utf8 } from './bytes';
 import { exportPublicKey, importPublicKey } from './e2ee';
 import { INVITE_WORDS_EN, INVITE_WORDS_ES } from './inviteWordLists';
@@ -38,14 +40,20 @@ async function withRaw<T>(key: CryptoKey, apply: (raw: Uint8Array<ArrayBuffer>) 
   }
 }
 
+// A first hand-over's tag key is worked out (HKDF-SHA-256) from an epoch of the group key, which only
+// members hold.
 export function roomTagKey(groupKey: CryptoKey, initiativeId: string, groupEpoch: number, kind: ChannelKeyKind = 'room'): Promise<CryptoKey> {
   return withRaw(groupKey, (raw) => stretch(raw, new Uint8Array(0), utf8(`cva ${kind} key tag v1|${initiativeId}|${groupEpoch}`), 'HMAC'));
 }
 
+// A copy of the Verified chat key for another of the organizers is tagged under a key worked out from the
+// room key, which only the organizing team holds.
 export function leadTagKey(roomKey: CryptoKey, initiativeId: string, roomEpoch: number): Promise<CryptoKey> {
   return withRaw(roomKey, (raw) => stretch(raw, new Uint8Array(0), utf8(`cva verified key lead tag v1|${initiativeId}|${roomEpoch}`), 'HMAC'));
 }
 
+// One of the organizers asks for the Verified chat key with an HMAC proof made under the room key over
+// their own public key, which a holder checks under its own copy.
 const leadProofKey = (roomKey: CryptoKey, initiativeId: string, roomEpoch: number) =>
   withRaw(roomKey, (raw) => stretch(raw, new Uint8Array(0), utf8(`cva verified key lead request v1|${initiativeId}|${roomEpoch}`), 'HMAC'));
 const leadProofData = (initiativeId: string, roomEpoch: number, publicKey: string) =>
@@ -63,6 +71,9 @@ export async function checkLeadRequestProof(roomKey: CryptoKey, initiativeId: st
   }
 }
 
+// Renewal: an app asks for newer keys with a proof made under an earlier key it holds, and the copy it
+// gets is tagged under that same earlier key, which neither the server nor a member outside the team
+// holds.
 export function renewalTagKey(roomKey: CryptoKey, initiativeId: string, epoch: number, kind: ChannelKeyKind = 'room'): Promise<CryptoKey> {
   return withRaw(roomKey, (raw) => stretch(raw, new Uint8Array(0), utf8(`cva ${kind} key renewal tag v1|${initiativeId}|${epoch}`), 'HMAC'));
 }
@@ -91,6 +102,8 @@ export async function checkRoomRequestProof(
   }
 }
 
+// A copy for another person: ephemeral P-256 ECDH with their public key, HKDF-SHA-256 to an AES-256-GCM
+// key that seals the key, and an HMAC tag under the tag key given.
 export async function handOverRoomKey(
   roomKey: CryptoKey,
   recipientPublicKey: string,
@@ -111,6 +124,8 @@ export async function handOverRoomKey(
   return `v2.${body}.${b64urlEncode(tag)}`;
 }
 
+// A copy is opened only if its tag checks under one of the tag keys given, for this member's own public
+// key. Nothing is decrypted otherwise.
 export async function openRoomHandOver(
   sealed: string,
   privateKey: CryptoKey,
@@ -136,6 +151,8 @@ export async function openRoomHandOver(
   return rawRoomKey(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64urlDecode(iv), additionalData: label(initiativeId, epoch, kind) }, key, b64urlDecode(body)));
 }
 
+// A person's own copy: AES-256-GCM under a key from ECDH of their private key with their own public key,
+// which only their private key can compute.
 async function ownKey(privateKey: CryptoKey, ownPublicKey: string, info: Uint8Array<ArrayBuffer>): Promise<CryptoKey> {
   const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: await importPublicKey(ownPublicKey) }, privateKey, 256);
   return stretch(shared, b64urlDecode(ownPublicKey), info, 'AES-GCM');
@@ -190,11 +207,16 @@ function wordsFrom(digest: Uint8Array, count: number, language: InviteLanguage):
 export const ROOM_KEY_WORDS = 8;
 export const ROOM_KEY_CHECK_WORDS = 3;
 
+// The eight words for a public key (88 bits of a SHA-256 over the group and the key), compared by the two
+// people in person or on a call. The receiver's app works them out from its own key.
 export async function roomKeyWords(publicKey: string, initiativeId: string, language: InviteLanguage): Promise<string[]> {
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', utf8(`cva room key words v1|${initiativeId}|${publicKey}`)));
   return wordsFrom(digest, ROOM_KEY_WORDS, language);
 }
 
+// The three words for the keys handed to one person (33 bits): an HMAC under a key from each epoch over
+// the epoch and the receiver's public key, all hashed together, so they show whether the copy came from
+// the giver.
 export async function checkWordsFor(
   keys: ReadonlyMap<number, CryptoKey>,
   recipientPublicKey: string,

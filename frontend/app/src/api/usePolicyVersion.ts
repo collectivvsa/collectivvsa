@@ -1,3 +1,6 @@
+// The policy check behind the create, join and re-acceptance forms: the version and SHA-256 of the
+// documents this build shows, in the language shown, compared with the server's to tell when this
+// build's text is out of date.
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { getPolicyVersion } from './initiatives';

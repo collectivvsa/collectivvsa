@@ -1,3 +1,6 @@
+// The choice between the two ways to prove a work email: sending a message with four words from the work
+// address, or receiving a code there. The way that receives a code carries a warning about the employer's
+// mailbox.
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { WarningTip, WithWarning } from '../../components/WarningTip';

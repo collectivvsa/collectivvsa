@@ -1,3 +1,6 @@
+// The group key on both dashboards: opens the member's copies, makes a first key when there is none, asks
+// with the invite words, hands the key to waiting newcomers, renews it when due, and shows the words box
+// or the wait.
 import { afterReset } from '../../crypto/afterReset';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -58,6 +61,8 @@ function PinnedBar({ headingId, heading, children }: { headingId: string; headin
   );
 }
 
+// When this device does not hold the member's key, the password or organizer key is asked for again to
+// open the stored copy.
 export function GroupKeySync({ initiativeId, onOpenSettings }: { initiativeId: string; onOpenSettings?: () => void }) {
   const { t, i18n } = useTranslation();
   const { authFetch, session } = useAuth();
@@ -354,6 +359,8 @@ export function GroupKeySync({ initiativeId, onOpenSettings }: { initiativeId: s
     );
   }
 
+  // Typed words become the five positions here. What is sent is the proof made from them and the words
+  // sealed to the member's own key.
   async function submit() {
     setError('');
     const secret = parseInviteWords(words);

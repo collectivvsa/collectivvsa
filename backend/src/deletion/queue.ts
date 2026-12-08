@@ -1,3 +1,5 @@
+// The queue of close jobs. A close job is tried up to six times, and one that still fails is kept for
+// inspection rather than dropped.
 import { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
 
@@ -24,6 +26,8 @@ export function createCloseInitiativeQueue(connection: Redis, prefix: string): Q
   });
 }
 
+// Close jobs carry no fixed job ID, so a later group reusing an ID is never matched to an earlier,
+// finished close.
 export async function enqueueCloseInitiative(
   queue: Queue<CloseInitiativeJobData>,
   data: CloseInitiativeJobData,

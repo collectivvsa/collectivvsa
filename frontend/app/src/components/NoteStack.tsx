@@ -1,3 +1,5 @@
+// The rotating notes about the app's aims, on the landing page and in the dashboards' header. Fixed text
+// only.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NoteMark, type NoteMarkName } from './noteMarks';

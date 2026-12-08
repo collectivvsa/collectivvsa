@@ -1,3 +1,5 @@
+// Keeps the member's two sealed name copies current from their own app, sealing only a name typed in this
+// tab whose hash is the one the server holds. Renders nothing.
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../auth/AuthContext';
@@ -14,10 +16,14 @@ import { subscribeTypedName, typedNames } from '../../crypto/typedName';
 const KEY_WAIT_MS = 500;
 const KEY_WAIT_TRIES = 40;
 
+// A name counts as the member's current one only if it hashes to the hash the server holds or, with no
+// hash, matches the readable name served.
 export async function isHeldName(initiativeId: string, name: string, servedHash: string | null, readable: string | null): Promise<boolean> {
   return servedHash ? (await usernameHash(initiativeId, name)) === servedHash : name === readable;
 }
 
+// Sends only what is missing or out of date: the own copy when it does not open to the name, and the group
+// copy when it is missing, differs, names another key or is under an older group key.
 export function SealedUsernameSync({ initiativeId }: { initiativeId: string }) {
   const { authFetch, session } = useAuth();
   const queryClient = useQueryClient();

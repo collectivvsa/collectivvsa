@@ -1,3 +1,6 @@
+// The count of people who joined, at the top of both dashboards, with the confirmed part where a code
+// alone is enough to join. A count only, never who joined. Tapping it opens the tab that lists the
+// members.
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { NoteMark } from './noteMarks';

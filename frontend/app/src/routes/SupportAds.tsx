@@ -1,3 +1,5 @@
+// A page for watching ads to support the team. It is not routed in the app. Nothing loads until the
+// visitor ticks the age and location statement on this page, and the ad slot holds only a placeholder.
 import { useEffect, useState } from 'react';
 import { heroButton } from '../components/ui';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +21,7 @@ export default function SupportAds() {
     }
   }, [params, setParams]);
 
+  // After consent it sends one count of an ad session, linked to no member or group.
   useEffect(() => {
     if (consented) void recordAdsEvent('ad_session').catch(() => {});
   }, [consented]);

@@ -1,3 +1,6 @@
+// A notice to one member that the organizing team wrote to them, or that their app received the group's
+// keys. The member is found through the message or key request, by a database function that answers
+// only while the notice still applies. The words name neither the team nor a meeting.
 import { copyFor, resolveLocale } from '../i18n/locale.js';
 import { EmailSendError } from './emailSender.js';
 import type { NotificationWorkerDeps } from './processDigest.js';
@@ -17,6 +20,8 @@ interface DeliveryRow {
   owner_role: string | null;
 }
 
+// Email goes as an ordinary update email and push to the member's devices, each in the language stored
+// with that contact. One failing channel does not stop the other.
 export async function processMemberNotice(deps: NotificationWorkerDeps, job: { notice: MemberNotice; ref: string }): Promise<void> {
   const { rows } = await deps.db.query<DeliveryRow>('select * from member_notice_delivery($1, $2)', [job.notice, job.ref]);
   const messageFor = (lang: string | null): string => {

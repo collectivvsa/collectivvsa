@@ -1,3 +1,5 @@
+// The organizers' room key's calls, for the organizers only. Every key is sent sealed so the server cannot
+// open it.
 import type { Fetcher } from './client';
 import type { SealedName } from './types';
 
@@ -26,6 +28,7 @@ export function getRoomKeyPublicKey(fetcher: Fetcher, initiativeId: string, hand
   return fetcher<{ publicKey: string }>(`/initiatives/${initiativeId}/room-keys/public-key/${encodeURIComponent(handle)}`);
 }
 
+// Copies left for another lead or an invitee, one per epoch, each sealed to their public key.
 export function leaveRoomKeyCopies(fetcher: Fetcher, initiativeId: string, handle: string, copies: Array<{ epoch: number; sealedKey: string }>) {
   return fetcher<{ left: number }>(`/initiatives/${initiativeId}/room-keys/hand-overs`, { body: { handle, copies } });
 }

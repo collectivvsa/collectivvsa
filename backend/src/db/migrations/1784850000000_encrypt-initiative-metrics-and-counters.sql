@@ -1,11 +1,15 @@
+-- Drops a group's plain sign-in method, industry and union columns, whose values the app keeps in the
+-- group's encrypted details, and adds platform-wide counters for the operator's statistics in their place.
 -- Up Migration
 
+-- One row per counted value, such as an industry, with a running count. Linked to no group or member.
 create table initiative_metric_counters (
   dimension text   not null,
   key       text   not null,
   count     bigint not null default 0,
   primary key (dimension, key)
 );
+-- The web server may read, add and change counters. The operator console may only read them.
 grant select, insert, update on initiative_metric_counters to cva_api;
 grant select on initiative_metric_counters to cva_admin;
 

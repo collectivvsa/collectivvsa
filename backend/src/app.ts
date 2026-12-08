@@ -1,3 +1,5 @@
+// Builds the web server: security headers, CORS, request logging that leaves out credentials, the database
+// and Redis connections, the key manager, and every route.
 import { STATUS_CODES } from 'node:http';
 import { constants } from 'node:zlib';
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from 'fastify';
@@ -75,6 +77,8 @@ import { registerOwnBookmarkHistoryRoutes } from './history/ownBookmarkRoutes.js
 import { registerOwnLabelHistoryRoutes } from './history/ownLabelRoutes.js';
 import { registerBlocklistLabelHistoryRoutes } from './history/blocklistLabelRoutes.js';
 
+// Refuses to start without the token-signing secret, and keys the hashing of client IP addresses with it,
+// so rate-limit keys hold a keyed hash of an address, never the address.
 export async function buildApp(config: Config): Promise<FastifyInstance> {
   if (!config.jwtSigningSecret) {
     throw new Error('buildApp requires config.jwtSigningSecret — it must be built with the api (or all) workload, not a worker.');
@@ -84,6 +88,9 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
   const app = Fastify({
     trustProxy: config.trustProxy,
     requestTimeout: config.isTest ? 0 : 30_000,
+    // Request log lines carry the method and route pattern, never the query string, and leave out the
+    // Authorization and Cookie headers. Error log lines leave out the stored values a database error can
+    // quote.
     logger: {
       level: config.isTest ? 'silent' : 'info',
       redact: {
@@ -97,6 +104,8 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
     },
   });
 
+  // An unexpected error is answered only with internal_error. Its details go to the server log, and to the
+  // error reporter when one is configured.
   app.setErrorHandler((error: FastifyError, request, reply) => {
     const statusCode =
       typeof error.statusCode === 'number' && error.statusCode >= 400 && error.statusCode < 600
@@ -115,6 +124,8 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
     });
   });
 
+  // Compresses text and JSON responses, except those of routes that carry a credential. Compressed request
+  // bodies are not accepted.
   await app.register(compress, {
     global: true,
     globalDecompression: false,
@@ -130,6 +141,8 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
     }
   });
 
+  // With the development key manager only, each request gets its own cache of keys, cleared once the
+  // response is sent.
   if (config.keyManagerProvider === 'dev') {
     const dekCachesByRequest = new WeakMap<FastifyRequest, DekCaches>();
     app.addHook('onRequest', (request, _reply, done) => {
@@ -146,6 +159,8 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
     });
   }
 
+  // Security headers on every answer. The server's own content policy allows nothing to load or render,
+  // since it serves no pages.
   await app.register(helmet, {
     contentSecurityPolicy: {
       useDefaults: false,
@@ -160,12 +175,15 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
     crossOriginEmbedderPolicy: false,
   });
 
+  // Every answer carries Cache-Control: no-store unless its route sets its own caching.
   app.addHook('onSend', async (_request, reply, payload) => {
     if (!reply.hasHeader('cache-control')) reply.header('Cache-Control', 'no-store');
     return payload;
   });
 
   await app.register(cookie);
+  // Two CORS allow-lists, chosen by path: the operator console's origins for /admin routes and the member
+  // app's for the rest, each an exact list. With no operator origins configured, /admin allows no origin.
   const memberOrigins = config.frontendOrigins;
   const adminOrigins = config.admin?.frontendOrigins ?? [];
   await app.register(cors, () => async (req: FastifyRequest) => {
@@ -180,6 +198,8 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
 
   app.decorate('errorCounter', createErrorCounter());
 
+  // The web server's own database pool, under its restricted role, then Redis, the key manager limited to
+  // the web server's operations, and the mail sender.
   await registerDb(app, config.databaseUrl);
   await registerRedis(app, config.redisUrl);
   await registerKeyManager(app, config);
@@ -228,6 +248,8 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
   await registerOwnBookmarkHistoryRoutes(app, config);
   await registerOwnLabelHistoryRoutes(app, config);
   await registerBlocklistLabelHistoryRoutes(app, config);
+  // In a group whose counts are split and move in five-minute snapshots, no count change is broadcast
+  // live. If that cannot be determined, the change is not broadcast either.
   const countsResolver = async (initiativeId: string): Promise<boolean> =>
     countsAreSplit(app.db, app.redis, initiativeId, (await readJoiningSettings(app.db, initiativeId, app.keyManager))?.codeIsEnough ?? false);
   setCountsSnapshottedResolver(countsResolver);
@@ -237,6 +259,9 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
   await registerRealtimeGateway(app, config);
   await registerSsoRoutes(app, config);
 
+  // The operator console's routes and their own pool under the operator role, only when configured. The
+  // approval of legal requests gets a separate pool under a role that can only check approvers and record
+  // approvals.
   if (config.admin) {
     await registerAdminDb(app, config.admin.databaseUrl);
     await registerAdminRoutes(app, config);
@@ -249,10 +274,13 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
   await registerBroadcastRoutes(app, config);
   await registerReportRoutes(app, config);
 
+  // Counts responses by method, route pattern and status class only, for the operator console.
   app.addHook('onResponse', async (request, reply) => {
     app.errorCounter.record(request.method, request.routeOptions?.url, reply.statusCode);
   });
 
+  // After a successful write by an organizer session, other than reads and the app's own upkeep, the
+  // group's inactivity clock is reset. A failure here is ignored.
   app.addHook('onResponse', async (request, reply) => {
     const auth = request.auth;
     if (!auth || auth.role !== 'organizer') return;

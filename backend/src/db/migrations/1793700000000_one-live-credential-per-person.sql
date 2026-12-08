@@ -1,3 +1,5 @@
+-- Allows one live organizer credential per member at a time rather than one ever, so a retired credential
+-- kept as a record does not stop that member holding the seat again.
 -- Up Migration
 
 alter table organizer_credentials drop constraint organizer_credentials_participant_id_key;

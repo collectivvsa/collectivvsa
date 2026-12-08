@@ -1,3 +1,6 @@
+// Moving the organizer seat, for path C and the direct handover, in one transaction: the old credential is
+// retired, the incoming co-organizer gets a new one, and the outgoing organizer becomes a member, taking
+// what was theirs (posts, reports, support thread, devices, private bookmarks, contact).
 import type { Pool, PoolClient } from 'pg';
 import { hashSignIn, type OrganizerKeys } from './e2eeCredential.js';
 import { claimReissue, RECLAIM_WINDOW_MS, type ClaimOutcome } from './organizerKeyReissue.js';
@@ -24,6 +27,7 @@ export type TransferOutcome =
   | { ok: true; result: TransferResult }
   | { ok: false; reason: TransferRefusal };
 
+// Every transfer first locks the group row, and is refused once a close has been requested.
 export async function lockInitiativeForTransfer(client: PoolClient, initiativeId: string): Promise<boolean> {
   const { rows } = await client.query<{ closing: boolean }>(
     `select (close_requested_at is not null or status = 'closing') as closing
@@ -63,6 +67,8 @@ export interface DemotionOptions {
   stayCoOrganizer?: boolean;
 }
 
+// The outgoing half. A direct handover installs the member password chosen with the offer, which moves the
+// generation and ends that member's earlier sessions. Path C leaves the member row's login as it was.
 export async function demoteSittingOrganizer(
   client: PoolClient,
   initiativeId: string,
@@ -118,11 +124,15 @@ export async function demoteSittingOrganizer(
   }
 
   if (formerOrganizerId) {
+    // The organizer contact moves to their member row and is cleared from the seat, through a database
+    // function that returns nothing, so the web server moves the encrypted values without reading them.
     await client.query('select cva_move_organizer_contact_to_member($1, $2)', [
       formerOrganizerId,
       initiativeId,
     ]);
 
+    // Their organizer posts, and reports about them, are stamped with their own member ID so they stay
+    // theirs. Announcements that record who posted them are left alone.
     await client.query(
       `update posts set author_participant_id = $1
         where initiative_id = $2 and author_type = 'organizer' and author_participant_id is null
@@ -135,6 +145,8 @@ export async function demoteSittingOrganizer(
           and not author_identified`,
       [formerOrganizerId, initiativeId],
     );
+    // Their support thread, devices and private bookmarks move to them too, so the next organizer does not
+    // inherit them. Bookmarks shared with the whole group stay with the group.
     const { rows: orgRows } = await client.query<{ handle: string }>(
       `select handle from support_conversations
         where initiative_id = $1 and owner_role = 'organizer' and kind = 'member'`,
@@ -197,6 +209,8 @@ export async function demoteSittingOrganizer(
     );
   }
 
+  // Any other open offer or path C request against the seat ends, and an offer's password and key are
+  // cleared.
   await client.query(
     `update organizer_handover_offers
         set status = 'withdrawn', outgoing_password_hash = null, outgoing_password_salt = null, outgoing_private_key_by_password = null, decided_at = now()
@@ -216,6 +230,9 @@ export type PromotionOutcome =
   | { ok: true; retiredCredentialId: string }
   | { ok: false; reason: 'not_a_co_organizer' | 'session_superseded' | 'nothing_pending' | 'key_mismatch' };
 
+// The incoming half: refused unless the person is still an accepted co-organizer at their token's
+// generation. The old credential is retired and its sessions revoked, and the new one is stored as the
+// browser made it.
 export async function promoteAndReissueCredential(
   client: PoolClient,
   initiativeId: string,
@@ -273,6 +290,8 @@ export async function promoteAndReissueCredential(
   if (!retired[0]) {
     return { ok: false, reason: 'nothing_pending' };
   }
+  // A retired credential keeps the organizer's locked private key only when they leave without a member
+  // login, since only a return with the old key needs it.
   await client.query(
     `update organizer_credentials oc
           set private_key_by_key = null, private_key_by_recovery = null, recovery_selector = null, recovery_verifier_hash = null
@@ -304,6 +323,7 @@ export async function promoteAndReissueCredential(
   return { ok: true, retiredCredentialId: retired[0].id };
 }
 
+// Path C's claim: the request is consumed and both halves run, in one transaction.
 export async function transferOrganizerToClaimant(
   pool: Pool,
   initiativeId: string,
@@ -366,6 +386,9 @@ export type ReclaimOutcome =
       reason: 'no_recent_claim' | 'not_the_claimant' | 'no_live_credential' | 'just_sent' | 'session_superseded';
     };
 
+// Within 30 minutes of a seat moving, the new organizer may install a fresh credential, in case the reply
+// was lost. It needs their member session at the same generation, and ends the replaced credential's
+// sessions.
 export async function remintOrganizerKeyForClaimant(
   pool: Pool,
   initiativeId: string,

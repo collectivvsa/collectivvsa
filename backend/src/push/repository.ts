@@ -1,3 +1,6 @@
+// Web Push subscriptions, one row per device a member or organizer turned notifications on for: its
+// endpoint and keys encrypted under the contact key, a SHA-256 hash of the endpoint, and the device's
+// language.
 import { createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { lockHoldVsPushPrune } from '../initiatives/repository.js';
@@ -56,6 +59,8 @@ async function evictOldestBeyondCap(client: Queryable, key: PushSubjectKey, keep
   }
 }
 
+// Saves a device's subscription in one transaction, replacing that device's earlier one and keeping at
+// most ten per member by removing the oldest.
 export async function savePushSubscription(
   client: Queryable,
   key: PushSubjectKey,
@@ -84,6 +89,7 @@ export async function deletePushSubscription(
   return (await deleteByHash(client, key, endpointHash)) > 0;
 }
 
+// The notification sender's lookup for a test notification, by group and endpoint hash, never by member.
 export async function findPushSubscriptionByEndpointHash(
   client: Queryable,
   params: { initiativeId: string; endpointHash: string },
@@ -161,9 +167,11 @@ interface RawRow {
   notify_lang: string | null;
 }
 
+// The subscriptions the notification sender sends to, by group and role, or every one for an operator
+// broadcast, never those of a closing group but for that group's own closure notice. No member id is read.
 export async function listPushSubscriptionsForRecipients(
   client: Queryable,
-  opts: { initiativeId?: string; participants: boolean; organizer: boolean },
+  opts: { initiativeId?: string; participants: boolean; organizer: boolean; includeClosing?: boolean },
 ): Promise<PushSubscriptionRow[]> {
   const roles: PushOwnerRole[] = [];
   if (opts.participants) roles.push('participant');
@@ -171,7 +179,7 @@ export async function listPushSubscriptionsForRecipients(
   if (roles.length === 0) return [];
 
   const params: unknown[] = [roles];
-  let where = "ps.owner_role = any($1) and i.status <> 'closing'";
+  let where = opts.includeClosing && opts.initiativeId ? 'ps.owner_role = any($1)' : "ps.owner_role = any($1) and i.status <> 'closing'";
   if (opts.initiativeId) {
     where += ' and ps.initiative_id = $2';
     params.push(opts.initiativeId);
@@ -194,6 +202,7 @@ export async function listPushSubscriptionsForRecipients(
   }));
 }
 
+// Removes a subscription the push service reported gone, unless the group is frozen or under a legal hold.
 export async function deletePushSubscriptionById(pool: Pool, id: string): Promise<void> {
   const client = await pool.connect();
   try {

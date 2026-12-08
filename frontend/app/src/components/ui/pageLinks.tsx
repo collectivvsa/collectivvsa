@@ -1,3 +1,4 @@
+// Turns the named words of a sentence into a link to another page of the app.
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { withGlossary } from './KeyTerm';

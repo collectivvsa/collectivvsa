@@ -1,3 +1,5 @@
+// What the web server carries for its routes: database pools, Redis, the key manager, senders, queues, and
+// the signed-in caller of each request.
 import type { Pool } from 'pg';
 import type { Redis } from 'ioredis';
 import type { ApiKeyManager, NotificationWorkerKeyManager } from '../secrets/keyManager.js';
@@ -21,6 +23,8 @@ declare module 'fastify' {
     approverDb?: Pool;
     errorCounter: ErrorCounter;
     redis: Redis;
+    // The web server's key manager: it may encrypt, decrypt and derive under a group's keys, and never
+    // destroy one.
     keyManager: ApiKeyManager & NotificationWorkerKeyManager;
     emailSender: EmailSender;
     contentScanner: ContentScanner;

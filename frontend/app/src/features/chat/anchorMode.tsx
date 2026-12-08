@@ -1,3 +1,5 @@
+// Anchor mode: one chat at a time fills the screen while the page behind it stops scrolling. It holds
+// across a move between chats and is dropped on any other tab.
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 export type AnchorGeometry = {
@@ -28,6 +30,8 @@ type AnchorState = {
 
 const AnchorContext = createContext<AnchorState | null>(null);
 
+// Two flags in this browser's local storage: that the anchor was used, and that its hint was put away.
+// They name no one and no group, are never sent, and every session change removes them.
 export const ANCHOR_USED_KEY = 'collectivvsa-anchor-used';
 export const ANCHOR_HINT_KEY = 'collectivvsa-anchor-hint-dismissed';
 

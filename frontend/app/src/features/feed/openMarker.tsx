@@ -1,3 +1,6 @@
+// Keeps, in memory, the read position from when the reader opened a chat, so the "New messages" line stays
+// where they came in. It is taken again when a hidden chat is shown again, and never before the position
+// is known.
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 const PanelActiveContext = createContext(true);

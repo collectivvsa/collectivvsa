@@ -1,3 +1,5 @@
+// Dates, times and numbers, formatted in the app's language with the active country's conventions, not the
+// browser's.
 import { getLanguage, type Language } from './language';
 import { COUNTRY } from '../countries';
 

@@ -1,3 +1,5 @@
+// A poll's results as a chart drawn from the tally the server sends: a count per option, or for a score
+// poll the average score out of 5. No one is named.
 import { tallyAt } from './pollPositions';
 import { useTranslation } from 'react-i18next';
 import type { PollAnswers, PollTallyEntry } from '../../api/types';

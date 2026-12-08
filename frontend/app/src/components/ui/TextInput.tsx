@@ -1,3 +1,4 @@
+// A text box. It sends nothing itself: the form it sits in decides what is sent.
 import { forwardRef } from 'react';
 import type { InputHTMLAttributes } from 'react';
 

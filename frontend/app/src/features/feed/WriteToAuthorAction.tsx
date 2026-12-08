@@ -1,3 +1,5 @@
+// "Write to" in a post's menu, on the organizers' dashboards only: opens the author's conversation with
+// the organizing team, for an author the server lists to the team as having one to open.
 import { useTranslation } from 'react-i18next';
 import { PostActionButton } from './PostActionButton';
 import { useLadderLevel } from '../ladder/ladderLevels';

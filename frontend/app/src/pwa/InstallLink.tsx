@@ -1,3 +1,5 @@
+// The landing page's install link, shown to anyone. It opens the browser's install dialog, or on iPhone
+// Safari shows the steps to add the app to the Home Screen. It sends nothing.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isInstalled, isIosSafari, promptInstall, useCanInstall } from './installStore';

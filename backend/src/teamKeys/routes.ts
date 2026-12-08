@@ -1,3 +1,6 @@
+// The team key's routes. Every member gets the public halves, the signatures, the signers and the
+// confirmations, and the organizing team also gets the sealed private halves and each person's own locked
+// signing key.
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.js';
 import { requireAuth } from '../auth/authenticate.js';
@@ -96,6 +99,7 @@ export async function registerTeamKeyRoutes(app: FastifyInstance, config: Config
     };
   });
 
+  // The next team key epoch, from an app on the organizing team, signed by its maker.
   app.post<{ Params: { id: string }; Body: NewTeamEpoch }>(
     '/initiatives/:id/team-keys',
     { schema: epochSchema, preHandler: [requireAuth(config), writeRateLimit] },
@@ -116,6 +120,8 @@ export async function registerTeamKeyRoutes(app: FastifyInstance, config: Config
     },
   );
 
+  // A team member's app keeps its signing key. One kept meanwhile by another of their apps is not
+  // overwritten.
   app.put<{ Params: { id: string }; Body: { publicKey: string; privateLocked: string; replaces: string | null } }>(
     '/initiatives/:id/team-signing-key',
     { schema: signingKeySchema, preHandler: [requireAuth(config), writeRateLimit] },
@@ -135,6 +141,8 @@ export async function registerTeamKeyRoutes(app: FastifyInstance, config: Config
     },
   );
 
+  // Someone on the team keeps a signed confirmation of a member's new key, for the key now on their
+  // record.
   app.post<{ Params: { id: string }; Body: KeyConfirmation }>(
     '/initiatives/:id/key-confirmations',
     { schema: confirmationSchema, preHandler: [requireAuth(config), writeRateLimit] },
@@ -158,6 +166,8 @@ export async function registerTeamKeyRoutes(app: FastifyInstance, config: Config
     },
   );
 
+  // A member's app reports whether it can write to the organizing team yet. The organizers' own are
+  // refused.
   app.put<{ Params: { id: string }; Body: { canWrite: boolean } }>(
     '/initiatives/:id/team-write-state',
     { schema: writeStateSchema, preHandler: [requireAuth(config), writeRateLimit] },

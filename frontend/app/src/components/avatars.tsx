@@ -1,3 +1,4 @@
+// Shows avatars and the picker a member uses to choose theirs.
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Emblem, parseEmblem } from './emblems';
@@ -12,6 +13,8 @@ import {
 } from './avatarKeys';
 import { API_BASE_URL } from '../api/client';
 
+// An operator's own uploaded avatar for the support chat is fetched from the server. Every other avatar is
+// a picture that comes with the app.
 export function avatarSrc(key: string, cacheBust?: string | number): string {
   if (key?.startsWith('custom:')) {
     const url = `${API_BASE_URL}/support-avatar/${encodeURIComponent(key.slice('custom:'.length))}.png`;
@@ -134,6 +137,7 @@ function AxisRow({
   );
 }
 
+// The picker hands each choice to the screen around it, which decides when to save.
 export function AvatarPicker({
   value,
   onSelect,

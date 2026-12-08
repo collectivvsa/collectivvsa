@@ -1,3 +1,5 @@
+// A named request for an approval, so an approver reads which action, group and case they are asked to
+// approve before approving. Its short reference names the matter and authorizes nothing by itself.
 import { randomInt } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { DualControlAction } from './authorizations.js';
@@ -24,6 +26,8 @@ function generateReference(): string {
   return out;
 }
 
+// Files a request over the privileged connection the legal-request tools use. The approver's database
+// role can read requests but not create them. A request lasts 72 hours by default and a week at most.
 export async function createApprovalRequest(
   db: Pool,
   params: {
@@ -56,6 +60,8 @@ export async function createApprovalRequest(
   throw new Error('could not mint an unused approval reference after 5 attempts');
 }
 
+// Looks a reference up for an approver. An unknown, expired or cancelled reference gets the same empty
+// answer.
 export async function findOpenApprovalRequest(
   approverDb: Pool,
   reference: string,

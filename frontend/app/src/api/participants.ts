@@ -1,3 +1,6 @@
+// The member calls: joining, the member lists, the member's own record and settings, leaving, co-organizer
+// invitations and recovery. Passwords and recovery codes go only as values derived from them in the
+// browser.
 import { apiFetch, type Fetcher } from './client';
 import { usernameHash } from '../crypto/usernameHash';
 import { sealedNameBody } from './sealedNameBody';
@@ -15,10 +18,12 @@ import type {
   UpdateNotifyPreferenceResult,
 } from './types';
 
+// Joining: the signup token from the verification step proves the right to join.
 export function signup(params: SignupParams) {
   return apiFetch<SignupResult>('/participants', { body: params });
 }
 
+// The organizers' member list, a page at a time.
 export function getParticipants(fetcher: Fetcher, initiativeId: string) {
   return fetcher<ParticipantsListResult>(`/initiatives/${initiativeId}/participants`);
 }
@@ -28,6 +33,7 @@ export function getParticipantsPage(fetcher: Fetcher, initiativeId: string, curs
   return fetcher<ParticipantsPage>(`/initiatives/${initiativeId}/participants/page${qs}`);
 }
 
+// The members' wall, which any member can see.
 export function getMembers(fetcher: Fetcher, initiativeId: string) {
   return fetcher<MembersWallResult>(`/initiatives/${initiativeId}/members`);
 }
@@ -40,6 +46,8 @@ export function getMembersPage(fetcher: Fetcher, initiativeId: string, cursor?: 
   return fetcher<MembersWallPage>(`/initiatives/${initiativeId}/members/page${qs ? `?${qs}` : ''}`);
 }
 
+// The member's own name as their app sealed it: a copy for the group and a copy to their own key. Neither
+// opens on the server.
 export function getSealedUsername(fetcher: Fetcher, initiativeId: string) {
   return fetcher<{ sealed: string | null; self: string | null; hasName: boolean; hash?: string | null }>(`/initiatives/${initiativeId}/me/username-sealed`);
 }
@@ -52,6 +60,8 @@ export function getSelf(fetcher: Fetcher) {
   return fetcher<ParticipantSelf>('/participants/me');
 }
 
+// Accepting the policies sends the version, the SHA-256 of the documents this build showed and their
+// language, so the server can refuse a version that is not in force.
 export function acceptPolicy(
   fetcher: Fetcher,
   acceptedPolicyVersion: string,
@@ -70,6 +80,8 @@ export function updateNotifyPreference(fetcher: Fetcher, params: UpdateNotifyPre
   });
 }
 
+// Renaming: given the group, the new name goes only as its hash with a copy sealed to the member's own
+// key. The name is their login, so they then sign in with the new one.
 export async function updateParticipantUsername(fetcher: Fetcher, username: string, initiativeId?: string, usernameSelf?: string) {
   const body = initiativeId
     ? await sealedNameBody(initiativeId, username.trim(), usernameSelf)
@@ -85,9 +97,13 @@ export function updateAvatar(fetcher: Fetcher, avatar: string) {
   return fetcher<{ avatar: string }>('/participants/me/avatar', { method: 'PATCH', body: { avatar } });
 }
 
+// Leaving: asks the server to delete the member's own record and their data, and to end the session.
 export function leaveInitiative(fetcher: Fetcher) {
   return fetcher<void>('/participants/me', { method: 'DELETE' });
 }
+
+// Co-organizer invitations, addressed by a member's public handle, never by an internal ID. The member
+// answers before anything changes.
 
 export function inviteCoOrganizer(fetcher: Fetcher, initiativeId: string, handle: string) {
   return fetcher<{ handle: string; state: 'pending' }>(`/initiatives/${initiativeId}/co-organizers`, {
@@ -122,11 +138,16 @@ export function ackCoOrganizerRevoked(fetcher: Fetcher) {
   return fetcher<{ acknowledged: true }>('/participants/me/co-organizer/ack-revoked', { method: 'POST' });
 }
 
+// Asks for a reset link sent to the member's own notification contact, naming them by the hash of their
+// username.
 export async function requestRecoveryLink(params: { initiativeId: string; username: string }) {
   const initiativeId = params.initiativeId.trim().toLowerCase();
   const body = { initiativeId, usernameHash: await usernameHash(initiativeId, params.username.trim()) };
   return apiFetch<{ accepted: true }>('/auth/participant/recover/contact', { body });
 }
+
+// Recovery: the server returns locked keys and salts, and receives only sign-in values and keys locked in
+// the browser.
 
 export function beginRecoveryWithKey(params: { selector: string; signIn: string }) {
   return apiFetch<{ salt: string; privateKeyByRecovery: string }>('/auth/participant/recover/begin', { body: params });
@@ -149,6 +170,7 @@ export function redeemRecoveryLinkWithKeys(params: { token: string; credential: 
   return apiFetch<{ initiativeId: string; username: string | null }>('/auth/participant/recover/link', { body: params });
 }
 
+// The member's own locked private key, public key and password salt, opened only in their browser.
 export function getMyKeys(fetcher: Fetcher, initiativeId: string) {
   return fetcher<{ passwordSalt: string; publicKey: string; privateKeyByPassword: string }>(`/initiatives/${initiativeId}/me/keys`);
 }

@@ -1,3 +1,4 @@
+// The plain theme's light or dark switch and language switch.
 import type { LanguageSwitchProps, ThemeSwitchProps } from '../../art';
 import { LINE_ART } from '../icons';
 import { LineIcon } from '../LineMark';

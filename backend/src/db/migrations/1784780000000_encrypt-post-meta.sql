@@ -1,3 +1,5 @@
+-- Moves a post's display details (event marks, notify and automatic flags, the organizer's agreement, poll
+-- closing time) into one column encrypted under the group's content key (meta_enc).
 -- Up Migration
 
 alter table posts add column meta_enc bytea;

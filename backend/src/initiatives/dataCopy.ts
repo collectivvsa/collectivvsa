@@ -1,6 +1,11 @@
+// The wording keys for the Data tab. The server chooses which sentence applies to each viewer, and the
+// app supplies the words in the viewer's own language.
+
 export type CopyRef = string | { key: string; params: Record<string, string | number> };
 export type Copy = CopyRef | CopyRef[];
 
+// Where the wording depends on who is viewing, the choice is made here. For example, a member who is not
+// one of the organizers is told that the organizers' room holds messages they cannot read, and how many.
 export const invCopy = {
   agreements: {
     organizerDescription: 'data.inv.agreements.organizerDescription',

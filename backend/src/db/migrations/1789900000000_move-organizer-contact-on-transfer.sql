@@ -1,5 +1,10 @@
+-- Replaces the copy function with one that moves the organizer's contact: it fills in the former
+-- organizer's member row where it has no email or phone of its own, then empties the group's organizer
+-- contact.
 -- Up Migration
 
+-- It runs with its owner's rights, so the web server can move ciphertext it cannot read. It acts within
+-- one group only.
 create or replace function cva_move_organizer_contact_to_member(
   p_participant_id uuid,
   p_initiative_id text
@@ -28,6 +33,7 @@ as $$
    where initiative_id = p_initiative_id;
 $$;
 
+-- Only the web server's role is granted the right to run it.
 revoke all on function cva_move_organizer_contact_to_member(uuid, text) from public;
 grant execute on function cva_move_organizer_contact_to_member(uuid, text) to cva_api;
 

@@ -1,3 +1,5 @@
+// Web Push: fetches the server's public key, saves or removes this device's push subscription with its
+// interface language, and asks for a test notification.
 import type { Fetcher } from './client';
 
 export function getVapidPublicKey(fetcher: Fetcher): Promise<string | null> {

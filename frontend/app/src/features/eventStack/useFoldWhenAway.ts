@@ -1,3 +1,5 @@
+// Folds the event stack again three seconds after it leaves the screen, keeping what the reader sees in
+// place.
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 
 export const STACK_FOLD_AFTER_MS = 3000;

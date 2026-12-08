@@ -1,3 +1,5 @@
+// Keeps a signed-in member's display settings with their account in the group: applies them on arrival,
+// and saves a change made while signed in. A setting chosen before signing in is not sent. Draws nothing.
 import { useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../auth/AuthContext';

@@ -1,3 +1,4 @@
+// A label above a form control. Purely visual.
 import type { ReactNode } from 'react';
 
 interface FieldProps {

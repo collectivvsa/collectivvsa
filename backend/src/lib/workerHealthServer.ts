@@ -1,3 +1,5 @@
+// The health check of the notification sender and the closing process: /livez answers without touching
+// anything, /readyz checks the database and Redis. GET only, and nothing else is served.
 import { createServer, type Server } from 'node:http';
 
 export interface WorkerHealthDeps {

@@ -1,3 +1,5 @@
+// The mark that a group's history is sealed, set by an organizing-team app once nothing is left to seal.
+// From then on the plain form of members' words is refused.
 import type { FastifyInstance } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import type { Config } from '../config.js';
@@ -17,6 +19,8 @@ import { plainFormRefused } from './plainRefusal.js';
 type Queryable = Pool | PoolClient;
 type Keys = PostKeyManager;
 
+// Whether anything written before the moment is left to seal: posts, the group's fields, documents,
+// deleted documents' announcements, conversations with the team, and suggestions.
 export async function historyLeft(db: Queryable, initiativeId: string, km: Keys, before: string): Promise<boolean> {
   for (let after: { createdAt: string; id: string } | null = null; ;) {
     const page = await plainPostsForHistory(db, initiativeId, km, keyFingerprint, { after, limit: 1, scan: 200, before });
@@ -42,6 +46,9 @@ export async function registerHistoryDoneRoutes(app: FastifyInstance, config: Co
     { keyPrefix: 'history-done', limits: WRITE_LIMITS, identify: (request) => request.auth?.subjectId ?? null },
   ]);
 
+  // Sets the mark only for the organizing team, and only when every list is empty. A moment later than now
+  // is taken as now. The fields, which carry no date, are read again under the group's row lock before the
+  // mark is set.
   app.post<{ Params: { id: string }; Body: { before: string } }>(
     '/initiatives/:id/history/done',
     {

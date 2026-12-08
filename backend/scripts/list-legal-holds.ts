@@ -1,3 +1,5 @@
+// The legal-request tool that lists every active legal hold, one per group and case, with its review
+// date. It changes nothing.
 import { createPool } from '../src/db/pool.js';
 import { listActiveLegalHolds } from '../src/compliance/legalHold.js';
 

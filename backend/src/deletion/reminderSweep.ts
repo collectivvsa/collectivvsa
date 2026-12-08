@@ -1,3 +1,6 @@
+// Queues the scheduled reminders: a strike or meeting starting within a day, the check-in nudge, and the
+// warning that a group will close for inactivity. Each fires once per date, marked by a Redis key that
+// names the group, lasts 15 days and is deleted when the group closes.
 import type { Pool } from 'pg';
 import type { Redis } from 'ioredis';
 import type { Queue } from 'bullmq';

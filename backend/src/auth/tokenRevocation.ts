@@ -1,3 +1,6 @@
+// Decides whether an access token's account was revoked. A Redis marker, set when a member leaves or a
+// credential is retired, answers first. Then the database: a deleted member row, a retired credential or a
+// moved generation means revoked. A failed lookup throws, so the caller refuses.
 import type { Redis } from 'ioredis';
 import type { Pool } from 'pg';
 import type { SubjectRole } from './jwt.js';
@@ -6,13 +9,14 @@ export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 
 export class RevocationCheckUnavailableError extends Error {
   constructor(options?: { cause?: unknown }) {
-    super('revocation status is unavailable (Redis + participant-existence check both failed)', options);
+    super('revocation status is unavailable (the durable check of the credential failed)', options);
     this.name = 'RevocationCheckUnavailableError';
   }
 }
 
 const revokedKey = (subjectId: string) => `revoked-subject:${subjectId}`;
 
+// The marker lasts 15 minutes, as long as an access token can live.
 export async function revokeSubjectAccessTokens(redis: Redis, subjectId: string): Promise<void> {
   await redis.set(revokedKey(subjectId), '1', 'EX', ACCESS_TOKEN_TTL_SECONDS);
 }

@@ -1,3 +1,5 @@
+-- Adds deletion markers: one row per post deleted by an organizer or co-organizer, holding only who
+-- deleted it and where it sat in the feed, never its content or its author.
 -- Up Migration
 
 create table post_deletions (
@@ -15,6 +17,7 @@ create index post_deletions_initiative_idx on post_deletions (initiative_id, pos
 create index post_deletions_deleted_by_idx on post_deletions (deleted_by_participant_id)
   where deleted_by_participant_id is not null;
 
+-- The web server may read, add and delete markers. The operator console is given no access.
 grant select, insert, delete on post_deletions to cva_api;
 
 -- Down Migration

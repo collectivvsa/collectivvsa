@@ -1,3 +1,5 @@
+// A pop-up box over the page. Its full-screen form hides everything behind it, for screens such as the
+// in-app scanner where the page behind must not be seen.
 import { useEffect, useRef } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 

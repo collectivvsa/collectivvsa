@@ -1,3 +1,5 @@
+// Reply chains in the operators' team chat: the message a reply answers and the replies under a message,
+// each fetched only when opened.
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';

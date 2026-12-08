@@ -1,3 +1,6 @@
+// Fills the active country's wording into the shared text at the places the shared text marks, and refuses
+// a mark left empty or country wording that nothing asks for.
+
 export const COUNTRY_MARKER = '@country';
 export const SLOT_PREFIX = '@country:';
 export const SLOTS_KEY = '@slots';

@@ -1,5 +1,10 @@
+-- Creates the database roles of the web server (cva_api) and the notification sender
+-- (cva_notification_worker), and grants each one only what it needs.
 -- Up Migration
 
+-- Creates a login role with a fixed development password only when the database setting
+-- cva.allow_dev_role_bootstrap is on. Otherwise a missing role stops the migration. An existing role is
+-- left as is.
 create or replace function cva_create_dev_role_or_raise(role_name text, dev_password text) returns void as $$
 begin
   if exists (select from pg_roles where rolname = role_name) then
@@ -16,6 +21,7 @@ $$ language plpgsql;
 select cva_create_dev_role_or_raise('cva_api', 'cva_api_dev_password');
 select cva_create_dev_role_or_raise('cva_notification_worker', 'cva_notification_worker_dev_password');
 
+-- Both roles may connect to the database and use the public schema and its sequences.
 do $$
 begin
   execute format('grant connect on database %I to cva_api, cva_notification_worker', current_database());
@@ -25,6 +31,8 @@ $$;
 grant usage on schema public to cva_api, cva_notification_worker;
 grant usage, select on all sequences in schema public to cva_api, cva_notification_worker;
 
+-- The web server may read and write groups, organizer keys, sessions, posts and poll answers. On members
+-- it may write every column but read all except the encrypted contact (notify_value_enc).
 grant select, insert, update, delete on
   initiatives, organizer_credentials, refresh_tokens, posts, poll_responses
   to cva_api;
@@ -34,8 +42,11 @@ grant select (
   ), insert, update, delete
   on participants to cva_api;
 
+-- The web server may create and read keys in the development key table, but not change or delete them.
 grant select, insert on dev_key_manager_deks to cva_api;
 
+-- The notification sender may only read members (including their encrypted contact), groups and the key
+-- table.
 grant select on participants, initiatives, dev_key_manager_deks to cva_notification_worker;
 
 -- Down Migration

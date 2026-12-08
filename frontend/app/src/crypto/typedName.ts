@@ -1,3 +1,6 @@
+// Keeps in memory, for one member of one group, the usernames they typed in this tab, so that their app
+// seals their name from what they typed and not from a name the server serves. Forgotten at sign-out.
+
 const KEPT = 3;
 
 let held: { initiativeId: string; subjectId: string; names: string[] } | null = null;

@@ -1,3 +1,4 @@
+// Spanish versions of some notification messages. Any message missing here is sent in English.
 import type { LocaleCopy } from './locale.js';
 
 export const es: LocaleCopy = {

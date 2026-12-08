@@ -1,6 +1,10 @@
+// The one way the app calls the server. Each call sends JSON, with the access token as a bearer header
+// when there is one, and with cookies unless the call is anonymous. A failure comes back as a status and a
+// code.
 import type { TFunction } from 'i18next';
 import { noteRequestSent, requestsHeld, requestsResume } from './quiet';
 
+// The server's address: the configured one, or in a production build the page's own origin.
 function resolveApiBaseUrl(): string {
   const configured = import.meta.env.VITE_API_BASE_URL;
   if (configured) return configured;
@@ -58,6 +62,8 @@ export interface ApiFetchOptions extends Omit<RequestInit, 'body'> {
 
 export type Fetcher = <T>(path: string, options?: ApiFetchOptions) => Promise<T>;
 
+// One attempt, no retry. An anonymous call sends no cookies and is not held back. Every other call waits
+// while a vouch scan's quiet window is open.
 export const apiFetch: Fetcher = async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
   const { body, accessToken, headers, method, anonymous, ...rest } = options;
 

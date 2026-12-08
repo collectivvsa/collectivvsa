@@ -1,6 +1,12 @@
+// The phone's side of verifying a code-only membership with the work account: a random message is blinded
+// under the group's published vouch key, so the server signs it without seeing the message the token is
+// made of.
 import { getVouchKeys, type PhoneToken } from '../../api/vouch';
 import { saveVouch } from './tokenStore';
 
+// For a Google or Microsoft sign-in, which leaves the page, the unfinished request waits in this tab's
+// session storage and is removed as it is read back. It holds the group's id and the blinding values,
+// never the account.
 const RETURN_KEY = 'cva-membership-verify';
 
 const b64urlEncode = (bytes: Uint8Array): string => {
@@ -40,6 +46,7 @@ export interface MembershipRequest {
   keepForReturn(): void;
 }
 
+// Finishing checks the server's signature against the published key before the token is saved here.
 function fromState(state: BlindState): MembershipRequest {
   return {
     initiativeId: state.initiativeId,
@@ -67,6 +74,7 @@ function fromState(state: BlindState): MembershipRequest {
   };
 }
 
+// Blinds a fresh random message under the group's newest published vouch key, fetched without a session.
 export async function prepareMembershipRequest(initiativeId: string): Promise<MembershipRequest> {
   const keys = await getVouchKeys(initiativeId);
   const entry = keys.epochs.filter((e) => e.vouch).sort((a, b) => b.epoch - a.epoch)[0];

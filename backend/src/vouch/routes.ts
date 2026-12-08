@@ -1,3 +1,5 @@
+// Groups without work-account verification, joining with the invite code alone, the join puzzle, and the
+// main organizer's joining settings.
 import { randomBytes } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.js';
@@ -31,6 +33,8 @@ import {
 import { enqueueNotificationDigest } from '../notifications/queue.js';
 import { PUBLIC_SUMMARY_LIMITS } from '../lib/rateLimits.js';
 
+// A code-only join is refused once the group holds 3,000 seats. Past that, only a one-time join pass from
+// a vouch gets in, in a group that vouches.
 export const SEATS_PER_OPEN_GROUP = 3000;
 
 const createSchema = {
@@ -129,6 +133,8 @@ export async function registerVouchRoutes(app: FastifyInstance, config: Config):
     { keyPrefix: 'joining-settings', limits: ORGANIZER_BROADCAST_LIMITS, identify: (request) => request.auth?.subjectId ?? null },
   ]);
 
+  // Creates a group with no work-account proof: the workplace it names is not checked. The organizer's
+  // seat gets an identity fingerprint made from random bytes, nothing about them.
   app.post<{ Body: CreateBody }>('/initiatives/in-person', { schema: createSchema, preHandler: createRateLimit }, async (request, reply) => {
     const { title, hasExistingUnion, ageAttested, usAttested, acceptTerms, acceptedPolicyVersion, acceptedPolicyTextSha256, acceptedPolicyLanguage } =
       request.body;
@@ -172,6 +178,7 @@ export async function registerVouchRoutes(app: FastifyInstance, config: Config):
   const puzzleKey = puzzleSecret(config.jwtSigningSecret);
   const puzzleRateLimit = rateLimit(app.redis, [{ keyPrefix: 'join-puzzle:ip', limits: PUBLIC_SUMMARY_LIMITS, identify: byIp }]);
 
+  // The puzzle is offered only where a code-only join would be accepted.
   app.get<{ Params: { id: string } }>('/initiatives/:id/join-puzzle', { preHandler: puzzleRateLimit }, async (request, reply) => {
     const initiative = await findInitiativeById(app.db, request.params.id, app.keyManager);
     if (!initiative) {
@@ -190,6 +197,8 @@ export async function registerVouchRoutes(app: FastifyInstance, config: Config):
     return { ...issuePuzzle(puzzleKey, initiative.id, difficultyFor(joins)), slow: isBurst(joins) };
   });
 
+  // A code-only join, refused while joining with the code is off or paused or the group is frozen, held or
+  // closing. The solved puzzle is checked and spent once.
   app.post<{ Params: { id: string }; Body: CodeJoinBody }>('/initiatives/:id/code-join', { schema: codeJoinSchema, preHandler: codeJoinRateLimit }, async (request, reply) => {
     const initiative = await findInitiativeById(app.db, request.params.id, app.keyManager);
     if (!initiative) {
@@ -237,9 +246,13 @@ export async function registerVouchRoutes(app: FastifyInstance, config: Config):
         return { error: 'initiative_full', limit: SEATS_PER_OPEN_GROUP };
       }
     }
+    // The new seat's identity fingerprint is an HMAC of 32 random bytes, derived from nothing about the
+    // person, so it matches no email address.
     const identityKey = await app.keyManager.deriveIdentityKey(initiative.contentDekRef, initiative.id);
     const digest = computeIdentityDigest(identityKey, randomBytes(32).toString('hex'));
     const signupToken = await issueSignupToken(app.redis, { initiativeId: initiative.id, digest, method: 'code' });
+    // Each code-only join is counted in Redis toward the next puzzle's difficulty, and a burst queues one
+    // notice.
     try {
       await recordCodeJoin(app.redis, initiative.id);
       const joins = await codeJoinsLastHour(app.redis, initiative.id);
@@ -253,6 +266,8 @@ export async function registerVouchRoutes(app: FastifyInstance, config: Config):
     return { signupToken };
   });
 
+  // Only the main organizer changes how people may join, under the group's row lock and not while it is
+  // frozen, held or closing. Turning joining with the code alone on or off posts a notice to the feed.
   app.patch<{ Params: { id: string }; Body: JoiningBody }>(
     '/initiatives/:id/joining',
     { schema: joiningSchema, preHandler: [requireAuth(config), settingsRateLimit] },

@@ -1,3 +1,5 @@
+// Answers to meetings of the organizing team in the organizers' room. Each of the organizers answers yes
+// or no, and the organizers see every answer by name.
 import type { Pool, PoolClient } from 'pg';
 import { pageUsernameDecrypter, sealedNameOf, type SealedName, type UsernameDecryptor } from '../participants/username.js';
 
@@ -54,6 +56,8 @@ export async function setRoomAnswer(client: Queryable, postId: string, initiativ
   );
 }
 
+// What is sent: the meeting, each answer with the handle and name but not the member ID, and the reader's
+// own answer.
 export function wireRoomMeeting<T extends { at: string; mode: string; where: string }>(meeting: T, answers: RoomMeetingAnswer[], viewerParticipantId: string | null) {
   return {
     ...meeting,

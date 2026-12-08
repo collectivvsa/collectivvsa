@@ -1,3 +1,5 @@
+// The waiting vouches on this device, in IndexedDB, each attached to the member's seat later, at a random
+// moment 2 to 24 hours after it was saved.
 import type { PhoneToken } from '../../api/vouch';
 
 const DB_NAME = 'cva-vouch-tokens';
@@ -18,12 +20,14 @@ export interface StoredVouch {
   savedAt: number;
 }
 
+// The moment is chosen at random on this device, never by the server.
 export function randomAttachAfter(now: number = Date.now()): number {
   const span = MAX_DELAY_MS - MIN_DELAY_MS;
   const r = crypto.getRandomValues(new Uint32Array(1))[0]! / 0xffffffff;
   return now + MIN_DELAY_MS + Math.floor(r * span);
 }
 
+// Only a save creates the database. A read opens one that exists or nothing, so reading leaves no trace.
 function open(createIfMissing: boolean): Promise<IDBDatabase | null> {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
@@ -70,6 +74,7 @@ export async function saveVouch(record: Omit<StoredVouch, 'id' | 'savedAt' | 'at
   }
 }
 
+// Once the last vouch is removed, the whole database is deleted, so an empty one does not stay behind.
 async function closeAndDropIfEmpty(db: IDBDatabase): Promise<void> {
   let empty = false;
   try {
@@ -90,6 +95,7 @@ async function closeAndDropIfEmpty(db: IDBDatabase): Promise<void> {
   });
 }
 
+// A token older than 30 days is deleted when it is found.
 export async function waitingVouches(initiativeId?: string): Promise<StoredVouch[]> {
   const db = await open(false).catch(() => null);
   if (!db) return [];

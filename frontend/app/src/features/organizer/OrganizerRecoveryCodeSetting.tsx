@@ -1,3 +1,5 @@
+// In the organizer's Settings: whether they have a recovery code, and making a new one, which is made in
+// this browser and shown once.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -30,6 +32,9 @@ export function OrganizerRecoveryCodeSetting({ initiativeId }: { initiativeId: s
   const [organizerKey, setOrganizerKey] = useState('');
   const [error, setError] = useState('');
 
+  // A new code needs the organizer key, which opens the organizer's private key here so it can be locked
+  // under the new code. Neither is sent: only values derived from the key and the code, the code's
+  // selector and the newly locked key.
   const regenerate = useMutation({
     mutationFn: () => newOrganizerCodeFromSettings(authFetch, initiativeId, askKey ? organizerKey.trim() : undefined),
     onSuccess: (code) => {
@@ -51,6 +56,8 @@ export function OrganizerRecoveryCodeSetting({ initiativeId }: { initiativeId: s
   const hasCode = stateQuery.data?.hasRecoveryCode ?? true;
   const acknowledged = stateQuery.data?.acknowledged ?? true;
 
+  // The new code is held only in this screen's memory and leaves the screen when the organizer says it is
+  // saved, which is recorded on the server.
   const acknowledge = useMutation({
     mutationFn: () => acknowledgeOrganizerRecoveryCode(authFetch, initiativeId),
     onSuccess: () => {

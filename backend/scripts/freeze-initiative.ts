@@ -1,5 +1,9 @@
+// The legal-request tool for legal holds: finds groups by ID, exact domain or search, and places, renews
+// or releases a hold for one case. A search never places a hold, a run without confirmation changes
+// nothing, and a release needs two approvals.
 import { loadConfig } from '../src/config.js';
 import { createPool } from '../src/db/pool.js';
+import { copyAfterAction, requireCopyStore } from '../src/compliance/lawfulLogCopies.js';
 import { createComplianceKeyManager } from '../src/secrets/keyManagerFactory.js';
 import {
   findInitiativesForLegalHold,
@@ -46,6 +50,7 @@ async function main(): Promise<void> {
     process.exit(1);
     return;
   }
+  // A search or a full list refuses confirmation, so a substring can never place holds.
   if (searching && confirmed) {
     console.error('\n--confirm is refused with --domain-like / --list: these SEARCH, and a substring must never freeze.');
     console.error('Find the one you mean below, then re-run with its exact --domain= (or --code=<initiativeId>).');
@@ -74,6 +79,7 @@ async function main(): Promise<void> {
   const mode = renew ? 'RENEW' : unfreeze ? 'UNFREEZE' : 'FREEZE';
   const windowDays = daysArg !== undefined ? Number(daysArg) : renew ? config.legalHoldRenewalDays : config.legalHoldDays;
 
+  const copyStore = await requireCopyStore();
   const pool = createPool(url);
   try {
     const keyManager = await createComplianceKeyManager(pool, config);
@@ -172,6 +178,7 @@ async function main(): Promise<void> {
         }
       }
     }
+    // If any group was refused, the run ends with an error and prints no success message.
     if (blocked > 0) {
       const verb = mode === 'FREEZE' ? 'held' : mode === 'RENEW' ? 'renewed' : 'released';
       console.error(`\nNOT ${verb.toUpperCase()}: ${blocked} of ${matches.length} initiative(s). See the lines above for each.`);
@@ -185,6 +192,7 @@ async function main(): Promise<void> {
       return;
     }
     if (mode === 'UNFREEZE') {
+      // After a release, lists any other cases still holding the same group.
       const remaining = (await listActiveLegalHolds(pool)).filter((h) => matches.some((m) => m.initiativeId === h.initiativeId));
       if (remaining.length > 0) {
         console.log(`\nSTILL UNDER HOLD -- this case is released, ${remaining.length} other case(s) still preserve it:`);
@@ -203,6 +211,7 @@ async function main(): Promise<void> {
           : '\nReleased. The hold is lifted; the initiative can be closed/auto-deleted again.',
     );
   } finally {
+    await copyAfterAction(pool, copyStore);
     await pool.end();
   }
 }

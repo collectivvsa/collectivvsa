@@ -1,3 +1,5 @@
+// Deletes the platform-wide usage tallies, which hold counts only, with no group, member or content. It
+// refuses while any group exists unless forced, and changes nothing without confirmation.
 import { createPool } from '../src/db/pool.js';
 import { arg, hasFlag } from './cliArg.js';
 

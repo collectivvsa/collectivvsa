@@ -1,3 +1,5 @@
+-- Keeps legal holds per legal case: one row per group and case, with when it was placed, its review date
+-- and its renewals, so each case's hold can be released on its own. The group keeps its legal_hold flag.
 -- Up Migration
 create table legal_holds (
   initiative_id text not null references initiatives(id) on delete cascade,
@@ -10,8 +12,11 @@ create table legal_holds (
 create index legal_holds_initiative_idx on legal_holds (initiative_id);
 create index legal_holds_expires_idx on legal_holds (expires_at);
 
+-- The closing process may read only a hold's review date, to count overdue holds, not its case reference.
 grant select (expires_at) on legal_holds to cva_close_worker;
 
+-- Moves each held group's existing hold into the new table, under its latest case reference in the
+-- legal-request log.
 insert into legal_holds (initiative_id, case_ref, placed_at, expires_at, renewals)
 select i.id,
        coalesce((select l.case_ref from lawful_access_log l

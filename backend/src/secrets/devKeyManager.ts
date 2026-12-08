@@ -1,3 +1,5 @@
+// The key manager for development: a group's keys are kept in a database table instead of the cloud
+// secret store. It refuses to run in production.
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes, randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { Config } from '../config.js';
@@ -75,6 +77,7 @@ export class DevKeyManager implements ApiKeyManager, NotificationWorkerKeyManage
     return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
   }
 
+  // Destroying a key erases it from the table and drops it from the current request's cache.
   async destroyDek(kmsDekId: string): Promise<void> {
     try {
       const { rows } = await this.pool.query<{ destroyed_at: Date | null }>(
@@ -97,6 +100,7 @@ export class DevKeyManager implements ApiKeyManager, NotificationWorkerKeyManage
     }
   }
 
+  // A key read during a web request is reused only within that request.
   private async loadActiveDek(kmsDekId: string): Promise<Buffer> {
     const cache = currentDekCache(this);
     const cached = cache?.get(kmsDekId);
@@ -121,6 +125,7 @@ export class DevKeyManager implements ApiKeyManager, NotificationWorkerKeyManage
   }
 }
 
+// Builds the development key manager. It refuses production, and a missing or short master secret.
 export function createDevKeyManager(
   pool: Pool,
   config: Config,

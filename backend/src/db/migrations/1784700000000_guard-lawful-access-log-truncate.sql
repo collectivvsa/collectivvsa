@@ -1,3 +1,5 @@
+-- Adds a trigger that rejects emptying the legal-request log with TRUNCATE, which the row triggers do not
+-- cover.
 -- Up Migration
 create trigger lawful_access_log_no_truncate
   before truncate on lawful_access_log

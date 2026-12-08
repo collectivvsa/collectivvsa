@@ -1,3 +1,5 @@
+// The organizers' controls on a meeting card: mark it completed with a summary or cancel it with a reason.
+// The words are sealed in the browser before they are sent, and the outcome is posted.
 import { feedLeadWords, TEXT_LIMITS } from '../feed/sealedComposer';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -36,6 +38,8 @@ export function MeetingControls({
     void queryClient.invalidateQueries({ queryKey: ['initiative', initiativeId] });
   }
 
+  // A verified-only meeting ends on its own route, its words sealed with the Verified chat key, and its
+  // post goes to the Verified chat.
   const verified = useVerifiedEvent();
   const mutation = useMutation({
     mutationFn: async () =>
