@@ -321,7 +321,6 @@ export function SentCodeSteps({
                   </li>
                 ))}
               </Fold>
-              <p className="text-[13px] leading-snug">{t('sentCode.step4')}</p>
               <div>
                 <input
                   ref={fileInput}

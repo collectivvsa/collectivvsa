@@ -1,7 +1,7 @@
 // The organizing features members use: stepping forward, areas, the conversation with the organizing team
 // and its private meetings, naming someone a member would go to, and identity verified in person. Standing
 // on the organizing team is read from the database on each request.
-import { publishDisconnectSubject } from '../realtime/publish.js';
+import { publishCommitted, publishDisconnectSubject } from '../realtime/publish.js';
 import { enqueueMemberNotice } from '../notifications/queue.js';
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -10,6 +10,7 @@ import type { Config } from '../config.js';
 import { requireAuth } from '../auth/authenticate.js';
 import { isLead, leadWriteRefusal, memberWriteRefusal } from '../auth/lead.js';
 import { memberParticipantId } from '../auth/memberSeat.js';
+import { markTeamThreadRead } from '../participants/repository.js';
 import { rateLimit } from '../lib/rateLimitHook.js';
 import { WRITE_LIMITS } from '../lib/rateLimits.js';
 import {
@@ -36,6 +37,7 @@ import {
   readOwnMeta,
   shownArea,
   shownLevel,
+  msUntilNextTotals,
   totalsAsOf,
   withArea,
   withLevel,
@@ -270,6 +272,7 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     const mine = (await readOwnMeta(app.db, km, me, dekRef).catch(() => ({}))) as { level?: unknown };
     return {
       totals,
+      nextMarkInMs: msUntilNextTotals(windowMs),
       mine: isLadderLevel(mine.level) ? mine.level : 0,
       ...(lead ? { open: sorted(names[1]) } : {}),
       group: sorted(names[2]),
@@ -353,6 +356,7 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     return {
       areas,
       coverage,
+      nextMarkInMs: msUntilNextTotals(windowMs),
       unchosen: anyWithheld || unchosen < COVERAGE_FLOOR ? null : unchosen,
       mine,
       building,
@@ -681,8 +685,11 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     }
     const dekRef = await dekOr404(initiativeId, reply);
     if (!dekRef) return reply;
-    const { rows } = await app.db.query<{ member_id: string; created_at: Date; from_member: boolean; handle: string; username_enc: Buffer | null; username_sealed: Buffer | null; username_hash_enc: Buffer | null; avatar_enc: Buffer | null }>(
-      `select t.member_id, t.at as created_at, t.from_member, p.handle, p.username_enc, p.username_sealed, p.username_hash_enc, p.avatar_enc from (
+    const viewer = await memberParticipantId(app.db, request.auth, initiativeId);
+    const { rows } = await app.db.query<{ member_id: string; created_at: Date; from_member: boolean; unread: boolean; handle: string; username_enc: Buffer | null; username_sealed: Buffer | null; username_hash_enc: Buffer | null; avatar_enc: Buffer | null }>(
+      `select t.member_id, t.at as created_at, t.from_member,
+              (t.from_member and (r.read_at is null or t.at > r.read_at)) as unread,
+              p.handle, p.username_enc, p.username_sealed, p.username_hash_enc, p.avatar_enc from (
          select distinct on (member_id) member_id, at, from_member from (
               select m.member_id, m.created_at as at, (m.author_id = m.member_id) as from_member, m.id
                 from team_messages m where m.initiative_id = $1
@@ -692,9 +699,10 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
          ) activity
           order by member_id, at desc, from_member desc, id desc
        ) t join participants p on p.id = t.member_id
+       left join team_thread_reads r on r.lead_id = $3 and r.member_id = t.member_id
        order by t.at desc
        limit $2`,
-      [initiativeId, TEAM_THREADS_LISTED],
+      [initiativeId, TEAM_THREADS_LISTED, viewer],
     );
     return {
       threads: await Promise.all(
@@ -705,6 +713,7 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
           memberAvatar: r.avatar_enc ? await km.unwrapDek(dekRef, r.avatar_enc).catch(() => DEFAULT_AVATAR) : DEFAULT_AVATAR,
           lastAt: r.created_at.toISOString(),
           lastFromMember: r.from_member,
+          unread: r.unread,
         })),
       ),
     };
@@ -737,6 +746,8 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
         reply.code(404);
         return { error: 'member_not_found' };
       }
+      const page = threadPage(request.query);
+      if (!page.before) await markTeamThreadRead(app.db, initiativeId, viewer, member.id);
       return {
         member: {
           handle: member.handle,
@@ -744,7 +755,7 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
           sealedName: await sealedNameOf(km, dekRef, member.handle, member.username_sealed, member.username_hash_enc),
           canWrite: await teamCanWriteOf(km, dekRef, member.team_can_write_enc),
         },
-        messages: await threadMessages(initiativeId, member.id, viewer, dekRef, threadPage(request.query)),
+        messages: await threadMessages(initiativeId, member.id, viewer, dekRef, page),
       };
     },
   );
@@ -1277,6 +1288,7 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
       await publishDisconnectSubject(app.redis, target.id).catch((err: unknown) => {
         request.log.warn({ err }, 'verification changed but its socket disconnect failed');
       });
+      await publishCommitted(app.redis, request.log, initiativeId, { type: 'verified_changed' }, 'verified', 'a verification change');
       return { verified, verifiedAt: outcome.verifiedAt };
     },
   );

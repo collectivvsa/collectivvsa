@@ -10,6 +10,8 @@ import { describeError } from '../api/client';
 import { fetchReportTakedown, replyToTakedownAuthor } from '../api/admin';
 import { formatTime } from '../i18n/dates';
 
+export const TAKEDOWN_LOOK_EVERY_MS = 60_000;
+
 export function TakedownExchange({ ref: reportRef }: { ref: string }) {
   const { t } = useTranslation();
   const { adminFetch } = useAdminAuth();
@@ -21,6 +23,7 @@ export function TakedownExchange({ ref: reportRef }: { ref: string }) {
   const log = useQuery({
     queryKey: ['admin', 'reports', reportRef, 'takedown'],
     queryFn: () => fetchReportTakedown(adminFetch, reportRef),
+    refetchInterval: TAKEDOWN_LOOK_EVERY_MS,
     retry: false,
   });
 

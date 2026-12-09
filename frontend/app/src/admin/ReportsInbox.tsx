@@ -234,6 +234,7 @@ function ReportDetail({ report }: { report: AdminReportGroup }) {
   const stateQuery = useQuery({
     queryKey: ['admin', 'report-status', report.ref],
     queryFn: () => getReportStatus(adminFetch, report.ref),
+    refetchInterval: REFETCH_MS,
     retry: false,
   });
   const st: ReportEnforcementState | undefined = stateQuery.data;
@@ -1098,6 +1099,7 @@ export function ReportsInbox({
     queryKey: ['admin', 'report', selected],
     queryFn: () => getReportGroup(adminFetch, selected!),
     enabled: selected !== null && !selectedInList,
+    refetchInterval: REFETCH_MS,
     retry: false,
   });
   const selectedReport = selectedInList ?? byRefQuery.data ?? null;

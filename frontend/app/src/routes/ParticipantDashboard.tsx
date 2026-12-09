@@ -111,13 +111,12 @@ import { KeyWordsSetting } from '../features/e2ee/KeyWordsSetting';
 import { TeamCheckWordsSetting } from '../features/e2ee/TeamKeySync';
 import { MeetingCard } from '../features/meeting/MeetingCard';
 import { useParticipantRealtime } from '../features/participant/useParticipantRealtime';
+import { INITIATIVE_POLL_INTERVAL_MS } from '../api/initiativePoll';
 import { DocumentsTab } from '../features/documents/DocumentsTab';
 import { listOpenedDocuments } from '../features/documents/sealedDocuments';
 import type { Post } from '../api/types';
 
 type Tab = 'feed' | 'union' | 'documents' | 'participants' | 'data' | 'support' | 'settings' | 'manage';
-
-const INITIATIVE_POLL_INTERVAL_MS = 15_000;
 
 export default function ParticipantDashboard() {
   const { t } = useTranslation();

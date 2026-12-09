@@ -1,6 +1,6 @@
 // The operators' team chat: messages between operators, linked to no group or member, with replies,
 // mentions, bookmarks and search.
-import { Fragment, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../components/marks';
 import { useSearchParams } from 'react-router-dom';
@@ -346,6 +346,13 @@ export function OperatorChat() {
   });
   const bookmarks = bookmarksQuery.data ?? [];
   const refs = useOperatorReferences();
+  const newestMessageId = chat.data?.pages[0]?.[0]?.id ?? null;
+  const seenNewest = useRef<string | null>(null);
+  useEffect(() => {
+    if (newestMessageId === null) return;
+    if (seenNewest.current !== null && seenNewest.current !== newestMessageId) void refs.invalidate();
+    seenNewest.current = newestMessageId;
+  });
   const team = useQuery({
     queryKey: ['admin', 'team'],
     queryFn: () => listTeam(adminFetch),

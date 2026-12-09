@@ -17,7 +17,7 @@ import { organizerCredentialStillLive } from '../auth/organizerCredentials.js';
 import { rateLimit } from '../lib/rateLimitHook.js';
 import { WRITE_LIMITS } from '../lib/rateLimits.js';
 import { SMALL_GROUP_THRESHOLD } from '../lib/smallGroup.js';
-import { audienceForPost, publishCommitted, publishRealtimeEvent } from '../realtime/publish.js';
+import { audienceForPost, publishCommitted, publishRealtimeEvent, publishSelfChanged } from '../realtime/publish.js';
 import { authorKeyRefusal as authorKeyRefusalIn } from './authorKey.js';
 import { AUTHOR_KEY, FRANKING_VALUE, PLAIN_LIMITS, SEALED_MEETING_WHERE_MAX, SEALED_OPTION_MAX, SEALED_POST_LABEL_MAX, SEALED_POST_MAX, SEALED_QUESTION_MAX, SEALED_TEXT, KEY_NOT_NEWEST, sealedUnderOldKey } from './sealedText.js';
 import { PLAIN_FORM_REFUSED, plainFormRefused } from '../history/plainRefusal.js';
@@ -1753,6 +1753,8 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
       reply.code(404);
       return { error: 'participant_not_found' };
     }
+    await publishSelfChanged(app.redis, app.log, outcome, canPost ? 'an unmute' : 'a mute');
+    await publishCommitted(app.redis, app.log, initiativeId, { type: 'team_changed' }, 'lead', canPost ? 'an unmute' : 'a mute');
     return { handle: request.body.handle, canPost };
   }
 

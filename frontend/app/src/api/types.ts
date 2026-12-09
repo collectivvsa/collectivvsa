@@ -362,6 +362,7 @@ export interface ParticipantsListResult {
   participants: OrganizerParticipantView[];
   summary: ParticipantSummary;
   pagination: { hasMore: boolean; cursor: string | null };
+  nextMarkInMs?: number | null;
 }
 
 export interface ParticipantsPage {
@@ -386,6 +387,7 @@ export interface MembersWallResult {
   total: number;
   split?: SplitCount | null;
   pagination: { hasMore: boolean; cursor: string | null };
+  nextMarkInMs?: number | null;
 }
 export interface MembersWallPage {
   members: MemberTile[];
@@ -644,7 +646,8 @@ export interface CloseInitiativeResult {
   status: 'closing';
 }
 
-// What the live connection pushes: posts, and counts as plain numbers that name nobody.
+// What the live connection pushes: posts, counts as plain numbers that name nobody, and bare signals that a
+// view changed and should be asked for again, which carry nothing else.
 export type RealtimeEvent =
   | { type: 'post_created'; post: Post }
   | { type: 'post_updated'; post: Post }
@@ -655,7 +658,11 @@ export type RealtimeEvent =
   | { type: 'checkin_count_updated'; checkedInCount: number }
   | { type: 'strike_commitment_updated'; count: number }
   | { type: 'meeting_commitment_updated'; count: number }
-  | { type: 'pledge_commitment_updated'; count: number };
+  | { type: 'pledge_commitment_updated'; count: number }
+  | { type: 'verified_changed' }
+  | { type: 'self_changed' }
+  | { type: 'team_changed' }
+  | { type: 'checkin_code_changed' };
 
 // A blocked join address comes back as the organizer's label and the date only, never the address.
 export interface BlockedEmailEntry {

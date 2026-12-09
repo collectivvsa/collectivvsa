@@ -1,6 +1,8 @@
 // Organizing features: the stepping-forward ladder, members' conversations with the organizing team, the
 // structure test, areas and coverage, and naming a coworker someone would go to.
+import { queryOptions } from '@tanstack/react-query';
 import type { Fetcher } from './client';
+import { afterNextMark } from './rosterMark';
 import { usernameHash } from '../crypto/usernameHash';
 import { HANDLE_SHAPE as HANDLE_FORM } from '../crypto/handles';
 import { leadWordsBody, type LeadWordsInput } from './initiatives';
@@ -17,6 +19,7 @@ export interface LadderView {
   open?: LadderName[];
   group: LadderName[];
   public: LadderName[];
+  nextMarkInMs?: number | null;
 }
 export interface LadderName {
   handle: string;
@@ -26,6 +29,13 @@ export interface LadderName {
 }
 export function getLadder(fetcher: Fetcher, initiativeId: string) {
   return fetcher<LadderView>(`/initiatives/${initiativeId}/ladder`);
+}
+export function ladderQuery(fetcher: Fetcher, initiativeId: string) {
+  return queryOptions({
+    queryKey: ['ladder', initiativeId],
+    queryFn: () => getLadder(fetcher, initiativeId),
+    refetchInterval: (q) => afterNextMark(q.state.data?.nextMarkInMs),
+  });
 }
 export function setLadderLevel(fetcher: Fetcher, initiativeId: string, level: LadderLevel, confirmed: boolean) {
   return fetcher<{ level: LadderLevel }>(`/initiatives/${initiativeId}/ladder`, { method: 'PUT', body: { level, confirmed } });
@@ -67,6 +77,7 @@ export interface TeamThreadSummary {
   memberAvatar: string;
   lastAt: string;
   lastFromMember: boolean;
+  unread?: boolean;
 }
 export function getMyTeamThread(fetcher: Fetcher, initiativeId: string, opts?: SupportThreadPageOpts) {
   return fetcher<{ messages: TeamMessage[] }>(`/initiatives/${initiativeId}/team-thread${supportThreadQuery(opts)}`).then((r) => r.messages);
@@ -159,10 +170,18 @@ export interface AreasView {
   mine: string | null;
   building: CoverageBuildingKind;
   teamless?: string[];
+  nextMarkInMs?: number | null;
 }
 export type CoverageBuildingKind = 'factory' | 'office';
 export function getAreas(fetcher: Fetcher, initiativeId: string) {
   return fetcher<AreasView>(`/initiatives/${initiativeId}/areas`);
+}
+export function areasQuery(fetcher: Fetcher, initiativeId: string) {
+  return queryOptions({
+    queryKey: ['areas', initiativeId],
+    queryFn: () => getAreas(fetcher, initiativeId),
+    refetchInterval: (q) => afterNextMark(q.state.data?.nextMarkInMs),
+  });
 }
 export function saveAreas(
   fetcher: Fetcher,

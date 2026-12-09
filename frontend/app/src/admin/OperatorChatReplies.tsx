@@ -8,6 +8,7 @@ import { jumpToPost } from '../features/feed/threadView';
 import { useSeekPostContext } from '../features/feed/useSeekPost';
 
 const TREE_ARROW = 'h-4 w-auto shrink-0';
+export const REPLIES_LOOK_EVERY_MS = 8_000;
 const TREE_CHEVRON = 'h-3 w-auto shrink-0';
 
 import { getOperatorChatMessage, getOperatorChatReplies, type OperatorChatMessage, type OperatorChatReplyRef } from '../api/admin';
@@ -68,6 +69,7 @@ export function OperatorReplyReference({
     queryKey: ['admin', 'operator-chat', 'message', replyTo.id],
     queryFn: () => getOperatorChatMessage(adminFetch, replyTo.id),
     enabled: expanded,
+    refetchInterval: REPLIES_LOOK_EVERY_MS,
   });
 
   useOutOfViewCollapse(autoCollapse && expanded, containerRef, () => setExpanded(false));
@@ -183,7 +185,11 @@ function OperatorReplyLevelList({
   const { t } = useTranslation();
   const seek = useSeekPostContext();
   const { adminFetch } = useAdminAuth();
-  const q = useQuery({ queryKey: ['admin', 'operator-chat', 'replies', nodeId], queryFn: () => getOperatorChatReplies(adminFetch, nodeId) });
+  const q = useQuery({
+    queryKey: ['admin', 'operator-chat', 'replies', nodeId],
+    queryFn: () => getOperatorChatReplies(adminFetch, nodeId),
+    refetchInterval: REPLIES_LOOK_EVERY_MS,
+  });
   const replies = q.data ?? [];
 
   return (

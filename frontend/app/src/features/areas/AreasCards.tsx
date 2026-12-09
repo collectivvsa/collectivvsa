@@ -12,7 +12,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { describeError } from '../../api/client';
 import { sealingLockedMessage } from '../feed/composerError';
 import { TEXT_LIMITS } from '../feed/sealedComposer';
-import { chooseMyArea, getAreas, saveAreas, type Area, type AreasView, type CoverageBuildingKind } from '../../api/noShortcuts';
+import { areasQuery, chooseMyArea, saveAreas, type Area, type AreasView, type CoverageBuildingKind } from '../../api/noShortcuts';
 import { formatNumber } from '../../i18n/dates';
 import { useNarrowScreen } from '../data/shelfGrid';
 import { CoverageBuilding, PaneSwatch, type CoverageFloor } from './CoverageBuilding';
@@ -70,7 +70,7 @@ export function AreasCard({ initiativeId }: { initiativeId: string }) {
   const queryClient = useQueryClient();
   const idBase = useId();
   useOpenedTexts();
-  const query = useQuery({ queryKey: areasKey(initiativeId), queryFn: () => getAreas(authFetch, initiativeId) });
+  const query = useQuery(areasQuery(authFetch, initiativeId));
   const readiness = areasReadyToEdit(query.data?.areas ?? []);
   const [draft, setDraft] = useState<Row[] | null>(null);
   const [buildingDraft, setBuildingDraft] = useState<CoverageBuildingKind | null>(null);
@@ -281,7 +281,7 @@ export function CoverageCard({ initiativeId }: { initiativeId: string }) {
   const narrow = useNarrowScreen();
   useOpenedTexts();
   useGroupKeys();
-  const query = useQuery({ queryKey: areasKey(initiativeId), queryFn: () => getAreas(authFetch, initiativeId) });
+  const query = useQuery(areasQuery(authFetch, initiativeId));
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const choose = useMutation({

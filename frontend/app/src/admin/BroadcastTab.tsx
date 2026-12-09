@@ -75,6 +75,7 @@ export function BroadcastTab() {
   const listQuery = useQuery({
     queryKey: ['admin', 'broadcasts'],
     queryFn: () => listBroadcasts(adminFetch, { limit: BROADCASTS_PAGE }),
+    refetchInterval: 30_000,
     retry: false,
   });
 

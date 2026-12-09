@@ -196,6 +196,30 @@ function notifyLanguageValue(raw: string | null): Copy {
 function dateField(label: Copy, d: Date | null | undefined, note?: Copy): DataField {
   return d ? visible(label, d.toISOString(), note) : notStored(label, note);
 }
+
+function ownTeamReadFields(reads: { count: number; last: Date | null }): DataField[] {
+  const note: Copy = 'data.inv.fieldNote.one-date-for-each-members-conversation-the-last-time';
+  return [
+    reads.count > 0
+      ? visible('data.inv.field.opened-members-conversations-with-the-team', String(reads.count), note)
+      : notStored('data.inv.field.opened-members-conversations-with-the-team', note),
+    dateField('data.inv.field.last-opened-a-members-conversation-with-the-team', reads.last, note),
+  ];
+}
+async function ownTeamThreadReads(db: Pool, leadId: string | null): Promise<{ count: number; last: Date | null }> {
+  if (leadId === null) return { count: 0, last: null };
+  const { rows } = await db.query<{ n: number; last: Date | null }>(
+    'select count(*)::int as n, max(read_at) as last from team_thread_reads where lead_id = $1',
+    [leadId],
+  );
+  return { count: rows[0]?.n ?? 0, last: rows[0]?.last ?? null };
+}
+function othersTeamReadFields(): DataField[] {
+  return [
+    hiddenFromYou('data.inv.field.opened-members-conversations-with-the-team', 'data.inv.fieldNote.when-someone-else-last-read-a-chat-is-theirs'),
+    hiddenFromYou('data.inv.field.last-opened-a-members-conversation-with-the-team', 'data.inv.fieldNote.when-someone-else-last-read-a-chat-is-theirs'),
+  ];
+}
 function valueField(label: Copy, value: string | null | undefined, note?: Copy): DataField {
   return value == null ? notStored(label, note) : visible(label, value, note);
 }
@@ -895,6 +919,7 @@ function organizerParticipantRecord(row: {
   read_support_at: Date | null;
   read_team_at: Date | null;
   read_verified_at: Date | null;
+  teamReads?: { count: number; last: Date | null };
   refs_feed_at: Date | null;
   refs_room_at: Date | null;
   refs_verified_at: Date | null;
@@ -954,6 +979,7 @@ function organizerParticipantRecord(row: {
             dateField('data.inv.field.last-read-the-organizers-room', row.read_room_at, 'data.inv.fieldNote.kept-so-the-new-message-badges-do-not-return'),
             dateField('data.inv.field.last-read-the-support-chat', row.read_support_at, 'data.inv.fieldNote.kept-so-the-new-message-badges-do-not-return'),
             dateField('data.inv.field.last-read-the-conversation-with-the-team', row.read_team_at, 'data.inv.fieldNote.kept-so-the-new-message-badges-do-not-return'),
+            ...ownTeamReadFields(row.teamReads ?? { count: 0, last: null }),
             dateField('data.inv.field.last-read-the-verified-chat', row.read_verified_at, 'data.inv.fieldNote.kept-so-the-new-message-badges-do-not-return'),
             dateField('data.inv.field.references-note-cleared-in-the-feed', row.refs_feed_at, 'data.inv.fieldNote.kept-so-the-references-note-stays-dismissed'),
             dateField('data.inv.field.references-note-cleared-in-the-room', row.refs_room_at, 'data.inv.fieldNote.kept-so-the-references-note-stays-dismissed'),
@@ -967,6 +993,7 @@ function organizerParticipantRecord(row: {
             hiddenFromYou('data.inv.field.last-read-the-organizers-room', 'data.inv.fieldNote.when-someone-else-last-read-a-chat-is-theirs'),
             hiddenFromYou('data.inv.field.last-read-the-support-chat', 'data.inv.fieldNote.when-someone-else-last-read-a-chat-is-theirs'),
             hiddenFromYou('data.inv.field.last-read-the-conversation-with-the-team', 'data.inv.fieldNote.when-someone-else-last-read-a-chat-is-theirs'),
+            ...othersTeamReadFields(),
             hiddenFromYou('data.inv.field.last-read-the-verified-chat', 'data.inv.fieldNote.when-someone-else-last-read-a-chat-is-theirs'),
             hiddenFromYou('data.inv.field.references-note-cleared-in-the-feed', 'data.inv.fieldNote.when-someone-else-cleared-their-note-is-theirs'),
             hiddenFromYou('data.inv.field.references-note-cleared-in-the-room', 'data.inv.fieldNote.when-someone-else-cleared-their-note-is-theirs'),
@@ -1100,6 +1127,7 @@ async function pageParticipants(
         read_support_at: row.read_support_at,
         read_team_at: row.read_team_at,
         read_verified_at: row.read_verified_at,
+        teamReads: row.is_organizer ? await ownTeamThreadReads(db, viewer.participantId) : undefined,
         identity_notice_dismissed_at: row.identity_notice_dismissed_at,
         bucket: row.bucket,
         confirmed: row.confirmed,
@@ -1302,6 +1330,7 @@ async function buildParticipantsCategory(
             dateField('data.inv.field.last-read-the-organizers-room', me.read_room_at, 'data.inv.fieldNote.kept-so-the-new-message-badges-do-not-return'),
             dateField('data.inv.field.last-read-the-support-chat', me.read_support_at, 'data.inv.fieldNote.kept-so-the-new-message-badges-do-not-return'),
             dateField('data.inv.field.last-read-the-conversation-with-the-team', me.read_team_at, 'data.inv.fieldNote.kept-so-the-new-message-badges-do-not-return'),
+            ...ownTeamReadFields(await ownTeamThreadReads(db, viewer.participantId)),
             dateField('data.inv.field.last-read-the-verified-chat', me.read_verified_at, 'data.inv.fieldNote.kept-so-the-new-message-badges-do-not-return'),
             dateField('data.inv.field.references-note-cleared-in-the-feed', me.refs_feed_at, 'data.inv.fieldNote.kept-so-the-references-note-stays-dismissed'),
             dateField('data.inv.field.identity-notice-dismissed', me.identity_notice_dismissed_at, 'data.inv.fieldNote.kept-so-the-safety-note-stays-dismissed-when'),
@@ -2271,6 +2300,7 @@ function withheldParticipantRecord(): DataRecord {
       hiddenFromYou('data.inv.field.last-read-the-organizers-room', 'data.inv.fieldNote.when-someone-else-last-read-a-chat-is-theirs'),
       hiddenFromYou('data.inv.field.last-read-the-support-chat', 'data.inv.fieldNote.when-someone-else-last-read-a-chat-is-theirs'),
       hiddenFromYou('data.inv.field.last-read-the-conversation-with-the-team', 'data.inv.fieldNote.when-someone-else-last-read-a-chat-is-theirs'),
+      ...othersTeamReadFields(),
       hiddenFromYou('data.inv.field.last-read-the-verified-chat', 'data.inv.fieldNote.when-someone-else-last-read-a-chat-is-theirs'),
       hiddenFromYou('data.inv.field.references-note-cleared-in-the-feed', 'data.inv.fieldNote.when-someone-else-cleared-their-note-is-theirs'),
       hiddenFromYou('data.inv.field.references-note-cleared-in-the-room', 'data.inv.fieldNote.when-someone-else-cleared-their-note-is-theirs'),

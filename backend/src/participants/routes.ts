@@ -46,7 +46,7 @@ import { LOCALES, type Locale } from '../i18n/locale.js';
 import { consumeToken } from '../lib/rateLimiter.js';
 import { WRITE_LIMITS, LOGIN_LIMITS, SIGNUP_IP_LIMITS, SIGNUP_IDENTITY_LIMITS, ROSTER_READ_LIMITS, RECOVERY_LINK_SUBJECT_LIMITS } from '../lib/rateLimits.js';
 import { SMALL_GROUP_THRESHOLD } from '../lib/smallGroup.js';
-import { publishDisconnectSubject, publishRealtimeEvent, type RealtimeEvent } from '../realtime/publish.js';
+import { publishCommitted, publishDisconnectSubject, publishRealtimeEvent, publishSelfChanged, type RealtimeEvent } from '../realtime/publish.js';
 import { countSnapshot, countsAreSplit } from '../vouch/counts.js';
 import { revokeSubjectAccessTokens } from '../auth/tokenRevocation.js';
 import {
@@ -115,6 +115,7 @@ import {
   ackCoOrganizerRevoked,
   updateParticipantUsername,
   rosterVisibleAsOf,
+  msUntilNextRosterMark,
   summarizeParticipants,
   findParticipantCredentialById,
   updateNotifyPreference,
@@ -1007,6 +1008,7 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
           ? { ...summary, totalParticipants: snap.members.all, checkedInCount: snap.checkins.all, split: { members: snap.members, checkins: snap.checkins } }
           : { ...summary, split: null },
         pagination: { hasMore: page.hasMore, cursor: page.cursor },
+        nextMarkInMs: msUntilNextRosterMark(config.rosterVisibilityWindowMs),
       };
     },
   );
@@ -1084,6 +1086,7 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
         total: snap ? snap.members.all : total,
         split: snap ? snap.members : null,
         pagination: { hasMore: page.hasMore, cursor: page.cursor },
+        nextMarkInMs: msUntilNextRosterMark(config.rosterVisibilityWindowMs),
       };
     },
   );
@@ -1316,6 +1319,7 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
         reply.code(404);
         return { error: 'participant_not_found' };
       }
+      await publishSelfChanged(app.redis, request.log, outcome, 'a co-organizer invitation');
       return { handle: request.body.handle, state: 'pending' };
     },
   );
@@ -1584,6 +1588,7 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
       } catch (err) {
         app.log.warn({ err }, 'co-organizer revoked but disconnecting their sockets failed');
       }
+      await publishCommitted(app.redis, request.log, initiativeId, { type: 'team_changed' }, 'lead', 'a co-organizer revocation');
       return { handle: request.body.handle, state: 'none' };
     },
   );
@@ -1642,6 +1647,12 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
         return { error: 'no_pending_invitation' };
       }
       if (accept) await tidyEndorsements(request, initiativeId, subjectId);
+      await publishCommitted(app.redis, request.log, initiativeId, { type: 'team_changed' }, 'lead', 'an answer to a co-organizer invitation');
+      if (accept) {
+        await publishDisconnectSubject(app.redis, subjectId).catch((err: unknown) => {
+          request.log.warn({ err }, 'co-organizer accepted but refreshing their sockets failed');
+        });
+      }
       return { state: accept ? 'accepted' : 'declined' };
     },
   );

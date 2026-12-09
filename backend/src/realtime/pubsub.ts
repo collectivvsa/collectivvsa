@@ -11,6 +11,8 @@ export function initiativeChannel(initiativeId: string): string {
 
 export const DISCONNECT_SUBJECT_CHANNEL = 'realtime:disconnect-subject';
 
+export const SUBJECT_EVENT_CHANNEL = 'realtime:subject-event';
+
 export type RealtimeEvent =
   | { type: 'post_created'; post: unknown }
   | { type: 'post_updated'; post: unknown }
@@ -21,7 +23,16 @@ export type RealtimeEvent =
   | { type: 'checkin_count_updated'; checkedInCount: number }
   | { type: 'strike_commitment_updated'; count: number }
   | { type: 'meeting_commitment_updated'; count: number }
-  | { type: 'pledge_commitment_updated'; count: number };
+  | { type: 'pledge_commitment_updated'; count: number }
+  | { type: 'verified_changed' }
+  | { type: 'self_changed' }
+  | { type: 'team_changed' }
+  | { type: 'checkin_code_changed' };
+
+export interface SubjectEnvelope {
+  subjectId: string;
+  event: Extract<RealtimeEvent, { type: 'self_changed' }>;
+}
 
 // Who an event may reach: everyone in the group, one sign-in role, the organizers, or the Verified chat.
 export type RealtimeAudience = SubjectRole | 'all' | 'lead' | 'verified';
@@ -55,7 +66,7 @@ export class RealtimeHub {
 
   constructor(redisUrl: string) {
     this.subscriber = new Redis(redisUrl);
-    this.subscriber.subscribe(DISCONNECT_SUBJECT_CHANNEL).catch((err: unknown) => {
+    this.subscriber.subscribe(DISCONNECT_SUBJECT_CHANNEL, SUBJECT_EVENT_CHANNEL).catch((err: unknown) => {
       if (this.closed) return;
       reportError(err);
     });
@@ -63,6 +74,11 @@ export class RealtimeHub {
       if (channel === DISCONNECT_SUBJECT_CHANNEL) {
         const { subjectId } = JSON.parse(message) as { subjectId: string };
         this.disconnectSubject(subjectId);
+        return;
+      }
+      if (channel === SUBJECT_EVENT_CHANNEL) {
+        const { subjectId, event } = JSON.parse(message) as SubjectEnvelope;
+        this.sendToSubject(subjectId, event);
         return;
       }
       const clients = this.clientsByInitiative.get(channelToInitiativeId(channel));
@@ -173,6 +189,16 @@ export class RealtimeHub {
       if (socket.readyState === socket.OPEN || socket.readyState === socket.CONNECTING) {
         socket.close(4401, 'session_revoked');
       }
+    }
+  }
+
+  // Sends one event to one account's open sockets on this web server, and to nobody else.
+  sendToSubject(subjectId: string, event: SubjectEnvelope['event']): void {
+    const sockets = this.socketsBySubject.get(subjectId);
+    if (!sockets) return;
+    const payload = JSON.stringify(event);
+    for (const socket of sockets.keys()) {
+      if (socket.readyState === socket.OPEN) socket.send(payload);
     }
   }
 

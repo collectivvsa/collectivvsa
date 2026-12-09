@@ -1,7 +1,7 @@
 // Shared by the organizing features: totals that move in five-minute steps, and each member's own
 // organizing record, encrypted with the group's content key.
 import type { Pool, PoolClient } from 'pg';
-import { rosterVisibleAsOf } from '../participants/repository.js';
+import { msUntilNextRosterMark, rosterVisibleAsOf } from '../participants/repository.js';
 import { sealedNameOf, type SealedName } from '../participants/username.js';
 
 export type Queryable = Pool | PoolClient;
@@ -16,6 +16,10 @@ export interface NoShortcutsKeyManager {
 // so polling a total does not show when someone acted.
 export function totalsAsOf(windowMs: number, now: number = Date.now()): Date | null {
   return rosterVisibleAsOf(windowMs, now);
+}
+
+export function msUntilNextTotals(windowMs: number, now: number = Date.now()): number | null {
+  return msUntilNextRosterMark(windowMs, now);
 }
 
 export function countsFrom(windowMs: number, now: number = Date.now()): Date {

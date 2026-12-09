@@ -23,6 +23,8 @@ import { OrganizerRecoveryCodeSetting } from '../features/organizer/OrganizerRec
 import { ReissueNotice } from '../features/organizer/ReissueNotice';
 import { ReturnRequestsNotice } from '../features/organizer/ReturnRequestsNotice';
 import { getParticipants, getSelf } from '../api/participants';
+import { afterNextMark } from '../api/rosterMark';
+import { INITIATIVE_POLL_INTERVAL_MS } from '../api/initiativePoll';
 import { isSittingOrganizerPost, listPosts } from '../api/posts';
 import { listOpenedDocuments } from '../features/documents/sealedDocuments';
 import { Feed } from '../features/organizer/Feed';
@@ -265,6 +267,7 @@ export default function OrganizerDashboard() {
   const initiativeQuery = useQuery({
     queryKey: ['initiative', initiativeId],
     queryFn: () => getInitiative(initiativeId, authFetch),
+    refetchInterval: INITIATIVE_POLL_INTERVAL_MS,
   });
   const postsQuery = useQuery({
     queryKey: ['posts', initiativeId],
@@ -273,6 +276,7 @@ export default function OrganizerDashboard() {
   const participantsQuery = useQuery({
     queryKey: ['participants', initiativeId],
     queryFn: () => getParticipants(authFetch, initiativeId),
+    refetchInterval: (q) => afterNextMark(q.state.data?.nextMarkInMs),
   });
   const selfQuery = useQuery({ queryKey: ['participant-self'], queryFn: () => getSelf(authFetch) });
   const mySelfName = useMyName(selfQuery.data, initiativeId);

@@ -1007,16 +1007,17 @@ export type CoOrganizerState = 'none' | 'pending' | 'accepted' | 'declined';
 
 // Invites a member to become a co-organizer, by handle, never the organizer's own seat. Ending the role
 // or withdrawing the invitation also removes their emblem, and they are told only if they held the role.
-export async function inviteCoOrganizer(client: Queryable, initiativeId: string, handle: string): Promise<boolean> {
-  const result = await client.query(
+export async function inviteCoOrganizer(client: Queryable, initiativeId: string, handle: string): Promise<string | null> {
+  const result = await client.query<{ id: string }>(
     `update participants
         set co_organizer_state = 'pending', co_organizer_decided_at = null, co_organizer_outcome_ack = true,
             co_organizer_revoked_unseen = false
       where initiative_id = $1 and handle = $2 and not is_organizer
-        and co_organizer_state in ('none', 'declined')`,
+        and co_organizer_state in ('none', 'declined')
+      returning id`,
     [initiativeId, handle],
   );
-  return (result.rowCount ?? 0) > 0;
+  return result.rows[0]?.id ?? null;
 }
 
 export async function revokeCoOrganizer(client: Queryable, initiativeId: string, handle: string): Promise<string | null> {
@@ -1195,13 +1196,14 @@ export async function setParticipantCanPostByHandle(
   initiativeId: string,
   handle: string,
   canPost: boolean,
-): Promise<boolean> {
-  const result = await client.query(
+): Promise<string | null> {
+  const result = await client.query<{ id: string }>(
     `update participants set can_post = $3
-      where initiative_id = $1 and handle = $2 and not is_organizer and co_organizer_state <> 'accepted'`,
+      where initiative_id = $1 and handle = $2 and not is_organizer and co_organizer_state <> 'accepted'
+      returning id`,
     [initiativeId, handle, canPost],
   );
-  return (result.rowCount ?? 0) > 0;
+  return result.rows[0]?.id ?? null;
 }
 
 // Sets a member's own notification contact, which arrives encrypted with the contact key. The web server
@@ -1846,6 +1848,15 @@ export interface UnreadCounts {
 
 // Unread counts per chat, against the member's own markers, leaving out their own and withheld posts. The
 // room counts only for the organizers and the Verified chat only for its readers.
+// Records when someone on the organizing team opened a member's conversation, for them alone.
+export async function markTeamThreadRead(db: Queryable, initiativeId: string, leadId: string, memberId: string): Promise<void> {
+  await db.query(
+    `insert into team_thread_reads (initiative_id, lead_id, member_id, read_at) values ($1, $2, $3, now())
+     on conflict (lead_id, member_id) do update set read_at = excluded.read_at`,
+    [initiativeId, leadId, memberId],
+  );
+}
+
 export async function unreadCountsFor(
   db: Queryable,
   initiativeId: string,
@@ -1902,7 +1913,7 @@ export async function unreadCountsFor(
         ) as report_threads,
        (select case when $3 then (
           select count(*) from (
-            select distinct on (member_id) from_member from (
+            select distinct on (member_id) member_id, at, from_member from (
               select t.member_id, t.created_at as at, (t.author_id = t.member_id) as from_member, t.id
                 from team_messages t where t.initiative_id = $1
               union all
@@ -1910,7 +1921,9 @@ export async function unreadCountsFor(
                 from team_messages t where t.initiative_id = $1 and t.answered_at is not null
             ) activity
              order by member_id, at desc, from_member desc, id desc
-          ) last where last.from_member
+          ) last
+          left join team_thread_reads r on r.lead_id = $2 and r.member_id = last.member_id
+          where last.from_member and (r.read_at is null or last.at > r.read_at)
         ) else (
           select count(*) from team_messages t, me
            where t.initiative_id = $1 and t.member_id = $2 and t.author_id <> $2

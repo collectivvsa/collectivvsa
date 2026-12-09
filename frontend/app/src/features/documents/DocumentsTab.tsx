@@ -75,6 +75,7 @@ function useReopenDocumentsOnKeys(): void {
 
 type DocTemplate = 'blank' | 'demands' | 'plan';
 const DOC_TEMPLATES: DocTemplate[] = ['blank', 'demands', 'plan'];
+export const DOCUMENT_LOOK_EVERY_MS = 30_000;
 const TEMPLATE_LABEL: Record<DocTemplate, string> = {
   blank: 'documents.templateBlank',
   demands: 'documents.templateDemands',
@@ -188,7 +189,11 @@ function DocumentView({
 
   useReopenDocumentsOnKeys();
   const selfQuery = useQuery({ queryKey: ['participant-self'], queryFn: () => getSelf(authFetch) });
-  const docQuery = useQuery({ queryKey: ['document', documentId], queryFn: async () => openDocument(initiativeId, await getDocument(authFetch, documentId)) });
+  const docQuery = useQuery({
+    queryKey: ['document', documentId],
+    queryFn: async () => openDocument(initiativeId, await getDocument(authFetch, documentId)),
+    refetchInterval: DOCUMENT_LOOK_EVERY_MS,
+  });
   const openedDoc = docQuery.data;
   const suggestionsQuery = useQuery({
     queryKey: ['document-suggestions', documentId, openedDoc?.opened ?? 'plain', openedDoc?.documentNonce ?? ''],
@@ -198,6 +203,7 @@ function DocumentView({
       return { ...page, suggestions: await Promise.all(page.suggestions.map((s) => openSuggestion(initiativeId, openedDoc!, s))) };
     },
     enabled: Boolean(openedDoc) && (isOrganizer || pane === 'view'),
+    refetchInterval: DOCUMENT_LOOK_EVERY_MS,
   });
   const fetchSuggestionPage = useCallback(
     async (cursor: string | null) => {
@@ -469,6 +475,7 @@ export function DocumentsTab({
   const listQuery = useQuery({
     queryKey: ['documents', initiativeId],
     queryFn: () => listOpenedDocuments(authFetch, initiativeId),
+    refetchInterval: DOCUMENT_LOOK_EVERY_MS,
   });
 
   useEffect(() => {

@@ -94,11 +94,21 @@ export function removePostFromCache(queryClient: QueryClient, initiativeId: stri
   if (removed) shiftReplyCount(queryClient, initiativeId, parentId, -1, channel);
 }
 
+// A change to a post reaches every copy of it the screen holds: the chat's list, an open list of replies,
+// and the quoted post above a reply.
+function patchCopies(queryClient: QueryClient, channel: FeedChannel, postId: string, patch: (post: Post) => Post): void {
+  queryClient.setQueriesData<Post[]>({ queryKey: ['post-replies', channel] }, (old) =>
+    Array.isArray(old) ? old.map((p) => (p.id === postId ? patch(p) : p)) : old,
+  );
+  queryClient.setQueryData<Post>(['post', channel, postId], (old) => (old ? patch(old) : old));
+}
+
 export function replacePostInCache(queryClient: QueryClient, initiativeId: string, incoming: Post, channel: FeedChannel = 'feed'): void {
   const post = inChannel(incoming, channel);
   queryClient.setQueryData<Post[]>(postsQueryKey(initiativeId, channel), (old) =>
     old ? old.map((existing) => (existing.id === post.id ? { ...existing, ...post } : existing)) : old,
   );
+  patchCopies(queryClient, channel, post.id, (existing) => ({ ...existing, ...post }));
 }
 
 // A live count update changes only the number, never whether this reader agreed.
@@ -106,6 +116,7 @@ export function setAgreeCount(queryClient: QueryClient, initiativeId: string, po
   queryClient.setQueryData<Post[]>(postsQueryKey(initiativeId, channel), (old) =>
     old ? old.map((post) => (post.id === postId ? { ...post, agreeCount: count } : post)) : old,
   );
+  patchCopies(queryClient, channel, postId, (post) => ({ ...post, agreeCount: count }));
 }
 
 export function patchOrganizerPostAvatars(
@@ -142,4 +153,5 @@ export function setOrganizerAgreed(
   queryClient.setQueryData<Post[]>(postsQueryKey(initiativeId, channel), (old) =>
     old ? old.map((post) => (post.id === postId ? { ...post, organizerAgreed } : post)) : old,
   );
+  patchCopies(queryClient, channel, postId, (post) => ({ ...post, organizerAgreed }));
 }

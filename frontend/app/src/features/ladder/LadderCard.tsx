@@ -9,7 +9,7 @@ import { NoteMark } from '../../components/noteMarks';
 import { cardMark } from '../../components/cardMark';
 import { useAuth } from '../../auth/AuthContext';
 import { describeError } from '../../api/client';
-import { getLadder, setLadderLevel, type LadderLevel } from '../../api/noShortcuts';
+import { ladderQuery, setLadderLevel, type LadderLevel } from '../../api/noShortcuts';
 import { formatNumber } from '../../i18n/dates';
 import { useWorkforceSize } from '../workforce/useWorkforceSize';
 
@@ -22,7 +22,7 @@ export function LadderCard({ initiativeId, chooser }: { initiativeId: string; ch
   const size = useWorkforceSize(initiativeId);
   const groupName = useId();
   const confirmId = useId();
-  const query = useQuery({ queryKey: ['ladder', initiativeId], queryFn: () => getLadder(authFetch, initiativeId) });
+  const query = useQuery(ladderQuery(authFetch, initiativeId));
   const [selected, setSelected] = useState<LadderLevel | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState('');

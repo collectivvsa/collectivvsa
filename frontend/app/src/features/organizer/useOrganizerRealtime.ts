@@ -3,7 +3,7 @@
 // list, so a room message never shows in the general feed.
 import { useCallback, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRealtimeChannel } from '../../api/realtime';
+import { catchUpKeys, useRealtimeChannel } from '../../api/realtime';
 import {
   channelForAudience, prependPostIfNew,
   removePostFromCache,
@@ -24,6 +24,8 @@ export function useOrganizerRealtime(initiativeId: string, accessToken: string |
         void queryClient.invalidateQueries({ queryKey: ['read-markers', initiativeId] });
         void queryClient.invalidateQueries({ queryKey: ['references'] });
         prependPostIfNew(queryClient, initiativeId, event.post, channelForAudience(event.post.audience));
+        if (event.post.strikeEvent || event.post.meetingEvent) void queryClient.invalidateQueries({ queryKey: ['participant-self'] });
+        if (event.post.documentRef) void queryClient.invalidateQueries({ queryKey: ['documents', initiativeId] });
         if (event.post.audience === 'verified' && (event.post.automated || event.post.strikeEvent || event.post.meetingEvent || event.post.testEvent)) {
           void queryClient.invalidateQueries({ queryKey: ['verified-events', initiativeId] });
         }
@@ -35,6 +37,7 @@ export function useOrganizerRealtime(initiativeId: string, accessToken: string |
         for (const c of FEED_CHANNELS) replacePostInCache(queryClient, initiativeId, event.post, c);
       } else if (event.type === 'post_deleted') {
         for (const c of FEED_CHANNELS) removePostFromCache(queryClient, initiativeId, event.postId, c);
+        void queryClient.invalidateQueries({ queryKey: ['post-deletions', initiativeId] });
       } else if (event.type === 'poll_tally_updated') {
         queryClient.setQueryData<Post[]>(['posts', initiativeId], (old) =>
           old?.map((post) => (post.id === event.postId ? { ...post, tally: event.tally, ...(event.responded === undefined ? {} : { responded: event.responded }) } : post)),
@@ -57,12 +60,27 @@ export function useOrganizerRealtime(initiativeId: string, accessToken: string |
         queryClient.setQueryData<InitiativeSummary>(['initiative', initiativeId], (old) =>
           old ? { ...old, pledgeCount: event.count } : old,
         );
+      } else if (event.type === 'verified_changed') {
+        void queryClient.invalidateQueries({ queryKey: ['verified', initiativeId] });
+      } else if (event.type === 'self_changed') {
+        void queryClient.invalidateQueries({ queryKey: ['participant-self'] });
+      } else if (event.type === 'team_changed') {
+        for (const queryKey of [['co-organizer-outcomes', initiativeId], ['lead-names', initiativeId], ['participants', initiativeId], ['lead-context', initiativeId]]) {
+          void queryClient.invalidateQueries({ queryKey });
+        }
+      } else if (event.type === 'checkin_code_changed') {
+        void queryClient.invalidateQueries({ queryKey: ['checkin-code', initiativeId] });
+        void queryClient.invalidateQueries({ queryKey: ['verified-checkin-code', initiativeId] });
       }
     },
     [queryClient, initiativeId],
   );
 
-  useRealtimeChannel(accessToken, onEvent);
+  const catchUp = useCallback(() => {
+    for (const queryKey of catchUpKeys(initiativeId)) void queryClient.refetchQueries({ queryKey, type: 'active' });
+  }, [queryClient, initiativeId]);
+
+  useRealtimeChannel(accessToken, onEvent, catchUp);
 
   return liveCheckedInCount;
 }

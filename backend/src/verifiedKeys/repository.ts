@@ -149,10 +149,10 @@ export async function makeNextVerifiedEpoch(
       [initiativeId, asOf],
     );
     await client.query('select 1 from participants where id = $1 and initiative_id = $2 for share', [participantId, initiativeId]);
-    outcome = !latest[0] || next.epoch !== latest[0].epoch + 1
-      ? 'not_next'
-      : !(await holdsNewestLiveVerifiedEpoch(client, initiativeId, participantId))
-        ? 'no_standing'
+    outcome = !(await holdsNewestLiveVerifiedEpoch(client, initiativeId, participantId))
+      ? 'no_standing'
+      : !latest[0] || next.epoch !== latest[0].epoch + 1
+        ? 'not_next'
         : !latest[0].due && !(await newestVerifiedEpochLost(client, initiativeId)) ? 'not_due' : 'made';
     if (outcome !== 'made') return 'rollback';
     await client.query('insert into verified_key_epochs (initiative_id, epoch) values ($1, $2)', [initiativeId, next.epoch]);

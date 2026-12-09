@@ -13,6 +13,7 @@ import { LeadEmblemLegend } from '../organizer/LeadEmblemLegend';
 import { useAuth } from '../../auth/AuthContext';
 import { describeError } from '../../api/client';
 import { getMembers, getMembersPage } from '../../api/participants';
+import { afterNextMark } from '../../api/rosterMark';
 import { muteParticipant, unmuteParticipant } from '../../api/posts';
 import type { MembersWallResult, VerificationMethod } from '../../api/types';
 import { splitPart } from '../vouch/splitCount';
@@ -38,7 +39,11 @@ export function MembersWall({
   const queryClient = useQueryClient();
   // The server serves the wall and its count as of a fixed boundary a few minutes apart, so reading it
   // again and again does not reveal exact join times.
-  const query = useQuery({ queryKey: ['members', initiativeId], queryFn: () => getMembers(authFetch, initiativeId) });
+  const query = useQuery({
+    queryKey: ['members', initiativeId],
+    queryFn: () => getMembers(authFetch, initiativeId),
+    refetchInterval: (q) => afterNextMark(q.state.data?.nextMarkInMs),
+  });
   const fetchPage = useCallback(
     async (cursor: string | null) => {
       const page = await getMembersPage(authFetch, initiativeId, cursor ?? undefined);

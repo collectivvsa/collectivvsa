@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../auth/AuthContext';
-import { getLadder } from '../../api/noShortcuts';
+import { ladderQuery } from '../../api/noShortcuts';
 import { NoteMark, type NoteMarkName } from '../../components/noteMarks';
 import { useTeamThreadOpener } from '../teamThread/teamThreadOpener';
 import { shownName } from '../../crypto/openedNames';
@@ -44,7 +44,7 @@ export function LadderLevelsProvider({
   children: ReactNode;
 }) {
   const { authFetch } = useAuth();
-  const query = useQuery({ queryKey: ['ladder', initiativeId], queryFn: () => getLadder(authFetch, initiativeId) });
+  const query = useQuery(ladderQuery(authFetch, initiativeId));
   const meHandle = me?.handle;
   const meName = me?.name;
   const map = useMemo(() => {

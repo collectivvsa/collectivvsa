@@ -24,7 +24,7 @@ import {
 } from '../posts/sealedText.js';
 import { PLAIN_FORM_REFUSED, plainFormRefused } from '../history/plainRefusal.js';
 import { MAX_SENT_MENTIONS, SENT_MENTION_PATTERN, sentMentionHandles } from '../posts/mentions.js';
-import { publishRealtimeEvent } from '../realtime/publish.js';
+import { publishCommitted, publishRealtimeEvent } from '../realtime/publish.js';
 import { contentDekRef, countingCutoff, countsFrom } from '../noShortcuts/common.js';
 import { MAX_TEST_ACTION, MAX_TEST_HORIZON_MS } from '../noShortcuts/majorityTest.js';
 import { recordParticipation } from '../participation/repository.js';
@@ -628,9 +628,11 @@ export async function registerVerifiedEventRoutes(app: FastifyInstance, config: 
         reply.code(429);
         return { error: 'too_many_requests' };
       case 'stopped':
+        await publishCommitted(app.redis, request.log, request.params.id, { type: 'checkin_code_changed' }, 'lead', 'a verified check-in stop');
         reply.code(204);
         return reply.send();
       case 'code':
+        await publishCommitted(app.redis, request.log, request.params.id, { type: 'checkin_code_changed' }, 'lead', 'a verified check-in code');
         return { issued: outcome.code };
     }
   }

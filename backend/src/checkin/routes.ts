@@ -25,6 +25,7 @@ import { isCheckinCodeForThisStrike, isCheckinOpen, isCheckinWindowOpen } from '
 import { rateLimit } from '../lib/rateLimitHook.js';
 import { consumeToken } from '../lib/rateLimiter.js';
 import { WRITE_LIMITS, CHECKIN_ROTATE_LIMITS } from '../lib/rateLimits.js';
+import { publishCommitted } from '../realtime/publish.js';
 
 // Issuing a fresh code, by rotation or after a code was cleared, draws on one budget per group, shared by
 // all the organizers.
@@ -121,6 +122,7 @@ export async function registerCheckinRoutes(app: FastifyInstance, config: Config
         reply.code(403);
         return { error: 'organizer_only' };
       }
+      await publishCommitted(app.redis, request.log, initiativeId, { type: 'checkin_code_changed' }, 'lead', 'a check-in start');
       return { code: outcome.code, qrCodePngBase64: await generateCheckinQrPngBase64(outcome.code) };
     },
   );
@@ -164,6 +166,7 @@ export async function registerCheckinRoutes(app: FastifyInstance, config: Config
         reply.code(429);
         return { error: 'too_many_requests' };
       }
+      await publishCommitted(app.redis, request.log, initiativeId, { type: 'checkin_code_changed' }, 'lead', 'a check-in code rotation');
       return { code: outcome.code, qrCodePngBase64: await generateCheckinQrPngBase64(outcome.code) };
     },
   );
@@ -210,6 +213,7 @@ export async function registerCheckinRoutes(app: FastifyInstance, config: Config
         reply.code(403);
         return { error: 'initiative_frozen' };
       }
+      await publishCommitted(app.redis, request.log, initiativeId, { type: 'checkin_code_changed' }, 'lead', 'a check-in stop');
       reply.code(204);
     },
   );

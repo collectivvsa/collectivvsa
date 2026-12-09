@@ -9,7 +9,7 @@ import { NoteMark, type NoteMarkName } from '../../components/noteMarks';
 import { cardMark } from '../../components/cardMark';
 import { joinedWords } from '../../components/JoinedCount';
 import { getParticipation } from '../../api/initiatives';
-import { getAreas, getLadder } from '../../api/noShortcuts';
+import { areasQuery, ladderQuery } from '../../api/noShortcuts';
 import type { InitiativeSummary, ParticipationEntry } from '../../api/types';
 import { formatDate } from '../../i18n/dates';
 import { confirmedPledges } from '../vouch/splitCount';
@@ -82,9 +82,9 @@ export function StandingCard({
 }) {
   const { t } = useTranslation();
   const { authFetch } = useAuth();
-  const ladder = useQuery({ queryKey: ['ladder', initiativeId], queryFn: () => getLadder(authFetch, initiativeId) });
+  const ladder = useQuery(ladderQuery(authFetch, initiativeId));
   const participation = useQuery({ queryKey: ['participation', initiativeId], queryFn: () => getParticipation(authFetch, initiativeId) });
-  const areas = useQuery({ queryKey: ['areas', initiativeId], queryFn: () => getAreas(authFetch, initiativeId) });
+  const areas = useQuery(areasQuery(authFetch, initiativeId));
   const size = initiative.estimatedUnitSize && initiative.estimatedUnitSize > 0 ? initiative.estimatedUnitSize : null;
 
   const rows: Row[] = [];

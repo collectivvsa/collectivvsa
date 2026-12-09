@@ -2,7 +2,15 @@
 // group whose counts move in five-minute snapshots, the web server sends no event carrying a count.
 import type { PostAudience } from '../posts/repository.js';
 import type { Redis } from 'ioredis';
-import { DISCONNECT_SUBJECT_CHANNEL, initiativeChannel, type RealtimeAudience, type RealtimeEnvelope, type RealtimeEvent } from './pubsub.js';
+import {
+  DISCONNECT_SUBJECT_CHANNEL,
+  SUBJECT_EVENT_CHANNEL,
+  initiativeChannel,
+  type RealtimeAudience,
+  type RealtimeEnvelope,
+  type RealtimeEvent,
+  type SubjectEnvelope,
+} from './pubsub.js';
 
 export type { RealtimeAudience, RealtimeEvent } from './pubsub.js';
 
@@ -73,4 +81,20 @@ export async function publishCommitted(
 // Asks every web server to close one account's live sockets, for example when a member leaves.
 export async function publishDisconnectSubject(redis: Redis, subjectId: string): Promise<void> {
   await redis.publish(DISCONNECT_SUBJECT_CHANNEL, JSON.stringify({ subjectId }));
+}
+
+// Tells one member's open apps that somebody else changed their own record, so they ask for it again. A
+// failed send is logged and never fails the change.
+export async function publishSelfChanged(
+  redis: Redis,
+  log: { warn: (obj: unknown, msg: string) => void },
+  subjectId: string,
+  what: string,
+): Promise<void> {
+  const envelope: SubjectEnvelope = { subjectId, event: { type: 'self_changed' } };
+  try {
+    await redis.publish(SUBJECT_EVENT_CHANNEL, JSON.stringify(envelope));
+  } catch (err) {
+    log.warn({ err }, `${what} committed but telling the member's apps failed`);
+  }
 }

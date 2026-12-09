@@ -49,7 +49,7 @@ import {
 import { copyFor, resolveLocale } from '../i18n/locale.js';
 import { WITHHELD_POST_RETENTION_DAYS } from '../posts/repository.js';
 import { enqueueCloseInitiative } from '../deletion/queue.js';
-import { audienceForPost, publishRealtimeEvent } from '../realtime/publish.js';
+import { audienceForPost, publishRealtimeEvent, publishSelfChanged } from '../realtime/publish.js';
 import { isLead } from '../auth/lead.js';
 import { canReadVerified } from '../auth/verified.js';
 import {
@@ -627,6 +627,7 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
           postId: st.postId,
           postAudience,
           initiativeId: st.initiativeId!,
+          mutedParticipantId: muteAuthor === true && st.muteTargetParticipantId ? st.muteTargetParticipantId : null,
         };
       });
 
@@ -656,6 +657,7 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
           (err: unknown) => request.log.error({ err }, 'report resolve: post_deleted broadcast failed after commit'),
         );
       }
+      if (outcome.mutedParticipantId) await publishSelfChanged(app.redis, request.log, outcome.mutedParticipantId, 'an operator mute');
       if (request.admin) {
         await logAdminAccess(adminDb, request.admin.adminId, '/admin/reports/:ref/resolve', 200).catch(() => undefined);
       }
@@ -782,6 +784,7 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
           reply.code(403);
           return { error: 'initiative_frozen' };
         }
+        if (outcome) await publishSelfChanged(app.redis, request.log, authorId, 'an operator unmute');
       }
       if (request.admin) {
         await logAdminAccess(adminDb, request.admin.adminId, '/admin/reports/:ref/unmute-author', 200).catch(() => undefined);

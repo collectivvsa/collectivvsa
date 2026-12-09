@@ -239,10 +239,10 @@ export async function makeNextRoomEpoch(
       [initiativeId, asOf],
     );
     await client.query('select 1 from participants where id = $1 and initiative_id = $2 for share', [participantId, initiativeId]);
-    const outcome: NextRoomEpochOutcome | null = !latest[0] || next.epoch !== latest[0].epoch + 1
-      ? 'not_next'
-      : !(await isLeadRow(client, initiativeId, participantId)) || !(await holdsNewestLiveRoomEpoch(client, initiativeId, participantId))
-        ? 'no_standing'
+    const outcome: NextRoomEpochOutcome | null = !(await isLeadRow(client, initiativeId, participantId)) || !(await holdsNewestLiveRoomEpoch(client, initiativeId, participantId))
+      ? 'no_standing'
+      : !latest[0] || next.epoch !== latest[0].epoch + 1
+        ? 'not_next'
         : !latest[0].due && !(await newestRoomEpochLost(client, initiativeId)) ? 'not_due' : null;
     if (outcome) {
       await client.query('rollback');

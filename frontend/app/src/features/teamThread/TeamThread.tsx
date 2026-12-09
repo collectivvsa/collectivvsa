@@ -422,13 +422,18 @@ export function LeadTeamThreads({
   const subject = session ? (decodeTokenClaims(session.accessToken)?.sub ?? null) : null;
   const handle = open?.handle ?? '';
   const [canWrite, setCanWrite] = useState<{ handle: string; canWrite: boolean | null } | null>(null);
+  const queryClient = useQueryClient();
   const fetchPage = useCallback(
     (opts: SupportThreadPageOpts) =>
       getTeamThread(authFetch, initiativeId, handle, opts).then((r) => {
         setCanWrite({ handle, canWrite: r.member.canWrite ?? null });
+        if (!opts.before) {
+          void queryClient.invalidateQueries({ queryKey: ['read-markers', initiativeId] });
+          void queryClient.invalidateQueries({ queryKey: ['team-threads', initiativeId] });
+        }
         return r.messages;
       }),
-    [authFetch, initiativeId, handle],
+    [authFetch, initiativeId, handle, queryClient],
   );
   const send = useCallback((text: TeamMessageText) => replyInTeamThread(authFetch, initiativeId, handle, text), [authFetch, initiativeId, handle]);
   const invite = useCallback((body: TeamMeetingBody) => inviteToMeeting(authFetch, initiativeId, handle, body), [authFetch, initiativeId, handle]);
@@ -482,7 +487,7 @@ export function LeadTeamThreads({
             >
               <span className="font-semibold text-sm">@{shownName(th.memberSealedName, th.memberName, th.memberHandle) ?? th.memberHandle}</span>
               <span className="text-muted text-[11px]">{formatDateTime(th.lastAt)}</span>
-              {th.lastFromMember && (
+              {(th.unread ?? th.lastFromMember) && (
                 <span className="ms-auto rounded-sm bg-gold/20 px-1.5 py-0.5 text-[11px] font-semibold">{t('teamThread.new')}</span>
               )}
             </button>
