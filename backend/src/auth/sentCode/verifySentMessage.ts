@@ -98,8 +98,7 @@ export async function verifySentMessage(params: {
     const subject = textOf(subjects[0]!);
     const signedReplyMark = signed.some(
       (f) =>
-        f.lowerName === 'in-reply-to' ||
-        f.lowerName === 'references' ||
+        ((f.lowerName === 'in-reply-to' || f.lowerName === 'references') && fieldValue(f).trim() !== '') ||
         (f.lowerName === 'auto-submitted' && fieldValue(f).trim().toLowerCase() !== 'no'),
     );
     if (isReplyOrForwardSubject(subject) || signedReplyMark) {

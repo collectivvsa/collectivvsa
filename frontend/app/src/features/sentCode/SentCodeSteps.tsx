@@ -31,6 +31,25 @@ const NEEDS_NEW_WORDS = new Set(['invalid_or_expired_challenge', 'too_many_attem
 
 type Challenge = { challengeId: string; words: string[] };
 
+export const ORIGINAL_HELP = ['gmail', 'outlook', 'yahoo', 'icloud', 'mac', 'other'] as const;
+
+// A help that opens on a tap, for whoever wants one: the example messages, and where each email keeps a
+// message's original.
+function Fold({ title, testId, children }: { title: string; testId: string; children: React.ReactNode }) {
+  return (
+    <details className="group rounded-md border-2 border-border/70 bg-surface/60 has-[summary:hover]:border-gold has-[summary:focus-visible]:border-gold">
+      <summary className="mark-lift flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-[13px] font-semibold">
+        <Mark name="chevronDown" className="h-3 w-auto shrink-0 group-open:hidden" />
+        <Mark name="chevronUp" className="hidden h-3 w-auto shrink-0 group-open:block" />
+        {title}
+      </summary>
+      <ul className="flex flex-col gap-2.5 px-3 pb-3 pt-1" data-testid={testId}>
+        {children}
+      </ul>
+    </details>
+  );
+}
+
 // The words are fetched only on a press. When the caller asks, they are kept in this tab across a reload,
 // and forgotten once the message is confirmed or the words are spent.
 export function SentCodeSteps({
@@ -277,30 +296,31 @@ export function SentCodeSteps({
             <>
               <p className="text-[13px] leading-snug">{t('sentCode.step1', { domain })}</p>
               <p className="text-[13px] leading-snug">{t('sentCode.step2')}</p>
-              <details className="group rounded-md border-2 border-border/70 bg-surface/60 has-[summary:hover]:border-gold has-[summary:focus-visible]:border-gold">
-                <summary className="mark-lift flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-[13px] font-semibold">
-                  <Mark name="chevronDown" className="h-3 w-auto shrink-0 group-open:hidden" />
-                  <Mark name="chevronUp" className="hidden h-3 w-auto shrink-0 group-open:block" />
-                  {t('sentCode.ideasToggle')}
-                </summary>
-                <ul className="flex flex-col gap-2.5 px-3 pb-3 pt-1" data-testid="sent-code-ideas">
-                  {ideas.map((idea) => (
-                    <li key={idea} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] leading-snug">
-                      <span className="italic">{idea}</span>
-                      <Button variant="secondary" onClick={() => void copy(idea)}>
-                        {copied === idea ? t('sentCode.copied') : t('sentCode.copyCta')}
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              </details>
+              <Fold title={t('sentCode.ideasToggle')} testId="sent-code-ideas">
+                {ideas.map((idea) => (
+                  <li key={idea} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] leading-snug">
+                    <span className="italic">{idea}</span>
+                    <Button variant="secondary" onClick={() => void copy(idea)}>
+                      {copied === idea ? t('sentCode.copied') : t('sentCode.copyCta')}
+                    </Button>
+                  </li>
+                ))}
+              </Fold>
             </>,
           )}
           {part(
             3,
             t('sentCode.partAdd'),
             <>
+              <p className="text-[13px] leading-snug" data-testid="sent-code-computer-note">{t('sentCode.computerNote')}</p>
               <p className="text-[13px] leading-snug">{t('sentCode.step3')}</p>
+              <Fold title={t('sentCode.originalHelp.title')} testId="sent-code-original-help">
+                {ORIGINAL_HELP.map((k) => (
+                  <li key={k} className="text-[13px] leading-snug">
+                    {t(`sentCode.originalHelp.${k}`)}
+                  </li>
+                ))}
+              </Fold>
               <p className="text-[13px] leading-snug">{t('sentCode.step4')}</p>
               <div>
                 <input
