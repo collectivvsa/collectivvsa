@@ -49,31 +49,6 @@ export function seatLink(seat: AnswerSeat, table: AnswerTable, scope = ''): stri
   return answerLink(seat.key, table, scope, seat.participantId);
 }
 
-const TABLE_NAME: Record<AnswerTable, string> = {
-  poll: 'poll_responses',
-  strike: 'strike_commitments',
-  meeting: 'meeting_commitments',
-  test: 'test_commitments',
-  verified: 'verified_event_answers',
-  pledge: 'authorization_pledges',
-};
-
-// Before a member's answer is written, their own row from before in that table, if any, is moved onto the
-// fingerprint, so a member never has one row of each kind.
-export async function adoptLegacyAnswer(client: Queryable, seat: AnswerSeat, table: AnswerTable, scope = ''): Promise<void> {
-  const name = TABLE_NAME[table];
-  const params: unknown[] = [seatLink(seat, table, scope), seat.confirmed, seat.participantId];
-  let scoped = '';
-  if (table === 'poll') {
-    scoped = ' and poll_id = $4';
-    params.push(scope);
-  } else if (table === 'verified') {
-    scoped = ' and initiative_id = $4 and kind = $5';
-    params.push(seat.initiativeId, scope);
-  }
-  await client.query(`update ${name} set member_link = $1, confirmed = $2, participant_id = null where participant_id = $3${scoped}`, params);
-}
-
 async function pollIdsOf(db: Queryable, initiativeId: string): Promise<string[]> {
   const { rows } = await db.query<{ id: string }>("select id from posts where initiative_id = $1 and type = 'poll'", [initiativeId]);
   return rows.map((r) => r.id);

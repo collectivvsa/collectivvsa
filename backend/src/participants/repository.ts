@@ -690,15 +690,15 @@ async function ownAnswerFlags(
     pledged: boolean;
     strike_changed_at: Date | null;
   }>(
-    `select exists(select 1 from strike_commitments where member_link = $1 or participant_id = $5) as strike_committed,
-            exists(select 1 from meeting_commitments where member_link = $2 or participant_id = $5) as meeting_committed,
-            exists(select 1 from test_commitments where (member_link = $3 or participant_id = $5) and committed_from is not null) as test_committed,
-            exists(select 1 from test_commitments where (member_link = $3 or participant_id = $5) and took_part_from is not null) as test_took_part,
-            exists(select 1 from authorization_pledges where member_link = $4 or participant_id = $5) as pledged,
+    `select exists(select 1 from strike_commitments where member_link = $1) as strike_committed,
+            exists(select 1 from meeting_commitments where member_link = $2) as meeting_committed,
+            exists(select 1 from test_commitments where member_link = $3 and committed_from is not null) as test_committed,
+            exists(select 1 from test_commitments where member_link = $3 and took_part_from is not null) as test_took_part,
+            exists(select 1 from authorization_pledges where member_link = $4) as pledged,
             (select i.strike_rescheduled_at
                from participants p
                join initiatives i on i.id = p.initiative_id
-               join strike_commitments sc2 on sc2.member_link = $1 or sc2.participant_id = $5
+               join strike_commitments sc2 on sc2.member_link = $1
               where p.id = $5
                 and i.strike_rescheduled_at is not null
                 and sc2.committed_at <= i.strike_rescheduled_at
@@ -1708,12 +1708,6 @@ export async function leaveInitiative(
     );
     const agreedPostIds = agreed.rows.map((r) => r.post_id).filter((id) => !authoredSet.has(id));
 
-    const voted = await client.query<{ poll_id: string }>(
-      'select distinct poll_id from poll_responses where participant_id = $1',
-      [participantId],
-    );
-    const legacyVotedPollIds = voted.rows.map((r) => r.poll_id);
-
     const self = await client.query<{ checked_in_at: Date | null }>(
       'select checked_in_at from participants where id = $1',
       [participantId],
@@ -1721,8 +1715,7 @@ export async function leaveInitiative(
     const wasCheckedIn = Boolean(self.rows[0]?.checked_in_at);
 
     await deleteTrustForMember(client, km, participantId);
-    const fingerprintedVotes = await deleteAnswersForMember(client, km, participantId);
-    const votedPollIds = [...new Set([...legacyVotedPollIds, ...fingerprintedVotes])];
+    const votedPollIds = [...new Set(await deleteAnswersForMember(client, km, participantId))];
     const removed = await client.query<{ initiative_id: string }>(
       'delete from participants where id = $1 returning initiative_id',
       [participantId],

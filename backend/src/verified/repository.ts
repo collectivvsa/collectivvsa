@@ -3,7 +3,7 @@
 // are rows with plain times, stored under each member's keyed fingerprint.
 import type { Queryable } from '../noShortcuts/common.js';
 import type { CheckinState } from '../checkin/window.js';
-import { adoptLegacyAnswer, answerSeat, seatLink, VERIFIED_KINDS, type AnswerKeyManager } from '../participants/answerLink.js';
+import { answerSeat, seatLink, VERIFIED_KINDS, type AnswerKeyManager } from '../participants/answerLink.js';
 
 export type VerifiedEventKind = 'meeting' | 'strike' | 'test';
 export const VERIFIED_EVENT_KINDS: readonly VerifiedEventKind[] = ['meeting', 'strike', 'test'];
@@ -133,7 +133,6 @@ export async function countVerifiedCheckedIn(db: Queryable, initiativeId: string
 export async function markVerifiedCheckedIn(client: Queryable, initiativeId: string, participantId: string, km: AnswerKeyManager): Promise<Date> {
   const seat = await answerSeat(client, km, participantId);
   if (!seat || seat.initiativeId !== initiativeId) throw new Error('verified check-in for a member of another group');
-  await adoptLegacyAnswer(client, seat, 'verified', 'strike');
   const { rows } = await client.query<{ checked_in_at: Date }>(
     `insert into verified_event_answers (initiative_id, kind, member_link, confirmed, checked_in_at) values ($1, 'strike', $2, $3, now())
      on conflict (initiative_id, kind, member_link)
@@ -174,8 +173,8 @@ export async function ownVerifiedAnswers(
   if (!seat) return new Map();
   const { rows } = await db.query<{ kind: VerifiedEventKind; committed_from: Date | null; took_part_from: Date | null; checked_in_at: Date | null }>(
     `select kind, committed_from, took_part_from, checked_in_at from verified_event_answers
-      where initiative_id = $1 and (member_link = any($2::text[]) or participant_id = $3)`,
-    [initiativeId, VERIFIED_KINDS.map((kind) => seatLink(seat, 'verified', kind)), participantId],
+      where initiative_id = $1 and member_link = any($2::text[])`,
+    [initiativeId, VERIFIED_KINDS.map((kind) => seatLink(seat, 'verified', kind))],
   );
   return new Map(
     rows.map((r) => [
@@ -194,7 +193,6 @@ export async function setVerifiedAnswer(
   const column = params.step === 'committed' ? 'committed_from' : 'took_part_from';
   const seat = await answerSeat(client, km, params.participantId);
   if (!seat || seat.initiativeId !== params.initiativeId) return;
-  await adoptLegacyAnswer(client, seat, 'verified', params.kind);
   const link = seatLink(seat, 'verified', params.kind);
   if (params.value) {
     await client.query(

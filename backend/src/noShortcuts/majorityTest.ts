@@ -2,7 +2,6 @@
 // member answers privately whether they are in, then whether they did it, and everyone sees only the two
 // totals.
 import { countingCutoff, type NoShortcutsKeyManager, type Queryable } from './common.js';
-import { answerSeat, seatLink, type AnswerKeyManager } from '../participants/answerLink.js';
 
 export const MAX_TEST_ACTION = 200;
 export const MAX_TEST_HORIZON_MS = 90 * 24 * 60 * 60 * 1000;
@@ -61,19 +60,4 @@ export async function finalTestTotals(client: Queryable, initiativeId: string): 
     [initiativeId],
   );
   return { committed: Number(rows[0]?.committed ?? 0), tookPart: Number(rows[0]?.took_part ?? 0) };
-}
-
-// A member's own two answers, shown to them at once.
-export async function ownTestAnswers(
-  client: Queryable,
-  participantId: string,
-  km: AnswerKeyManager,
-): Promise<{ testCommitted: boolean; testTookPart: boolean }> {
-  const seat = await answerSeat(client, km, participantId);
-  if (!seat) return { testCommitted: false, testTookPart: false };
-  const { rows } = await client.query<{ committed_from: Date | null; took_part_from: Date | null }>(
-    'select committed_from, took_part_from from test_commitments where member_link = $1 or participant_id = $2',
-    [seatLink(seat, 'test'), participantId],
-  );
-  return { testCommitted: rows[0]?.committed_from != null, testTookPart: rows[0]?.took_part_from != null };
 }

@@ -3238,8 +3238,8 @@ async function pagePollVotes(
       const links = await ownVoteLinks(viewer.participantId);
       const { rows: mine } = await db.query<{ poll_id: string; option_index: number | null; choices: number[] | null; ratings: number[] | null }>(
         `select poll_id, option_index, choices, ratings from poll_responses
-          where poll_id = any($1::uuid[]) and (member_link = any($2::text[]) or participant_id = $3)`,
-        [page.map((p) => p.id), links, viewer.participantId],
+          where poll_id = any($1::uuid[]) and member_link = any($2::text[])`,
+        [page.map((p) => p.id), links],
       );
       for (const row of mine) {
         const answer = answerFromRow(row);
@@ -3310,9 +3310,9 @@ async function pagePollVotes(
   }>(
     `select p.question_enc, p.options_enc, p.meta_enc, pr.option_index, pr.choices, pr.ratings, pr.responded_at, p.withheld_at, ${POST_AUTHOR_COLUMNS}
      from poll_responses pr join posts p on p.id = pr.poll_id left join participants a on a.id = p.author_participant_id
-     where p.initiative_id = $1 and (pr.member_link = any($5::text[]) or pr.participant_id = $2)
-     order by p.created_at, p.id limit $3 offset $4`,
-    [initiativeId, viewer.subjectId, opts.limit + 1, offset, await ownVoteLinks(viewer.subjectId)],
+     where p.initiative_id = $1 and pr.member_link = any($4::text[])
+     order by p.created_at, p.id limit $2 offset $3`,
+    [initiativeId, opts.limit + 1, offset, await ownVoteLinks(viewer.subjectId)],
   );
   const hasMore = rows.length > opts.limit;
   const page = hasMore ? rows.slice(0, opts.limit) : rows;
@@ -4247,8 +4247,8 @@ async function buildCommitmentsCategory(
   const seat = ownId ? await answerSeat(db, km, ownId) : null;
   const { rows: testRows } = seat
     ? await db.query<{ committed_from: Date | null; took_part_from: Date | null }>(
-        'select committed_from, took_part_from from test_commitments where member_link = $1 or participant_id = $2',
-        [seatLink(seat, 'test'), seat.participantId],
+        'select committed_from, took_part_from from test_commitments where member_link = $1',
+        [seatLink(seat, 'test')],
       )
     : { rows: [] };
   const myTest = testRows[0];
@@ -4273,13 +4273,13 @@ async function buildCommitmentsCategory(
           meeting_committed_at_enc: Buffer | null;
           pledged_at_enc: Buffer | null;
         }>(
-          `select exists(select 1 from strike_commitments where member_link = $1 or participant_id = $4) as strike_committed,
-                  exists(select 1 from meeting_commitments where member_link = $2 or participant_id = $4) as meeting_committed,
-                  exists(select 1 from authorization_pledges where member_link = $3 or participant_id = $4) as pledged,
-                  (select committed_at from strike_commitments where member_link = $1 or participant_id = $4 limit 1) as strike_committed_at,
-                  (select committed_at_enc from meeting_commitments where member_link = $2 or participant_id = $4 limit 1) as meeting_committed_at_enc,
-                  (select pledged_at_enc from authorization_pledges where member_link = $3 or participant_id = $4 limit 1) as pledged_at_enc`,
-          [seatLink(seat, 'strike'), seatLink(seat, 'meeting'), seatLink(seat, 'pledge'), seat.participantId],
+          `select exists(select 1 from strike_commitments where member_link = $1) as strike_committed,
+                  exists(select 1 from meeting_commitments where member_link = $2) as meeting_committed,
+                  exists(select 1 from authorization_pledges where member_link = $3) as pledged,
+                  (select committed_at from strike_commitments where member_link = $1) as strike_committed_at,
+                  (select committed_at_enc from meeting_commitments where member_link = $2) as meeting_committed_at_enc,
+                  (select pledged_at_enc from authorization_pledges where member_link = $3) as pledged_at_enc`,
+          [seatLink(seat, 'strike'), seatLink(seat, 'meeting'), seatLink(seat, 'pledge')],
         )
       ).rows[0]
     : undefined;

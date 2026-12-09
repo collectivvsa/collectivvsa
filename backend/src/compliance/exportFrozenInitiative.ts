@@ -276,18 +276,15 @@ export async function exportFrozenInitiative(
   ]);
   let pollOwners: { pollId: string; owners: Map<string, string> } | null = null;
   let unmatchedAnswers = 0;
-  const answerOwner = (row: { participant_id: string | null; member_link: string | null }, owners: Map<string, string> | undefined): string | null => {
-    if (row.participant_id) return row.participant_id;
-    const owner = row.member_link ? owners?.get(row.member_link) : undefined;
+  const answerOwner = (row: { member_link: string }, owners: Map<string, string> | undefined): string | null => {
+    const owner = owners?.get(row.member_link);
     if (owner) return owner;
     unmatchedAnswers += 1;
     return null;
   };
-  const pollOwner = (row: { poll_id: string; participant_id: string | null; member_link: string | null }): string | null => {
-    if (!row.participant_id && pollOwners?.pollId !== row.poll_id) {
-      pollOwners = { pollId: row.poll_id, owners: ownersFor('poll', row.poll_id) };
-    }
-    return answerOwner(row, pollOwners?.owners);
+  const pollOwner = (row: { poll_id: string; member_link: string }): string | null => {
+    if (pollOwners?.pollId !== row.poll_id) pollOwners = { pollId: row.poll_id, owners: ownersFor('poll', row.poll_id) };
+    return answerOwner(row, pollOwners.owners);
   };
 
   // The group's own record with its encrypted fields decrypted: title, description, employer domain,
@@ -499,24 +496,21 @@ export async function exportFrozenInitiative(
   // Each member's response to each poll.
   type ExportPollRow = {
     poll_id: string;
-    participant_id: string | null;
     option_index: number | null;
     responded_at: Date;
     choices: number[] | null;
     ratings: number[] | null;
-    member_link: string | null;
-    ks: string;
+    member_link: string;
   };
   const pollResponsePage = (last: ExportPollRow | null, size: number) =>
     client.query<ExportPollRow>(
-      `select pr.poll_id, pr.participant_id, pr.option_index, pr.responded_at, pr.choices, pr.ratings, pr.member_link,
-              coalesce(pr.member_link, pr.participant_id::text) as ks
+      `select pr.poll_id, pr.option_index, pr.responded_at, pr.choices, pr.ratings, pr.member_link
        from poll_responses pr
        where exists (select 1 from posts p where p.id = pr.poll_id and p.initiative_id = $1)
-         ${last ? 'and (pr.poll_id, coalesce(pr.member_link, pr.participant_id::text)) > ($3, $4)' : ''}
-       order by pr.poll_id, coalesce(pr.member_link, pr.participant_id::text)
+         ${last ? 'and (pr.poll_id, pr.member_link) > ($3, $4)' : ''}
+       order by pr.poll_id, pr.member_link
        limit $2`,
-      last ? [initiativeId, size, last.poll_id, last.ks] : [initiativeId, size],
+      last ? [initiativeId, size, last.poll_id, last.member_link] : [initiativeId, size],
     ).then((r) => r.rows);
 
   // Reports: who reported which post and why, the reporter's note, the preserved copy of the reported
@@ -580,30 +574,30 @@ export async function exportFrozenInitiative(
   };
 
   // Each member's commitments to a strike or a meeting, and pledges, with their times.
-  type ExportMeetingRow = { participant_id: string | null; member_link: string | null; committed_at_enc: Buffer | null; rk: string };
+  type ExportMeetingRow = { member_link: string; committed_at_enc: Buffer | null };
   const meetingPage = (last: ExportMeetingRow | null, size: number) =>
     client.query<ExportMeetingRow>(
-      `select participant_id, member_link, committed_at_enc, coalesce(member_link, participant_id::text) as rk from meeting_commitments
-       where initiative_id = $1 ${last ? 'and coalesce(member_link, participant_id::text) > $3' : ''}
-       order by rk limit $2`,
-      last ? [initiativeId, size, last.rk] : [initiativeId, size],
+      `select member_link, committed_at_enc from meeting_commitments
+       where initiative_id = $1 ${last ? 'and member_link > $3' : ''}
+       order by member_link limit $2`,
+      last ? [initiativeId, size, last.member_link] : [initiativeId, size],
     ).then((r) => r.rows);
-  type ExportPledgeRow = { participant_id: string | null; member_link: string | null; pledged_at_enc: Buffer | null; rk: string };
+  type ExportPledgeRow = { member_link: string; pledged_at_enc: Buffer | null };
   const pledgePage = (last: ExportPledgeRow | null, size: number) =>
     client.query<ExportPledgeRow>(
-      `select participant_id, member_link, pledged_at_enc, coalesce(member_link, participant_id::text) as rk from authorization_pledges
-       where initiative_id = $1 ${last ? 'and coalesce(member_link, participant_id::text) > $3' : ''}
-       order by rk limit $2`,
-      last ? [initiativeId, size, last.rk] : [initiativeId, size],
+      `select member_link, pledged_at_enc from authorization_pledges
+       where initiative_id = $1 ${last ? 'and member_link > $3' : ''}
+       order by member_link limit $2`,
+      last ? [initiativeId, size, last.member_link] : [initiativeId, size],
     ).then((r) => r.rows);
-  type ExportStrikeRow = { participant_id: string | null; member_link: string | null; committed_at: Date; ks: string; rk: string };
+  type ExportStrikeRow = { member_link: string; committed_at: Date; ks: string };
   const strikePage = (last: ExportStrikeRow | null, size: number) =>
     client.query<ExportStrikeRow>(
-      `select participant_id, member_link, committed_at, committed_at::text as ks, coalesce(member_link, participant_id::text) as rk
+      `select member_link, committed_at, committed_at::text as ks
        from strike_commitments
-       where initiative_id = $1 ${last ? 'and (committed_at, coalesce(member_link, participant_id::text)) > ($3::timestamptz, $4)' : ''}
-       order by committed_at, rk limit $2`,
-      last ? [initiativeId, size, last.ks, last.rk] : [initiativeId, size],
+       where initiative_id = $1 ${last ? 'and (committed_at, member_link) > ($3::timestamptz, $4)' : ''}
+       order by committed_at, member_link limit $2`,
+      last ? [initiativeId, size, last.ks, last.member_link] : [initiativeId, size],
     ).then((r) => r.rows);
   const mapStrike = (r: ExportStrikeRow) => ({ participant_id: answerOwner(r, fixedOwners.get('strike')), committed_at: r.committed_at });
 
@@ -972,14 +966,14 @@ export async function exportFrozenInitiative(
       last ? [initiativeId, size, last.ks, last.id] : [initiativeId, size],
     ).then((r) => r.rows);
 
-  type ExportTestRow = { participant_id: string | null; member_link: string | null; committed_from: Date | null; took_part_from: Date | null; rk: string };
+  type ExportTestRow = { member_link: string; committed_from: Date | null; took_part_from: Date | null };
   const testPage = (last: ExportTestRow | null, size: number) =>
     client.query<ExportTestRow>(
-      `select participant_id, member_link, committed_from, took_part_from, coalesce(member_link, participant_id::text) as rk
+      `select member_link, committed_from, took_part_from
        from test_commitments
-       where initiative_id = $1 ${last ? 'and coalesce(member_link, participant_id::text) > $3' : ''}
-       order by rk limit $2`,
-      last ? [initiativeId, size, last.rk] : [initiativeId, size],
+       where initiative_id = $1 ${last ? 'and member_link > $3' : ''}
+       order by member_link limit $2`,
+      last ? [initiativeId, size, last.member_link] : [initiativeId, size],
     ).then((r) => r.rows);
 
   // Members' conversations with the organizing team, decrypted, with meeting invitations, and the weekly
@@ -1022,17 +1016,16 @@ export async function exportFrozenInitiative(
       last ? [initiativeId, size, last.kind] : [initiativeId, size],
     ).then((r) => r.rows);
   type ExportVerifiedAnswerRow = {
-    kind: string; participant_id: string | null; member_link: string | null;
-    committed_from: Date | null; took_part_from: Date | null; checked_in_at: Date | null; rk: string;
+    kind: string; member_link: string;
+    committed_from: Date | null; took_part_from: Date | null; checked_in_at: Date | null;
   };
   const verifiedAnswerPage = (last: ExportVerifiedAnswerRow | null, size: number) =>
     client.query<ExportVerifiedAnswerRow>(
-      `select kind, participant_id, member_link, committed_from, took_part_from, checked_in_at,
-              coalesce(member_link, participant_id::text) as rk
+      `select kind, member_link, committed_from, took_part_from, checked_in_at
        from verified_event_answers
-       where initiative_id = $1 ${last ? 'and (kind, coalesce(member_link, participant_id::text)) > ($3, $4)' : ''}
-       order by kind, rk limit $2`,
-      last ? [initiativeId, size, last.kind, last.rk] : [initiativeId, size],
+       where initiative_id = $1 ${last ? 'and (kind, member_link) > ($3, $4)' : ''}
+       order by kind, member_link limit $2`,
+      last ? [initiativeId, size, last.kind, last.member_link] : [initiativeId, size],
     ).then((r) => r.rows);
 
   type ExportShiftRow = { id: string; scope: string; shift_enc: Buffer; created_at: Date };
@@ -1180,7 +1173,7 @@ export async function exportFrozenInitiative(
         const owner = answerOwner(r, fixedOwners.get('meeting'));
         emit({
           participant_id: owner,
-          committed_at: await decryptContentField(`meeting commitment ${owner ?? r.rk}`, r.committed_at_enc),
+          committed_at: await decryptContentField(`meeting commitment ${owner ?? r.member_link}`, r.committed_at_enc),
         });
       }),
     );
@@ -1189,7 +1182,7 @@ export async function exportFrozenInitiative(
         const owner = answerOwner(r, fixedOwners.get('pledge'));
         emit({
           participant_id: owner,
-          pledged_at: await decryptContentField(`pledge ${owner ?? r.rk}`, r.pledged_at_enc),
+          pledged_at: await decryptContentField(`pledge ${owner ?? r.member_link}`, r.pledged_at_enc),
         });
       }),
     );

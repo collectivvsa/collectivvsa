@@ -47,8 +47,8 @@ export async function tallyPolls(client: Queryable, pollIds: string[]): Promise<
   if (pollIds.length === 0) return new Map();
   const { rows } = await client.query<{ poll_id: string; idx: number; score: number; count: number; confirmed: number }>(
     `with r as (
-       select pr.poll_id, pr.option_index, pr.choices, pr.ratings, coalesce(pr.confirmed, p.confirmed) as confirmed
-         from poll_responses pr left join participants p on p.id = pr.participant_id
+       select pr.poll_id, pr.option_index, pr.choices, pr.ratings, pr.confirmed
+         from poll_responses pr
         where pr.poll_id = any($1::uuid[])
      ), a as (
        select poll_id, option_index::int as idx, 0 as score, confirmed from r where option_index is not null

@@ -12,7 +12,7 @@ import type { ApiKeyManager, NotificationWorkerKeyManager } from '../secrets/key
 import { UsernameTakenError } from '../participants/repository.js';
 import { bumpMetricCounter } from '../metrics/counters.js';
 import { pauseReference } from './pauseReference.js';
-import { adoptLegacyAnswer, answerSeat, seatLink, type AnswerKeyManager } from '../participants/answerLink.js';
+import { answerSeat, seatLink, type AnswerKeyManager } from '../participants/answerLink.js';
 
 type Queryable = Pool | PoolClient;
 
@@ -889,7 +889,6 @@ export async function clearStrikeCommitments(client: Queryable, initiativeId: st
 export async function commitToStrike(client: Queryable, initiativeId: string, participantId: string, km: AnswerKeyManager): Promise<void> {
   const seat = await answerSeat(client, km, participantId);
   if (!seat || seat.initiativeId !== initiativeId) return;
-  await adoptLegacyAnswer(client, seat, 'strike');
   await client.query(
     `insert into strike_commitments (initiative_id, member_link, confirmed)
      values ($1, $2, $3)
@@ -901,7 +900,7 @@ export async function commitToStrike(client: Queryable, initiativeId: string, pa
 export async function withdrawFromStrike(client: Queryable, participantId: string, km: AnswerKeyManager): Promise<void> {
   const seat = await answerSeat(client, km, participantId);
   if (!seat) return;
-  await client.query('delete from strike_commitments where member_link = $1 or participant_id = $2', [seatLink(seat, 'strike'), participantId]);
+  await client.query('delete from strike_commitments where member_link = $1', [seatLink(seat, 'strike')]);
 }
 
 export async function countStrikeCommitments(client: Queryable, initiativeId: string): Promise<number> {
@@ -930,7 +929,6 @@ export async function pledgeSupport(
   if (!dekRef) return;
   const seat = await answerSeat(client, km, participantId);
   if (!seat || seat.initiativeId !== initiativeId) return;
-  await adoptLegacyAnswer(client, seat, 'pledge');
   const pledgedAtEnc = await km.wrapDek(dekRef, new Date().toISOString());
   await client.query(
     `insert into authorization_pledges (initiative_id, member_link, confirmed, pledged_at_enc)
@@ -943,7 +941,7 @@ export async function pledgeSupport(
 export async function withdrawPledge(client: Queryable, participantId: string, km: AnswerKeyManager): Promise<void> {
   const seat = await answerSeat(client, km, participantId);
   if (!seat) return;
-  await client.query('delete from authorization_pledges where member_link = $1 or participant_id = $2', [seatLink(seat, 'pledge'), participantId]);
+  await client.query('delete from authorization_pledges where member_link = $1', [seatLink(seat, 'pledge')]);
 }
 
 export async function countPledges(client: Queryable, initiativeId: string): Promise<number> {
@@ -1009,7 +1007,6 @@ export async function commitToMeeting(
   if (!dekRef) return;
   const seat = await answerSeat(client, km, participantId);
   if (!seat || seat.initiativeId !== initiativeId) return;
-  await adoptLegacyAnswer(client, seat, 'meeting');
   const committedAtEnc = await km.wrapDek(dekRef, new Date().toISOString());
   await client.query(
     `insert into meeting_commitments (initiative_id, member_link, confirmed, committed_at_enc) values ($1, $2, $3, $4)
@@ -1021,7 +1018,7 @@ export async function commitToMeeting(
 export async function withdrawFromMeeting(client: Queryable, participantId: string, km: AnswerKeyManager): Promise<void> {
   const seat = await answerSeat(client, km, participantId);
   if (!seat) return;
-  await client.query('delete from meeting_commitments where member_link = $1 or participant_id = $2', [seatLink(seat, 'meeting'), participantId]);
+  await client.query('delete from meeting_commitments where member_link = $1', [seatLink(seat, 'meeting')]);
 }
 
 export async function countMeetingCommitments(client: Queryable, initiativeId: string): Promise<number> {

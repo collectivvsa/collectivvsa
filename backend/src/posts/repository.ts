@@ -14,7 +14,7 @@ import { runDetached } from '../secrets/requestDekCache.js';
 import { extractMentionHandles, insertMentions, replaceMentions, resolveMentions } from './mentions.js';
 import { notWithheld } from './visibility.js';
 import type { ShiftFinalTotal } from '../strike/shifts.js';
-import { adoptLegacyAnswer, answerSeat, seatLink, type AnswerKeyManager } from '../participants/answerLink.js';
+import { answerSeat, seatLink, type AnswerKeyManager } from '../participants/answerLink.js';
 import {
   answerColumns,
   answerFromRow,
@@ -1424,8 +1424,8 @@ export async function ownPollAnswersForPosts(
   if (!seat) return new Map();
   const { rows } = await client.query<{ poll_id: string; option_index: number | null; choices: number[] | null; ratings: number[] | null }>(
     `select poll_id, option_index, choices, ratings from poll_responses
-     where poll_id = any($1::uuid[]) and (member_link = any($2::text[]) or participant_id = $3)`,
-    [pollIds, pollIds.map((pollId) => seatLink(seat, 'poll', pollId)), participantId],
+     where poll_id = any($1::uuid[]) and member_link = any($2::text[])`,
+    [pollIds, pollIds.map((pollId) => seatLink(seat, 'poll', pollId))],
   );
   const own = new Map<string, StoredPollAnswer>();
   for (const row of rows) {
@@ -1443,7 +1443,6 @@ export async function upsertPollResponse(
   const columns = answerColumns(params.answer);
   const seat = await answerSeat(client, km, params.participantId);
   if (!seat) return;
-  await adoptLegacyAnswer(client, seat, 'poll', params.pollId);
   await client.query(
     `insert into poll_responses (poll_id, member_link, confirmed, option_index, choices, ratings)
      values ($1, $2, $3, $4, $5, $6)

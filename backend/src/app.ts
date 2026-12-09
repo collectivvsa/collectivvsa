@@ -35,7 +35,6 @@ import { registerBookmarkRoutes } from './posts/bookmarkRoutes.js';
 import { registerDocumentRoutes } from './documents/routes.js';
 import { registerSupportRoutes } from './support/routes.js';
 import { registerSearchRoutes } from './search/routes.js';
-import { registerAdsRoutes } from './ads/routes.js';
 import { registerBroadcastRoutes } from './broadcasts/routes.js';
 import { registerPushRoutes } from './push/routes.js';
 import { registerReportRoutes } from './reports/routes.js';
@@ -224,7 +223,6 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
   await registerDocumentRoutes(app, config);
   await registerSupportRoutes(app, config);
   registerSearchRoutes(app, config);
-  await registerAdsRoutes(app);
   await registerPushRoutes(app, config);
   await registerCheckinRoutes(app, config);
   await registerVouchRoutes(app, config);

@@ -44,8 +44,6 @@ export const PUBLIC_SUMMARY_LIMITS: TokenBucketLimits = { capacity: 120, refillP
 
 export const DRAFT_LIMITS: TokenBucketLimits = { capacity: 20, refillPerSecond: 20 / 600 };
 
-export const ADS_EVENT_LIMITS: TokenBucketLimits = { capacity: 60, refillPerSecond: 60 / 60 };
-
 export const SUPPORT_AVATAR_LIMITS: TokenBucketLimits = { capacity: 120, refillPerSecond: 120 / 60 };
 
 // The limits for joining with the code and vouching. The record a vouch signing request leaves holds a

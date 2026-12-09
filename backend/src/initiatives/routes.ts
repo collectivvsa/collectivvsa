@@ -97,7 +97,7 @@ import { AVATAR_KEYS } from '../avatars.js';
 import { recordAppearancePick } from '../admin/appearancePicks.js';
 import { generateQrPngBase64 } from '../lib/qr.js';
 import { buildDataInventory, buildKeyViewPage, getCategoryPage, DATA_PAGE_SIZE, DATA_MAX_PAGE_SIZE } from './dataInventory.js';
-import { adoptLegacyAnswer, answerSeat, seatLink } from '../participants/answerLink.js';
+import { answerSeat, seatLink } from '../participants/answerLink.js';
 
 const UNION_DRIVE_ANNOUNCEMENT =
   "Pledges for a union are open here. If you'd support forming a union, add your pledge in the Union tab. Only the total is ever shown, never who pledged.";
@@ -2307,7 +2307,6 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
       const column = change.step === 'commit' ? 'committed_from' : 'took_part_from';
       const seat = await answerSeat(client, app.keyManager, me);
       if (!seat || seat.initiativeId !== initiativeId) return 'no_test' as const;
-      await adoptLegacyAnswer(client, seat, 'test');
       const link = seatLink(seat, 'test');
       if (change.value) {
         await client.query(
