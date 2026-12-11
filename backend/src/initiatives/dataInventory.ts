@@ -213,28 +213,20 @@ const OTHERS_READ_NOTE: Copy = 'data.inv.fieldNote.when-someone-else-last-read-a
 const OTHERS_REFS_NOTE: Copy = 'data.inv.fieldNote.when-someone-else-cleared-their-note-is-theirs';
 function ownMarkerField(label: Copy, state: MarkerState | null, key: MarkerKey, note: Copy): DataField {
   const at = state?.markers[key] ?? null;
-  const field = dateField(label, at === null ? null : new Date(Date.parse(at)), note);
-  return state?.plain.has(key) ? field : encIfPresent(field, 1);
+  return encIfPresent(dateField(label, at === null ? null : new Date(Date.parse(at)), note), 1);
 }
-function othersMarkerField(label: Copy, note: Copy, sealed: boolean): DataField {
-  const field = hiddenFromYou(label, note);
-  return sealed ? enc(field, 1) : field;
+function othersMarkerField(label: Copy, note: Copy): DataField {
+  return enc(hiddenFromYou(label, note), 1);
 }
 interface GroupSealed {
-  markers: boolean;
   passwords: boolean;
 }
 async function groupSealed(db: Pool, initiativeId: string): Promise<GroupSealed> {
-  const { rows } = await db.query<{ markers: boolean; passwords: boolean }>(
-    `select not exists (
-       select 1 from participants where initiative_id = $1
-          and (read_feed_at is not null or read_room_at is not null or read_support_at is not null or read_team_at is not null
-               or read_verified_at is not null or refs_feed_at is not null or refs_room_at is not null or refs_verified_at is not null)
-     ) as markers,
-     not exists (select 1 from participants where initiative_id = $1 and ${PLAIN_PASSWORD_HASH('password_hash')}) as passwords`,
+  const { rows } = await db.query<{ passwords: boolean }>(
+    `select not exists (select 1 from participants where initiative_id = $1 and ${PLAIN_PASSWORD_HASH('password_hash')}) as passwords`,
     [initiativeId],
   );
-  return { markers: rows[0]?.markers ?? false, passwords: rows[0]?.passwords ?? false };
+  return { passwords: rows[0]?.passwords ?? false };
 }
 function passwordField(label: Copy, note: Copy, sealed: boolean): DataField {
   const field = oneWay(label, note);
@@ -575,8 +567,8 @@ async function ownShiftFields(
     const links = seat ? (await shiftIdsOf(db, initiativeId)).map((shiftId) => seatLink(seat, 'shift', shiftId)) : [];
     const { rows } = await db.query<{ signed_up_at: Date; shift_enc: Buffer; scope: 'group' | 'verified' }>(
       `select g.signed_up_at, s.shift_enc, s.scope from strike_shift_signups g join strike_shifts s on s.id = g.shift_id
-        where s.initiative_id = $1 and (g.participant_id = $2 or g.member_link = any($3::text[])) order by g.signed_up_at`,
-      [initiativeId, participantId, links],
+        where s.initiative_id = $1 and g.member_link = any($2::text[]) order by g.signed_up_at`,
+      [initiativeId, links],
     );
     for (const r of rows) {
       let shift: StoredShift | null = null;
@@ -1037,15 +1029,15 @@ function organizerParticipantRecord(row: {
             dateField('data.inv.field.stopped-being-the-organizer', row.former_organizer_at, 'data.inv.fieldNote.set-only-when-a-transfer-moved-the-initiative'),
           ] as DataField[])
         : ([
-            othersMarkerField('data.inv.field.last-read-the-general-feed', OTHERS_READ_NOTE, row.sealed.markers),
-            othersMarkerField('data.inv.field.last-read-the-organizers-room', OTHERS_READ_NOTE, row.sealed.markers),
-            othersMarkerField('data.inv.field.last-read-the-support-chat', OTHERS_READ_NOTE, row.sealed.markers),
-            othersMarkerField('data.inv.field.last-read-the-conversation-with-the-team', OTHERS_READ_NOTE, row.sealed.markers),
+            othersMarkerField('data.inv.field.last-read-the-general-feed', OTHERS_READ_NOTE),
+            othersMarkerField('data.inv.field.last-read-the-organizers-room', OTHERS_READ_NOTE),
+            othersMarkerField('data.inv.field.last-read-the-support-chat', OTHERS_READ_NOTE),
+            othersMarkerField('data.inv.field.last-read-the-conversation-with-the-team', OTHERS_READ_NOTE),
             ...othersTeamReadFields(),
-            othersMarkerField('data.inv.field.last-read-the-verified-chat', OTHERS_READ_NOTE, row.sealed.markers),
-            othersMarkerField('data.inv.field.references-note-cleared-in-the-feed', OTHERS_REFS_NOTE, row.sealed.markers),
-            othersMarkerField('data.inv.field.references-note-cleared-in-the-room', OTHERS_REFS_NOTE, row.sealed.markers),
-            othersMarkerField('data.inv.field.references-note-cleared-in-the-verified-chat', OTHERS_REFS_NOTE, row.sealed.markers),
+            othersMarkerField('data.inv.field.last-read-the-verified-chat', OTHERS_READ_NOTE),
+            othersMarkerField('data.inv.field.references-note-cleared-in-the-feed', OTHERS_REFS_NOTE),
+            othersMarkerField('data.inv.field.references-note-cleared-in-the-room', OTHERS_REFS_NOTE),
+            othersMarkerField('data.inv.field.references-note-cleared-in-the-verified-chat', OTHERS_REFS_NOTE),
           ] as DataField[])),
       row.has_username_digest
         ? keyedOneWay('data.inv.field.username-index','data.inv.fieldNote.a-one-way-hmac-of-their-username-stored-so-two')
@@ -1232,7 +1224,6 @@ async function buildParticipantsCategory(
     recovery_selector: string | null;
     recovery_code_acknowledged: boolean;
     joined_at: Date;
-    checked_in_at: Date | null;
     signup_meta_enc: Buffer | null;
     confirmed: boolean;
     organizing_meta_enc: Buffer | null;
@@ -1245,7 +1236,7 @@ async function buildParticipantsCategory(
     sign_public_key: string | null; has_sign_locked: boolean; has_key_confirmed: boolean; team_can_write_enc: Buffer | null;
   }>(
     `select handle, username_enc, avatar_enc, emblem_enc, can_post, is_organizer, co_organizer_state, co_organizer_revoked_unseen,
-            (identity_digest is not null) as has_identity_digest, operator_muted, operator_mute_ref, notify_email, notify_email_digests, notify_email_undeliverable_at, notify_phone, notify_lang, joined_at, checked_in_at, signup_meta_enc,
+            (identity_digest is not null) as has_identity_digest, operator_muted, operator_mute_ref, notify_email, notify_email_digests, notify_email_undeliverable_at, notify_phone, notify_lang, joined_at, signup_meta_enc,
             (password_hash like 'k1.%') as password_sealed,
             identity_notice_dismissed_at, former_organizer_at,
             recovery_selector, recovery_code_acknowledged, confirmed, organizing_meta_enc, display_settings_enc,
@@ -1264,12 +1255,10 @@ async function buildParticipantsCategory(
   const me = rows[0];
   const ownMarkers = me ? await readMarkerState(db, km, viewer.subjectId) : null;
   const ownCheckinSeat = me ? await answerSeat(db, km, viewer.subjectId) : null;
-  const ownCheckedInAt =
-    me?.checked_in_at ??
-    (ownCheckinSeat
-      ? ((await db.query<{ checked_in_at: Date }>('select checked_in_at from strike_checkins where member_link = $1', [seatLink(ownCheckinSeat, 'checkin')]))
-          .rows[0]?.checked_in_at ?? null)
-      : null);
+  const ownCheckedInAt = ownCheckinSeat
+    ? ((await db.query<{ checked_in_at: Date }>('select checked_in_at from strike_checkins where member_link = $1', [seatLink(ownCheckinSeat, 'checkin')]))
+        .rows[0]?.checked_in_at ?? null)
+    : null;
   const hasPendingReset = me ? await hasLiveRecoveryRequest(db, { participantId: viewer.subjectId }) : false;
   let signupMeta: AcceptanceMeta & { identityMethod?: string; ageAttestedAt?: string | null; usAttestedAt?: string | null } = {};
   if (me?.signup_meta_enc) {
@@ -2018,7 +2007,7 @@ async function groupOrganizingFields(db: Pool, initiativeId: string, decryptCont
 
 interface TeamMessageRow {
   author_id: string | null;
-  member_id: string | null;
+  owner_id: string | null;
   body_enc: Buffer;
   body_sealed: boolean;
   meeting_enc: Buffer | null;
@@ -2063,22 +2052,21 @@ async function pageTeamThread(
   const team = viewer.isLead;
   if (!team && !viewer.participantId) return { records: [], hasMore: false, cursor: null };
   const { rows: page0 } = await db.query<{
-    author_id: string | null; member_id: string | null; member_link: string | null; body_enc: Buffer; body_sealed: boolean;
+    author_id: string | null; member_link: string; body_enc: Buffer; body_sealed: boolean;
     meeting_enc: Buffer | null; trust_share_enc: Buffer | null; created_at: Date; edited_at: Date | null; answered_at: Date | null;
     franking_tag_enc: Buffer | null; content_dek_ref: string;
   }>(
-    `select m.author_id, m.member_id, m.member_link, m.body_enc, m.body_sealed, m.meeting_enc, m.trust_share_enc, m.created_at,
+    `select m.author_id, m.member_link, m.body_enc, m.body_sealed, m.meeting_enc, m.trust_share_enc, m.created_at,
             m.edited_at, m.answered_at, m.franking_tag_enc, i.content_dek_ref
        from team_messages m join initiatives i on i.id = m.initiative_id
-      where m.initiative_id = $1 ${team ? '' : 'and (m.member_id = $4 or m.member_link = $5)'}
-      order by ${team ? 'coalesce(m.member_id::text, m.member_link), ' : ''}m.created_at, m.id limit $2 offset $3`,
+      where m.initiative_id = $1 ${team ? '' : 'and m.member_link = $4'}
+      order by ${team ? 'm.member_link, ' : ''}m.created_at, m.id limit $2 offset $3`,
     team
       ? [initiativeId, opts.limit + 1, offset]
-      : [initiativeId, opts.limit + 1, offset, viewer.participantId, await teamThreadLink(db, km, viewer.participantId!)],
+      : [initiativeId, opts.limit + 1, offset, await teamThreadLink(db, km, viewer.participantId!)],
   );
   const owners = page0.length ? await teamThreadOwners(db, km, initiativeId, page0[0]!.content_dek_ref, page0) : new Map<string, string>();
-  const ownerOf = (r: { member_id: string | null; member_link: string | null }) =>
-    r.member_id ?? (r.member_link ? owners.get(r.member_link) ?? null : team ? null : viewer.participantId);
+  const ownerOf = (r: { member_link: string }) => owners.get(r.member_link) ?? null;
   const ids = [...new Set(page0.flatMap((r) => [ownerOf(r), r.author_id]).filter((id): id is string => id !== null))];
   const { rows: people } = await db.query<{ id: string; handle: string; username_enc: Buffer | null; username_sealed: Buffer | null; username_hash_enc: Buffer | null }>(
     'select id, handle, username_enc, username_sealed, username_hash_enc from participants where id = any($1::uuid[])',
@@ -2091,7 +2079,7 @@ async function pageTeamThread(
     const author = byId.get(r.author_id ?? owner ?? '');
     if (!member || !author) return [];
     return [{
-      author_id: r.author_id ?? owner, member_id: owner, body_enc: r.body_enc, body_sealed: r.body_sealed, meeting_enc: r.meeting_enc,
+      author_id: r.author_id ?? owner, owner_id: owner, body_enc: r.body_enc, body_sealed: r.body_sealed, meeting_enc: r.meeting_enc,
       trust_share_enc: r.trust_share_enc, created_at: r.created_at, edited_at: r.edited_at, answered_at: r.answered_at,
       franking_tag_enc: r.franking_tag_enc,
       author_handle: author.handle, author_username_enc: author.username_enc, author_username_sealed: author.username_sealed,
@@ -2111,7 +2099,7 @@ async function pageTeamThread(
 async function teamMessageRecord(r: TeamMessageRow, team: boolean, viewerParticipantId: string | null, decryptContent: DecryptContent): Promise<DataRecord> {
   const frankingTag = r.franking_tag_enc ? await decryptContent(r.franking_tag_enc).catch(() => '') : null;
   const author = { handle: r.author_handle, username_sealed: r.author_username_sealed, username_hash_enc: r.author_username_hash_enc };
-  const mine = team ? r.author_id === viewerParticipantId : r.author_id === r.member_id;
+  const mine = team ? r.author_id === viewerParticipantId : r.author_id === r.owner_id;
   const from = mine
     ? visible('data.inv.field.from', 'data.inv.fieldValue.you')
     : await memberNameField('data.inv.field.from', r.author_username_enc, author, decryptContent);
@@ -2374,15 +2362,15 @@ function withheldParticipantRecord(sealed: GroupSealed): DataRecord {
       enc(visible('data.inv.field.avatar-emblem', 'data.inv.fieldValue.leads-only', 'data.inv.fieldNote.only-the-organizers-and-co-organizers-badges'), 1),
       hiddenFromYou('data.inv.field.co-organizer-removal-notice','data.inv.fieldNote.whether-they-are-still-waiting-to-be-told-a-co',
       ),
-      othersMarkerField('data.inv.field.last-read-the-general-feed', OTHERS_READ_NOTE, sealed.markers),
-      othersMarkerField('data.inv.field.last-read-the-organizers-room', OTHERS_READ_NOTE, sealed.markers),
-      othersMarkerField('data.inv.field.last-read-the-support-chat', OTHERS_READ_NOTE, sealed.markers),
-      othersMarkerField('data.inv.field.last-read-the-conversation-with-the-team', OTHERS_READ_NOTE, sealed.markers),
+      othersMarkerField('data.inv.field.last-read-the-general-feed', OTHERS_READ_NOTE),
+      othersMarkerField('data.inv.field.last-read-the-organizers-room', OTHERS_READ_NOTE),
+      othersMarkerField('data.inv.field.last-read-the-support-chat', OTHERS_READ_NOTE),
+      othersMarkerField('data.inv.field.last-read-the-conversation-with-the-team', OTHERS_READ_NOTE),
       ...othersTeamReadFields(),
-      othersMarkerField('data.inv.field.last-read-the-verified-chat', OTHERS_READ_NOTE, sealed.markers),
-      othersMarkerField('data.inv.field.references-note-cleared-in-the-feed', OTHERS_REFS_NOTE, sealed.markers),
-      othersMarkerField('data.inv.field.references-note-cleared-in-the-room', OTHERS_REFS_NOTE, sealed.markers),
-      othersMarkerField('data.inv.field.references-note-cleared-in-the-verified-chat', OTHERS_REFS_NOTE, sealed.markers),
+      othersMarkerField('data.inv.field.last-read-the-verified-chat', OTHERS_READ_NOTE),
+      othersMarkerField('data.inv.field.references-note-cleared-in-the-feed', OTHERS_REFS_NOTE),
+      othersMarkerField('data.inv.field.references-note-cleared-in-the-room', OTHERS_REFS_NOTE),
+      othersMarkerField('data.inv.field.references-note-cleared-in-the-verified-chat', OTHERS_REFS_NOTE),
       hiddenFromYou('data.inv.field.stopped-being-the-organizer', 'data.inv.fieldNote.whether-somebody-else-once-held-this-initiative'),
       hiddenFromYou('data.inv.field.reset-link-pending', 'data.inv.fieldNote.whether-somebody-else-is-recovering-their-own'),
       hiddenFromYou('data.inv.field.when-they-joined', 'data.inv.fieldNote.the-organizer-sees-a-coarse-bucket-you-see'),
@@ -3532,9 +3520,9 @@ async function pageAgreements(
   }>(
     `select p.content_enc, p.question_enc, p.meta_enc, pa.created_at_enc, p.withheld_at, p.type, ${POST_AUTHOR_COLUMNS}
      from post_agreements pa join posts p on p.id = pa.post_id left join participants a on a.id = p.author_participant_id
-     where p.initiative_id = $1 and (pa.participant_id = $2 or pa.member_link = any($5::text[]))
-     order by p.id limit $3 offset $4`,
-    [initiativeId, viewer.subjectId, opts.limit + 1, offset, ownLinks],
+     where p.initiative_id = $1 and pa.member_link = any($4::text[])
+     order by p.id limit $2 offset $3`,
+    [initiativeId, opts.limit + 1, offset, ownLinks],
   );
   const hasMore = rows.length > opts.limit;
   const page = hasMore ? rows.slice(0, opts.limit) : rows;
@@ -4239,11 +4227,10 @@ async function buildBookmarksCategory(
     `select count(*) as count from post_bookmarks pb join posts p on p.id = pb.post_id
       where p.initiative_id = $1 ${visibleAudience}
         and (pb.scope = 'global'
-             or (pb.owner_role = $2 and ($3::uuid is null or pb.owner_participant_id = $3 or pb.owner_link = any($4::text[]))))`,
+             or (pb.owner_role = $2 and ($2 = 'organizer' or pb.owner_link = any($3::text[]))))`,
     [
       initiativeId,
       viewer.role,
-      viewer.role === 'participant' ? viewer.subjectId : null,
       viewer.role === 'participant'
         ? await ownBookmarkLinks(db, km, { role: 'participant', subjectId: viewer.subjectId }, await ownBookmarkedPosts(db, km, viewer.subjectId))
         : [],
@@ -4783,12 +4770,11 @@ async function pageSupport(
     member_read_at: Date | null;
     owned: boolean;
   }>(
-    `select handle, kind, member_read_at, coalesce(author_participant_id = $1 or author_link = any($3::text[]), false) as owned
+    `select handle, kind, member_read_at, coalesce(author_link = any($2::text[]), false) as owned
        from support_conversations
-      where author_participant_id = $1 or author_link = any($3::text[])
-         or ($2::text is not null and initiative_id = $2 and owner_role = 'organizer'
-             and author_participant_id is null and author_link is null)`,
-    [viewer.participantId, viewer.role === 'organizer' ? initiativeId : null, await ownThreadLinks(db, km, viewer.participantId)],
+      where author_link = any($2::text[])
+         or ($1::text is not null and initiative_id = $1 and owner_role = 'organizer' and author_link is null)`,
+    [viewer.role === 'organizer' ? initiativeId : null, await ownThreadLinks(db, km, viewer.participantId)],
   );
   if (convRows.length === 0) return { records: [], hasMore: false, cursor: null };
   const kindByHandle = new Map(convRows.map((r) => [r.handle, r.kind]));
@@ -4874,11 +4860,10 @@ async function hasOwnSupportNote(db: Pool, initiativeId: string, viewer: Invento
     `select exists(
        select 1 from support_notes n join support_conversations c on c.handle = n.handle
        where n.note_enc is not null
-         and (c.author_participant_id = $1 or c.author_link = any($3::text[])
-              or ($2::text is not null and c.initiative_id = $2 and c.owner_role = 'organizer'
-                  and c.author_participant_id is null and c.author_link is null))
+         and (c.author_link = any($2::text[])
+              or ($1::text is not null and c.initiative_id = $1 and c.owner_role = 'organizer' and c.author_link is null))
      ) as has`,
-    [viewer.participantId, viewer.role === 'organizer' ? initiativeId : null, await ownThreadLinks(db, km, viewer.participantId)],
+    [viewer.role === 'organizer' ? initiativeId : null, await ownThreadLinks(db, km, viewer.participantId)],
   );
   return rows[0]?.has ?? false;
 }
@@ -4897,10 +4882,9 @@ async function buildSupportCategory(
       .query<{ created_at_enc: Buffer | null }>(
         `select created_at_enc from support_conversations
           where kind = 'member'
-            and (author_participant_id = $1 or author_link = any($3::text[])
-                 or ($2::text is not null and initiative_id = $2 and owner_role = 'organizer'
-                     and author_participant_id is null and author_link is null))`,
-        [viewer.participantId, viewer.role === 'organizer' ? initiativeId : null, await ownThreadLinks(db, km, viewer.participantId)],
+            and (author_link = any($2::text[])
+                 or ($1::text is not null and initiative_id = $1 and owner_role = 'organizer' and author_link is null))`,
+        [viewer.role === 'organizer' ? initiativeId : null, await ownThreadLinks(db, km, viewer.participantId)],
       )
       .then((r) => r.rows[0] ?? null),
   ]);
@@ -5030,8 +5014,7 @@ function reportOutcome(resolution: string): Copy {
 // reported author was an organizer, are listed without being shown.
 async function buildReportsCategory(db: Pool, initiativeId: string, viewer: InventoryViewer, decryptContent: DecryptContent, km: ContentDecryptor): Promise<DataCategory> {
   const total = viewer.participantId
-    ? await countRows(db, 'select count(*) as count from reports where reporter_participant_id = $1 or reporter_link = any($2::text[])', [
-        viewer.participantId,
+    ? await countRows(db, 'select count(*) as count from reports where reporter_link = any($1::text[])', [
         (await filerLinks(db, km, viewer.participantId)).links,
       ])
     : 0;

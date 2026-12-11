@@ -263,13 +263,13 @@
       },
       "ephemeral": {
         "title": "Estado operativo temporal",
-        "description": "Para proteger el servicio y hacer el trabajo en segundo plano, guardamos algo de estado de corta vida aparte de la base de datos. Los contadores de seguridad cuentan las solicitudes recientes por una huella de un solo sentido de la dirección de red, y bloquean brevemente una cuenta tras varios intentos fallidos de inicio de sesión. Los trabajos en segundo plano, como enviar un resumen o cerrar una iniciativa, llevan solo los identificadores que necesitan, con cualquier contacto de notificación todavía cifrado. Unas marcas anotan una iniciativa y una fecha para que ninguna notificación salga dos veces. En los grupos que permiten unirse solo con el código, los códigos de aval duran 30 segundos, las instantáneas de los recuentos y los pequeños acertijos que frenan las uniones automatizadas 5 minutos, y un recuento de las uniones de la última hora una hora, y nada de eso identifica a ninguna persona integrante. Las instantáneas siguen, después de desactivar el ingreso solo con el código, mientras alguien que se unió así siga sin verificar. Mientras alguien demuestra un correo del trabajo, el código que enviamos se guarda como una huella de un solo sentido durante 10 minutos, las palabras enviadas desde una dirección del trabajo durante 30, y el pase que sigue durante 15, y ninguno lleva más que la huella de la pertenencia y cada uno se elimina al usarse. El código de quien crea una iniciativa lleva además su dirección del trabajo, cifrada, durante esos 10 minutos, porque su huella solo se puede calcular cuando la iniciativa ya existe. El título y el dominio del empleador de una iniciativa en borrador se guardan hasta 30 minutos, sin cifrar porque su clave todavía no existe. Nada de esto contiene mensajes, encuestas ni reportes.",
+        "description": "Para proteger el servicio y hacer el trabajo en segundo plano, guardamos algo de estado de corta vida aparte de la base de datos. Los contadores de seguridad cuentan las solicitudes recientes por una huella de un solo sentido de la dirección de red, y bloquean brevemente una cuenta tras varios intentos fallidos de inicio de sesión. Los trabajos en segundo plano, como enviar un resumen o cerrar una iniciativa, llevan solo los identificadores que necesitan, con cualquier contacto de notificación todavía cifrado. Unas marcas anotan una iniciativa y una fecha para que ninguna notificación salga dos veces. En los grupos que permiten unirse solo con el código, los códigos de aval duran 30 segundos, las instantáneas de los recuentos y los pequeños acertijos que frenan las uniones automatizadas 5 minutos, y un recuento de las uniones de la última hora una hora, y nada de eso identifica a ninguna persona integrante. Las instantáneas siguen, después de desactivar el ingreso solo con el código, mientras alguien que se unió así siga sin confirmar. Mientras alguien demuestra un correo del trabajo, el código que enviamos se guarda como una huella de un solo sentido durante 10 minutos, las palabras enviadas desde una dirección del trabajo durante 30, y el pase que sigue durante 15, y ninguno lleva más que la huella de la pertenencia y cada uno se elimina al usarse. El código de quien crea una iniciativa lleva además su dirección del trabajo, cifrada, durante esos 10 minutos, porque su huella solo se puede calcular cuando la iniciativa ya existe. El título y el dominio del empleador de una iniciativa en borrador se guardan hasta 30 minutos, sin cifrar porque su clave todavía no existe. Nada de esto contiene mensajes, encuestas ni reportes.",
         "note": "Igual que los registros de solicitudes, queda fuera del registro de la iniciativa. Casi todo dura minutos: un trabajo terminado deja una línea en un historial breve y con límite, y lo que no se usa desaparece en 30 minutos. Las marcas de notificación pueden durar dos semanas, y cerrar la iniciativa las elimina."
       },
       "deviceStorage": {
         "title": "En este dispositivo",
-        "description": "Tu navegador guarda algunas cosas en este dispositivo, no nosotros. No podemos leerlas, y salen del dispositivo solo cuando las envías o cuando un aval o una verificación se añade a tu pertenencia. Un registro de asistencia sin conexión guarda su código y la cuenta que lo dejó en espera hasta que vuelves a tener conexión. Un aval escaneado guarda el aval, su momento al azar y un pase de un solo uso para un grupo lleno, hasta que el aval se envía la primera vez que inicias sesión aquí después de ese momento. Una verificación con tu cuenta o tu correo del trabajo guarda lo mismo, sin pase, y esta pestaña la guarda sin terminar mientras inicias sesión con Google o Microsoft. Si no se usan, se eliminan a los 30 días. Las palabras de un correo de verificación que envías se quedan en esta pestaña hasta que se confirma, se acaban los intentos o se cierra la pestaña, 30 minutos como máximo. Mientras tu sesión está abierta, una copia de tu clave privada que solo se abre durante esta sesión te evita la contraseña al recargar. Cerrar la sesión la borra, y una copia que deje una aplicación cerrada sin cerrar la sesión ya no puede abrirse y se borra la próxima vez que se abra aquí un grupo. Mientras te unes con un enlace o un código QR, esta pestaña guarda las palabras de invitación y, si vienen de un cartel, la huella de la clave de quien lo hizo en el equipo de organización, una hora como máximo. Tras restablecer tu contraseña por correo, guarda una marca que explica por qué se te vuelven a pedir las palabras, hasta que se muestra. El navegador también recuerda qué publicaciones leíste, qué avisos descartaste, si quien organiza plegó la guía, y tus ajustes de visualización: modo claro u oscuro, idioma y tema.",
-        "note": "Cerrar la sesión lo borra todo, también los ajustes de visualización, para que un ordenador compartido o del trabajo no muestre que esta iniciativa se usó en él. La excepción es un aval o una verificación en espera: al cerrar la sesión se te pregunta si conservarlo, y el cierre automático tras 30 minutos de inactividad lo conserva. Cerrar la iniciativa no llega a tu dispositivo. Si alguien se lo queda con tu sesión abierta, da por expuesto lo que muestra la aplicación."
+        "description": "Tu navegador guarda algunas cosas en este dispositivo, no nosotros. No podemos leerlas, y salen del dispositivo solo cuando las envías o cuando un aval o una confirmación se añade a tu pertenencia. Un registro de asistencia sin conexión guarda su código y la cuenta que lo dejó en espera hasta que vuelves a tener conexión. Un aval escaneado guarda el aval, su momento al azar y un pase de un solo uso para un grupo lleno, hasta que el aval se envía la primera vez que inicias sesión aquí después de ese momento. Una confirmación con tu cuenta o tu correo del trabajo guarda lo mismo, sin pase, y esta pestaña la guarda sin terminar mientras inicias sesión con Google o Microsoft. Si no se usan, se eliminan a los 30 días. Las palabras de un correo de confirmación que envías se quedan en esta pestaña hasta que se confirma, se acaban los intentos o se cierra la pestaña, 30 minutos como máximo. Mientras tu sesión está abierta, una copia de tu clave privada que solo se abre durante esta sesión te evita la contraseña al recargar. Cerrar la sesión la borra, y una copia que deje una aplicación cerrada sin cerrar la sesión ya no puede abrirse y se borra la próxima vez que se abra aquí un grupo. Mientras te unes con un enlace o un código QR, esta pestaña guarda las palabras de invitación y, si vienen de un cartel, la huella de la clave de quien lo hizo en el equipo de organización, una hora como máximo. Tras restablecer tu contraseña por correo, guarda una marca que explica por qué se te vuelven a pedir las palabras, hasta que se muestra. El navegador también recuerda qué publicaciones leíste, qué avisos descartaste, si quien organiza plegó la guía, y tus ajustes de visualización: modo claro u oscuro, idioma y tema.",
+        "note": "Cerrar la sesión lo borra todo, también los ajustes de visualización, para que un ordenador compartido o del trabajo no muestre que esta iniciativa se usó en él. La excepción es un aval o una confirmación en espera: al cerrar la sesión se te pregunta si conservarlo, y el cierre automático tras 30 minutos de inactividad lo conserva. Cerrar la iniciativa no llega a tu dispositivo. Si alguien se lo queda con tu sesión abierta, da por expuesto lo que muestra la aplicación."
       },
       "platformTotals": {
         "title": "Totales anónimos de la plataforma",
@@ -439,7 +439,7 @@
         "username-sealed-with-the-group-key": "Nombre de usuario, sellado con la clave del grupo",
         "username-sealed-to-the-members-own-key": "Nombre de usuario, sellado con la clave propia de la persona",
         "username-hash": "Hash del nombre de usuario",
-        "verification-method": "Método de verificación",
+        "verification-method": "Método para unirse",
         "visibility": "Visibilidad",
         "when-the-team-last-updated-that-note": "Cuándo actualizó el equipo de CollectivvsA esa nota por última vez",
         "when-they-joined": "Cuándo se unió",
@@ -507,7 +507,7 @@
         "membership": "Pertenencia",
         "vouch-signing-keys": "Claves para firmar avales",
         "used-vouches-and-join-passes": "Avales y pases de entrada usados",
-        "work-accounts-and-emails-that-verified-a": "Cuentas y correos del trabajo que verificaron una pertenencia",
+        "work-accounts-and-emails-that-verified-a": "Cuentas y correos del trabajo que confirmaron una pertenencia",
         "vouches-each-week": "Avales por semana",
         "let-people-join-with-the-code-alone": "Permitir unirse solo con el código",
         "pause-joining-with-the-code-alone": "Pausar la entrada solo con el código",
@@ -560,7 +560,7 @@
         "shared-trust-count": "Colegas que te habían nombrado, según lo compartiste",
         "room-answer": "Una respuesta",
         "end-to-end-keys": "Claves de extremo a extremo",
-        "signing-key-for-the-team-check": "Clave de firma para verificar al equipo de organización",
+        "signing-key-for-the-team-check": "Clave de firma para comprobar al equipo de organización",
         "signing-key-locked": "Clave de firma, bloqueada",
         "random-value-used-with-the-password": "Valor aleatorio que se usa con la contraseña",
         "session-unlock-values": "Valores de desbloqueo de las sesiones",
@@ -693,7 +693,7 @@
         "return-expired": "Caducó antes de completarse",
         "vouched-in-person": "Con aval en persona",
         "not-vouched-yet": "Todavía sin aval",
-        "workplace-access-verified": "Acceso al trabajo verificado",
+        "workplace-access-verified": "Acceso al trabajo confirmado",
         "not-verified-yet": "Todavía sin confirmar",
         "final-count-strike": "{{committed}} se comprometieron a participar, {{checkedIn}} registraron asistencia",
         "final-count-strike-no-checkin": "{{committed}} se comprometieron a participar",
@@ -779,15 +779,15 @@
         "every-participant-and-the-organizer-can": "Cada integrante y quien organiza pueden escribirle al equipo de CollectivvsA. Cada conversación se guarda igual que la tuya, y se borra cuando la iniciativa se cierra o, para un integrante, en el momento en que sale. El equipo de CollectivvsA puede leer el texto, archivado bajo un código que no nombra a quien lo envió. Quién lo envió no se muestra a nadie, y nada de eso se te muestra aquí.",
         "how-many-of-your-browsers-devices-have-push": "Cuántos de tus navegadores o dispositivos tienen las notificaciones push activadas para esta iniciativa.",
         "it-was-published-by-a-member-who-has-since": "La publicó una persona que ya se fue, y su registro se fue con ella. Solo queda que no era un anuncio propio de quien organiza, para que no se le haga responsable de él.",
-        "kept-so-the-safety-note-stays-dismissed-when": "Se guarda para que el aviso sobre los nombres sin verificar siga descartado cuando vuelvas a entrar.",
+        "kept-so-the-safety-note-stays-dismissed-when": "Se guarda para que el aviso de que los nombres de usuario no se comprueban siga descartado cuando vuelvas a entrar.",
         "never-stored-for-anyone-we-keep-only-the-one": "No se guarda para nadie. Conservamos solo el resumen de identidad de abajo, una huella de un solo sentido.",
         "never-stored-we-keep-only-the-one-way-digest": "No se guarda. Conservamos solo el resumen de identidad de abajo, una huella de un solo sentido que no se puede convertir de vuelta en un correo.",
         "no-check-in-has-been-started-for-this-strike": "No se ha abierto ningún registro de asistencia para esta huelga.",
         "no-code-is-stored-so-no-strike-is-named": "No se almacena ningún código, así que no se nombra ninguna huelga.",
         "no-code-is-stored-a-check-in-creates-one": "No se almacena ningún código. Un registro de asistencia crea uno, y al pausarlo se conserva.",
         "none-held-for-this-record-it-predates": "No se conserva ninguna para este registro. Es anterior a las huellas de organización, así que la aplicación no puede saber si esta persona ocupa además otro lugar aquí.",
-        "not-received-the-organizer-verified-with": "No se recibe. Quien organiza verificó con el inicio de sesión de la empresa: Microsoft no envía ningún correo, y el de Google se descarta sin guardarlo. En su registro de integrante se conserva una huella de un solo sentido de la cuenta, igual que en el tuyo.",
-        "not-received-you-verified-with-your-companys": "No se recibe. Verificaste con el inicio de sesión de tu empresa: Microsoft no envía ningún correo, y el de Google se descarta sin guardarlo ni registrarlo. Tu registro de integrante conserva en su lugar una huella de un solo sentido de la cuenta, que no se puede convertir de vuelta en nada sobre ti. Evita que alguien ocupe más de un lugar aquí.",
+        "not-received-the-organizer-verified-with": "No se recibe. Quien organiza confirmó con el inicio de sesión de la empresa: Microsoft no envía ningún correo, y el de Google se descarta sin guardarlo. En su registro de integrante se conserva una huella de un solo sentido de la cuenta, igual que en el tuyo.",
+        "not-received-you-verified-with-your-companys": "No se recibe. Confirmaste con el inicio de sesión de tu empresa: Microsoft no envía ningún correo, y el de Google se descarta sin guardarlo ni registrarlo. Tu registro de integrante conserva en su lugar una huella de un solo sentido de la cuenta, que no se puede convertir de vuelta en nada sobre ti. Evita que alguien ocupe más de un lugar aquí.",
         "not-recorded-for-this-report-the-post-predates": "No se registra para este reporte. La publicación es anterior a que la aplicación guardara esa instantánea.",
         "not-recorded-this-post-predates-the-app": "No se registra. Esta publicación es anterior a que la aplicación guardara esa instantánea.",
         "not-set-the-organizer-has-not-chosen-a": "Sin definir: quien organiza no ha elegido un sector para el lugar de trabajo.",
@@ -924,7 +924,7 @@
         "you-joined-with-the-code-alone-so-no-work": "Te uniste solo con el código, así que no se usó ninguna identidad laboral. Este valor es aleatorio y no se generó a partir de ningún dato tuyo.",
         "encrypted-destroyed-when-the-initiative-closes": "Cifradas. Se destruyen cuando la iniciativa se cierra.",
         "fingerprints-that-stop-either-one-being-used": "Huellas que impiden usar cualquiera de ellos dos veces. No están vinculadas a ninguna persona integrante. Se eliminan unas cinco semanas después de cada aval.",
-        "fingerprints-that-stop-one-account-or-email": "Huellas que impiden que una cuenta o correo verifique dos veces. No están vinculadas a ninguna persona integrante, así que salir de la iniciativa no las elimina. Se eliminan cuando la iniciativa se cierra.",
+        "fingerprints-that-stop-one-account-or-email": "Huellas que impiden que una cuenta o correo confirme dos veces. No están vinculadas a ninguna persona integrante, así que salir de la iniciativa no las elimina. Se eliminan cuando la iniciativa se cierra.",
         "how-many-people-each-member-of-the-organizing": "Cuántas personas avaló cada integrante del equipo de organización, por semana. Nunca a quién. Lo ve el equipo de organización. El recuento de cada semana se elimina a las cuatro semanas.",
         "whether-people-can-join-with-the-code-alone": "Si es posible unirse solo con el código, y si la entrada o las publicaciones están limitadas.",
         "participation-history": "Una entrada por cada encuesta, reunión y huelga una vez terminada, con cuántas personas participaron y nunca quiénes. Se conserva hasta que el grupo se cierra.",
@@ -1013,7 +1013,7 @@
         "set-when-someone-on-the-organizing-team-compares-words": "Se guarda cuando alguien del equipo de organización hace una comprobación de seguridad contigo tras restablecer tu contraseña por correo.",
         "kept-for-a-member-whose-new-key-the-organizing": "Se guarda para una persona cuya nueva clave confirmó alguien del equipo de organización, para que las aplicaciones de las personas del grupo la tomen como suya. Dice que fue el equipo de organización, nunca quién.",
         "locked-under-your-own-key-so-only-your-device": "Bloqueada con tu propia clave, así que solo tu dispositivo puede abrirla.",
-        "every-members-app-seals-to-the-newest": "Cuántas hay. La aplicación de cada persona sella sus mensajes al equipo de organización con la más nueva, después de comprobarla con la clave del grupo, y con la anterior o con la clave de firma de alguien del equipo de organización a quien esa persona verificó.",
+        "every-members-app-seals-to-the-newest": "Cuántas hay. La aplicación de cada persona sella sus mensajes al equipo de organización con la más nueva, después de comprobarla con la clave del grupo, y con la anterior o con la clave de firma de alguien del equipo de organización a quien esa persona comprobó.",
         "sealed-under-the-rooms-key-only-the-team": "Se sellan con la clave de la sala, así que solo los dispositivos del equipo de organización pueden abrirlas. Nosotros no.",
         "your-public-key-and-proof-that-your-app-holds": "Tu clave pública y la prueba de que tu aplicación tiene una clave anterior de la sala, que las aplicaciones del equipo de organización con la más nueva leen en la siguiente marca de cinco minutos.",
         "the-newest-a-copy-is-kept-for-each-of-the": "La más reciente. Se guarda una copia por cada clave del grupo que tienes.",
@@ -1046,7 +1046,7 @@
         "set-when-someone-leaves-or-is-removed": "Se fija cuando hay una baja en el grupo, para que la aplicación de una persona del grupo cree una clave nueva. No se muestra a nadie, porque diría cuándo fue la baja. Se borra cuando se crea la clave nueva.",
         "how-many-newcomers-requests-your-app-answered": "A cuántas solicitudes de personas nuevas respondió tu aplicación, entregando la clave o diciendo que las palabras no coincidían. No se muestra cuáles, porque eso diría quién pidió. Cada una se borra cuando se cierra su solicitud.",
         "each-is-sealed-to-that-members-own-key-only": "Cada una está sellada con la clave de esa persona. Solo su dispositivo puede abrirla.",
-        "kept-by-your-app-so-it-can-tell-when": "Lo guarda tu aplicación para notar cuándo un identificador empieza a escribir con otra clave, y a quién del equipo de organización verificaste, con una comprobación de seguridad o con el código QR de un cartel. En las aplicaciones del equipo de organización, también dice que el historial del grupo ya se selló. Está sellado con tu propia clave, así que solo tu dispositivo puede abrirlo.",
+        "kept-by-your-app-so-it-can-tell-when": "Lo guarda tu aplicación para notar cuándo un identificador empieza a escribir con otra clave, y a quién del equipo de organización comprobaste, con una comprobación de seguridad o con el código QR de un cartel. En las aplicaciones del equipo de organización, también dice que el historial del grupo ya se selló. Está sellado con tu propia clave, así que solo tu dispositivo puede abrirlo.",
         "made-by-your-app-the-first-time-it-opens": "Tu aplicación lo crea la primera vez que abre un mensaje sellado de otra persona.",
         "each-members-app-keeps-its-own-sealed-to": "La aplicación de cada persona guarda el suyo, sellado con su propia clave.",
         "each-holds-that-members-public-key-and-proof-that-one-minute": "Cada una guarda la clave pública de esa persona y la prueba de que conoce las palabras de invitación del grupo. Las aplicaciones de las personas que tienen la clave leen las que esperan en la siguiente marca de un minuto, para responderlas.",
@@ -1147,7 +1147,8 @@
     "heading": "Idioma",
     "body": "El idioma en que se muestra esta aplicación, guardado solo en este dispositivo. Los correos de notificación usan el idioma que configuras junto con tus datos de contacto.",
     "bodyAccount": "El idioma en que se muestra esta aplicación, guardado con tu cuenta en este grupo para que se aplique en cada dispositivo donde inicies sesión. Los correos de notificación usan el idioma que configuras junto con tus datos de contacto.",
-    "consoleBody": "El idioma en que se muestra esta consola, guardado solo en este dispositivo."
+    "consoleBody": "El idioma en que se muestra esta consola, guardado solo en este dispositivo.",
+    "consoleBodyNotify": "El idioma en que se muestra esta consola, guardado en este dispositivo. Los correos de aviso usan el idioma que tenía cuando guardaste por última vez la configuración de avisos."
   },
   "participantNotify": {
     "notifyLanguageLabel": "Idioma de los correos de aviso",
@@ -1186,24 +1187,24 @@
     "decline": "No, mantener {{language}}"
   },
   "identityPrivacy": {
-    "layGoogle": "Iniciar sesión con Google confirma que la persona tiene una cuenta de la empresa. Nunca conservamos su correo, solo una <f>huella</f> que no se puede revertir, para que nadie pueda verificar dos veces.",
-    "layMicrosoft": "Iniciar sesión con Microsoft 365 confirma que la persona tiene una cuenta de la empresa. Nunca recibimos su correo ni su nombre, y solo conservamos una <f>huella</f> que no se puede revertir, para que nadie pueda verificar dos veces.",
-    "layEmail": "Un código de un solo uso confirma que la persona puede recibir correo en esa dirección del trabajo. Nunca conservamos la dirección, solo una <f>huella</f> que no se puede revertir, para que nadie pueda verificar dos veces.",
-    "layEmailWords": "Las palabras de verificación confirman que la persona puede enviar correo desde esa dirección del trabajo. Nunca conservamos la dirección, solo una <f>huella</f> que no se puede revertir, para que nadie pueda verificar dos veces.",
+    "layGoogle": "Iniciar sesión con Google confirma que la persona tiene una cuenta de la empresa. Nunca conservamos su correo, solo una <f>huella</f> que no se puede revertir, para que nadie pueda confirmar dos veces.",
+    "layMicrosoft": "Iniciar sesión con Microsoft 365 confirma que la persona tiene una cuenta de la empresa. Nunca recibimos su correo ni su nombre, y solo conservamos una <f>huella</f> que no se puede revertir, para que nadie pueda confirmar dos veces.",
+    "layEmail": "Un código de un solo uso confirma que la persona puede recibir correo en esa dirección del trabajo. Nunca conservamos la dirección, solo una <f>huella</f> que no se puede revertir, para que nadie pueda confirmar dos veces.",
+    "layEmailWords": "Las palabras de verificación confirman que la persona puede enviar correo desde esa dirección del trabajo. Nunca conservamos la dirección, solo una <f>huella</f> que no se puede revertir, para que nadie pueda confirmar dos veces.",
     "techEmailWords": "Envías las cuatro palabras desde tu dirección del trabajo a una dirección tuya y agregas ese mensaje aquí. Tu dispositivo nos envía solo lo que firmó el sistema de correo de tu empresa: las líneas de encabezado y, si las palabras están en él, el mensaje. Comprobamos la firma con la clave publicada de tu empresa y buscamos las palabras, y no guardamos nada de ello. El sistema de correo de tu empresa registra el mensaje, como registra cualquier correo, pero va a tu propia dirección y las palabras son comunes, así que nada en él menciona a CollectivvsA.",
-    "emailHandlingWords": "Tu dirección se lee del mensaje solo para verificarte, y nunca la guardamos ni la registramos. No interviene ningún proveedor de correo nuestro, porque no enviamos nada a tu dirección del trabajo.",
+    "emailHandlingWords": "Tu dirección se lee del mensaje solo para confirmar tu acceso al trabajo, y nunca la guardamos ni la registramos. No interviene ningún proveedor de correo nuestro, porque no enviamos nada a tu dirección del trabajo.",
     "infoCta": "Cómo reducimos la exposición de tu identidad",
     "techGoogle": "El inicio de sesión con Google pide solo tu identificador de cuenta y tu correo, nunca tu perfil. El correo hace falta solo porque, sin él, Google omite el dominio de tu lugar de trabajo, y lo descartamos. De la respuesta firmada de Google usamos solo dos datos: tu identificador de cuenta y ese dominio. Que el dominio coincida no demuestra por sí solo que trabajes allí actualmente.",
     "googleFingerprint": "Solo conservamos una <f>huella</f> de tu identificador de cuenta, hecha con una clave propia de esta iniciativa, y nunca tu correo, el identificador en bruto ni el token de Google.",
     "techMicrosoft": "El inicio de sesión con Microsoft pide solo tu identificador de cuenta. No pide correo, perfil ni acceso sin conexión, ni nada de tu correo, tus archivos o el directorio, y nunca obtenemos un perfil. La configuración de tu organización puede exigir aun así que una persona administradora lo apruebe. De la respuesta firmada de Microsoft usamos solo dos datos: un identificador de cuenta creado para esta aplicación y el identificador de tu organización. Microsoft comprueba la organización, no el dominio que escribió quien organiza, y una organización puede incluir cuentas de invitados, así que una coincidencia no demuestra por sí sola que trabajes allí actualmente.",
     "microsoftFingerprint": "Solo conservamos una <f>huella</f> de ese identificador de cuenta, hecha con una clave propia de esta iniciativa, y nunca tu correo, el identificador en bruto ni el token de Microsoft. El identificador de tu organización se comprueba, pero no forma parte de ella.",
     "techEmail": "Enviamos un código de seis dígitos a la dirección del trabajo. Sirve una vez, durante unos diez minutos, con límites estrictos de intentos y reenvíos, y solo guardamos un hash de un solo sentido de él, por poco tiempo. Introducirlo demuestra el acceso a ese buzón en ese momento, no quién eres, que trabajes allí actualmente ni que solo tú lo uses.",
-    "emailHandling": "Tu dirección se usa solo para verificarte y enviar el código, y nunca la guardamos ni la registramos. Nuestro proveedor de correo la procesa para enviar el mensaje y puede conservar el mensaje entregado durante un tiempo, según su política publicada.",
+    "emailHandling": "Tu dirección se usa solo para confirmar tu acceso al trabajo y enviar el código, y nunca la guardamos ni la registramos. Nuestro proveedor de correo la procesa para enviar el mensaje y puede conservar el mensaje entregado durante un tiempo, según su política publicada.",
     "emailFingerprint": "Solo conservamos una <f>huella</f> de tu dirección, hecha a partir de una versión normalizada de ella con una clave propia de esta iniciativa.",
     "common": {
       "heading": "Cómo reducimos la exposición de tu identidad",
       "kms": "La clave que crea las huellas se queda en una bóveda de claves restringida en nuestros servidores, nunca en la aplicación ni en tu dispositivo.",
-      "confirm": "Una huella se compara solo después de que verificas, y nada en la aplicación puede buscar a otra persona. Con autorización legal, un proceso aparte, restringido y registrado, puede comprobar un identificador exacto contra esta iniciativa y responde solo sí o no."
+      "confirm": "Una huella se compara solo después de que confirmas tu acceso al trabajo, y nada en la aplicación puede buscar a otra persona. Con autorización legal, un proceso aparte, restringido y registrado, puede comprobar un identificador exacto contra esta iniciativa y responde solo sí o no."
     },
     "close": "Cerrar"
   },
@@ -1246,7 +1247,7 @@
   "employerPage": {
     "eyebrow": "Antes de empezar",
     "title": "Qué puede ver tu empleador y qué no",
-    "intro": "CollectivvsA nunca guarda tu nombre ni tu correo electrónico del trabajo. Participas con un nombre de usuario que tú eliges. A nadie de tu grupo se le muestra quién está detrás, ni siquiera a quien organiza. Lo que escribe tu grupo tiene <e>cifrado de extremo a extremo</e>, así que nadie fuera del grupo puede leerlo, ni siquiera en nuestros servidores. Hay tres cosas que quedan fuera de lo que cualquier aplicación puede controlar: el dispositivo y la red que usas, el momento en que verificas, si lo haces, y las personas que están en el grupo contigo. Aquí está cada una, sin rodeos.",
+    "intro": "CollectivvsA nunca guarda tu nombre ni tu correo electrónico del trabajo. Participas con un nombre de usuario que tú eliges. A nadie de tu grupo se le muestra quién está detrás, ni siquiera a quien organiza. Lo que escribe tu grupo tiene <e>cifrado de extremo a extremo</e>, así que nadie fuera del grupo puede leerlo, ni siquiera en nuestros servidores. Hay tres cosas que quedan fuera de lo que cualquier aplicación puede controlar: el dispositivo y la red que usas, el momento en que confirmas tu acceso al trabajo, si lo haces, y las personas que están en el grupo contigo. Aquí está cada una, sin rodeos.",
     "advice": "Usa un dispositivo personal en una conexión personal, como tu propio celular con datos móviles. Un celular con un perfil de trabajo o con una aplicación de administración de la empresa puede no ser del todo personal. Frente a los sistemas de tu empleador, este solo hábito te protege más que cualquier otra cosa.",
     "ctaHeading": "Cuando quieras, empezamos.",
     "startCta": "Crear iniciativa",
@@ -1271,14 +1272,14 @@
       },
       {
         "id": "verify",
-        "heading": "Los sistemas de tu empleador intervienen una vez como mucho, cuando verificas",
+        "heading": "Los sistemas de tu empleador intervienen una vez como mucho, cuando confirmas tu acceso al trabajo",
         "paras": [
-          "Verificar es lo que le da fuerza a un grupo. Sabes que estás entre personas de tu propio lugar de trabajo, y que el apoyo y los problemas que ves son reales y compartidos. Comprueba una vez que tienes una cuenta de la empresa de tu empleador, para que una sola persona no pueda verificar una y otra vez e inflar un apoyo que ninguna persona real dio. Los grupos que también dejan unirse solo con el código muestran, aparte, cuántas verificaron."
+          "Confirmar el acceso al trabajo es lo que le da fuerza a un grupo. Sabes que estás entre personas de tu propio lugar de trabajo, y que el apoyo y los problemas que ves son reales y compartidos. Comprueba una vez que tienes una cuenta de la empresa de tu empleador, para que una sola persona no pueda confirmar una y otra vez e inflar un apoyo que ninguna persona real dio. Los grupos que también dejan unirse solo con el código muestran, aparte, cuántas confirmaron."
         ],
         "bullets": [
           "La forma principal, un correo que te envías tú, es la que menos deja atrás. Escribes un mensaje cotidiano desde tu dirección del trabajo a tu correo personal, con las palabras de verificación en cualquier parte. El sistema de correo de tu empleador lo registra como cualquier otro correo que envías, y nada en ese registro menciona a CollectivvsA. A tu buzón del trabajo no llega nada nuestro.",
-          "Si verificas recibiendo un código, llega a un buzón que administra tu empleador, y su sistema de correo puede registrar o filtrar ese mensaje como cualquier otro. El mensaje nunca menciona a CollectivvsA, pero la dirección de quien lo envía muestra de dónde viene.",
-          "Si verificas con Google o Microsoft, ese inicio de sesión lo administra tu empleador, y sus registros normalmente mostrarán que iniciaste sesión en CollectivvsA. No pedimos nombre, ni archivos, ni directorio, y no guardamos ningún correo. No podemos borrar ese inicio de sesión de los registros de tu empleador. Si una pantalla dice que CollectivvsA necesita la aprobación de la administración, detente ahí y no envíes ninguna solicitud: les llega a quienes administran los sistemas de tu empleador, con tu nombre. Crea el grupo con Correo del trabajo. No necesita aprobación.",
+          "Si confirmas recibiendo un código, llega a un buzón que administra tu empleador, y su sistema de correo puede registrar o filtrar ese mensaje como cualquier otro. El mensaje nunca menciona a CollectivvsA, pero la dirección de quien lo envía muestra de dónde viene.",
+          "Si confirmas con Google o Microsoft, ese inicio de sesión lo administra tu empleador, y sus registros normalmente mostrarán que iniciaste sesión en CollectivvsA. No pedimos nombre, ni archivos, ni directorio, y no guardamos ningún correo. No podemos borrar ese inicio de sesión de los registros de tu empleador. Si una pantalla dice que CollectivvsA necesita la aprobación de la administración, detente ahí y no envíes ninguna solicitud: les llega a quienes administran los sistemas de tu empleador, con tu nombre. Crea el grupo con Correo del trabajo. No necesita aprobación.",
           "Es la única vez, por cada grupo al que te unes. Después inicias sesión aquí con tu propio nombre de usuario y contraseña, o con tu clave de organización, y los sistemas de tu empleador no vuelven a intervenir."
         ]
       },
@@ -1304,7 +1305,7 @@
         "bullets": [
           "Puedes leer todo antes de decir una sola palabra. El resto de integrantes solo ve tu nombre de usuario una vez que publicas en el muro general o eliges un nivel de visibilidad que lo muestre. Hasta entonces solo lo ve quien organiza, y nunca junto con tu correo. Elige un nombre de usuario que no te identifique, si eso te importa.",
           "Tus decisiones se quedan en privado. Los votos, los acuerdos, las adhesiones, los compromisos, las confirmaciones de asistencia y los registros de asistencia solo aparecen como totales, nunca con tu nombre, ni siquiera para quien organiza. Nadie más puede ver qué has leído.",
-          "En un grupo que verifica, cualquier persona con una cuenta de la empresa de tu empleador y el código de invitación puede unirse, incluso alguien de la gerencia. En un centro de trabajo de cualquier tamaño, es probable, y no solo posible, que haya alguien de la gerencia. Los grupos que verifican por correo electrónico del trabajo pueden bloquear direcciones conocidas de la gerencia, un filtro útil y no una garantía.",
+          "En un grupo que confirma el acceso al trabajo, cualquier persona con una cuenta de la empresa de tu empleador y el código de invitación puede unirse, incluso alguien de la gerencia. Vale la pena tenerlo en cuenta al publicar. Los grupos que confirman el acceso por correo electrónico del trabajo pueden bloquear direcciones conocidas de la gerencia, un filtro útil y no una garantía.",
           "Algunos grupos te dejan unirte solo con el código, así que unirte no deja nada en los sistemas de inicio de sesión ni de correo de tu empleador. En esos grupos, quien tenga el código puede leer lo que se publica.",
           "Para lo que necesita más confianza, cada grupo tiene un Chat verificado, abierto solo al equipo de organización y a las personas con quienes se reunió en persona y comprobó que no son de la gerencia."
         ]
@@ -1322,7 +1323,7 @@
         "bullets": [
           "Únete desde un dispositivo personal, en una conexión personal.",
           "Para las notificaciones, usa un correo personal, no el del trabajo. Cada notificación menciona CollectivvsA y el tipo de novedad, como una encuesta nueva, pero nunca lo que dice.",
-          "Escribe como si alguien de la gerencia pudiera estar leyendo. Para unirse verificando hace falta una cuenta de la empresa de tu empleador, y alguien de la gerencia tiene una.",
+          "Comparte a tu ritmo. Lo que publicas llega a todo el grupo, así que guarda los detalles que podrían identificarte para cuando quieras darlos, o para el Chat verificado.",
           "Si cambias de opinión, puedes salir del grupo. Tu cuenta y tus publicaciones se eliminan de inmediato, salvo unas pocas cosas que enumera la Política de Privacidad, y a nadie se le dice quién salió."
         ]
       },
@@ -1385,7 +1386,7 @@
         "id": "belong",
         "heading": "Tu lugar de trabajo, nunca tu identidad",
         "paras": [
-          "Verificar comprueba una sola cosa: que tienes una cuenta de tu empleador, para que un grupo sepa que está entre personas de su propio lugar de trabajo. Nunca pregunta quién eres, y donde un grupo verifica, quien organiza pasa por la misma comprobación que todo el mundo. Algunos grupos también dejan unirse solo con el código de invitación, sin ninguna comprobación."
+          "Confirmar el acceso al trabajo comprueba una sola cosa: que tienes una cuenta de tu empleador, para que un grupo sepa que está entre personas de su propio lugar de trabajo. Nunca pregunta quién eres, y donde un grupo confirma el acceso al trabajo, quien organiza pasa por la misma comprobación que todo el mundo. Algunos grupos también dejan unirse solo con el código de invitación, sin ninguna comprobación."
         ],
         "bullets": [
           "La forma principal es un correo que envías desde tu dirección del trabajo a tu correo personal, con las palabras de verificación dentro. Un grupo puede usar en su lugar un código de un solo uso que enviamos a tu dirección del trabajo, o el inicio de sesión de Google o de Microsoft de tu empresa.",
@@ -1394,10 +1395,10 @@
         ],
         "details": {
           "paras": [
-            "Si verificas enviando un correo, tu empleador ve un mensaje normal que enviaste a una dirección tuya. Si inicias sesión con Google o Microsoft o recibes un código, es posible que vea que iniciaste sesión o que lo recibiste, y sus registros de inicio de sesión suelen nombrar la aplicación que lo pidió, así que pedir lo mínimo no oculta que ocurrió. En un dispositivo o una red administrados por la empresa, pueden ver más. Una vez que estás dentro, la aplicación cumple: nunca guardamos tu correo del trabajo, quien organiza nunca recibe tu identidad real y los inicios de sesión posteriores nunca pasan por tu empleador.",
-            "A Microsoft le pedimos solo openid, así que no recibimos ningún nombre, correo, número de teléfono ni perfil. A Google le pedimos también el correo, porque es la única forma en que Google confirma el dominio de tu empresa, y descartamos la dirección sin guardarla. Del token firmado leemos solo dos cosas: un identificador de cuenta opaco, que se convierte en tu huella, y el dominio verificado de tu empresa, si es Google, o el tenant del trabajo, si es Microsoft. Con Microsoft, el dominio que ves es la etiqueta que escribió quien organiza, porque Microsoft confirma que comparten un tenant del trabajo, no a quién pertenece un dominio.",
+            "Si confirmas enviando un correo, tu empleador ve un mensaje normal que enviaste a una dirección tuya. Si inicias sesión con Google o Microsoft o recibes un código, es posible que vea que iniciaste sesión o que lo recibiste, y sus registros de inicio de sesión suelen nombrar la aplicación que lo pidió, así que pedir lo mínimo no oculta que ocurrió. En un dispositivo o una red administrados por la empresa, pueden ver más. Una vez que estás dentro, la aplicación cumple: nunca guardamos tu correo del trabajo, quien organiza nunca recibe tu identidad real y los inicios de sesión posteriores nunca pasan por tu empleador.",
+            "A Microsoft le pedimos solo openid, así que no recibimos ningún nombre, correo, número de teléfono ni perfil. A Google le pedimos también el correo, porque es la única forma en que Google confirma el dominio de tu empresa, y descartamos la dirección sin guardarla. Del token firmado leemos solo dos cosas: un identificador de cuenta opaco, que se convierte en tu huella, y el dominio comprobado de tu empresa, si es Google, o el tenant del trabajo, si es Microsoft. Con Microsoft, el dominio que ves es la etiqueta que escribió quien organiza, porque Microsoft confirma que comparten un tenant del trabajo, no a quién pertenece un dominio.",
             "Las palabras de verificación enviadas desde tu dirección del trabajo demuestran que puedes enviar correo desde ella, en el dominio de la empresa: el sistema de correo de tu empleador firma el correo que sale, y comprobamos esa firma con la clave que publica tu empleador. Solo leemos lo que firmó ese sistema, lo usamos para la comprobación y no guardamos nada. Un código enviado a esa dirección demuestra lo mismo en sentido contrario: que la dirección existe, que puedes leerla y que está en el dominio de la empresa.",
-            "En un grupo que verifica, exigir una cuenta del trabajo hace más difícil que alguien de fuera o un bot lo cree, o se una a él, en nombre de tu empresa. Ningún método comprueba el cargo, así que alguien de la gerencia con una cuenta de la empresa puede unirse como cualquier otra persona. Si un grupo deja unirse solo con el código, puede unirse cualquiera que lo tenga, y sus recuentos muestran aparte cuántas personas verificaron. En todos los grupos, quien puede unirse puede leer lo que se publica."
+            "En un grupo que confirma el acceso al trabajo, exigir una cuenta del trabajo hace más difícil que alguien de fuera o un bot lo cree, o se una a él, en nombre de tu empresa. Ningún método comprueba el cargo, así que alguien de la gerencia con una cuenta de la empresa puede unirse como cualquier otra persona. Si un grupo deja unirse solo con el código, puede unirse cualquiera que lo tenga, y sus recuentos muestran aparte cuántas personas confirmaron. En todos los grupos, quien puede unirse puede leer lo que se publica."
           ]
         }
       },
@@ -1417,7 +1418,7 @@
           "paras": [
             "Una huella sigue siendo información sobre ti, así que la llamamos seudónima y no anónima. Tu código de inicio de sesión solo se guarda en forma codificada, caduca en diez minutos y se elimina en cuanto lo usas. Tu contraseña nunca nos llega: tu dispositivo la convierte en un valor de inicio de sesión aparte, y solo guardamos un hash de un solo sentido de ese valor. Las palabras de verificación que envías se guardan durante treinta minutos y se eliminan al usarse.",
             "Técnicamente, la huella es HMAC(clave, identificador), un hash de un solo sentido con clave. La clave de cada iniciativa se forma con la propia clave de contenido de esa iniciativa más un valor maestro guardado en un gestor de secretos. Solo el servidor de la aplicación y las herramientas restringidas de cumplimiento llegan a usar el valor maestro. Las partes del sistema que envían notificaciones o cierran iniciativas nunca lo reciben, y ningún dispositivo lo recibe jamás. Como cada iniciativa tiene su propia clave de contenido, tu huella es distinta en cada una. Cerrar una iniciativa destruye su clave de contenido, lo que retira la huella para siempre. El valor maestro por sí solo no puede comprobar a nadie. Para quien se unió solo con el código, el identificador son 32 bytes aleatorios.",
-            "En el día a día, la huella impide que una misma cuenta del trabajo se una o verifique dos veces en la misma iniciativa, y confirma que alguien que organizaba antes y pide volver a unirse es la misma persona. En los grupos que usan códigos por correo, también permite que quienes organizan bloqueen direcciones concretas guardando solo sus huellas. Si uno de esos grupos también deja unirse solo con el código, el bloqueo deja esas direcciones fuera del recuento con confirmación, y nada más. Mientras una iniciativa está activa, existe además un proceso muy acotado para solicitudes legales válidas: con dos aprobaciones y un registro de auditoría, puede responder sí o no sobre un identificador concreto, y si se usó para verificar una pertenencia, nunca cuál. Nunca produce una lista, nunca registra el identificador por el que se le preguntó y deja de funcionar en cuanto la iniciativa se cierra."
+            "En el día a día, la huella impide que una misma cuenta del trabajo se una o confirme dos veces en la misma iniciativa, y confirma que alguien que organizaba antes y pide volver a unirse es la misma persona. En los grupos que usan códigos por correo, también permite que quienes organizan bloqueen direcciones concretas guardando solo sus huellas. Si uno de esos grupos también deja unirse solo con el código, el bloqueo deja esas direcciones fuera del recuento con confirmación, y nada más. Mientras una iniciativa está activa, existe además un proceso muy acotado para solicitudes legales válidas: con dos aprobaciones y un registro de auditoría, puede responder sí o no sobre un identificador concreto, y si se usó para confirmar una pertenencia, nunca cuál. Nunca produce una lista, nunca registra el identificador por el que se le preguntó y deja de funcionar en cuanto la iniciativa se cierra."
           ]
         }
       },
@@ -1459,7 +1460,7 @@
         "details": {
           "paras": [
             "Solo quien organiza ve la lista completa de nombres de usuario, cada uno con el avatar que eligió su integrante y un periodo aproximado de ingreso (hoy, esta semana, este mes o antes). Nunca muestra un nombre, un correo ni la hora exacta en que alguien se unió. La lista se actualiza en intervalos de cinco minutos, así que nadie puede saber al minuto cuándo se unió alguien con solo mirarla.",
-            "En los grupos que dejan unirse solo con el código, solo pueden co-organizar integrantes que verificaron o recibieron un aval, así que una invitación puede mostrarle a quien organiza si una persona lo hizo.",
+            "En los grupos que dejan unirse solo con el código, solo pueden co-organizar integrantes que confirmaron su acceso al trabajo o recibieron un aval, así que una invitación puede mostrarle a quien organiza si una persona lo hizo.",
             "Quienes co-organizan ven la misma cuadrícula de integrantes que todo el mundo. Las personas del grupo ven los avatares que cada quien eligió, y un nombre de usuario aparece solo cuando esa persona ya publicó en el muro general o eligió que el grupo lo sepa. Si alguien elige estar disponible para hablar en persona, solo quien organiza y quienes co-organizan ven su nombre de usuario. Quien organiza y quienes co-organizan se muestran siempre con su nombre de usuario, para que todo el mundo sepa quién puede moderar. Más allá de eso, la gente ve las publicaciones, cuándo se escribieron y lo que otras personas revelan en la conversación. Eso a veces permite que un grupo deduzca quién es alguien, aunque la aplicación nunca lo muestre.",
             "Marcar tu acuerdo con una publicación suma a un contador, no a una lista de nombres. Cuando una encuesta se cierra, los votos individuales se eliminan y solo quedan los totales finales.",
             "El rol de quien organiza nunca cambia de manos sin aviso. Quien organiza puede cederlo directamente a una persona de la co-organización. Si quien organiza pierde el acceso o deja de responder, una persona de la co-organización puede pedir el rol y otra tiene que aprobarlo, y después hay que esperar siete días. Durante esa semana, quien organiza o cualquier persona de la co-organización puede detenerlo, todas esas personas lo ven en la aplicación, y a quien organiza también se le avisa por correo o por notificación push si tiene esos avisos activados."
@@ -1667,9 +1668,9 @@
     "fingerprint": {
       "title": "¿Cómo funciona la huella irreversible?",
       "points": [
-        "Cuando verificas, tu correo del trabajo, o el identificador de cuenta que envía el inicio de sesión de tu empresa, se combina con la clave propia de esta iniciativa en una cadena fija de caracteres. Esa cadena es la huella que guardamos.",
+        "Cuando confirmas tu acceso al trabajo, tu correo del trabajo, o el identificador de cuenta que envía el inicio de sesión de tu empresa, se combina con la clave propia de esta iniciativa en una cadena fija de caracteres. Esa cadena es la huella que guardamos.",
         "Funciona en un solo sentido. El original y la clave producen la huella, pero la huella y la clave no pueden reconstruir el original. Ahí no hay nada que volver a leer, tampoco para nosotros.",
-        "La misma identidad da siempre la misma huella, así que una persona no puede verificar dos veces, y el original no se guarda en ninguna parte. Unirse solo con el código da una huella aleatoria, hecha a partir de nada sobre ti.",
+        "La misma identidad da siempre la misma huella, así que una persona no puede confirmar dos veces, y el original no se guarda en ninguna parte. Unirse solo con el código da una huella aleatoria, hecha a partir de nada sobre ti.",
         "Cada iniciativa tiene su propia clave, así que tus huellas en dos grupos no coinciden.",
         "Ante un proceso legal válido que nombre a una persona, podemos comprobar si su huella está en esta iniciativa. Solo responde sí o no, y no puede producir una lista ni un nombre que nadie nos haya dado.",
         "Cuando la iniciativa se cierra, la clave se destruye y la huella queda inservible."
@@ -1756,7 +1757,7 @@
     "count_one": "Se ha unido {{count}} colega",
     "count_other": "Se han unido {{count}} colegas",
     "note": "Todas las personas aquí demostraron que controlan una cuenta del trabajo, con su correo del trabajo en el dominio de tu empleador o con el inicio de sesión del empleador. Eso demuestra acceso a la cuenta, no empleo actual. Cada integrante elige un avatar de un conjunto. Los nombres de usuario aparecen solo después de publicar o de elegir mostrarlo, así que quienes no publican siguen en el anonimato.",
-    "noteCodeAlone": "Las personas se unen verificando una cuenta del trabajo de tu empleador o, en este grupo, solo con el código de invitación. Cada integrante elige un avatar de un conjunto. Los nombres de usuario aparecen solo después de publicar o de elegir mostrarlo, así que quienes no publican siguen en el anonimato.",
+    "noteCodeAlone": "Las personas se unen confirmando una cuenta del trabajo de tu empleador o, en este grupo, solo con el código de invitación. Cada integrante elige un avatar de un conjunto. Los nombres de usuario aparecen solo después de publicar o de elegir mostrarlo, así que quienes no publican siguen en el anonimato.",
     "noteInPerson": "Las personas se unen con el código de invitación, y el equipo de organización avala en persona a sus colegas. Cada integrante elige un avatar de un conjunto. Los nombres de usuario aparecen solo después de publicar o de elegir mostrarlo, así que quienes no publican siguen en el anonimato.",
     "notLiveNote": "Esta lista y este total se actualizan cada pocos minutos, así que las personas que acaban de unirse pueden tardar un momento en aparecer. La demora es deliberada y ayuda a evitar que alguien que vigile la página reconstruya la hora exacta en que cada quien se unió.",
     "organizerLabel": "Organizador/a",
@@ -1836,7 +1837,7 @@
   "createInitiative": {
     "methodUnavailable": "No está disponible ahora. Usa Correo del trabajo, o escríbenos si tu lugar de trabajo necesita este método.",
     "heading": "Crear una iniciativa",
-    "intro": "Cuatro pasos breves. No se crea nada hasta que se verifique tu acceso al trabajo.",
+    "intro": "Cuatro pasos breves. No se crea nada hasta que se confirme tu acceso al trabajo.",
     "introInPerson": "Cuatro pasos breves.",
     "stepWorkplace": "¿Qué están organizando, y dónde?",
     "titleLabel": "¿Cómo van a llamarla?",
@@ -1851,14 +1852,14 @@
     "warnInboundLine": "El código llega a un buzón que administra tu empleador. El mensaje nunca menciona el producto, pero la dirección de quien lo envía sí.",
     "warnInPersonHeading": "Pueden unirse personas de fuera",
     "warnInPersonLine": "Cualquier persona con el código de invitación puede unirse, incluso quien no trabaja ahí, y una misma persona puede unirse más de una vez. Un aval muestra a quién conoció en persona quien organiza o una persona de la co-organización.",
-    "warnCodeAloneLine": "Cualquier persona con el código de invitación puede unirse, incluso quien no trabaja ahí, y una misma persona puede unirse más de una vez. Los recuentos del grupo muestran aparte cuántas personas verificaron.",
+    "warnCodeAloneLine": "Cualquier persona con el código de invitación puede unirse, incluso quien no trabaja ahí, y una misma persona puede unirse más de una vez. Los recuentos del grupo muestran aparte cuántas personas confirmaron.",
     "methodEmailSentLabel": "Correo del trabajo",
     "methodEmailSentHint": "Un correo cotidiano enviado desde la dirección del trabajo con palabras de verificación dentro, o un código enviado a ella. Funciona con el correo de cualquier empresa.",
     "methodDetectedMicrosoft": "Se encontró Microsoft 365 en {{domain}}",
     "methodDetectHint": "Podemos comprobar Microsoft a partir del dominio. Google no se puede comprobar de antemano, así que elígelo si sabes que tu empresa lo usa. Correo del trabajo siempre funciona.",
-    "ssoRefusedGoogle": "Esa cuenta de Google no pertenece a un espacio de trabajo de {{domain}}. Tus respuestas siguen aquí, así que elige abajo otra forma de verificar.",
-    "ssoRefusedMicrosoft": "Esa cuenta de Microsoft no pertenece al tenant de tu empresa. Tus respuestas siguen aquí, así que elige abajo otra forma de verificar.",
-    "ssoRefusedOther": "Ese inicio de sesión no se completó. Tus respuestas siguen aquí, así que inténtalo de nuevo o elige abajo otra forma de verificar.",
+    "ssoRefusedGoogle": "Esa cuenta de Google no pertenece a un espacio de trabajo de {{domain}}. Tus respuestas siguen aquí, así que elige abajo otra forma de confirmar.",
+    "ssoRefusedMicrosoft": "Esa cuenta de Microsoft no pertenece al tenant de tu empresa. Tus respuestas siguen aquí, así que elige abajo otra forma de confirmar.",
+    "ssoRefusedOther": "Ese inicio de sesión no se completó. Tus respuestas siguen aquí, así que inténtalo de nuevo o elige abajo otra forma de confirmar.",
     "emailLabel": "Tu correo del trabajo en esta empresa",
     "emailPlaceholder": "tu@empresa.com",
     "blocklistNote": "Puedes bloquear direcciones concretas antes de compartir el código de invitación. Quien ya esté dentro sigue dentro.",
@@ -1916,7 +1917,7 @@
           "inPerson": "Nunca"
         }
       },
-      "noteCodeAlone": "Con «Permitir unirse solo con el código» marcado, cualquier persona con el código puede unirse, sea cual sea la forma de verificación del grupo.",
+      "noteCodeAlone": "Con «Permitir unirse solo con el código» marcado, cualquier persona con el código puede unirse, sea cual sea la forma de confirmación del grupo.",
       "noteVisit": "Elijas la forma que elijas, el empleador puede ver una visita desde un dispositivo o una red de la empresa."
     }
   },
@@ -1969,7 +1970,7 @@
     "replyQuotedPoll": "Encuesta: {{question}}",
     "loadingOlder": "Cargando mensajes anteriores…",
     "newDivider": "Nuevo",
-    "identityNotice": "Cualquiera puede elegir un nombre de usuario, incluso un nombre real, pero los nombres de usuario no se verifican. Si la identidad te importa, confírmala en persona o a través de alguien que ambos conozcan.",
+    "identityNotice": "Cualquiera puede elegir un nombre de usuario, incluso un nombre real, pero los nombres de usuario no se comprueban. Si la identidad te importa, confírmala en persona o a través de alguien que ambos conozcan.",
     "dismissNotice": "Descartar",
     "frozenNotice": "Publicar está pausado temporalmente para todo el mundo mientras el equipo de CollectivvsA revisa un reporte. Se reanuda cuando se levante la pausa.",
     "loadError": "No se pudo cargar el muro. Revisa tu conexión y vuelve a intentarlo.",
@@ -2120,7 +2121,7 @@
     "manageNote": "Eres co-organizador/a, con acceso a casi todas las herramientas de organización. Solo quien creó la iniciativa puede cerrarla y borrarla, invitar o retirar a la co-organización, y ver la lista completa de integrantes. Igual que cualquier integrante, ves a las personas que han publicado y a quienes ayudan a llevar la iniciativa.",
     "errorGeneric": "Algo salió mal ({{code}}). Vuelve a intentarlo.",
     "inviteNeedsVouch": "En esta iniciativa, solo integrantes con aval pueden co-organizar. Primero esta persona necesita un aval de alguien del equipo de organización.",
-    "inviteNeedsVerify": "En esta iniciativa, solo integrantes con confirmación pueden co-organizar. Primero esta persona necesita verificar su acceso al trabajo."
+    "inviteNeedsVerify": "En esta iniciativa, solo integrantes con confirmación pueden co-organizar. Primero esta persona necesita confirmar su acceso al trabajo."
   },
   "organizerStrike": {
     "checkinCodeWillChange": "El registro de asistencia está abierto. Cambiar la hora de la huelga reemplaza el código que publicaste, así que tendrás que poner el nuevo.",
@@ -2235,7 +2236,7 @@
     "joining": {
       "heading": "Cómo unirse",
       "codeIsEnoughLabel": "Permitir unirse solo con el código",
-      "codeIsEnoughHint": "La gente puede unirse sin verificar su acceso al trabajo, y verificarlo más tarde si quiere. Entonces cualquiera con el código puede unirse y leer todo lo que se publica.",
+      "codeIsEnoughHint": "La gente puede unirse sin confirmar su acceso al trabajo, y confirmarlo más tarde si quiere. Entonces cualquiera con el código puede unirse y leer todo lo que se publica.",
       "confirmTitle": "¿Abrir la iniciativa a cualquiera que tenga el código?",
       "confirmBody": "Todo lo que ya se escribió podrá leerlo cualquiera que tenga el código de invitación, trabaje aquí o no. Se avisará en el muro a todas las personas del grupo.",
       "confirmBlocklist": "Tu lista de bloqueo solo dejará las direcciones de la lista fuera del recuento con confirmación, no fuera de la iniciativa.",
@@ -2290,7 +2291,7 @@
     "blocklistTitle": "Opcional: prepara la lista de bloqueo",
     "blocklistBody": "Bloquea las direcciones del trabajo de gerentes que conozcas antes de compartir el código de invitación, para que no sirvan para unirse.",
     "blocklistBodyCodeAlone": "Bloquea las direcciones del trabajo de gerentes que conozcas antes de compartir el código de invitación. Mientras baste el código para unirse, el bloqueo solo las deja fuera del recuento con confirmación.",
-    "blocklistDisabledNote": "Solo para grupos que verifican con el correo del trabajo.",
+    "blocklistDisabledNote": "Solo para grupos que confirman el acceso con el correo del trabajo.",
     "flyerTitle": "Comparte el cartel",
     "flyerBody": "Imprímelo para una sala de descanso, o manda el PDF si no te importa que sepan quién eres.",
     "engageTitle": "Entra en la conversación",
@@ -2783,22 +2784,22 @@
     "mismatch": "Las dos direcciones no coinciden. Revisa si hay algún error al escribir."
   },
   "verifyAndJoin": {
-    "ssoUnavailable": "Esta iniciativa verifica con {{provider}}, que no está disponible ahora. Quien organiza puede escribirnos, y por ahora nada que hagas aquí lo cambia.",
+    "ssoUnavailable": "Esta iniciativa confirma el acceso al trabajo con {{provider}}, que no está disponible ahora. Quien organiza puede escribirnos, y por ahora nada que hagas aquí lo cambia.",
     "loading": "Cargando…",
     "alreadyOrganizerTitle": "Ya organizas esta iniciativa",
     "alreadyOrganizerBody": "Esta cuenta del trabajo ya está registrada como la que organiza, así que no puede volver a unirse. Inicia sesión con tu clave de organización.",
     "alreadyOrganizerCta": "Iniciar sesión como organización",
     "notFound": "No se encontró ninguna iniciativa con ese código.",
-    "emailMethodIntroTwoWays": "Esta iniciativa verifica el acceso al trabajo con tu correo del trabajo, de una de dos formas.",
+    "emailMethodIntroTwoWays": "Esta iniciativa confirma el acceso al trabajo con tu correo del trabajo, de una de dos formas.",
     "wayInbound": "Te enviamos un código a tu correo del trabajo",
     "wayInboundHint": "Lo escribes aquí. Tu buzón del trabajo recibe un mensaje nuestro.",
     "wayOutbound": "Envías un correo desde tu dirección del trabajo",
     "wayOutboundHint": "Pones cuatro palabras comunes en un correo normal desde tu dirección del trabajo a tu correo personal, y luego agregas ese correo aquí. A tu buzón del trabajo no llega nada nuestro.",
-    "ssoMethodIntro": "Esta iniciativa verifica el acceso al trabajo mediante {{provider}}.",
+    "ssoMethodIntro": "Esta iniciativa confirma el acceso al trabajo mediante {{provider}}.",
     "ssoContinueCta": "Continuar con {{provider}}",
     "emailLabel": "Correo del trabajo que termina en @{{domain}}",
     "emailPlaceholder": "tu@{{domain}}",
-    "sendCodeCta": "Enviar el código de verificación",
+    "sendCodeCta": "Enviar el código de confirmación",
     "sendCodeCtaBusy": "Enviando…",
     "codeLabel": "Escribe el código",
     "codePlaceholder": "000000",
@@ -2811,7 +2812,7 @@
   "sentCode": {
     "heading": "Pon estas palabras de verificación en un correo cotidiano desde tu dirección del trabajo",
     "codeLabel": "Tus palabras de verificación",
-    "computerNote": "Es más fácil en una computadora, porque las aplicaciones de correo del celular normalmente no pueden guardar el original de un mensaje. Agrega el mensaje en el mismo dispositivo que muestra estas palabras. Una vez verificada tu cuenta, también puedes iniciar sesión en tu celular.",
+    "computerNote": "Es más fácil en una computadora, porque las aplicaciones de correo del celular normalmente no pueden guardar el original de un mensaje. Agrega el mensaje en el mismo dispositivo que muestra estas palabras. Una vez confirmada tu cuenta, también puedes iniciar sesión en tu celular.",
     "showWordsCta": "Ver mis palabras de verificación",
     "copyCta": "Copiar",
     "copied": "Copiado",
@@ -2899,6 +2900,20 @@
     "save": "Guardar los datos de contacto",
     "saving": "Guardando…",
     "saveError": "No se pudo guardar. Vuelve a intentarlo."
+  },
+  "demo": {
+    "heading": "Prueba CollectivvsA",
+    "intro": "Un grupo inventado de compañeros de trabajo que ya se están organizando. Explóralo como quien lo organiza o como una de las personas integrantes. Nada de lo que hagas aquí se envía a ningún sitio, y al recargar la página empieza de nuevo.",
+    "asMember": "Como integrante",
+    "asMemberBody": "Lee la conversación del grupo, vota en una encuesta, di que te sumas a la huelga y mira lo que la pestaña Datos muestra sobre ti.",
+    "asOrganizer": "Como quien organiza",
+    "asOrganizerBody": "Mira la lista de integrantes, la sala de organización y cómo se preparan encuestas, huelgas y reuniones.",
+    "enter": "Explorar",
+    "entering": "Abriendo…",
+    "error": "La demostración no se abrió. Recarga la página para intentarlo de nuevo.",
+    "bar": "Demostración: un grupo inventado. Nada de aquí se guarda ni se envía.",
+    "startOver": "Empezar de nuevo",
+    "leave": "Volver a CollectivvsA"
   },
   "operatorNotify": {
     "heading": "Correos de aviso",
@@ -3051,7 +3066,7 @@
     "errorGeneric": "La reunión no se pudo actualizar ({{code}}). Vuelve a intentarlo."
   },
   "participantSignup": {
-    "intro": "Acceso al trabajo verificado. Crea un perfil aparte de tu correo del trabajo.",
+    "intro": "Acceso al trabajo confirmado. Crea un perfil aparte de tu correo del trabajo.",
     "usernameLabel": "Elige un nombre de usuario",
     "usernamePlaceholder": "p. ej. gorrionsilencioso42",
     "usernameWarning": "Tu nombre de usuario aparece junto a todo lo que publicas. Usa tu nombre u otros datos que te identifiquen solo si no te importa que te reconozcan.",
@@ -3091,7 +3106,7 @@
     "versionLabel": "versión {{version}}",
     "versionMismatch": "Los Términos se actualizaron desde que se cargó esta página. Revisa la versión actual y vuelve a intentarlo.",
     "required": "Confirma las tres cosas para continuar.",
-    "preparing": "Un momento mientras terminamos de verificar los documentos vigentes."
+    "preparing": "Un momento mientras terminamos de comprobar los documentos vigentes."
   },
   "avatar": {
     "heading": "Tu avatar",
@@ -3153,10 +3168,10 @@
   "organizerEmailVerify": {
     "heading": "Confirma tu correo del trabajo",
     "body": "Enviamos un código de 6 dígitos a {{email}}. Escríbelo para terminar de crear la iniciativa.",
-    "codeLabel": "Código de verificación",
+    "codeLabel": "Código de confirmación",
     "codePlaceholder": "123456",
-    "submitCta": "Verificar y crear",
-    "submitCtaBusy": "Verificando…",
+    "submitCta": "Confirmar y crear",
+    "submitCtaBusy": "Confirmando…",
     "backCta": "Empezar de nuevo",
     "errorBadCode": "Ese código no es correcto. Revisa el correo y vuelve a intentarlo.",
     "errorExpired": "Este código caducó o ya se usó. Empieza de nuevo para obtener otro.",
@@ -3194,7 +3209,7 @@
     "documentShared": "Nuevo documento compartido: {{title}}",
     "documentSharedLocked": "Nuevo documento compartido. Su título está bloqueado hasta que llegue tu clave.",
     "codeIsEnoughOn": "Quien organiza ahora permite unirse solo con el código de invitación. Cualquiera que tenga el código puede unirse y leer todo lo que hay aquí, incluidas las publicaciones anteriores.",
-    "codeIsEnoughOff": "Unirse solo con el código de invitación vuelve a estar desactivado. Las nuevas personas integrantes deben verificar su acceso al trabajo. Quienes se unieron con el código se quedan.",
+    "codeIsEnoughOff": "Unirse solo con el código de invitación vuelve a estar desactivado. Las nuevas personas integrantes deben confirmar su acceso al trabajo. Quienes se unieron con el código se quedan.",
     "majorityTestStarted": "Ha empezado una prueba de estructura. Mírala arriba y di en privado si participas."
   },
   "initiativeDescription": {
@@ -3323,8 +3338,8 @@
     "memberKey1": "La aplicación de cada persona tiene su propia clave, y cada mensaje que escribe nombra esa clave. Una clave cambia después de restablecer la contraseña por correo. La comprobación de seguridad asegura que la clave nueva de verdad es de esta persona.",
     "memberKey2": "Tu teléfono saca ocho palabras de la clave que guardamos para esa persona. Su teléfono muestra las suyas en Ajustes, en Las palabras de tu clave, y te las lee en persona o en una llamada.",
     "memberKey3": "Si son iguales, la clave es suya, y Coinciden hace que tu aplicación la tome como suya a partir de ahora. Si alguna palabra es distinta, No coinciden la deja sin confirmar. El botón no ve su teléfono, así que solo leer las palabras en voz alta las comprueba.",
-    "teamKey1": "Tus mensajes al equipo de organización se sellan con la clave de ese equipo. Tu aplicación acepta esa clave solo de alguien del equipo de organización que verificaste, así que solo el equipo de organización puede abrir lo que escribes.",
-    "teamKey2": "Tu teléfono saca ocho palabras de la clave de firma de esa persona. Su teléfono muestra las mismas palabras en Ajustes, en Tus palabras para verificar al equipo de organización. Esa persona las lee en voz alta, en persona o en una llamada, y tú las compruebas.",
+    "teamKey1": "Tus mensajes al equipo de organización se sellan con la clave de ese equipo. Tu aplicación acepta esa clave solo de alguien del equipo de organización que comprobaste, así que solo el equipo de organización puede abrir lo que escribes.",
+    "teamKey2": "Tu teléfono saca ocho palabras de la clave de firma de esa persona. Su teléfono muestra las mismas palabras en Ajustes, en Tus palabras para comprobar al equipo de organización. Esa persona las lee en voz alta, en persona o en una llamada, y tú las compruebas.",
     "teamKey3": "Si son iguales, la clave es suya, y Coinciden lo recuerda. El botón no ve el otro teléfono, así que solo leer las palabras en voz alta las comprueba."
   },
   "keyCheck": {
@@ -3334,7 +3349,7 @@
     "newestInstead": "En su lugar, hazla desde su mensaje más reciente.",
     "match": "Coinciden",
     "confirmed": "Confirmado. Tu aplicación toma esta clave como suya a partir de ahora.",
-    "confirmedForGroup": "Confirmado para el grupo. Tu aplicación toma esta clave como suya a partir de ahora, y también las aplicaciones de quienes verificaron al equipo de organización, con el código QR de un cartel o con una comprobación de seguridad.",
+    "confirmedForGroup": "Confirmado para el grupo. Tu aplicación toma esta clave como suya a partir de ahora, y también las aplicaciones de quienes comprobaron al equipo de organización, con el código QR de un cartel o con una comprobación de seguridad.",
     "notMine": "Este mensaje muestra tu nombre, pero se escribió con una clave que tu aplicación ya no tiene. Es lo esperado en los mensajes de antes de restablecer la contraseña por correo.",
     "settingsHeading": "Las palabras de tu clave",
     "settingsBody": "Alguien del equipo de organización puede pedirte que se las leas, para confirmar tu clave. Solo cambian cuando cambia tu clave, después de restablecer la contraseña por correo.",
@@ -3413,10 +3428,10 @@
     "who": "¿Con quién haces la comprobación?",
     "match": "Coinciden",
     "different": "Son distintas",
-    "checked": "Verificado. A partir de ahora, tus mensajes al equipo de organización se sellan con la clave de ese equipo.",
+    "checked": "Comprobado. A partir de ahora, tus mensajes al equipo de organización se sellan con la clave de ese equipo.",
     "differentBody": "No se envía nada al equipo de organización desde esta aplicación hasta que las palabras coincidan. Puedes hacer la comprobación de seguridad con otra persona del equipo de organización.",
     "madeAgain": "Alguien del equipo de organización volvió a crear la clave de ese equipo. Antes de tu próximo mensaje, escanea el código QR de su cartel o haz una comprobación de seguridad con esa persona.",
-    "settingsHeading": "Tus palabras para verificar al equipo de organización",
+    "settingsHeading": "Tus palabras para comprobar al equipo de organización",
     "settingsBody": "Las personas del grupo hacen contigo una vez una comprobación de seguridad con estas palabras, para que su aplicación sepa que la clave con la que sella sus mensajes viene del equipo de organización. Quien se une con el código QR de un cartel que hiciste, o lo escanea después, no lo necesita.",
     "scanCta": "Escanear el código QR del cartel",
     "compareWhere": "El equipo de organización puede escribirte aquí igualmente, y ve quién está disponible para hablar en persona.",
@@ -3482,25 +3497,25 @@
   },
   "joinInitiative": {
     "heading": "Unirme a una iniciativa",
-    "intro": "Escribe el código que te dio un colega o que viste en un cartel. Algunos grupos verifican después tu acceso al trabajo, y otros te dejan unirte solo con el código. Ninguna de las dos formas pide tu nombre.",
+    "intro": "Escribe el código que te dio un colega o que viste en un cartel. Algunos grupos confirman después tu acceso al trabajo, y otros te dejan unirte solo con el código. Ninguna de las dos formas pide tu nombre.",
     "codeHint": "Pídeselo a un colega, o búscalo junto al código QR del cartel.",
     "codeLabel": "Código de invitación",
     "codePlaceholder": "abc123",
     "submitCta": "Continuar",
     "backCta": "← Volver",
     "errorMissingCode": "Escribe el código de invitación.",
-    "unverifiedTitle": "Este lugar de trabajo no está verificado",
+    "unverifiedTitle": "Este lugar de trabajo no está confirmado",
     "unverifiedBody": "Cualquiera puede crear una iniciativa así y ponerle cualquier nombre. Puedes unirte y leer antes de decidir si publicas o participas.",
-    "codeOnlyBody": "Cuentas en los totales del grupo, aunque no en los totales con confirmación. Quien organiza puede elegir que solo publiquen integrantes con confirmación, y solo integrantes con confirmación pueden co-organizar. Puedes verificar más tarde en Ajustes.",
+    "codeOnlyBody": "Cuentas en los totales del grupo, aunque no en los totales con confirmación. Quien organiza puede elegir que solo publiquen integrantes con confirmación, y solo integrantes con confirmación pueden co-organizar. Puedes confirmar más tarde en Ajustes.",
     "twoWays": "Hay dos formas de unirte.",
-    "verifiedHeading": "Verificar y unirte",
+    "verifiedHeading": "Confirmar y unirte",
     "verifiedFromStart": "Tu pertenencia queda confirmada desde el principio.",
     "unverifiedHeading": "Unirte solo con el código",
     "unverifiedNoSignIn": "Sin iniciar sesión y sin correo, así que los sistemas de inicio de sesión y de correo de tu empleador no intervienen.",
     "countsInPerson": "Los recuentos muestran a todas las personas que se unieron, y cuántas de ellas avaló en persona el equipo de organización.",
     "paused": "Por ahora no es posible unirse solo con el código. Vuelve a intentarlo más tarde.",
     "fullInPerson": "Esta iniciativa llegó a su límite de {{limit}} integrantes. Un teléfono con un aval todavía puede unirse.",
-    "fullVerified": "Esta iniciativa llegó a su límite de {{limit}} integrantes. Todavía puedes unirte verificando tu acceso al trabajo.",
+    "fullVerified": "Esta iniciativa llegó a su límite de {{limit}} integrantes. Todavía puedes unirte confirmando tu acceso al trabajo.",
     "slow": "Unirte está tardando un poco más de lo normal en este momento."
   },
   "participantChat": {
@@ -3772,15 +3787,16 @@
     "sessionSuperseded": "Este inicio de sesión ya no es válido. Vuelve a iniciar sesión para continuar.",
     "updateRequired": "Esta página está desactualizada. Vuelve a cargarla e inténtalo de nuevo.",
     "authorKeyChanged": "La clave de este dispositivo ya no es la clave de tu cuenta. Cierra la sesión, vuelve a iniciarla y luego inténtalo de nuevo.",
-    "policyAcceptanceRequired": "Las políticas se han actualizado. Vuelve a cargar la página para leerlas y aceptarlas antes de continuar."
+    "policyAcceptanceRequired": "Las políticas se han actualizado. Vuelve a cargar la página para leerlas y aceptarlas antes de continuar.",
+    "notInDemo": "Esta parte no está en la demostración."
   },
   "initiative": {
     "joinedCount_one": "{{count}} persona se unió a la iniciativa",
     "joinedCount_other": "{{count}} personas se unieron a la iniciativa"
   },
   "ssoCallback": {
-    "processing": "Terminando la verificación…",
-    "errorGeneric": "La verificación no se completó ({{code}}). Vuelve a intentarlo."
+    "processing": "Terminando la confirmación…",
+    "errorGeneric": "La confirmación no se completó ({{code}}). Vuelve a intentarlo."
   },
   "postImage": {
     "alt": "Foto adjunta a esta publicación",
@@ -3799,7 +3815,7 @@
   },
   "auth": {
     "restoring": "Volviendo a iniciar tu sesión…",
-    "restoringAfterVerify": "Volviendo a iniciar tu sesión. Después de una verificación esto puede tardar hasta un minuto, y es normal."
+    "restoringAfterVerify": "Volviendo a iniciar tu sesión. Después de una confirmación esto puede tardar hasta un minuto, y es normal."
   },
   "strikeEvent": {
     "cancelled": "Huelga cancelada",
@@ -4127,7 +4143,7 @@
         "meetingsScheduled": "Iniciativas con una reunión programada ahora mismo.",
         "strikeCommitments": "Total de personas comprometidas con una huelga programada. Solo está disponible el conteo agregado. Nunca se muestra quién se comprometió.",
         "activity": "Actividad actual en las iniciativas. Las categorías se solapan cuando una iniciativa tiene varias cosas en marcha, así que los conteos no suman el total.",
-        "byMethod": "Iniciativas agrupadas por cómo verifican sus integrantes el acceso al trabajo: Google, Microsoft o un correo del trabajo, con un correo enviado desde él con palabras de verificación o un código enviado a él.",
+        "byMethod": "Iniciativas agrupadas por cómo confirman sus integrantes el acceso al trabajo: Google, Microsoft o un correo del trabajo, con un correo enviado desde él con palabras de verificación o un código enviado a él.",
         "byIndustry": "Iniciativas agrupadas por el sector que eligió la persona organizadora. Las iniciativas sin sector definido no se cuentan aquí, así que estas cifras no suman el total.",
         "notifyOptIn": "Elecciones de notificación de todas las personas, sin contar a quienes organizan. Cada canal elegido se cuenta aparte, así que los totales pueden solaparse. «None» significa que esa persona no eligió ningún canal. Las etiquetas de este gráfico vienen del servidor y se muestran en inglés. Correo cuenta una dirección guardada, que para algunas personas se conserva solo para que pueda llegarles un restablecimiento de cuenta."
       },
@@ -4169,7 +4185,7 @@
         "accountsEver": "Cuentas creadas desde el lanzamiento",
         "initiativesGone": "Cerradas o eliminadas",
         "existingUnion": "Informaron de un sindicato",
-        "byMethod": "Por método de verificación, desde el lanzamiento",
+        "byMethod": "Por método de confirmación, desde el lanzamiento",
         "byIndustry": "Por sector, desde el lanzamiento",
         "notifyOptIn": "Elecciones de notificación",
         "posts": "Publicaciones",
@@ -4257,19 +4273,19 @@
       "post_admin_support_handle_search": "Busca dentro de la conversación de soporte que la persona del equipo operador tiene abierta, hasta 2.000 mensajes por solicitud. No existe una búsqueda entre conversaciones, y no se guarda nada de una búsqueda.",
       "get_admin_system": "Carga el panel Salud del sistema: si la API alcanza la base de datos y Redis, las dos colas de trabajos en segundo plano, la versión en marcha, el tiempo activo y los conteos de respuestas por ruta que se ven aquí. La pestaña Resumen repite esta solicitud cada 15 segundos.",
       "get_admin_team": "Lista todas las cuentas del equipo operador y de personas aprobadoras para la pestaña Equipo, incluidas las dadas de baja, con su identidad de soporte, nombre real, correo de contacto y rol. Las personas aprobadoras no tienen acceso.",
-      "post_auth_email_confirm": "Completa una verificación por Correo del trabajo comprobando el código que enviamos, con cinco intentos por código. Solo después de un código correcto mira si esa dirección ya tiene un lugar en la iniciativa, y entonces manda a una persona nueva a elegir su acceso o a una que ya es integrante a iniciar sesión.",
-      "post_auth_email_sent_start": "Inicia una verificación por correo del trabajo con un mensaje que envía la persona. Crea cuatro palabras de verificación para la iniciativa, válidas durante 30 minutos, y no recibe ninguna dirección ni envía ningún correo.",
+      "post_auth_email_confirm": "Completa una confirmación por Correo del trabajo comprobando el código que enviamos, con cinco intentos por código. Solo después de un código correcto mira si esa dirección ya tiene un lugar en la iniciativa, y entonces manda a una persona nueva a elegir su acceso o a una que ya es integrante a iniciar sesión.",
+      "post_auth_email_sent_start": "Inicia una confirmación por correo del trabajo con un mensaje que envía la persona. Crea cuatro palabras de verificación para la iniciativa, válidas durante 30 minutos, y no recibe ninguna dirección ni envía ningún correo.",
       "post_auth_email_sent_confirm": "La completa comprobando el mensaje que envió la persona: la firma que añadió el sistema de correo de su empresa, la dirección del remitente y las palabras de verificación, con cinco intentos por cada grupo de palabras. Solo después mira si esa dirección ya tiene un lugar en la iniciativa, y entonces manda a una persona nueva a elegir su acceso o a una que ya es integrante a iniciar sesión. Una dirección bloqueada recibe la misma respuesta que un mensaje que no se pudo confirmar.",
-      "post_auth_email_sent_words": "Da palabras de verificación nuevas para una verificación por correo del trabajo con un mensaje, sin empezar de nuevo: las cuatro, o una, del tipo de mensaje que eligió la persona, para unirse, verificar después o crear. Es el mismo desafío, con los intentos que le quedan. Las palabras que reemplaza dejan de funcionar, las nuevas tienen sus propios 30 minutos, y un desafío admite como máximo 30 cambios.",
-      "post_auth_email_start": "Inicia una verificación por Correo del trabajo con un código que enviamos. Comprueba que la dirección pertenezca al dominio de trabajo de la iniciativa y le envía un código. Una dirección bloqueada recibe la misma respuesta que cualquier otra.",
-      "post_auth_membership_email_start": "Una persona integrante que se unió solo con el código de invitación empieza a verificar su pertenencia con un código que enviamos a su correo del trabajo. No lleva sesión, comprueba que la dirección pertenezca al dominio de trabajo de la iniciativa y le envía un código. Una dirección bloqueada recibe la misma respuesta que cualquier otra, y ningún código.",
-      "post_auth_membership_email_code": "Completa la verificación de una pertenencia con un código que enviamos a un correo del trabajo, con cinco intentos por código. Después de un código correcto anota que esa dirección ya verificó una pertenencia aquí, rechaza una dirección que ya se usó y devuelve una firma ciega que el teléfono de la persona añade después a su puesto. No lleva sesión, así que no puede saber de qué puesto se trata.",
-      "post_auth_membership_email_sent_start": "Una persona integrante que se unió solo con el código de invitación empieza a verificar su pertenencia enviando un correo desde su dirección del trabajo con palabras de verificación. No lleva sesión y no recibe ninguna dirección.",
-      "post_auth_membership_email_sent_confirm": "Completa la verificación de una pertenencia con el mensaje que envió la persona, comprobado de la misma manera, con cinco intentos por grupo de palabras, y firma el token cegado de la persona sin verlo. Una dirección bloqueada recibe la misma respuesta que un mensaje que no se pudo confirmar.",
-      "post_auth_organizer_email_confirm": "Completa la verificación por Correo del trabajo de quien organiza al crear una iniciativa. Un código correcto crea la iniciativa e inicia la sesión de quien organiza, y devuelve una sola vez su clave de organización y su código de recuperación. Solo se guarda una huella irreversible de la dirección, y eso impide que también se una como integrante.",
-      "post_auth_organizer_email_sent_start": "Inicia la verificación por correo del trabajo con un mensaje que envía quien organiza, para una iniciativa que se está creando. Crea cuatro palabras de verificación para el borrador y no recibe ninguna dirección.",
+      "post_auth_email_sent_words": "Da palabras de verificación nuevas para una comprobación por correo del trabajo con un mensaje, sin empezar de nuevo: las cuatro, o una, del tipo de mensaje que eligió la persona, para unirse, confirmar después o crear. Es el mismo desafío, con los intentos que le quedan. Las palabras que reemplaza dejan de funcionar, las nuevas tienen sus propios 30 minutos, y un desafío admite como máximo 30 cambios.",
+      "post_auth_email_start": "Inicia una confirmación por Correo del trabajo con un código que enviamos. Comprueba que la dirección pertenezca al dominio de trabajo de la iniciativa y le envía un código. Una dirección bloqueada recibe la misma respuesta que cualquier otra.",
+      "post_auth_membership_email_start": "Una persona integrante que se unió solo con el código de invitación empieza a confirmar su pertenencia con un código que enviamos a su correo del trabajo. No lleva sesión, comprueba que la dirección pertenezca al dominio de trabajo de la iniciativa y le envía un código. Una dirección bloqueada recibe la misma respuesta que cualquier otra, y ningún código.",
+      "post_auth_membership_email_code": "Completa la confirmación de una pertenencia con un código que enviamos a un correo del trabajo, con cinco intentos por código. Después de un código correcto anota que esa dirección ya confirmó una pertenencia aquí, rechaza una dirección que ya se usó y devuelve una firma ciega que el teléfono de la persona añade después a su puesto. No lleva sesión, así que no puede saber de qué puesto se trata.",
+      "post_auth_membership_email_sent_start": "Una persona integrante que se unió solo con el código de invitación empieza a confirmar su pertenencia enviando un correo desde su dirección del trabajo con palabras de verificación. No lleva sesión y no recibe ninguna dirección.",
+      "post_auth_membership_email_sent_confirm": "Completa la confirmación de una pertenencia con el mensaje que envió la persona, comprobado de la misma manera, con cinco intentos por grupo de palabras, y firma el token cegado de la persona sin verlo. Una dirección bloqueada recibe la misma respuesta que un mensaje que no se pudo confirmar.",
+      "post_auth_organizer_email_confirm": "Completa la comprobación por Correo del trabajo de quien organiza al crear una iniciativa. Un código correcto crea la iniciativa e inicia la sesión de quien organiza, y devuelve una sola vez su clave de organización y su código de recuperación. Solo se guarda una huella irreversible de la dirección, y eso impide que también se una como integrante.",
+      "post_auth_organizer_email_sent_start": "Inicia la comprobación por correo del trabajo con un mensaje que envía quien organiza, para una iniciativa que se está creando. Crea cuatro palabras de verificación para el borrador y no recibe ninguna dirección.",
       "post_auth_organizer_email_sent_confirm": "La completa comprobando de la misma manera el mensaje de quien organiza, con cinco intentos por grupo de palabras, y luego crea la iniciativa con quien envió el mensaje como quien la organiza. Un mensaje rechazado deja el borrador para otro intento.",
-      "post_auth_organizer_email_start": "Inicia la verificación por Correo del trabajo, con un código que enviamos, de quien organiza al crear una iniciativa. Comprueba que la dirección pertenezca al dominio del borrador y le envía un código. Los códigos a una misma dirección se cuentan junto con los del flujo de integrantes, así que no se puede saturar un buzón desde los dos.",
+      "post_auth_organizer_email_start": "Inicia la comprobación por Correo del trabajo, con un código que enviamos, de quien organiza al crear una iniciativa. Comprueba que la dirección pertenezca al dominio del borrador y le envía un código. Los códigos a una misma dirección se cuentan junto con los del flujo de integrantes, así que no se puede saturar un buzón desde los dos.",
       "post_auth_organizer_login": "Quien organiza inicia sesión con el código de invitación y su clave de organización, y recibe una sesión. Una clave retirada por un traspaso o una transferencia recibe el aviso de que el puesto cambió de manos y de si ya existe un acceso como integrante, en lugar de un simple rechazo.",
       "post_auth_organizer_logout": "Cierra la sesión de quien organiza y termina todas las sesiones de su clave, en todos los dispositivos. La cookie se borra aunque la revocación falle, y en ese caso responde 503 para que la aplicación avise de que puede quedar una sesión abierta.",
       "post_auth_organizer_recover": "Canjea un código de recuperación de organización por una clave de organización y un código de recuperación nuevos, y termina todas las sesiones de la clave anterior. No pide el código de invitación ni abre una sesión, así que quien organiza entra después con la clave nueva.",
@@ -4288,8 +4304,8 @@
       "post_auth_participant_recover_link": "Una persona integrante abre el enlace de restablecimiento que recibió por correo y pone una contraseña nueva. Igual que con el código de recuperación, cierra todas sus sesiones y devuelve su nombre de usuario, su iniciativa y un código de recuperación nuevo.",
       "post_auth_participant_refresh": "Cambia la cookie de renovación de una persona integrante por una nueva y devuelve un token de acceso nuevo. Responde 401 cuando la sesión lleva 30 minutos sin usarse o la persona salió de la iniciativa, y reutilizar una cookie antigua termina todas sus sesiones.",
       "get_auth_sso_availability": "Indica si el inicio de sesión con Google y con Microsoft está configurado en este servidor. Cualquiera puede consultarlo. Los formularios para crear una iniciativa y para unirse lo usan para mostrar solo los botones que funcionan.",
-      "get_auth_sso_callback": "Completa un inicio de sesión con Google o Microsoft cuando la persona vuelve del proveedor. Comprueba el lugar de trabajo de la cuenta y luego crea la iniciativa para quien organiza, valida la solicitud de regreso de una persona que organizaba antes, anota la verificación de una persona integrante y devuelve una firma ciega que no nombra ningún puesto, o le indica a quien se une si debe registrarse o iniciar sesión. Cada llamada anota qué datos envió el proveedor y el dominio o tenant del empleador, nunca quién inició sesión.",
-      "get_auth_sso_start": "Empieza un inicio de sesión con Google o Microsoft y redirige al proveedor. Sirve a quien crea una iniciativa, a quien se une a una, a quien verifica una pertenencia a la que se unió solo con el código de invitación y a una persona que organizaba antes y valida su solicitud de regreso. Se rechaza si la iniciativa usa otro método de inicio de sesión, y responde 503 si ese proveedor no está configurado en este servidor.",
+      "get_auth_sso_callback": "Completa un inicio de sesión con Google o Microsoft cuando la persona vuelve del proveedor. Comprueba el lugar de trabajo de la cuenta y luego crea la iniciativa para quien organiza, valida la solicitud de regreso de una persona que organizaba antes, anota la confirmación de una persona integrante y devuelve una firma ciega que no nombra ningún puesto, o le indica a quien se une si debe registrarse o iniciar sesión. Cada llamada anota qué datos envió el proveedor y el dominio o tenant del empleador, nunca quién inició sesión.",
+      "get_auth_sso_start": "Empieza un inicio de sesión con Google o Microsoft y redirige al proveedor. Sirve a quien crea una iniciativa, a quien se une a una, a quien confirma una pertenencia a la que se unió solo con el código de invitación y a una persona que organizaba antes y valida su solicitud de regreso. Se rechaza si la iniciativa usa otro método de inicio de sesión, y responde 503 si ese proveedor no está configurado en este servidor.",
       "get_auth_sso_workplace_providers": "Le pregunta a Microsoft, desde nuestro servidor, si un dominio de trabajo usa el inicio de sesión de Microsoft, para que el formulario de creación pueda sugerir un método. Google no se puede detectar y siempre vuelve como desconocido. Las respuestas se guardan en caché durante un día.",
       "get_broadcasts": "Carga los anuncios activos y vigentes para la franja de arriba del panel de cada integrante. Cualquier integrante con sesión iniciada puede leerlos, incluso quien organiza.",
       "delete_documents_docid": "Quien organiza o una persona de la co-organización elimina un documento junto con sus sugerencias pendientes. El anuncio del muro que lo compartió se queda, pero su enlace deja de funcionar. Se rechaza mientras la iniciativa está congelada o bajo una retención legal.",
@@ -4329,7 +4345,7 @@
       "post_initiatives_id_email_blocklist": "Quien organiza o una persona de la co-organización impide que una dirección de trabajo se una a una iniciativa con Correo del trabajo. Solo se guarda un resumen irreversible de la dirección, y a esa dirección ya no se le envía código. Se rechaza en iniciativas que inician sesión con Google o Microsoft y para direcciones fuera del dominio del lugar de trabajo.",
       "delete_initiatives_id_email_blocklist_entryid": "Quien organiza o una persona de la co-organización quita una entrada de la lista de bloqueo de la iniciativa, y esa dirección puede volver a recibir un código. Se rechaza mientras la iniciativa está congelada o bajo retención legal.",
       "patch_initiatives_id_estimated_unit_size": "Quien organiza o una persona de la co-organización define o borra la plantilla estimada, la cifra con la que se miden los recuentos de la app y la barra de progreso de las adhesiones sindicales. Guardarlo reinicia el reloj de inactividad de la iniciativa.",
-      "post_initiatives_id_identity_notice_dismiss": "Una persona integrante descarta el aviso del muro que recuerda que los nombres de usuario no son identidades verificadas. El servidor guarda la hora, y la app vuelve a mostrar el aviso a los siete días.",
+      "post_initiatives_id_identity_notice_dismiss": "Una persona integrante descarta el aviso del muro que recuerda que los nombres de usuario no son identidades comprobadas. El servidor guarda la hora, y la app vuelve a mostrar el aviso a los siete días.",
       "patch_initiatives_id_industry": "Quien organiza o una persona de la co-organización define o borra el sector de la iniciativa, que elige los sindicatos de ejemplo de la pestaña Sindicato y aparece en la carpeta de presentación. Guardarlo reinicia el reloj de inactividad de la iniciativa.",
       "get_initiatives_id_join_qr": "Quien organiza o una persona de la co-organización obtiene el enlace para unirse a la iniciativa y su código QR, para el cartel de reclutamiento.",
       "get_initiatives_id_lead_context": "Quien organiza o una persona de la co-organización obtiene la lista de las personas silenciadas y el conteo actual del registro de asistencia. Así las personas de la co-organización pueden moderar y llevar el registro de asistencia sin ver la lista completa de integrantes.",
@@ -4402,7 +4418,7 @@
       "post_initiatives_id_union_drive_start": "Quien organiza o una persona de la co-organización empieza a medir el interés sindical, lo que abre las adhesiones, publica un anuncio en el muro general y avisa a quienes activaron las notificaciones. Antes hace falta estimar el tamaño de la plantilla, y se rechaza si la iniciativa ya tiene sindicato.",
       "post_initiatives_draft": "@country",
       "get_livez": "Responde 200 siempre que el proceso esté en marcha, sin consultar la base de datos ni Redis. Es la comprobación de actividad, así que una caída de una dependencia nunca hace que se reinicie una instancia sana. La app nunca la llama.",
-      "post_participants": "Una persona ya verificada termina de unirse a la iniciativa eligiendo nombre de usuario y contraseña y aceptando las políticas. Devuelve un código de recuperación una sola vez. Se rechaza si la persona ya está en la iniciativa o si la iniciativa está congelada o bajo retención legal o cerrándose.",
+      "post_participants": "Una persona ya confirmada termina de unirse a la iniciativa eligiendo nombre de usuario y contraseña y aceptando las políticas. Devuelve un código de recuperación una sola vez. Se rechaza si la persona ya está en la iniciativa o si la iniciativa está congelada o bajo retención legal o cerrándose.",
       "post_participants_checkin_confirm": "Sirve para que cada integrante confirme que está en la huelga, escribiendo o escaneando el código de registro. Solo funciona mientras el registro de asistencia está abierto, y los intentos son limitados.",
       "delete_participants_me": "Una persona integrante sale de la iniciativa. Se borran su cuenta, sus publicaciones, sus votos y sus compromisos, y se cierra su sesión. No se permite a quien organiza ni mientras la iniciativa está congelada o bajo retención legal.",
       "get_participants_me": "Carga el estado propio de quien inició sesión: nombre de usuario, avatar, compromisos, si se le silenció, ajustes de notificación y si tiene pendiente aceptar las políticas. Quien organiza también la usa, para su propio puesto de integrante.",
@@ -4448,12 +4464,12 @@
       "unknown": "Solicitudes que no coinciden con ninguna ruta: enlaces antiguos, direcciones mal escritas y escáneres automáticos que prueban rutas comunes. Un aumento de 4xx aquí suele deberse a escáneres, no a una falla.",
       "post_initiatives_in_person": "@country",
       "get_initiatives_id_join_puzzle": "El teléfono de una persona visitante recibe un pequeño cálculo que resolver antes de unirse solo con el código de invitación, lo que frena las altas automatizadas. Se vuelve más difícil mientras muchas personas se unen con el código, y se rechaza si unirse solo con el código está desactivado o en pausa.",
-      "patch_initiatives_id_joining": "Quien organiza cambia cómo se une la gente: si basta solo con el código de invitación, si unirse solo con el código está en pausa y si solo integrantes con aval o con verificación pueden publicar. Activar o desactivar unirse solo con el código publica un aviso en el muro para todas las personas del grupo.",
-      "post_initiatives_id_code_join": "Una persona visitante se une solo con el código de invitación, después de que su teléfono resuelve el cálculo de entrada. Devuelve el mismo token de alta de un solo uso que daría un inicio de sesión, y el puesto empieza sin aval ni verificación. Una iniciativa llena solo admite un teléfono que lleve el pase de entrada de un solo uso de un aval.",
-      "post_initiatives_id_vouch_code": "Quien organiza o una persona de la co-organización muestra un código de aval para que alguien del trabajo lo escanee en persona, en una iniciativa sin verificación de cuenta del trabajo. Funciona una vez y dura 30 segundos, y cada una de esas personas puede avalar a 30 personas al día.",
+      "patch_initiatives_id_joining": "Quien organiza cambia cómo se une la gente: si basta solo con el código de invitación, si unirse solo con el código está en pausa y si solo integrantes con aval o con confirmación pueden publicar. Activar o desactivar unirse solo con el código publica un aviso en el muro para todas las personas del grupo.",
+      "post_initiatives_id_code_join": "Una persona visitante se une solo con el código de invitación, después de que su teléfono resuelve el cálculo de entrada. Devuelve el mismo token de alta de un solo uso que daría un inicio de sesión, y el puesto empieza sin aval ni confirmación. Una iniciativa llena solo admite un teléfono que lleve el pase de entrada de un solo uso de un aval.",
+      "post_initiatives_id_vouch_code": "Quien organiza o una persona de la co-organización muestra un código de aval para que alguien del trabajo lo escanee en persona, en una iniciativa sin confirmación de cuenta del trabajo. Funciona una vez y dura 30 segundos, y cada una de esas personas puede avalar a 30 personas al día.",
       "get_initiatives_id_vouch_code_code": "Quien organiza o una persona de la co-organización comprueba si su propio código de aval ya se usó, para que su pantalla diga que se guardó. No dice nada sobre quién lo escaneó.",
-      "get_initiatives_id_vouch_keys": "Cualquiera con el código de invitación obtiene las claves públicas de aval de la iniciativa para las semanas aceptadas, la misma lista para todo el mundo, para que un teléfono pueda comprobar un aval o una verificación antes de guardarlo. En un grupo con cuentas del trabajo, la clave de la semana se crea la primera vez que se pide.",
-      "post_initiatives_id_vouch_redeem": "El teléfono de una persona integrante añade a su propio puesto un aval o una verificación que guarda, en un momento al azar entre 2 y 24 horas después de recibirlo. Cada uno funciona una vez, y un puesto que ya está confirmado no gasta ninguno.",
+      "get_initiatives_id_vouch_keys": "Cualquiera con el código de invitación obtiene las claves públicas de aval de la iniciativa para las semanas aceptadas, la misma lista para todo el mundo, para que un teléfono pueda comprobar un aval o una confirmación antes de guardarlo. En un grupo con cuentas del trabajo, la clave de la semana se crea la primera vez que se pide.",
+      "post_initiatives_id_vouch_redeem": "El teléfono de una persona integrante añade a su propio puesto un aval o una confirmación que guarda, en un momento al azar entre 2 y 24 horas después de recibirlo. Cada uno funciona una vez, y un puesto que ya está confirmado no gasta ninguno.",
       "get_initiatives_id_vouch_weekly": "Quien organiza o una persona de la co-organización ve cuántas personas avaló esta semana cada integrante del equipo de organización, nunca a quién.",
       "post_vouch_sign": "Un teléfono cambia un código de aval que acaba de escanear por dos firmas ciegas, una para el aval y otra para un pase de entrada de un solo uso. No lleva sesión, y el servidor no puede vincular las firmas con los tokens en que se convierten.",
       "get_initiatives_id_participation": "Una persona integrante obtiene el historial de participación: cada encuesta, reunión, huelga y prueba de estructura terminada con sus totales, nunca quién participó. Las entradas de eventos solo para personas verificadas y de encuestas del chat verificado llegan solo a quienes leen ese chat.",
@@ -4526,7 +4542,7 @@
       "get_initiatives_id_verified_keys_advance_requests": "Cuando toca una clave nueva del canal de personas verificadas, la aplicación de la persona del equipo de organización que va a crearla lee las solicitudes hechas por adelantado, comprueba ella misma cada prueba y deja una copia de la nueva clave para cada una que coincida. Solo se muestran a una aplicación que tiene la clave más reciente mientras toca la renovación.",
       "get_initiatives_id_team_keys": "La aplicación de una persona lee las claves públicas del equipo de organización, con la marca de la clave del grupo y las firmas con que comprueba cada una, y las claves de firma de las personas del equipo de organización, para sellar sus mensajes a ese equipo. Las aplicaciones del equipo de organización también leen las mitades privadas, selladas con la clave de la sala, y su propia clave de firma, bloqueada.",
       "post_initiatives_id_team_keys": "La aplicación de alguien del equipo de organización crea la siguiente clave del equipo de organización: la primera, una renovación cuando alguien deja el equipo de organización, firmada con la anterior, o una nueva cuando nadie puede abrir la última. Cada una va firmada con la clave de firma de quien la crea, que el servidor comprueba. El servidor nunca ve la mitad privada.",
-      "put_initiatives_id_team_signing_key": "La aplicación de alguien del equipo de organización guarda su clave de firma para verificar al equipo de organización: la mitad pública, con la que las aplicaciones de las personas comprueban cada clave del equipo de organización, y la mitad privada, bloqueada en su dispositivo con su propia clave. Solo mientras está en el equipo de organización.",
+      "put_initiatives_id_team_signing_key": "La aplicación de alguien del equipo de organización guarda su clave de firma para comprobar al equipo de organización: la mitad pública, con la que las aplicaciones de las personas comprueban cada clave del equipo de organización, y la mitad privada, bloqueada en su dispositivo con su propia clave. Solo mientras está en el equipo de organización.",
       "post_initiatives_id_key_confirmations": "La aplicación de alguien del equipo de organización guarda la confirmación del equipo de organización de la nueva clave de una persona, tras comparar palabras con ella: firmada con la clave del equipo de organización, guardada con la clave de contenido de la iniciativa, solo la más reciente, sin registro de quién la confirmó ni cuándo.",
       "get_initiatives_id_group_keys_requests": "La aplicación de una persona integrante que tiene la clave del grupo lee las solicitudes en espera, hasta la última marca de un minuto, para comprobar la prueba de cada persona nueva.",
       "post_initiatives_id_group_keys_requests_rid": "Esa aplicación entrega la clave del grupo a una persona nueva cuya prueba es correcta, sellada con su clave, o rechaza palabras que no coinciden.",
@@ -4545,6 +4561,8 @@
     "eyebrow": "Un recorrido guiado",
     "heading": "Cómo funciona CollectivvsA",
     "tracksLabel": "Elige tu punto de vista",
+    "demoInvite": "¿Quieres probarlo por tu cuenta? Explora el mismo grupo inventado de las capturas de abajo, como integrante o como quien organiza. No necesitas una cuenta.",
+    "demoOpen": "Abrir la demostración",
     "tracks": {
       "organizer": "Como quien organiza",
       "participant": "Como integrante"
@@ -4568,7 +4586,7 @@
       "orgCreate": {
         "title": "Crear un grupo",
         "body": "Ponle nombre al grupo, indica tu lugar de trabajo y elige cómo muestran tus colegas que trabajan ahí. La aplicación nunca pide tu nombre y nunca guarda tu correo del trabajo.",
-        "alt": "El formulario de creación de la iniciativa, con el dominio del lugar de trabajo y las opciones de verificación."
+        "alt": "El formulario de creación de la iniciativa, con el dominio del lugar de trabajo y las opciones de confirmación."
       },
       "orgStart": {
         "title": "Decir de qué se trata",
@@ -4633,7 +4651,7 @@
       "memberJoin": {
         "title": "Unirte",
         "body": "Únete como lo permita el grupo. La aplicación no guarda tu nombre ni tu correo del trabajo, y a partir de ahí solo necesitas tu nombre de usuario y tu contraseña.",
-        "alt": "La pantalla de verificación por correo del trabajo."
+        "alt": "La pantalla de confirmación por correo del trabajo."
       },
       "memberAbout": {
         "title": "Leer de qué se trata",
@@ -4821,14 +4839,14 @@
     "inPersonNone": "Todavía sin aval. Cuentas en los totales, pero no en los totales con aval. Solo integrantes con aval pueden co-organizar, y quien organiza puede elegir que solo publiquen integrantes con aval. El aval se da en persona: alguien del equipo de organización te muestra un código para escanear. Llega a tu pertenencia en un momento al azar, para que el momento del aval no apunte a tu nombre de usuario.",
     "scanCta": "Escanear un código de aval",
     "inPersonDone": "Tu pertenencia tiene aval en persona. Tus votos, adhesiones y compromisos ahora cuentan también en los totales con aval. Todo el mundo ve solo los totales, nunca nombres.",
-    "verifiedSaved": "Verificación guardada en este teléfono. Aparecerá en tu pertenencia en un momento al azar, en menos de un día, para que el momento en que iniciaste sesión no apunte a tu nombre de usuario. No tienes que hacer nada.",
+    "verifiedSaved": "Confirmación guardada en este teléfono. Aparecerá en tu pertenencia en un momento al azar, en menos de un día, para que el momento en que iniciaste sesión no apunte a tu nombre de usuario. No tienes que hacer nada.",
     "pendingVouch": "Hay un aval guardado en este teléfono. Aparecerá en tu pertenencia en menos de un día, en un momento al azar. Esta espera es normal.",
-    "pendingVerify": "Hay una verificación guardada en este teléfono. Aparecerá en tu pertenencia en menos de un día, en un momento al azar. Esta espera es normal. Cerrar sesión no la borra. Borrar los datos del navegador, cerrar una ventana privada o quitar la app sí puede borrarla, y entonces la misma cuenta o correo del trabajo no podrá volver a verificar aquí.",
-    "verifiedNone": "Todavía sin confirmar. Cuentas en los totales, pero no en los totales con confirmación. Solo integrantes con confirmación pueden co-organizar, y quien organiza puede elegir que solo publiquen integrantes con confirmación. Puedes verificar con {{method}} cuando quieras, o nunca.",
-    "verifiedCta": "Verificar con {{method}}",
-    "verifiedExplain": "Es posible que tu empleador vea que iniciaste sesión o que recibiste un código. La app añade la verificación a tu pertenencia más tarde, en un momento al azar, para que ese momento no apunte a tu nombre de usuario. En una ventana privada, la verificación se pierde al cerrarla, y no se puede repetir.",
+    "pendingVerify": "Hay una confirmación guardada en este teléfono. Aparecerá en tu pertenencia en menos de un día, en un momento al azar. Esta espera es normal. Cerrar sesión no la borra. Borrar los datos del navegador, cerrar una ventana privada o quitar la app sí puede borrarla, y entonces la misma cuenta o correo del trabajo no podrá volver a confirmar aquí.",
+    "verifiedNone": "Todavía sin confirmar. Cuentas en los totales, pero no en los totales con confirmación. Solo integrantes con confirmación pueden co-organizar, y quien organiza puede elegir que solo publiquen integrantes con confirmación. Puedes confirmar con {{method}} cuando quieras, o nunca.",
+    "verifiedCta": "Confirmar con {{method}}",
+    "verifiedExplain": "Es posible que tu empleador vea que iniciaste sesión o que recibiste un código. La app añade la confirmación a tu pertenencia más tarde, en un momento al azar, para que ese momento no apunte a tu nombre de usuario. En una ventana privada, la confirmación se pierde al cerrarla, y no se puede repetir.",
     "verifiedDone": "Tu pertenencia está confirmada con {{method}}. Tus votos, adhesiones y compromisos ahora cuentan también en los totales con confirmación. Todo el mundo ve solo los totales, nunca nombres.",
-    "verifiedAlreadyUsed": "Esto ya se usó para verificar una pertenencia en esta iniciativa. Cada cuenta o correo del trabajo puede verificar solo una vez por iniciativa, incluso después de salir.",
+    "verifiedAlreadyUsed": "Esto ya se usó para confirmar una pertenencia en esta iniciativa. Cada cuenta o correo del trabajo puede confirmar solo una vez por iniciativa, incluso después de salir.",
     "methodEmail": "tu correo del trabajo"
   },
   "vouch": {
@@ -4859,9 +4877,9 @@
   },
   "signOutPending": {
     "titleVouch": "Hay un aval esperando en este teléfono",
-    "titleVerify": "Hay una verificación esperando en este teléfono",
+    "titleVerify": "Hay una confirmación esperando en este teléfono",
     "bodyVouch": "Todavía no se añadió a tu pertenencia. Puedes dejarlo en este teléfono o eliminarlo. Si lo eliminas, puedes recibir otro aval más adelante.",
-    "bodyVerify": "Todavía no se añadió a tu pertenencia. Puedes dejarla en este teléfono o eliminarla. Si la eliminas, la cuenta o el correo del trabajo que usaste no podrá volver a verificar en esta iniciativa.",
+    "bodyVerify": "Todavía no se añadió a tu pertenencia. Puedes dejarla en este teléfono o eliminarla. Si la eliminas, la cuenta o el correo del trabajo que usaste no podrá volver a confirmar en esta iniciativa.",
     "keep": "Conservar y cerrar sesión",
     "delete": "Eliminar y cerrar sesión"
   },
@@ -4876,7 +4894,7 @@
   },
   "postingLimited": {
     "inPerson": "Ahora mismo solo integrantes con aval pueden publicar. Puedes seguir leyendo todo.",
-    "verified": "Ahora mismo solo integrantes con confirmación pueden publicar. Puedes verificar en Ajustes.",
+    "verified": "Ahora mismo solo integrantes con confirmación pueden publicar. Puedes confirmar en Ajustes.",
     "youShowInPerson": "Ahora mismo solo integrantes con aval pueden publicar, así que tus publicaciones muestran que tienes aval.",
     "youShowVerified": "Ahora mismo solo integrantes con confirmación pueden publicar, así que tus publicaciones muestran que tienes confirmación."
   },

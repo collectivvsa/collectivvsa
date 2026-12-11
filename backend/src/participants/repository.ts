@@ -1303,14 +1303,10 @@ export async function markCheckedIn(
   const seat = await answerSeat(client, km, participantId);
   if (!seat || seat.initiativeId !== initiativeId) return null;
   const link = seatLink(seat, 'checkin');
-  const { rows: before } = await client.query<{ checked_in_at: Date }>(
-    'update participants p set checked_in_at = null from participants o where p.id = o.id and p.id = $1 and o.checked_in_at is not null returning o.checked_in_at',
-    [participantId],
-  );
   await client.query(
-    `insert into strike_checkins (initiative_id, member_link, confirmed, checked_in_at) values ($1, $2, $3, coalesce($4::timestamptz, now()))
+    `insert into strike_checkins (initiative_id, member_link, confirmed, checked_in_at) values ($1, $2, $3, now())
      on conflict (member_link) do nothing`,
-    [initiativeId, link, seat.confirmed, before[0]?.checked_in_at ?? null],
+    [initiativeId, link, seat.confirmed],
   );
   const { rows } = await client.query<{ checked_in_at: Date }>('select checked_in_at from strike_checkins where member_link = $1', [link]);
   return rows[0]?.checked_in_at ?? null;
@@ -1332,13 +1328,11 @@ export async function countParticipants(
 
 export async function clearCheckins(client: Queryable, initiativeId: string): Promise<void> {
   await client.query('delete from strike_checkins where initiative_id = $1', [initiativeId]);
-  await client.query('update participants set checked_in_at = null where initiative_id = $1 and checked_in_at is not null', [initiativeId]);
 }
 
 export async function countCheckedIn(client: Queryable, initiativeId: string): Promise<number> {
   const { rows } = await client.query<{ count: string }>(
-    `select (select count(*) from strike_checkins where initiative_id = $1)
-          + (select count(*) from participants where initiative_id = $1 and checked_in_at is not null) as count`,
+    'select count(*) as count from strike_checkins where initiative_id = $1',
     [initiativeId],
   );
   return Number(rows[0]?.count ?? 0);
@@ -1621,9 +1615,8 @@ export async function summarizeParticipants(
   }>(
     `select
        count(p.id) as total_participants,
-       count(p.id) filter (where p.checked_in_at is not null)
-         + (select count(*) from strike_checkins c
-             where c.initiative_id = $1 and ($2::timestamptz is null or c.checked_in_at < $2)) as checked_in_count,
+       (select count(*) from strike_checkins c
+         where c.initiative_id = $1 and ($2::timestamptz is null or c.checked_in_at < $2)) as checked_in_count,
        count(p.id) filter (where not p.notify_email and not p.notify_phone) as notify_none,
        count(p.id) filter (where p.notify_email) as notify_email,
        count(p.id) filter (where p.notify_phone) as notify_phone,
@@ -1737,22 +1730,11 @@ export async function leaveInitiative(
     const authoredVerifiedPostIds = authored.rows.filter((r) => r.audience === 'verified').map((r) => r.id);
     const authoredSet = new Set(authored.rows.map((r) => r.id));
 
-    const agreed = await client.query<{ post_id: string }>(
-      'select post_id from post_agreements where participant_id = $1',
-      [participantId],
-    );
-
-    const self = await client.query<{ checked_in_at: Date | null }>(
-      'select checked_in_at from participants where id = $1',
-      [participantId],
-    );
-    const legacyCheckedIn = Boolean(self.rows[0]?.checked_in_at);
-
     await deleteTrustForMember(client, km, participantId);
     const deletedAnswers = await deleteAnswersForMember(client, km, participantId);
-    const wasCheckedIn = legacyCheckedIn || deletedAnswers.checkedIn;
+    const wasCheckedIn = deletedAnswers.checkedIn;
     const votedPollIds = [...new Set(deletedAnswers.pollIds)];
-    const agreedPostIds = [...new Set([...agreed.rows.map((r) => r.post_id), ...deletedAnswers.agreedPostIds])].filter((id) => !authoredSet.has(id));
+    const agreedPostIds = [...new Set(deletedAnswers.agreedPostIds)].filter((id) => !authoredSet.has(id));
     const removed = await client.query<{ initiative_id: string }>(
       'delete from participants where id = $1 returning initiative_id',
       [participantId],
@@ -1793,9 +1775,7 @@ export async function leadModerationContext(
     `select
        (select coalesce(array_agg(handle), '{}') from participants
           where initiative_id = $1 and not can_post) as handles,
-       (select count(*) from participants
-          where initiative_id = $1 and checked_in_at is not null)
-         + (select count(*) from strike_checkins where initiative_id = $1) as checked_in_count`,
+       (select count(*) from strike_checkins where initiative_id = $1) as checked_in_count`,
     [initiativeId],
   );
   const row = rows[0] as unknown as { handles: string[] | null; checked_in_count: string } | undefined;
@@ -1863,22 +1843,8 @@ export interface UnreadCounts {
   verified: number;
 }
 
-// Unread counts per chat, against the member's own markers, leaving out their own and withheld posts. The
-// room counts only for the organizers and the Verified chat only for its readers.
 // Records when someone on the organizing team opened a member's conversation, for them alone.
 export async function markTeamThreadRead(db: Queryable, initiativeId: string, leadId: string, memberId: string, km: AnswerKeyManager): Promise<void> {
-  const { rows } = await db.query<{ legacy: boolean }>(
-    'select exists (select 1 from team_messages where initiative_id = $1 and member_id = $2) as legacy',
-    [initiativeId, memberId],
-  );
-  if (rows[0]?.legacy) {
-    await db.query(
-      `insert into team_thread_reads (initiative_id, lead_id, member_id, read_at) values ($1, $2, $3, now())
-       on conflict (lead_id, member_id) do update set read_at = excluded.read_at`,
-      [initiativeId, leadId, memberId],
-    );
-    return;
-  }
   const link = await teamThreadLink(db, km, memberId);
   if (!link) return;
   await db.query(
@@ -1888,6 +1854,8 @@ export async function markTeamThreadRead(db: Queryable, initiativeId: string, le
   );
 }
 
+// Unread counts per chat, against the member's own markers, leaving out their own and withheld posts. The
+// room counts only for the organizers and the Verified chat only for its readers.
 export async function unreadCountsFor(
   db: Queryable,
   initiativeId: string,
@@ -1897,7 +1865,7 @@ export async function unreadCountsFor(
 ): Promise<UnreadCounts> {
   const markers = (await readMarkerState(db, km, participantId))?.markers;
   const threadLinks = await unreadThreadLinks(db, km, participantId);
-  const unreadSince = (col: string) => `p.created_at >= coalesce(me.${col}, to_timestamp(0)) + interval '1 millisecond'`;
+  const unreadSince = (marker: string) => `p.created_at >= coalesce(me.${marker}, to_timestamp(0)) + interval '1 millisecond'`;
 
   const notMine = `not (
     p.author_participant_id is not distinct from $2::uuid
@@ -1905,26 +1873,26 @@ export async function unreadCountsFor(
     or ($4 and p.author_type = 'organizer' and p.author_participant_id is null and not p.actor_recorded)
   )`;
   const { rows } = await db.query<{ feed: string; room: string; support: string; report_threads: string; team: string; verified: string }>(
-    `with me as (select $8::timestamptz as read_feed_at, $9::timestamptz as read_room_at, $10::timestamptz as read_support_at,
-                        $11::timestamptz as read_team_at, $12::timestamptz as read_verified_at)
+    `with me as (select $8::timestamptz as feed_at, $9::timestamptz as room_at, $10::timestamptz as support_at,
+                        $11::timestamptz as team_at, $12::timestamptz as verified_at)
      select
        (select count(*) from posts p, me
           where p.initiative_id = $1 and p.audience = 'all'
             and p.withheld_at is null
-            and ${unreadSince('read_feed_at')}
+            and ${unreadSince('feed_at')}
             and ${notMine}) as feed,
        (select case when $3 then (
           select count(*) from posts p, me
             where p.initiative_id = $1 and p.audience = 'leads'
               and p.withheld_at is null
-              and ${unreadSince('read_room_at')}
+              and ${unreadSince('room_at')}
               and ${notMine}
         ) else 0 end) as room,
        (select case when $5 then (
           select count(*) from posts p, me
             where p.initiative_id = $1 and p.audience = 'verified'
               and p.withheld_at is null
-              and ${unreadSince('read_verified_at')}
+              and ${unreadSince('verified_at')}
               and ${notMine}
         ) else 0 end) as verified,
        (select count(*) from support_messages m
@@ -1932,10 +1900,10 @@ export async function unreadCountsFor(
           cross join me
           where c.initiative_id = $1
             and m.sender_role = 'admin'
-            and m.created_at >= coalesce(me.read_support_at, to_timestamp(0)) + interval '1 millisecond'
+            and m.created_at >= coalesce(me.support_at, to_timestamp(0)) + interval '1 millisecond'
             and c.kind = 'member'
-            and (c.author_participant_id = $2 or c.author_link = any($6::text[])
-                 or ($4 and c.owner_role = 'organizer' and c.author_participant_id is null and c.author_link is null))
+            and (c.author_link = any($6::text[])
+                 or ($4 and c.owner_role = 'organizer' and c.author_link is null))
         ) as support,
        (select count(*) from support_messages m
           join support_conversations c on c.handle = m.handle
@@ -1943,28 +1911,27 @@ export async function unreadCountsFor(
             and m.sender_role = 'admin'
             and m.created_at >= coalesce(c.member_read_at, to_timestamp(0)) + interval '1 millisecond'
             and c.kind in ('report', 'takedown')
-            and (c.author_participant_id = $2 or c.author_link = any($6::text[])
-                 or ($4 and c.owner_role = 'organizer' and c.author_participant_id is null and c.author_link is null))
+            and (c.author_link = any($6::text[])
+                 or ($4 and c.owner_role = 'organizer' and c.author_link is null))
         ) as report_threads,
        (select case when $3 then (
           select count(*) from (
-            select distinct on (thread) thread, member_id, member_link, at, from_member from (
-              select coalesce(t.member_id::text, t.member_link) as thread, t.member_id, t.member_link, t.created_at as at,
-                     (t.author_id is null or t.author_id is not distinct from t.member_id) as from_member, t.id
+            select distinct on (member_link) member_link, at, from_member from (
+              select t.member_link, t.created_at as at, (t.author_id is null) as from_member, t.id
                 from team_messages t where t.initiative_id = $1
               union all
-              select coalesce(t.member_id::text, t.member_link), t.member_id, t.member_link, t.answered_at as at, true as from_member, t.id
+              select t.member_link, t.answered_at as at, true as from_member, t.id
                 from team_messages t where t.initiative_id = $1 and t.answered_at is not null
             ) activity
-             order by thread, at desc, from_member desc, id desc
+             order by member_link, at desc, from_member desc, id desc
           ) last
-          left join team_thread_reads r on r.lead_id = $2 and (r.member_id = last.member_id or r.member_link = last.member_link)
+          left join team_thread_reads r on r.lead_id = $2 and r.member_link = last.member_link
           where last.from_member and (r.read_at is null or last.at > r.read_at)
         ) else (
           select count(*) from team_messages t, me
-           where t.initiative_id = $1 and (t.member_id = $2 or t.member_link = $7)
+           where t.initiative_id = $1 and t.member_link = $7
              and t.author_id is not null and t.author_id is distinct from $2
-             and t.created_at >= coalesce(me.read_team_at, to_timestamp(0)) + interval '1 millisecond'
+             and t.created_at >= coalesce(me.team_at, to_timestamp(0)) + interval '1 millisecond'
         ) end) as team`,
     [
       initiativeId, participantId, opts.isLead, opts.isMainOrganizer, opts.readsVerified === true, threadLinks, await teamThreadLink(db, km, participantId),

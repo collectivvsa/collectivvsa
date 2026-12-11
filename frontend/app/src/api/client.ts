@@ -107,6 +107,7 @@ export function describeError(t: TFunction, err: unknown, genericKey: string): s
   if (err instanceof ApiError) {
     if (err.code === 'network_error') return t('errors.network');
     if (err.code === 'policy_acceptance_required') return t('errors.policyAcceptanceRequired');
+    if (err.code === 'demo_not_recorded') return t('errors.notInDemo');
     if (err.code === 'session_superseded') return t('errors.sessionSuperseded');
     if (err.code === 'update_required') return t('errors.updateRequired');
     if (err.code === 'author_key_mismatch') return t('errors.authorKeyChanged');

@@ -2,7 +2,7 @@
 // under the content key. A sign-up is stored under the member's keyed fingerprint for that shift, shown to
 // others only as totals, and goes with the shift when the strike ends.
 import type { Pool, PoolClient } from 'pg';
-import { adoptLegacyRow, answerSeat, seatLink, type AnswerKeyManager } from '../participants/answerLink.js';
+import { answerSeat, seatLink, type AnswerKeyManager } from '../participants/answerLink.js';
 
 type Queryable = Pool | PoolClient;
 
@@ -151,7 +151,6 @@ export async function signUpForShift(
 ): Promise<void> {
   const seat = await answerSeat(db, km, params.participantId);
   if (!seat || seat.initiativeId !== params.initiativeId) return;
-  await adoptLegacyRow(db, seat, 'shift', params.shiftId);
   await db.query(
     `insert into strike_shift_signups (shift_id, initiative_id, member_link, confirmed) values ($1, $2, $3, $4)
      on conflict (shift_id, member_link) do nothing`,
@@ -162,11 +161,7 @@ export async function signUpForShift(
 export async function withdrawFromShift(db: Queryable, params: { shiftId: string; participantId: string }, km: AnswerKeyManager): Promise<void> {
   const seat = await answerSeat(db, km, params.participantId);
   if (!seat) return;
-  await db.query('delete from strike_shift_signups where shift_id = $1 and (member_link = $2 or participant_id = $3)', [
-    params.shiftId,
-    seatLink(seat, 'shift', params.shiftId),
-    params.participantId,
-  ]);
+  await db.query('delete from strike_shift_signups where shift_id = $1 and member_link = $2', [params.shiftId, seatLink(seat, 'shift', params.shiftId)]);
 }
 
 async function scopeLinks(db: Queryable, km: AnswerKeyManager, initiativeId: string, scope: ShiftScope, participantId: string): Promise<string[]> {
@@ -187,8 +182,8 @@ export async function withdrawFromAllShifts(
   await db.query(
     `delete from strike_shift_signups g using strike_shifts s
       where s.id = g.shift_id and s.initiative_id = $1 and s.scope = $2
-        and (g.member_link = any($3::text[]) or g.participant_id = $4)`,
-    [initiativeId, scope, await scopeLinks(db, km, initiativeId, scope, participantId), participantId],
+        and g.member_link = any($3::text[])`,
+    [initiativeId, scope, await scopeLinks(db, km, initiativeId, scope, participantId)],
   );
 }
 
@@ -199,10 +194,9 @@ export async function shiftTotals(
   scope: ShiftScope,
 ): Promise<Record<string, { all: number; confirmed: number }>> {
   const { rows } = await db.query<{ shift_id: string; all: number; confirmed: number }>(
-    `select g.shift_id, count(*)::int as all, (count(*) filter (where coalesce(g.confirmed, p.confirmed)))::int as confirmed
+    `select g.shift_id, count(*)::int as all, (count(*) filter (where g.confirmed))::int as confirmed
        from strike_shift_signups g
        join strike_shifts s on s.id = g.shift_id
-       left join participants p on p.id = g.participant_id
       where s.initiative_id = $1 and s.scope = $2
       group by g.shift_id`,
     [initiativeId, scope],
@@ -220,8 +214,8 @@ export async function ownShiftIds(
 ): Promise<Set<string>> {
   const { rows } = await db.query<{ shift_id: string }>(
     `select g.shift_id from strike_shift_signups g join strike_shifts s on s.id = g.shift_id
-      where s.initiative_id = $1 and s.scope = $2 and (g.member_link = any($3::text[]) or g.participant_id = $4)`,
-    [initiativeId, scope, await scopeLinks(db, km, initiativeId, scope, participantId), participantId],
+      where s.initiative_id = $1 and s.scope = $2 and g.member_link = any($3::text[])`,
+    [initiativeId, scope, await scopeLinks(db, km, initiativeId, scope, participantId)],
   );
   return new Set(rows.map((r) => r.shift_id));
 }

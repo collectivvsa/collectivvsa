@@ -3,7 +3,7 @@
 // fingerprint for that meeting, and the server works out whose it is to show the name.
 import type { Pool, PoolClient } from 'pg';
 import { pageUsernameDecrypter, sealedNameOf, type SealedName, type UsernameDecryptor } from '../participants/username.js';
-import { adoptLegacyRow, answerLinkKey, answerSeat, ownersOfLinks, seatLink, type AnswerKeyManager } from '../participants/answerLink.js';
+import { answerLinkKey, answerSeat, ownersOfLinks, seatLink, type AnswerKeyManager } from '../participants/answerLink.js';
 
 type Queryable = Pool | PoolClient;
 
@@ -25,30 +25,29 @@ export async function resolvedRoomAnswers(
   postIds: string[],
 ): Promise<Array<{ postId: string; participantId: string; answer: RoomAnswer; answeredAt: Date }>> {
   if (postIds.length === 0) return [];
-  const { rows } = await db.query<{ post_id: string; initiative_id: string; participant_id: string | null; member_link: string | null; answer: RoomAnswer; answered_at: Date }>(
-    `select post_id, initiative_id, participant_id, member_link, answer, answered_at from room_meeting_answers
+  const { rows } = await db.query<{ post_id: string; initiative_id: string; member_link: string; answer: RoomAnswer; answered_at: Date }>(
+    `select post_id, initiative_id, member_link, answer, answered_at from room_meeting_answers
       where post_id = any($1::uuid[])
-      order by answered_at, coalesce(member_link, participant_id::text)`,
+      order by answered_at, member_link`,
     [postIds],
   );
-  const fingerprinted = rows.filter((r) => r.member_link !== null);
   const owners = new Map<string, string>();
-  if (fingerprinted.length > 0) {
+  if (rows.length > 0) {
     const key = await answerLinkKey(km, contentDekRef);
-    for (const initiativeId of new Set(fingerprinted.map((r) => r.initiative_id))) {
+    for (const initiativeId of new Set(rows.map((r) => r.initiative_id))) {
       const found = await ownersOfLinks(
         db,
         key,
         initiativeId,
         'room',
-        fingerprinted.filter((r) => r.initiative_id === initiativeId).map((r) => ({ scope: r.post_id, link: r.member_link! })),
+        rows.filter((r) => r.initiative_id === initiativeId).map((r) => ({ scope: r.post_id, link: r.member_link })),
       );
       for (const [k, v] of found) owners.set(k, v);
     }
   }
   const out: Array<{ postId: string; participantId: string; answer: RoomAnswer; answeredAt: Date }> = [];
   for (const r of rows) {
-    const participantId = r.participant_id ?? owners.get(`${r.post_id}:${r.member_link}`);
+    const participantId = owners.get(`${r.post_id}:${r.member_link}`);
     if (participantId) out.push({ postId: r.post_id, participantId, answer: r.answer, answeredAt: r.answered_at });
   }
   return out;
@@ -96,7 +95,6 @@ export async function setRoomAnswer(
 ): Promise<void> {
   const seat = await answerSeat(client, km, participantId);
   if (!seat || seat.initiativeId !== initiativeId) return;
-  await adoptLegacyRow(client, seat, 'room', postId);
   await client.query(
     `insert into room_meeting_answers (post_id, initiative_id, member_link, answer)
      values ($1, $2, $3, $4)

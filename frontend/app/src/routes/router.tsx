@@ -1,12 +1,13 @@
 // The member app's pages and their addresses. The operator console is not among them: it is a separate
 // build on its own origin.
 import { lazy, type ComponentType } from 'react';
-import { createBrowserRouter, type LoaderFunction } from 'react-router-dom';
+import { createBrowserRouter, type LoaderFunction, type RouteObject } from 'react-router-dom';
 import App from '../App';
 import Landing from './Landing';
 import { RequireRole } from '../auth/RequireRole';
 import { RouteError, RouteLoading } from './routeStatus';
 import type { LegalDocKey } from './LegalDoc';
+import { DemoRoute } from '../demo/DemoRoute';
 
 export const importOrganizerDashboard = () => import('./OrganizerDashboard');
 export const importParticipantDashboard = () => import('./ParticipantDashboard');
@@ -34,7 +35,7 @@ const legalDoc = (path: string, docKey: LegalDocKey) => ({
 
 // The two dashboards open only through RequireRole, which checks that the session's role and group match
 // the address. The other pages are public.
-export const router = createBrowserRouter([
+export const routes: RouteObject[] = [
   {
     path: '/',
     element: <App />,
@@ -42,6 +43,7 @@ export const router = createBrowserRouter([
     HydrateFallback: RouteLoading,
     children: [
       { index: true, element: <Landing /> },
+      { path: 'demo', element: <DemoRoute /> },
       split('privacy', () => import('./Privacy')),
       split('what-your-employer-sees', () => import('./EmployerVisibility')),
       split('tutorial', () => import('./Tutorial')),
@@ -75,4 +77,6 @@ export const router = createBrowserRouter([
       },
     ],
   },
-]);
+];
+
+export const router = createBrowserRouter(routes);

@@ -42,7 +42,7 @@
     "manageNote": "You're a co-organizer, with access to nearly all organizer tools. Only the organizer can close and erase the initiative, invite or remove co-organizers, and see the full member list. Like any member, you see the people who have posted and those who help run the initiative.",
     "errorGeneric": "Something went wrong ({{code}}). Try again.",
     "inviteNeedsVouch": "In this initiative, only vouched members can become co-organizers. This member needs a vouch from someone on the organizing team first.",
-    "inviteNeedsVerify": "In this initiative, only confirmed members can become co-organizers. This member needs to verify workplace access first."
+    "inviteNeedsVerify": "In this initiative, only confirmed members can become co-organizers. This member needs to confirm workplace access first."
   },
   "legal": {
     "languageNote": "English version. This document is the English version of the same set of policies. The English version prevails only to the extent permitted by applicable law, without limiting any non-waivable rights, remedies or defenses. See section 19 of the Terms of Service.",
@@ -90,7 +90,8 @@
     "heading": "Language",
     "body": "The language this app is shown in, saved on this device only. Notification emails use the language set with your contact details.",
     "bodyAccount": "The language this app is shown in, kept with your account in this group so it applies on each device where you sign in. Notification emails use the language set with your contact details.",
-    "consoleBody": "The language this console is shown in, saved on this device only."
+    "consoleBody": "The language this console is shown in, saved on this device only.",
+    "consoleBodyNotify": "The language this console is shown in, saved on this device. Notification emails use the language it was in when you last saved your notification settings."
   },
   "appearance": {
     "heading": "Appearance",
@@ -134,7 +135,7 @@
     "blocklistTitle": "Optional: set up the blocklist",
     "blocklistBody": "Block known managers' work addresses before you share the invite code, so they can't be used to join.",
     "blocklistBodyCodeAlone": "Block known managers' work addresses before you share the invite code. While the code alone is enough to join, a block only keeps them out of the confirmed count.",
-    "blocklistDisabledNote": "Only for groups that verify by work email.",
+    "blocklistDisabledNote": "Only for groups that confirm workplace access by work email.",
     "flyerTitle": "Share the flyer",
     "flyerBody": "Print it for a break room, or send the PDF if you don't mind being known.",
     "engageTitle": "Join the conversation",
@@ -253,7 +254,7 @@
         "return-expired": "Lapsed before it was completed",
         "vouched-in-person": "Vouched in person",
         "not-vouched-yet": "Not vouched yet",
-        "workplace-access-verified": "Workplace access verified",
+        "workplace-access-verified": "Workplace access confirmed",
         "not-verified-yet": "Not confirmed yet",
         "final-count-strike": "{{committed}} committed to join, {{checkedIn}} checked in",
         "final-count-strike-no-checkin": "{{committed}} committed to join",
@@ -442,7 +443,7 @@
         "username-sealed-with-the-group-key": "Username, sealed with the group key",
         "username-sealed-to-the-members-own-key": "Username, sealed to the member's own key",
         "username-hash": "Username hash",
-        "verification-method": "Verification method",
+        "verification-method": "Joining method",
         "visibility": "Visibility",
         "when-the-team-last-updated-that-note": "When the CollectivvsA team last updated that note",
         "when-they-joined": "When they joined",
@@ -510,7 +511,7 @@
         "membership": "Membership",
         "vouch-signing-keys": "Vouch signing keys",
         "used-vouches-and-join-passes": "Used vouches and join passes",
-        "work-accounts-and-emails-that-verified-a": "Work accounts and emails that verified a membership",
+        "work-accounts-and-emails-that-verified-a": "Work accounts and emails that confirmed a membership",
         "vouches-each-week": "Vouches each week",
         "let-people-join-with-the-code-alone": "Let people join with the code alone",
         "pause-joining-with-the-code-alone": "Pause joining with the code alone",
@@ -634,7 +635,7 @@
         "nothing-is-recorded-until-you-file-one-through": "@country",
         "whether-the-author-has-answered-this-claim-is": "Whether the author has answered this claim is stored and is not shown to anyone else.",
         "while-a-post-is-withheld-only-its-author-is": "While a post is withheld, only its author is shown who wrote it, so a takedown does not put a name on anyone.",
-        "kept-so-the-safety-note-stays-dismissed-when": "Kept so the note about unverified usernames stays dismissed when you sign in again.",
+        "kept-so-the-safety-note-stays-dismissed-when": "Kept so the note saying usernames are not checked stays dismissed when you sign in again.",
         "no-check-in-has-been-started-for-this-strike": "No check-in has been started for this strike.",
         "no-code-is-stored-so-no-strike-is-named": "No code is stored, so no strike is named.",
         "no-code-is-stored-a-check-in-creates-one": "No code is stored. A check-in creates one, and pausing check-in keeps it.",
@@ -692,8 +693,8 @@
         "never-stored-for-anyone-we-keep-only-the-one": "Never stored for anyone. We keep only the identity digest below, a one-way fingerprint.",
         "never-stored-we-keep-only-the-one-way-digest": "Never stored. We keep only the identity digest below, a one-way fingerprint that cannot be turned back into an email.",
         "none-held-for-this-record-it-predates": "None held for this record. It predates organizer fingerprints, so the app cannot tell whether this person also holds another place here.",
-        "not-received-the-organizer-verified-with": "Not received. The organizer verified with company sign-in: Microsoft sends no email, and Google's is discarded unstored. A one-way fingerprint of the account is kept on their member record, as it is for you.",
-        "not-received-you-verified-with-your-companys": "Not received. You verified with your company's sign-in: Microsoft sends no email, and Google's is discarded without being stored or logged. Your member record keeps a one-way fingerprint of the account instead, which cannot be turned back into anything about you. It stops anyone taking more than one place here.",
+        "not-received-the-organizer-verified-with": "Not received. The organizer confirmed with company sign-in: Microsoft sends no email, and Google's is discarded unstored. A one-way fingerprint of the account is kept on their member record, as it is for you.",
+        "not-received-you-verified-with-your-companys": "Not received. You confirmed with your company's sign-in: Microsoft sends no email, and Google's is discarded without being stored or logged. Your member record keeps a one-way fingerprint of the account instead, which cannot be turned back into anything about you. It stops anyone taking more than one place here.",
         "not-recorded-for-this-report-the-post-predates": "Not recorded for this report. The post predates the app keeping that snapshot.",
         "not-recorded-this-post-predates-the-app": "Not recorded. This post predates the app keeping that snapshot.",
         "not-set-the-organizer-has-not-chosen-a": "Not set: the organizer has not chosen a workplace industry category.",
@@ -815,7 +816,7 @@
         "you-joined-with-the-code-alone-so-no-work": "You joined with the code alone, so no work identity was used. This value is random, made from nothing about you.",
         "encrypted-destroyed-when-the-initiative-closes": "Encrypted. Destroyed when the initiative closes.",
         "fingerprints-that-stop-either-one-being-used": "Fingerprints that stop either one being used twice. They are not linked to any member. Deleted about five weeks after each vouch.",
-        "fingerprints-that-stop-one-account-or-email": "Fingerprints that stop one account or email verifying twice. They are not linked to any member, so leaving does not remove them. Deleted when the initiative closes.",
+        "fingerprints-that-stop-one-account-or-email": "Fingerprints that stop one account or email confirming twice. They are not linked to any member, so leaving does not remove them. Deleted when the initiative closes.",
         "how-many-people-each-member-of-the-organizing": "How many people each member of the organizing team vouched for, by week. Never who. Visible to the organizing team. Each week's count is deleted after four weeks.",
         "whether-people-can-join-with-the-code-alone": "Whether people can join with the code alone, and whether joining or posting is limited.",
         "participation-history": "One entry for each poll, meeting and strike once it ends, with how many took part and never who. Kept until the group closes.",
@@ -1004,8 +1005,8 @@
         "title": "Deleted-post markers"
       },
       "deviceStorage": {
-        "description": "Your browser keeps a few things on this device, not us. We cannot read them, and they leave the device only when you send them or when a vouch or a verification is added to your membership. An offline check-in keeps its code and the account that queued it until you reconnect. A scanned vouch keeps the vouch, its random time and a one-time pass for a full group, until the vouch is sent at your first sign-in here after that time. A verification with your work account or email keeps the same, without a pass, and this tab keeps it unfinished while you are away signing in with Google or Microsoft. Unused, these go after 30 days. The words for a verification email you send stay in this tab until it is confirmed, the tries run out or the tab closes, 30 minutes at most. While you are signed in, a copy of your private key that opens only during this session spares you your password after a reload. Signing out deletes it, and a copy left by an app closed without signing out can never be opened and is deleted the next time a group opens here. While you join by link or QR code, this tab keeps the invite words and, from a flyer, the key fingerprint of whoever on the organizing team made it, for an hour at most. After a password reset by email, it keeps a mark saying why the words are asked again, until shown. The browser also remembers which posts you read, which notices you dismissed, whether an organizer collapsed the guide, and your display settings: light or dark, language and theme.",
-        "note": "Signing out clears all of it, display settings included, so a shared or work computer does not show this initiative was used there. The exception is a vouch or a verification still waiting: signing out asks whether to keep it, and the automatic sign-out after 30 minutes idle keeps it. Closing the initiative cannot reach your device. If someone takes it while you are signed in, treat what the app shows as exposed.",
+        "description": "Your browser keeps a few things on this device, not us. We cannot read them, and they leave the device only when you send them or when a vouch or a confirmation is added to your membership. An offline check-in keeps its code and the account that queued it until you reconnect. A scanned vouch keeps the vouch, its random time and a one-time pass for a full group, until the vouch is sent at your first sign-in here after that time. A confirmation with your work account or email keeps the same, without a pass, and this tab keeps it unfinished while you are away signing in with Google or Microsoft. Unused, these go after 30 days. The words for a confirmation email you send stay in this tab until it is confirmed, the tries run out or the tab closes, 30 minutes at most. While you are signed in, a copy of your private key that opens only during this session spares you your password after a reload. Signing out deletes it, and a copy left by an app closed without signing out can never be opened and is deleted the next time a group opens here. While you join by link or QR code, this tab keeps the invite words and, from a flyer, the key fingerprint of whoever on the organizing team made it, for an hour at most. After a password reset by email, it keeps a mark saying why the words are asked again, until shown. The browser also remembers which posts you read, which notices you dismissed, whether an organizer collapsed the guide, and your display settings: light or dark, language and theme.",
+        "note": "Signing out clears all of it, display settings included, so a shared or work computer does not show this initiative was used there. The exception is a vouch or a confirmation still waiting: signing out asks whether to keep it, and the automatic sign-out after 30 minutes idle keeps it. Closing the initiative cannot reach your device. If someone takes it while you are signed in, treat what the app shows as exposed.",
         "title": "On this device"
       },
       "documents": {
@@ -1031,7 +1032,7 @@
         "title": "Documents"
       },
       "ephemeral": {
-        "description": "To protect the service and run background work, we keep some short-lived state apart from the database. Safety counters count recent requests by a one-way fingerprint of the network address, and briefly lock an account after repeated failed sign-ins. Background jobs, such as sending a digest or closing an initiative, carry only the IDs they need, with any notification contact still encrypted. Markers note an initiative and a date so no notification goes out twice. In groups that let people join with the code alone, vouch codes last 30 seconds, count snapshots and the small puzzles that slow automated joining 5 minutes, and a count of the last hour's joins an hour, none of which identifies a member. The snapshots continue, after the code alone is turned off, while anyone who joined that way is unverified. While someone proves a work email, the code we send is kept as a one-way fingerprint for 10 minutes, words sent from a work address for 30, and the pass that follows for 15, each holding no more than the membership's fingerprint and deleted once used. A creator's code also carries their work address, encrypted, for those 10 minutes, since their fingerprint can be made only once the initiative exists. A draft initiative's title and employer domain are held for up to 30 minutes, unencrypted because its key does not exist yet. None of this holds message, poll or report content.",
+        "description": "To protect the service and run background work, we keep some short-lived state apart from the database. Safety counters count recent requests by a one-way fingerprint of the network address, and briefly lock an account after repeated failed sign-ins. Background jobs, such as sending a digest or closing an initiative, carry only the IDs they need, with any notification contact still encrypted. Markers note an initiative and a date so no notification goes out twice. In groups that let people join with the code alone, vouch codes last 30 seconds, count snapshots and the small puzzles that slow automated joining 5 minutes, and a count of the last hour's joins an hour, none of which identifies a member. The snapshots continue, after the code alone is turned off, while anyone who joined that way is not confirmed. While someone proves a work email, the code we send is kept as a one-way fingerprint for 10 minutes, words sent from a work address for 30, and the pass that follows for 15, each holding no more than the membership's fingerprint and deleted once used. A creator's code also carries their work address, encrypted, for those 10 minutes, since their fingerprint can be made only once the initiative exists. A draft initiative's title and employer domain are held for up to 30 minutes, unencrypted because its key does not exist yet. None of this holds message, poll or report content.",
         "note": "Like request logs, it sits outside the initiative's record. Most of it lasts minutes: a finished job leaves a line in a short, capped history, and anything unused is gone within 30 minutes. Notification markers can last two weeks, and closing the initiative deletes them.",
         "title": "Temporary operational state"
       },
@@ -1378,9 +1379,9 @@
     "fingerprint": {
       "title": "How does the one-way fingerprint work?",
       "points": [
-        "When you verify, your work email, or the account ID your company's login sends, is combined with this initiative's own key into a fixed string of characters. That string is the fingerprint we keep.",
+        "When you confirm workplace access, your work email, or the account ID your company's login sends, is combined with this initiative's own key into a fixed string of characters. That string is the fingerprint we keep.",
         "It runs one way only. The original and the key produce the fingerprint, but the fingerprint and the key cannot rebuild the original. There is nothing there to read back, including for us.",
-        "The same identity always gives the same fingerprint, so one person cannot verify twice, and the original is stored nowhere. Joining with the code alone gives a random fingerprint, made from nothing about you.",
+        "The same identity always gives the same fingerprint, so one person cannot confirm twice, and the original is stored nowhere. Joining with the code alone gives a random fingerprint, made from nothing about you.",
         "Each initiative has its own key, so your fingerprints in two groups do not match.",
         "Under valid legal process naming one person, we can check whether that person's fingerprint is in this initiative. It answers only yes or no, and cannot produce a list or a name nobody gave us.",
         "When the initiative closes, the key is destroyed and the fingerprint becomes useless."
@@ -1392,7 +1393,7 @@
         "Deleting data usually only marks its space as free, and data centers keep replicas and backups on their own schedules, so copies can remain after the live one is erased.",
         "So the initiative's sensitive content and contacts are encrypted with keys of their own, kept in a locked vault apart from the database, and lent only to the parts of the app that need them, for minutes at a time.",
         "When the initiative closes, we destroy those keys, and every remaining copy becomes unreadable.",
-        "Each key contains 256 random bits, creating about 10^77 possibilities. Even testing one possibility every nanosecond since the Big Bang would cover fewer than one in 10^50 of them. Guessing the key is effectively impossible, which makes the deletion real and verifiable.",
+        "Each key contains 256 random bits, creating about 10^77 possibilities. Even testing one possibility every nanosecond since the Big Bang would cover fewer than one in 10^50 of them. Guessing the key is effectively impossible, which makes the deletion real and checkable.",
         "This established practice is called crypto shredding, or cryptographic erasure."
       ]
     },
@@ -1409,12 +1410,14 @@
   },
   "auth": {
     "restoring": "Signing you back in…",
-    "restoringAfterVerify": "Signing you back in. After a verification this can take up to a minute, which is normal."
+    "restoringAfterVerify": "Signing you back in. After a confirmation this can take up to a minute, which is normal."
   },
   "tutorial": {
     "eyebrow": "A guided look",
     "heading": "How CollectivvsA works",
     "tracksLabel": "Choose your view",
+    "demoInvite": "Want to try it yourself? Look around the same made-up group as in the pictures below, as a member or as the organizer. No account needed.",
+    "demoOpen": "Open the demo",
     "tracks": {
       "organizer": "As the organizer",
       "participant": "As a member"
@@ -1438,7 +1441,7 @@
       "orgCreate": {
         "title": "Starting a group",
         "body": "Name the group, add your workplace, and choose how coworkers show they work there. The app never asks your name and never keeps your work email.",
-        "alt": "The initiative creation form with workplace domain and verification options."
+        "alt": "The initiative creation form with workplace domain and confirmation options."
       },
       "orgStart": {
         "title": "Saying what this is about",
@@ -1503,7 +1506,7 @@
       "memberJoin": {
         "title": "Joining",
         "body": "Join the way the group allows. The app keeps neither your name nor your work email, and from then on your username and password are all you need.",
-        "alt": "The work email verification screen."
+        "alt": "The work email confirmation screen."
       },
       "memberAbout": {
         "title": "Reading what it's about",
@@ -1560,7 +1563,7 @@
   "employerPage": {
     "eyebrow": "Before you start",
     "title": "What your employer can and cannot see",
-    "intro": "CollectivvsA never keeps your name or your work email. You take part under a username you choose. Nobody in your group is shown who is behind it, the organizer included. What your group writes is <e>end-to-end encrypted</e>, so nobody outside the group can read it, not even on our servers. Three things sit outside what any app controls: the device and network you use, the moment you verify, if you do, and the people in the group with you. Here is each one, plainly.",
+    "intro": "CollectivvsA never keeps your name or your work email. You take part under a username you choose. Nobody in your group is shown who is behind it, the organizer included. What your group writes is <e>end-to-end encrypted</e>, so nobody outside the group can read it, not even on our servers. Three things sit outside what any app controls: the device and network you use, the moment you confirm workplace access, if you do, and the people in the group with you. Here is each one, plainly.",
     "advice": "Use a personal device on a personal connection, such as your own phone on mobile data. A phone with a work profile or a company management app may not be fully personal. Against your employer's systems, this one habit protects you more than anything else.",
     "ctaHeading": "Ready when you are.",
     "startCta": "Start an initiative",
@@ -1585,14 +1588,14 @@
       },
       {
         "id": "verify",
-        "heading": "Your employer's systems are involved once at most, when you verify",
+        "heading": "Your employer's systems are involved once at most, when you confirm workplace access",
         "paras": [
-          "Verifying is what gives a group its strength. You know you are among people from your own workplace, and that the support and the problems you see are real and shared. It checks once that you have a company account at your employer, so one person cannot verify again and again to inflate support that real people never gave. Groups that also let people join with the code alone show, separately, how many verified."
+          "Confirming workplace access is what gives a group its strength. You know you are among people from your own workplace, and that the support and the problems you see are real and shared. It checks once that you have a company account at your employer, so one person cannot confirm again and again to inflate support that real people never gave. Groups that also let people join with the code alone show, separately, how many confirmed."
         ],
         "bullets": [
           "The main way, an email you send yourself, leaves the least behind. You write an everyday message from your work address to your personal email, with the verification words anywhere in it. Your employer's mail system records it like any other email you send, and nothing in that record names CollectivvsA. Nothing from us reaches your work mailbox.",
-          "If you verify by receiving a code instead, it arrives in a mailbox your employer runs, and its mail system can record or filter that message like any other. The message never names CollectivvsA, but its sender's address shows where it came from.",
-          "If you verify with Google or Microsoft, your employer runs that sign-in, and its records will usually show that you signed in to CollectivvsA. We ask for no name, no files and no directory, and keep no email. We cannot remove the sign-in from your employer's records. If a screen says an administrator must approve CollectivvsA, stop there and do not send a request: it goes to your employer's administrators with your name on it. Start the group with Work email instead. It needs no approval.",
+          "If you confirm by receiving a code instead, it arrives in a mailbox your employer runs, and its mail system can record or filter that message like any other. The message never names CollectivvsA, but its sender's address shows where it came from.",
+          "If you confirm with Google or Microsoft, your employer runs that sign-in, and its records will usually show that you signed in to CollectivvsA. We ask for no name, no files and no directory, and keep no email. We cannot remove the sign-in from your employer's records. If a screen says an administrator must approve CollectivvsA, stop there and do not send a request: it goes to your employer's administrators with your name on it. Start the group with Work email instead. It needs no approval.",
           "That is the only time, for each group you join. After that you sign in here with your own username and password, or your organizer key, and your employer's systems are not involved again."
         ]
       },
@@ -1618,7 +1621,7 @@
         "bullets": [
           "You can read along before you say a word. Other members see your username only once you post in the general feed or choose a visibility level that shows it. Until then only the organizer sees it, never with your email. Pick a username that does not identify you, if that matters to you.",
           "Your choices stay private. Votes, agreements, pledges, commitments, RSVPs and check-ins show only as totals, never by name, the organizer included. Nobody else can see what you have read.",
-          "In a group that verifies, anyone with a company account at your employer and the invite code can join, including a manager. In a workplace of any size, a manager's presence is likely rather than merely possible. Groups that verify by work email can block known management addresses, a helpful filter rather than a guarantee.",
+          "In a group that confirms workplace access, anyone with a company account at your employer and the invite code can join, including a manager. It is worth keeping in mind when you post. Groups that confirm workplace access by work email can block known management addresses, a helpful filter rather than a guarantee.",
           "Some groups let you join with the code alone, so joining leaves nothing in your employer's sign-in or email systems. In those groups, whoever has the code can read what is posted.",
           "For what needs more trust, every group has a Verified chat, open only to the organizing team and to members it has met in person and confirmed are not management."
         ]
@@ -1636,7 +1639,7 @@
         "bullets": [
           "Join from a personal device, on a personal connection.",
           "For notifications, use a personal email, not your work one. Each notification names CollectivvsA and the kind of update, such as a new poll, but never what it says.",
-          "Write as though a manager may be reading. Joining by verifying takes a company account at your employer, and a manager has one.",
+          "Share at your own pace. What you post reaches the whole group, so keep details that could identify you for when you are ready, or for the Verified chat.",
           "If you change your mind, you can leave. Your account and your posts are deleted at once, apart from a few things the Privacy Policy lists, and nobody is told who left."
         ]
       },
@@ -1695,7 +1698,7 @@
         "id": "belong",
         "heading": "Your workplace, never your identity",
         "paras": [
-          "Verifying checks one thing: that you have an account at your employer, so a group knows it is among people from its own workplace. It never asks who you are, and where a group verifies, the organizer goes through the same check as everyone else. Some groups also let people join with the invite code alone, with no check at all."
+          "Confirming workplace access checks one thing: that you have an account at your employer, so a group knows it is among people from its own workplace. It never asks who you are, and where a group confirms workplace access, the organizer goes through the same check as everyone else. Some groups also let people join with the invite code alone, with no check at all."
         ],
         "bullets": [
           "The main way is an email you send from your work address to your personal email, with the verification words in it. A group can instead use a one-time code we send to your work address, or your company's Google or Microsoft sign-in.",
@@ -1704,10 +1707,10 @@
         ],
         "details": {
           "paras": [
-            "If you verify by sending an email, your employer sees an ordinary message you sent to an address of yours. If you sign in with Google or Microsoft or receive a code, it may see that you signed in or received one, and its sign-in logs usually name the app that asked, so keeping our request minimal does not hide that it happened. On a company-managed device or network, they may see more. Once you are in, the app holds the line: we never keep your work email, organizers never receive your real identity, and later sign-ins never go through your employer.",
-            "From Microsoft we ask only for openid, so we receive no name, email, phone number or profile. From Google we also ask for email, because that is the only way Google will confirm your company's domain, and we discard the address without storing it. From the signed token we read just two things: an opaque account ID, which becomes your fingerprint, and your company's verified domain from Google or work tenant from Microsoft. With Microsoft, the domain you see is the label the organizer typed, because Microsoft confirms that you share a work tenant, not who owns a domain.",
+            "If you confirm by sending an email, your employer sees an ordinary message you sent to an address of yours. If you sign in with Google or Microsoft or receive a code, it may see that you signed in or received one, and its sign-in logs usually name the app that asked, so keeping our request minimal does not hide that it happened. On a company-managed device or network, they may see more. Once you are in, the app holds the line: we never keep your work email, organizers never receive your real identity, and later sign-ins never go through your employer.",
+            "From Microsoft we ask only for openid, so we receive no name, email, phone number or profile. From Google we also ask for email, because that is the only way Google will confirm your company's domain, and we discard the address without storing it. From the signed token we read just two things: an opaque account ID, which becomes your fingerprint, and your company's domain as checked by Google, or work tenant from Microsoft. With Microsoft, the domain you see is the label the organizer typed, because Microsoft confirms that you share a work tenant, not who owns a domain.",
             "Verification words sent from your work address prove you can send mail from it, on the company domain: your employer's mail system signs the mail that leaves it, and we check that signature against the key your employer publishes. We read only what that system signed, use it for the check and keep none of it. A code sent to the address proves the same from the other direction: that the address is real, that you can read it, and that it is on the company domain.",
-            "In a group that verifies, requiring a work account makes it harder for an outsider or a bot to start or join it in your company's name. No method checks job titles, so a manager with a company account can join like anyone else. Where a group lets people join with the code alone, anyone with the code can join, and its counts show separately how many verified. In every group, whoever can join can read what is posted."
+            "In a group that confirms workplace access, requiring a work account makes it harder for an outsider or a bot to start or join it in your company's name. No method checks job titles, so a manager with a company account can join like anyone else. Where a group lets people join with the code alone, anyone with the code can join, and its counts show separately how many confirmed. In every group, whoever can join can read what is posted."
           ]
         }
       },
@@ -1727,7 +1730,7 @@
           "paras": [
             "A fingerprint is still information about you, so we call it pseudonymous rather than anonymous. Your sign-in code is only ever stored in scrambled form, expires in ten minutes, and is deleted the moment you use it. Your password never reaches us: your device turns it into a separate sign-in value, and we keep only a one-way hash of that. Verification words you send are kept for thirty minutes and deleted once used.",
             "Technically, the fingerprint is HMAC(key, identifier), a keyed one-way hash. Each initiative's key is built from that initiative's own content key plus a master value held in a secrets manager. Only the app's server and the restricted compliance tools ever use the master value. The parts of the system that send notifications or close initiatives never receive it, and no device ever does. Because every initiative has its own content key, your fingerprint is different in each one. Closing an initiative destroys its content key, which retires the fingerprint for good. The master value alone cannot test anyone. For a member who joined with the code alone, the identifier is 32 random bytes.",
-            "Day to day, the fingerprint stops one work account from joining or verifying in the same initiative twice, and confirms that a former organizer asking to rejoin is the same person. In groups that use email codes, it also lets organizers block specific addresses while keeping only their fingerprints. Where such a group also lets people join with the code alone, a block keeps those addresses out of the confirmed count only. While an initiative is live, one narrow process also exists for valid legal requests: with two approvals and an audit log, it can answer yes or no for one specific identifier, and whether it was used to verify a membership, never which one. It never produces a list, never records the identifier it was asked about, and stops working the moment the initiative closes."
+            "Day to day, the fingerprint stops one work account from joining or confirming in the same initiative twice, and confirms that a former organizer asking to rejoin is the same person. In groups that use email codes, it also lets organizers block specific addresses while keeping only their fingerprints. Where such a group also lets people join with the code alone, a block keeps those addresses out of the confirmed count only. While an initiative is live, one narrow process also exists for valid legal requests: with two approvals and an audit log, it can answer yes or no for one specific identifier, and whether it was used to confirm a membership, never which one. It never produces a list, never records the identifier it was asked about, and stops working the moment the initiative closes."
           ]
         }
       },
@@ -1769,7 +1772,7 @@
         "details": {
           "paras": [
             "Only the organizer sees the full list of usernames, each with the avatar its member picked and a rough join period (today, this week, this month or earlier). It never shows a name, an email or an exact join time. The list updates in five-minute steps, so nobody can pin a join to the minute by watching it.",
-            "In groups that let people join with the code alone, only members who verified or were vouched for can become co-organizers, so an invitation can show the organizer whether a member did.",
+            "In groups that let people join with the code alone, only members who confirmed workplace access or were vouched for can become co-organizers, so an invitation can show the organizer whether a member did.",
             "Co-organizers see the same member grid as everyone else. Members see the avatars people chose, and a username appears only once that person has posted in the general feed, or has chosen to let the group know. Someone who chooses to be open to an in-person talk is shown by username to the organizer and co-organizers only. The organizer and co-organizers are always shown by username, so everyone knows who can moderate. Beyond that, people see posts, when they were written, and whatever others reveal in conversation. That can sometimes let a group work out who someone is, even though the app never shows it.",
             "Agreeing with a post adds to a count, not to a list of names. When a poll closes, the individual votes are deleted and only the final totals remain.",
             "The organizer seat never changes hands quietly. The organizer can hand it to a co-organizer directly. If an organizer loses access or stops responding, one co-organizer can request the seat and another must approve, and then it waits seven days. During that week the organizer or any co-organizer can stop it, all of them see it in the app, and the organizer is also told by email or push if they have set those up."
@@ -2076,12 +2079,12 @@
         "meetingsScheduled": "Initiatives with a meeting currently scheduled.",
         "strikeCommitments": "Total members committed to a scheduled strike. Only the aggregate count is available. Who committed is never shown.",
         "activity": "What initiatives are doing right now. Categories overlap when an initiative has several things happening, so the counts do not add up to the total.",
-        "initiativesEver": "Every initiative ever created, including the ones that have since closed. It is the sum of the verification-method breakdown below, because each initiative uses exactly one method. Compare it with Total initiatives above to see how many have closed.",
+        "initiativesEver": "Every initiative ever created, including the ones that have since closed. It is the sum of the confirmation-method breakdown below, because each initiative uses exactly one method. Compare it with Total initiatives above to see how many have closed.",
         "accountsEver": "Every member account created since launch, including accounts whose initiative has since closed. It counts ACCOUNTS, not people: a member who joins a second initiative signs up again and is counted twice, and deleting an account never subtracts from this. Organizers are not included here — each initiative has exactly one, so Initiatives created above already counts them.",
         "initiativesGone": "Initiatives that no longer exist: created at some point, gone now. This counts both the ones an organizer closed and the ones the retention sweep deleted after the organizer went inactive, because once an initiative is erased there is nothing left to say which it was. It is Initiatives created minus Total initiatives.",
         "existingUnion": "Initiatives whose organizer said a union already represents the workplace, counted since launch.",
         "sinceLaunch": "Totals counted since launch and never reduced. Closing an initiative destroys its keys and cannot subtract from a counter, so these keep the history rather than describing the present.",
-        "byMethod": "How members verify their workplace: Google, Microsoft, or a work email, by an email sent from it with verification words or a code sent to it. Counted for every initiative since launch, so closed ones are still included and this can exceed the number that exist now.",
+        "byMethod": "How members confirm workplace access: Google, Microsoft, or a work email, by an email sent from it with verification words or a code sent to it. Counted for every initiative since launch, so closed ones are still included and this can exceed the number that exist now.",
         "byIndustry": "The industry the organizer selected. Counted for every initiative since launch, so closed ones are still included. Initiatives with no industry set are not counted at all.",
         "notifyOptIn": "Notification choices across all members, excluding organizers. Each chosen channel is counted separately, so totals can overlap. “None” means the member chose no notification channel. Email counts an address on file, which for some members is kept only so an account reset can reach them."
       },
@@ -2123,7 +2126,7 @@
         "accountsEver": "Accounts created since launch",
         "initiativesGone": "Closed or deleted",
         "existingUnion": "Reported a union",
-        "byMethod": "By verification method, since launch",
+        "byMethod": "By confirmation method, since launch",
         "byIndustry": "By industry, since launch",
         "notifyOptIn": "Notification choices",
         "posts": "Posts",
@@ -2211,15 +2214,15 @@
       "post_admin_support_handle_search": "Searches the one support conversation an operator has open, up to 2,000 messages per request. There is no search across conversations, and nothing about a search is stored.",
       "get_admin_system": "Loads the System health panel: whether the API reaches the database and Redis, the two background queues, the running version and uptime, and the response counts by route shown here. The Overview tab polls it every 15 seconds.",
       "get_admin_team": "Lists every operator and approver account for the Team tab, offboarded ones included, with support identity, real name, contact email and role. Approvers cannot open it.",
-      "post_auth_email_confirm": "Finishes a Work email verification by checking the code we sent, with five attempts per code. Only after a correct code does it check whether that address already has a seat, then sends a new member on to choose a login or an existing one to sign in.",
-      "post_auth_email_sent_start": "Starts a Work email verification by a message the person sends. It makes four verification words for the initiative, valid for 30 minutes, and takes no address and sends no email.",
+      "post_auth_email_confirm": "Finishes a Work email confirmation by checking the code we sent, with five attempts per code. Only after a correct code does it check whether that address already has a seat, then sends a new member on to choose a login or an existing one to sign in.",
+      "post_auth_email_sent_start": "Starts a Work email confirmation by a message the person sends. It makes four verification words for the initiative, valid for 30 minutes, and takes no address and sends no email.",
       "post_auth_email_sent_confirm": "Finishes it by checking the message the person sent: the signature their employer's mail system added, the sender's address and the verification words, with five attempts per set of words. Only after that does it check whether the address already has a seat, then sends a new member on to choose a login or an existing one to sign in. A blocked address gets the same answer as a message that could not be confirmed.",
-      "post_auth_email_sent_words": "Gives new verification words for a Work email check by message, without starting again: all four, or one, of the kind of message the person chose, for joining, verifying later or creating. The same challenge, with its attempts left. The words it replaces stop working, the new ones get their own 30 minutes, and one challenge takes at most 30 changes.",
-      "post_auth_email_start": "Starts a Work email verification with a code we send. It checks that the address is at the initiative's workplace domain and emails it a code. A blocked address gets the same answer as any other.",
-      "post_auth_membership_email_start": "A member who joined with the invite code alone starts verifying their membership with a code we send to their work email. It carries no session, checks that the address is at the initiative's workplace domain, and emails it a code. A blocked address gets the same answer as any other, and no code.",
-      "post_auth_membership_email_code": "Finishes verifying a membership with a code we sent to a work email, with five attempts per code. After a correct code it records that the address has verified a membership here, refuses an address already used once, and returns a blind signature that the member's phone later attaches to their seat. It carries no session, so it cannot tell which seat.",
-      "post_auth_membership_email_sent_start": "A member who joined with the invite code alone starts verifying their membership by sending an email from their work address with verification words. It carries no session and takes no address.",
-      "post_auth_membership_email_sent_confirm": "Finishes verifying a membership with the message the member sent, checked the same way, with five attempts per set of words, and signs the member's blinded token without seeing it. A blocked address gets the same answer as a message that could not be confirmed.",
+      "post_auth_email_sent_words": "Gives new verification words for a Work email check by message, without starting again: all four, or one, of the kind of message the person chose, for joining, confirming later or creating. The same challenge, with its attempts left. The words it replaces stop working, the new ones get their own 30 minutes, and one challenge takes at most 30 changes.",
+      "post_auth_email_start": "Starts a Work email confirmation with a code we send. It checks that the address is at the initiative's workplace domain and emails it a code. A blocked address gets the same answer as any other.",
+      "post_auth_membership_email_start": "A member who joined with the invite code alone starts confirming their membership with a code we send to their work email. It carries no session, checks that the address is at the initiative's workplace domain, and emails it a code. A blocked address gets the same answer as any other, and no code.",
+      "post_auth_membership_email_code": "Finishes confirming a membership with a code we sent to a work email, with five attempts per code. After a correct code it records that the address has confirmed a membership here, refuses an address already used once, and returns a blind signature that the member's phone later attaches to their seat. It carries no session, so it cannot tell which seat.",
+      "post_auth_membership_email_sent_start": "A member who joined with the invite code alone starts confirming their membership by sending an email from their work address with verification words. It carries no session and takes no address.",
+      "post_auth_membership_email_sent_confirm": "Finishes confirming a membership with the message the member sent, checked the same way, with five attempts per set of words, and signs the member's blinded token without seeing it. A blocked address gets the same answer as a message that could not be confirmed.",
       "post_auth_organizer_email_confirm": "Finishes the Work email check for an organizer creating an initiative. A correct code creates the initiative and signs the organizer in, returning their organizer key and recovery code once. Only a one-way fingerprint of the address is kept, which stops them also joining as a member.",
       "post_auth_organizer_email_sent_start": "Starts the Work email check by a message the organizer sends, for an initiative being created. It makes four verification words for the draft and takes no address.",
       "post_auth_organizer_email_sent_confirm": "Finishes it by checking the organizer's message the same way, with five attempts per set of words, then creates the initiative with the sender as its organizer. A refused message leaves the draft for another try.",
@@ -2242,8 +2245,8 @@
       "post_auth_participant_recover_link": "A member opens the emailed reset link and sets a new password. As with the recovery code, it ends all their sessions and returns their username, their initiative and a new recovery code.",
       "post_auth_participant_refresh": "Swaps a member's refresh cookie for a new one and returns a fresh access token. It answers 401 once the session has gone 30 minutes unused or the member has left, and replaying an old cookie ends all of that member's sessions.",
       "get_auth_sso_availability": "Says whether Google and Microsoft sign-in are set up on this server. Anyone can read it. The create and join forms use it to offer only the buttons that work.",
-      "get_auth_sso_callback": "Finishes a Google or Microsoft sign-in when the person comes back from the provider. It checks the account's workplace, then creates the initiative for a new organizer, proves a former organizer's return request, records a member's verification and returns a blind signature that names no seat, or tells a joining member whether to sign up or sign in. Every call logs which claims arrived and the employer domain or tenant, never who signed in.",
-      "get_auth_sso_start": "Starts a Google or Microsoft sign-in by redirecting to the provider, for an organizer creating an initiative, a member joining one, a member verifying a membership they joined with the invite code alone, or a former organizer proving a return request. It is refused when the initiative uses another sign-in method, and answers 503 when that provider is not set up on this server.",
+      "get_auth_sso_callback": "Finishes a Google or Microsoft sign-in when the person comes back from the provider. It checks the account's workplace, then creates the initiative for a new organizer, proves a former organizer's return request, records a member's confirmation and returns a blind signature that names no seat, or tells a joining member whether to sign up or sign in. Every call logs which claims arrived and the employer domain or tenant, never who signed in.",
+      "get_auth_sso_start": "Starts a Google or Microsoft sign-in by redirecting to the provider, for an organizer creating an initiative, a member joining one, a member confirming a membership they joined with the invite code alone, or a former organizer proving a return request. It is refused when the initiative uses another sign-in method, and answers 503 when that provider is not set up on this server.",
       "get_auth_sso_workplace_providers": "Asks Microsoft, from our server, whether a workplace domain uses Microsoft sign-in, so the create form can suggest a method. Google cannot be detected and always comes back unknown. Answers are cached for a day.",
       "get_broadcasts": "Loads the active, unexpired broadcasts for the banner at the top of a member's dashboard. Any signed-in member can read it, the organizer included.",
       "delete_documents_docid": "The organizer or a co-organizer deletes a document along with its pending suggestions. The feed announcement that shared it stays, and its link stops working. It is refused while the initiative is frozen or under a legal hold.",
@@ -2283,7 +2286,7 @@
       "post_initiatives_id_email_blocklist": "The organizer or a co-organizer blocks a work address from joining a Work email initiative. Only a one-way digest of the address is kept, and that address is then sent no code. It is refused for initiatives that sign in with Google or Microsoft and for addresses outside the workplace domain.",
       "delete_initiatives_id_email_blocklist_entryid": "The organizer or a co-organizer removes an entry from the initiative's join blocklist, so that address can be sent a code again. It is refused while the initiative is frozen or under a legal hold.",
       "patch_initiatives_id_estimated_unit_size": "The organizer or a co-organizer sets or clears the estimated workforce, which the app's counts and the union pledge progress bar are measured against. Saving it resets the initiative's inactivity clock.",
-      "post_initiatives_id_identity_notice_dismiss": "A member dismisses the feed notice reminding them that usernames are not verified identities. The server records the time, and the app shows the notice again after seven days.",
+      "post_initiatives_id_identity_notice_dismiss": "A member dismisses the feed notice reminding them that usernames are not checked identities. The server records the time, and the app shows the notice again after seven days.",
       "patch_initiatives_id_industry": "The organizer or a co-organizer sets or clears the initiative's industry, which picks the example unions on the Union tab and labels the handoff packet. Saving it resets the initiative's inactivity clock.",
       "get_initiatives_id_join_qr": "The organizer or a co-organizer gets the initiative's join link and a QR code of it, for the recruitment flyer.",
       "get_initiatives_id_lead_context": "The organizer or a co-organizer gets the list of muted members and the current check-in count. It lets co-organizers moderate and run check-in without seeing the full member list.",
@@ -2356,7 +2359,7 @@
       "post_initiatives_id_union_drive_start": "The organizer or a co-organizer starts measuring union interest, which opens pledging, posts an announcement to the main feed and notifies members who opted in. It needs a workforce estimate first and is refused if the initiative already has a union.",
       "post_initiatives_draft": "@country",
       "get_livez": "Answers 200 whenever the process is running, without touching the database or Redis. It is the liveness check, so a dependency outage never gets a healthy instance restarted. The app never calls it.",
-      "post_participants": "A verified person finishes joining the initiative by choosing a username and password and accepting the policies. It returns a recovery code once. It is refused for someone already in the initiative and while the initiative is frozen or under a legal hold or closing.",
+      "post_participants": "A confirmed person finishes joining the initiative by choosing a username and password and accepting the policies. It returns a recovery code once. It is refused for someone already in the initiative and while the initiative is frozen or under a legal hold or closing.",
       "post_participants_checkin_confirm": "A member confirms they are at the strike by entering or scanning the check-in code. It works only while check-in is open, and attempts are limited.",
       "delete_participants_me": "A member leaves the initiative, which deletes their account along with their posts, votes and commitments and signs them out. It is refused for the organizer and while the initiative is frozen or under a legal hold.",
       "get_participants_me": "Loads the signed-in member's own state: username, avatar, commitments, mute status, notification settings and whether a policy acceptance is owed. The organizer reads it too, for their own member seat.",
@@ -2402,12 +2405,12 @@
       "unknown": "Requests that matched no route: old links, mistyped addresses and automated scanners trying common paths. A rise in 4xx here is usually scanners, not a fault.",
       "post_initiatives_in_person": "@country",
       "get_initiatives_id_join_puzzle": "A visitor's phone gets a small calculation to solve before joining with the invite code alone, which slows automated joining. It gets harder while many people are joining with the code, and is refused while joining with the code alone is off or paused.",
-      "patch_initiatives_id_joining": "The main organizer changes how people join: whether the invite code alone is enough, whether joining with the code alone is paused, and whether only vouched or verified members can post. Turning the code alone on or off posts a notice in the feed for every member.",
-      "post_initiatives_id_code_join": "A visitor joins with the invite code alone, after their phone solves the join calculation. It returns the same one-time signup token a sign-in would, and the seat starts neither vouched nor verified. A full initiative admits only a phone carrying a vouch's one-time join pass.",
-      "post_initiatives_id_vouch_code": "The organizer or a co-organizer shows a vouch code for a coworker to scan in person, in an initiative without work-account verification. It works once and lasts 30 seconds, and each of them can vouch for 30 people a day.",
+      "patch_initiatives_id_joining": "The main organizer changes how people join: whether the invite code alone is enough, whether joining with the code alone is paused, and whether only vouched or confirmed members can post. Turning the code alone on or off posts a notice in the feed for every member.",
+      "post_initiatives_id_code_join": "A visitor joins with the invite code alone, after their phone solves the join calculation. It returns the same one-time signup token a sign-in would, and the seat starts neither vouched nor confirmed. A full initiative admits only a phone carrying a vouch's one-time join pass.",
+      "post_initiatives_id_vouch_code": "The organizer or a co-organizer shows a vouch code for a coworker to scan in person, in an initiative without work-account confirmation. It works once and lasts 30 seconds, and each of them can vouch for 30 people a day.",
       "get_initiatives_id_vouch_code_code": "The organizer or a co-organizer checks whether their own vouch code has been used yet, so their screen can say it was saved. It says nothing about who scanned it.",
-      "get_initiatives_id_vouch_keys": "Anyone with the invite code gets the initiative's public vouch keys for the accepted weeks, the same list for everyone, so a phone can check a vouch or a verification before keeping it. In a group with work accounts, the week's key is created on the first ask.",
-      "post_initiatives_id_vouch_redeem": "A member's phone attaches a vouch or verification it holds to their own seat, at a random time 2 to 24 hours after it was given. Each works once, and a seat that is already confirmed does not use one up.",
+      "get_initiatives_id_vouch_keys": "Anyone with the invite code gets the initiative's public vouch keys for the accepted weeks, the same list for everyone, so a phone can check a vouch or a confirmation before keeping it. In a group with work accounts, the week's key is created on the first ask.",
+      "post_initiatives_id_vouch_redeem": "A member's phone attaches a vouch or confirmation it holds to their own seat, at a random time 2 to 24 hours after it was given. Each works once, and a seat that is already confirmed does not use one up.",
       "get_initiatives_id_vouch_weekly": "The organizer or a co-organizer sees how many people each member of the organizing team vouched for this week, never who.",
       "post_vouch_sign": "A phone trades a vouch code it just scanned for two blind signatures, one for the vouch and one for a one-time join pass. It carries no session, and the server cannot link the signatures to the tokens they become.",
       "get_initiatives_id_participation": "A member gets the participation history: each finished poll, meeting, strike and structure test with its totals, never who took part. Entries for verified-only events and Verified chat polls go only to that chat's readers.",
@@ -2498,7 +2501,7 @@
   "createInitiative": {
     "methodUnavailable": "Not available right now. Use Work email instead, or write to us if your workplace needs this one.",
     "heading": "Start an initiative",
-    "intro": "Four short steps. Nothing is created until your workplace access is verified.",
+    "intro": "Four short steps. Nothing is created until your workplace access is confirmed.",
     "introInPerson": "Four short steps.",
     "stepWorkplace": "What are you organizing, and where?",
     "titleLabel": "What are you calling this?",
@@ -2513,14 +2516,14 @@
     "warnInboundLine": "The code arrives in a mailbox your employer runs. The message never names the product, but the sender's address does.",
     "warnInPersonHeading": "People from outside can join",
     "warnInPersonLine": "Anyone with the invite code can join, including people who do not work there, and one person can join more than once. A vouch shows who the organizer or a co-organizer met in person.",
-    "warnCodeAloneLine": "Anyone with the invite code can join, including people who do not work there, and one person can join more than once. The group’s counts show separately how many verified.",
+    "warnCodeAloneLine": "Anyone with the invite code can join, including people who do not work there, and one person can join more than once. The group’s counts show separately how many confirmed.",
     "methodEmailSentLabel": "Work email",
     "methodEmailSentHint": "An everyday email sent from the work address with verification words in it, or a code sent to it. Works with any company's email.",
     "methodDetectedMicrosoft": "Microsoft 365 found at {{domain}}",
     "methodDetectHint": "We can check for Microsoft from the domain. Google cannot be checked in advance, so pick it if you know your workplace uses it. Work email always works.",
-    "ssoRefusedGoogle": "That Google account is not in a {{domain}} workplace. Your answers are still here, so pick another way to verify below.",
-    "ssoRefusedMicrosoft": "That Microsoft account is not in your workplace tenant. Your answers are still here, so pick another way to verify below.",
-    "ssoRefusedOther": "That sign-in did not complete. Your answers are still here, so try again or pick another way to verify below.",
+    "ssoRefusedGoogle": "That Google account is not in a {{domain}} workplace. Your answers are still here, so pick another way to confirm below.",
+    "ssoRefusedMicrosoft": "That Microsoft account is not in your workplace tenant. Your answers are still here, so pick another way to confirm below.",
+    "ssoRefusedOther": "That sign-in did not complete. Your answers are still here, so try again or pick another way to confirm below.",
     "emailLabel": "Your work email at this company",
     "emailPlaceholder": "you@company.com",
     "blocklistNote": "You can block specific addresses before you share the invite code. Anyone already inside stays.",
@@ -2578,39 +2581,39 @@
           "inPerson": "Never"
         }
       },
-      "noteCodeAlone": "With \"Let people join with the code alone\" ticked, anyone with the code can join, whichever way the group verifies.",
+      "noteCodeAlone": "With \"Let people join with the code alone\" ticked, anyone with the code can join, whichever way the group confirms workplace access.",
       "noteVisit": "Whichever way you choose, a visit from a company device or network is visible to the employer."
     }
   },
   "identityPrivacy": {
-    "layGoogle": "Signing in with Google confirms the person has a company account. We never keep their email, only a <f>fingerprint</f> that cannot be reversed, so nobody can verify twice.",
-    "layMicrosoft": "Signing in with Microsoft 365 confirms the person has a company account. We never receive their email or name, and keep only a <f>fingerprint</f> that cannot be reversed, so nobody can verify twice.",
-    "layEmail": "A one-time code confirms the person can receive mail at that work address. We never keep the address, only a <f>fingerprint</f> that cannot be reversed, so nobody can verify twice.",
-    "layEmailWords": "The verification words confirm the person can send mail from that work address. We never keep the address, only a <f>fingerprint</f> that cannot be reversed, so nobody can verify twice.",
+    "layGoogle": "Signing in with Google confirms the person has a company account. We never keep their email, only a <f>fingerprint</f> that cannot be reversed, so nobody can confirm twice.",
+    "layMicrosoft": "Signing in with Microsoft 365 confirms the person has a company account. We never receive their email or name, and keep only a <f>fingerprint</f> that cannot be reversed, so nobody can confirm twice.",
+    "layEmail": "A one-time code confirms the person can receive mail at that work address. We never keep the address, only a <f>fingerprint</f> that cannot be reversed, so nobody can confirm twice.",
+    "layEmailWords": "The verification words confirm the person can send mail from that work address. We never keep the address, only a <f>fingerprint</f> that cannot be reversed, so nobody can confirm twice.",
     "techEmailWords": "You email the four words from your work address to an address of yours and add that message here. Your device sends us only what your employer's mail system signed: the header lines and, when the words are in it, the message. We check the signature against your employer's published key and find the words, and keep none of it. Your employer's mail system records the message, as it does any email, but it goes to your own address and the words are ordinary, so nothing in it names CollectivvsA.",
-    "emailHandlingWords": "Your address is read from the message only to verify you, and we never store or log it. No email provider of ours is involved, because we send nothing to your work address.",
+    "emailHandlingWords": "Your address is read from the message only to confirm your workplace access, and we never store or log it. No email provider of ours is involved, because we send nothing to your work address.",
     "infoCta": "How we reduce identity exposure",
     "techGoogle": "Google sign-in asks only for your account ID and email, never your profile. The email is needed only because Google leaves out your workplace's domain without it, and we discard it. From Google's signed answer we use just two things: your account ID and that domain. A matching domain does not by itself prove you work there now.",
     "googleFingerprint": "We keep only a <f>fingerprint</f> of your account ID, made with a key unique to this initiative, and never your email, the raw ID or Google's token.",
     "techMicrosoft": "Microsoft sign-in asks only for your account ID. It asks for no email, profile or offline access, and none of your mail, files or directory, and we never fetch a profile. Your organization's settings may still require an administrator to approve it. From Microsoft's signed answer we use just two things: an account ID made for this app, and your organization's ID. Microsoft checks the organization, not the domain the organizer typed, and an organization can include guest accounts, so a match does not by itself prove you work there now.",
     "microsoftFingerprint": "We keep only a <f>fingerprint</f> of that account ID, made with a key unique to this initiative, and never your email, the raw ID or Microsoft's token. Your organization's ID is checked but not part of it.",
     "techEmail": "We send a six-digit code to the work address. It works once, for about ten minutes, with strict limits on guesses and resends, and we keep only a one-way hash of it, briefly. Entering it proves access to that mailbox at that moment, not who you are, that you work there now, or that only you use it.",
-    "emailHandling": "Your address is used only to verify you and send the code, and we never store or log it. Our email provider handles it to send the message and may keep the delivered message for a while, under its published policy.",
+    "emailHandling": "Your address is used only to confirm your workplace access and send the code, and we never store or log it. Our email provider handles it to send the message and may keep the delivered message for a while, under its published policy.",
     "emailFingerprint": "We keep only a <f>fingerprint</f> of your address, made from a consistently formatted copy of it with a key unique to this initiative.",
     "common": {
       "heading": "How we reduce identity exposure",
       "kms": "The key that makes fingerprints stays in a restricted key vault on our servers, never in the app or on your device.",
-      "confirm": "A fingerprint is compared only after you verify, and nothing in the app can search for anyone else. Under legal authority, a separate, restricted and logged process can check one exact identifier against this initiative and answers only yes or no."
+      "confirm": "A fingerprint is compared only after you confirm workplace access, and nothing in the app can search for anyone else. Under legal authority, a separate, restricted and logged process can check one exact identifier against this initiative and answers only yes or no."
     },
     "close": "Close"
   },
   "organizerEmailVerify": {
     "heading": "Confirm your work email",
     "body": "We sent a 6-digit code to {{email}}. Enter it to finish creating the initiative.",
-    "codeLabel": "Verification code",
+    "codeLabel": "Confirmation code",
     "codePlaceholder": "123456",
-    "submitCta": "Verify & create",
-    "submitCtaBusy": "Verifying…",
+    "submitCta": "Confirm & create",
+    "submitCtaBusy": "Confirming…",
     "backCta": "Start over",
     "errorBadCode": "That code isn't right. Check the email and try again.",
     "errorExpired": "This code expired or was already used. Start over to get a new one.",
@@ -2633,25 +2636,25 @@
   },
   "joinInitiative": {
     "heading": "Join an initiative",
-    "intro": "Enter the code from a coworker or a flyer. Some groups then verify your workplace access, and others let you join with the code alone. Neither way asks for your name.",
+    "intro": "Enter the code from a coworker or a flyer. Some groups then confirm your workplace access, and others let you join with the code alone. Neither way asks for your name.",
     "codeHint": "Ask a coworker, or find it beside the QR code on the flyer.",
     "codeLabel": "Invite code",
     "codePlaceholder": "abc123",
     "submitCta": "Continue",
     "backCta": "← Back",
     "errorMissingCode": "Enter the invite code.",
-    "unverifiedTitle": "This workplace is not verified",
+    "unverifiedTitle": "This workplace is not confirmed",
     "unverifiedBody": "Anyone can start an initiative like this and give it any name. You can join and read before you decide whether to post or take part.",
-    "codeOnlyBody": "You count in the group's totals, though not in its confirmed ones. The organizer can choose to let only confirmed members post, and only confirmed members can become co-organizers. You can verify later in Settings.",
+    "codeOnlyBody": "You count in the group's totals, though not in its confirmed ones. The organizer can choose to let only confirmed members post, and only confirmed members can become co-organizers. You can confirm later in Settings.",
     "twoWays": "There are two ways to join.",
-    "verifiedHeading": "Verify and join",
+    "verifiedHeading": "Confirm and join",
     "verifiedFromStart": "Your membership is confirmed from the start.",
     "unverifiedHeading": "Join with the code alone",
     "unverifiedNoSignIn": "No sign-in and no email, so your employer's sign-in and email systems are not involved.",
     "countsInPerson": "Counts show everyone who joined, and how many of them the organizing team vouched for in person.",
     "paused": "Joining with the code alone is paused for now. Try again later.",
     "fullInPerson": "This initiative has reached its limit of {{limit}} members. A phone holding a vouch can still join.",
-    "fullVerified": "This initiative has reached its limit of {{limit}} members. You can still join by verifying workplace access.",
+    "fullVerified": "This initiative has reached its limit of {{limit}} members. You can still join by confirming workplace access.",
     "slow": "Joining is taking a little longer than usual right now."
   },
   "emailConfirm": {
@@ -2660,22 +2663,22 @@
     "mismatch": "The two addresses do not match. Check for a typo."
   },
   "verifyAndJoin": {
-    "ssoUnavailable": "This initiative verifies through {{provider}}, which is not available right now. Your organizer can write to us, and nothing you do here will change it in the meantime.",
+    "ssoUnavailable": "This initiative confirms workplace access through {{provider}}, which is not available right now. Your organizer can write to us, and nothing you do here will change it in the meantime.",
     "loading": "Loading…",
     "alreadyOrganizerTitle": "You already organize this initiative",
     "alreadyOrganizerBody": "This workplace account is already registered as the organizer, so it cannot join again. Sign in with your organizer key.",
     "alreadyOrganizerCta": "Sign in as organizer",
     "notFound": "No initiative found with that code.",
-    "emailMethodIntroTwoWays": "This initiative verifies workplace access with your work email, in one of two ways.",
+    "emailMethodIntroTwoWays": "This initiative confirms workplace access with your work email, in one of two ways.",
     "wayInbound": "We send a code to your work email",
     "wayInboundHint": "You type it here. Your work mailbox receives a message from us.",
     "wayOutbound": "You send an email from your work address",
     "wayOutboundHint": "You put four everyday words in an ordinary email from your work address to your personal email, then add that email here. Nothing from us reaches your work mailbox.",
-    "ssoMethodIntro": "This initiative verifies workplace access through {{provider}}.",
+    "ssoMethodIntro": "This initiative confirms workplace access through {{provider}}.",
     "ssoContinueCta": "Continue with {{provider}}",
     "emailLabel": "Work email ending in @{{domain}}",
     "emailPlaceholder": "you@{{domain}}",
-    "sendCodeCta": "Send verification code",
+    "sendCodeCta": "Send confirmation code",
     "sendCodeCtaBusy": "Sending…",
     "codeLabel": "Enter the code",
     "codePlaceholder": "000000",
@@ -2688,7 +2691,7 @@
   "sentCode": {
     "heading": "Put these verification words in an everyday email from your work address",
     "codeLabel": "Your verification words",
-    "computerNote": "This is easier on a computer, because phone email apps usually cannot save a message's original. Add the message on the same device that shows these words. Once you are verified, you can sign in on your phone too.",
+    "computerNote": "This is easier on a computer, because phone email apps usually cannot save a message's original. Add the message on the same device that shows these words. Once you are confirmed, you can sign in on your phone too.",
     "showWordsCta": "Show my verification words",
     "copyCta": "Copy",
     "copied": "Copied",
@@ -2760,7 +2763,7 @@
     }
   },
   "participantSignup": {
-    "intro": "Workplace access verified. Create a profile separate from your work email.",
+    "intro": "Workplace access confirmed. Create a profile separate from your work email.",
     "usernameLabel": "Choose a username",
     "usernamePlaceholder": "e.g. quietsparrow42",
     "usernameWarning": "Your username appears with everything you post. Use your name or other identifying details only if you are comfortable being recognized.",
@@ -2775,8 +2778,8 @@
     "continueCta": "Continue"
   },
   "ssoCallback": {
-    "processing": "Finishing verification…",
-    "errorGeneric": "Verification didn't go through ({{code}}). Try again."
+    "processing": "Finishing confirmation…",
+    "errorGeneric": "Confirmation didn't go through ({{code}}). Try again."
   },
   "organizerLogin": {
     "heading": "Organizer sign-in",
@@ -3161,7 +3164,8 @@
     "sessionSuperseded": "This sign-in is no longer valid. Sign in again to continue.",
     "updateRequired": "This page is out of date. Reload it and try again.",
     "authorKeyChanged": "The key on this device is no longer your account’s key. Sign out and sign in again, then try again.",
-    "policyAcceptanceRequired": "The policies have been updated. Reload the page to read them and accept before continuing."
+    "policyAcceptanceRequired": "The policies have been updated. Reload the page to read them and accept before continuing.",
+    "notInDemo": "This part isn't in the demo."
   },
   "offlineDataNotice": {
     "message": "Signing out didn’t finish clearing this device. An offline check-in record may still be stored here. Nothing more can be added to it, and it deletes itself within 24 hours.",
@@ -3357,7 +3361,7 @@
     "replyQuotedPoll": "Poll: {{question}}",
     "loadingOlder": "Loading earlier messages…",
     "newDivider": "New",
-    "identityNotice": "Anyone can choose a username, including a real name, but usernames aren't verified. If identity matters to you, confirm it in person or through someone you both know.",
+    "identityNotice": "Anyone can choose a username, including a real name, but usernames aren't checked. If identity matters to you, confirm it in person or through someone you both know.",
     "dismissNotice": "Dismiss",
     "frozenNotice": "Posting is temporarily paused for everyone while the CollectivvsA team reviews a report. It resumes when the pause is lifted.",
     "loadError": "Couldn't load the feed. Check your connection and try again.",
@@ -3977,6 +3981,20 @@
     "saving": "Saving…",
     "saveError": "Couldn't save. Please try again."
   },
+  "demo": {
+    "heading": "Try CollectivvsA",
+    "intro": "A made-up group of coworkers who are already organizing. Look around as the organizer who started it or as one of its members. Nothing you do here is sent anywhere, and reloading the page starts it over.",
+    "asMember": "As a member",
+    "asMemberBody": "Read the group's conversation, vote in a poll, say you're in for the strike and see what the Data tab shows about you.",
+    "asOrganizer": "As the organizer",
+    "asOrganizerBody": "See the roster, the organizers' room and how polls, strikes and meetings are set up.",
+    "enter": "Look around",
+    "entering": "Opening…",
+    "error": "The demo didn't open. Reload the page to try again.",
+    "bar": "Demo: a made-up group. Nothing here is saved or sent.",
+    "startOver": "Start over",
+    "leave": "Back to CollectivvsA"
+  },
   "operatorNotify": {
     "heading": "Notification emails",
     "intro": "Emails to you about work waiting in this console. They never name a group, a member or a post: only what is waiting, with a link here.",
@@ -4135,7 +4153,7 @@
     "documentShared": "New document shared: {{title}}",
     "documentSharedLocked": "New document shared. Its title is locked until your key arrives.",
     "codeIsEnoughOn": "The organizer now lets people join with the invite code alone. Anyone who has the code can join and read everything here, including earlier posts.",
-    "codeIsEnoughOff": "Joining with the invite code alone is off again. New members need to verify workplace access. Members who joined with the code stay.",
+    "codeIsEnoughOff": "Joining with the invite code alone is off again. New members need to confirm workplace access. Members who joined with the code stay.",
     "majorityTestStarted": "A structure test has started. See it above, and say privately whether you're in."
   },
   "initiative": {
@@ -4500,7 +4518,7 @@
     "joining": {
       "heading": "Joining",
       "codeIsEnoughLabel": "Let people join with the code alone",
-      "codeIsEnoughHint": "People can join without verifying workplace access, and verify later if they choose. Anyone with the code can then join and read everything posted.",
+      "codeIsEnoughHint": "People can join without confirming workplace access, and confirm later if they choose. Anyone with the code can then join and read everything posted.",
       "confirmTitle": "Open the initiative to anyone with the code?",
       "confirmBody": "Everything already written becomes readable by anyone who has the invite code, whether or not they work here. Every member is told in the feed.",
       "confirmBlocklist": "Your blocklist will keep listed addresses out of the confirmed count only, not out of the initiative.",
@@ -4561,7 +4579,7 @@
     "count_one": "{{count}} coworker has joined",
     "count_other": "{{count}} coworkers have joined",
     "note": "Everyone here proved control of a work account through their work email at your employer's domain or the employer's sign in. This proves account access, not current employment. Each member chooses an avatar from a set. Usernames appear only after someone posts or chooses to show theirs, so silent members stay anonymous.",
-    "noteCodeAlone": "Members join by verifying a work account at your employer or, in this group, with the invite code alone. Each member chooses an avatar from a set. Usernames appear only after someone posts or chooses to show theirs, so silent members stay anonymous.",
+    "noteCodeAlone": "Members join by confirming a work account at your employer or, in this group, with the invite code alone. Each member chooses an avatar from a set. Usernames appear only after someone posts or chooses to show theirs, so silent members stay anonymous.",
     "noteInPerson": "Members join with the invite code, and the organizing team vouches for coworkers in person. Each member chooses an avatar from a set. Usernames appear only after someone posts or chooses to show theirs, so silent members stay anonymous.",
     "notLiveNote": "This list and count update every few minutes, so new members may take a moment to appear. The delay is deliberate and helps prevent anyone watching the page from reconstructing exact join times.",
     "organizerLabel": "Organizer",
@@ -4828,14 +4846,14 @@
     "inPersonNone": "Not vouched yet. You count in the totals, but not in the vouched totals. Only vouched members can become co-organizers, and the organizer can choose to let only vouched members post. A vouch happens in person: someone from the organizing team shows you a code to scan. It reaches your membership at a random time, so the moment of the vouch doesn't point to your username.",
     "scanCta": "Scan a vouch code",
     "inPersonDone": "Vouched in person. Your votes, pledges and commitments now count in the vouched totals too. Everyone sees only the totals, never names.",
-    "verifiedSaved": "Verification saved on this phone. It appears on your membership at a random time within a day, so the moment you signed in doesn't point to your username. You don't need to do anything.",
+    "verifiedSaved": "Confirmation saved on this phone. It appears on your membership at a random time within a day, so the moment you signed in doesn't point to your username. You don't need to do anything.",
     "pendingVouch": "A vouch is saved on this phone. It appears on your membership within a day, at a random time. This wait is normal.",
-    "pendingVerify": "A verification is saved on this phone. It appears on your membership within a day, at a random time. This wait is normal. Signing out doesn't delete it. Clearing this browser's data, closing a private window or removing the app can, and then the same work account or email can't verify again here.",
-    "verifiedNone": "Not confirmed yet. You count in the totals, but not in the confirmed totals. Only confirmed members can become co-organizers, and the organizer can choose to let only confirmed members post. You can verify with {{method}} whenever you choose, or never.",
-    "verifiedCta": "Verify with {{method}}",
-    "verifiedExplain": "Your employer may be able to see that you signed in or received a code. The app adds the verification to your membership later, at a random time, so that moment doesn't point to your username. In a private window, the verification is lost when the window closes, and it can't be repeated.",
+    "pendingVerify": "A confirmation is saved on this phone. It appears on your membership within a day, at a random time. This wait is normal. Signing out doesn't delete it. Clearing this browser's data, closing a private window or removing the app can, and then the same work account or email can't confirm again here.",
+    "verifiedNone": "Not confirmed yet. You count in the totals, but not in the confirmed totals. Only confirmed members can become co-organizers, and the organizer can choose to let only confirmed members post. You can confirm with {{method}} whenever you choose, or never.",
+    "verifiedCta": "Confirm with {{method}}",
+    "verifiedExplain": "Your employer may be able to see that you signed in or received a code. The app adds the confirmation to your membership later, at a random time, so that moment doesn't point to your username. In a private window, the confirmation is lost when the window closes, and it can't be repeated.",
     "verifiedDone": "Confirmed with {{method}}. Your votes, pledges and commitments now count in the confirmed totals too. Everyone sees only the totals, never names.",
-    "verifiedAlreadyUsed": "This was already used to verify a membership in this initiative. Each work account or email can verify only once per initiative, even after leaving.",
+    "verifiedAlreadyUsed": "This was already used to confirm a membership in this initiative. Each work account or email can confirm only once per initiative, even after leaving.",
     "methodEmail": "your work email"
   },
   "vouch": {
@@ -4866,9 +4884,9 @@
   },
   "signOutPending": {
     "titleVouch": "A vouch is waiting on this phone",
-    "titleVerify": "A verification is waiting on this phone",
+    "titleVerify": "A confirmation is waiting on this phone",
     "bodyVouch": "It hasn't been added to your membership yet. Keep it on this phone, or delete it. If you delete it, you can get a new vouch later.",
-    "bodyVerify": "It hasn't been added to your membership yet. Keep it on this phone, or delete it. If you delete it, the work account or email you used can't verify again in this initiative.",
+    "bodyVerify": "It hasn't been added to your membership yet. Keep it on this phone, or delete it. If you delete it, the work account or email you used can't confirm again in this initiative.",
     "keep": "Keep it and sign out",
     "delete": "Delete it and sign out"
   },
@@ -4883,7 +4901,7 @@
   },
   "postingLimited": {
     "inPerson": "Only vouched members can post right now. You can still read everything.",
-    "verified": "Only confirmed members can post right now. You can verify in Settings.",
+    "verified": "Only confirmed members can post right now. You can confirm in Settings.",
     "youShowInPerson": "Only vouched members can post right now, so your posts show that you are vouched.",
     "youShowVerified": "Only confirmed members can post right now, so your posts show that you are confirmed."
   },

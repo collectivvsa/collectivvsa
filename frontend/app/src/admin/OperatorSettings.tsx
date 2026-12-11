@@ -397,7 +397,7 @@ export function OperatorSettings({ forApprover = false }: { forApprover?: boolea
   const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-4">
-      <LanguageSetting body={t('language.consoleBody')} />
+      <LanguageSetting body={t(forApprover ? 'language.consoleBody' : 'language.consoleBodyNotify')} />
       <IdentityCard forApprover={forApprover} />
       <TeamContactCard />
       {!forApprover && <NotificationSettingsCard />}

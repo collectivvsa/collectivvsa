@@ -23,10 +23,14 @@ try {
 }
 const wsOrigin = origin.replace(/^http/, 'ws');
 
-// Only the Content-Security-Policy line is changed, and the build fails if its directives are not found.
+// Only the app's own Content-Security-Policy line is changed, never the demo page's, and the build fails
+// if its directives are not found.
 const lines = readFileSync(HEADERS, 'utf8').split('\n');
 let changed = false;
+let block = null;
 for (let i = 0; i < lines.length; i++) {
+  if (/^[^\s#]/.test(lines[i])) block = lines[i].trim();
+  if (block !== '/*') continue;
   if (!/^\s*Content-Security-Policy:/.test(lines[i])) continue;
   const before = lines[i];
   lines[i] = lines[i]

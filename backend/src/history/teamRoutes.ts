@@ -39,14 +39,12 @@ async function groupPeople(db: Queryable, km: Keys, initiativeId: string) {
   }
   return {
     byId,
-    ownerOf: (r: { member_id: string | null; member_link: string | null }) => r.member_id ?? (r.member_link ? byLink.get(r.member_link) ?? null : null),
-    keyedIds: rows.filter((p) => p.public_key !== null).map((p) => p.id),
+    ownerOf: (r: { member_link: string }) => byLink.get(r.member_link) ?? null,
     keyedLinks: [...byLink].filter(([, id]) => byId.get(id)?.public_key).map(([link]) => link),
   };
 }
 
-const keyedThread = (ids: number, links: number) =>
-  `((m.member_link is null and m.member_id = any($${ids}::uuid[])) or m.member_link = any($${links}::text[]))`;
+const keyedThread = (links: number) => `m.member_link = any($${links}::text[])`;
 
 const TEAM_PAGE = 200;
 const BATCH = 25;
@@ -78,7 +76,7 @@ export async function plainTeamMessagesForHistory(
   opts: { id?: string; after?: Cursor | null; before?: string | null } = {},
 ): Promise<{ items: PlainTeamMessageForHistory[]; next: Cursor | null }> {
   const people = await groupPeople(db, km, initiativeId);
-  const params: unknown[] = [initiativeId, TEAM_PAGE, people.keyedIds, people.keyedLinks];
+  const params: unknown[] = [initiativeId, TEAM_PAGE, people.keyedLinks];
   let filter = '';
   if (opts.id) {
     params.push(opts.id);
@@ -94,12 +92,12 @@ export async function plainTeamMessagesForHistory(
   }
   const { rows: page } = await db.query<{
     id: string; created_at: Date; created_at_us: string; body_enc: Buffer; meeting_enc: Buffer | null;
-    author_id: string | null; member_id: string | null; member_link: string | null; content_dek_ref: string;
+    author_id: string | null; member_link: string; content_dek_ref: string;
   }>(
     `select m.id, m.created_at, to_char(m.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as created_at_us,
-            m.body_enc, m.meeting_enc, m.author_id, m.member_id, m.member_link, i.content_dek_ref
+            m.body_enc, m.meeting_enc, m.author_id, m.member_link, i.content_dek_ref
        from team_messages m join initiatives i on i.id = m.initiative_id
-      where m.initiative_id = $1 and not m.body_sealed and m.trust_share_enc is null and ${keyedThread(3, 4)}${filter}
+      where m.initiative_id = $1 and not m.body_sealed and m.trust_share_enc is null and ${keyedThread(3)}${filter}
       order by m.created_at, m.id limit $2`,
     params,
   );
@@ -134,9 +132,9 @@ async function sealableTeamMessages(db: Queryable, initiativeId: string, km: Key
   const { rows } = await db.query<{ meeting_enc: Buffer | null; content_dek_ref: string }>(
     `select m.meeting_enc, i.content_dek_ref
        from team_messages m join initiatives i on i.id = m.initiative_id
-      where m.initiative_id = $1 and not m.body_sealed and m.trust_share_enc is null and ${keyedThread(3, 4)}
+      where m.initiative_id = $1 and not m.body_sealed and m.trust_share_enc is null and ${keyedThread(3)}
         and ($2::timestamptz is null or m.created_at < $2::timestamptz)`,
-    [initiativeId, before, people.keyedIds, people.keyedLinks],
+    [initiativeId, before, people.keyedLinks],
   );
   let n = 0;
   for (const r of rows) {

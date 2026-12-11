@@ -152,7 +152,7 @@ export function adminManifest(chrome: { light: string }): string {
 
 export function isAppEntry(root: string, filename: string): boolean {
   const file = resolve(filename);
-  return file === resolve(root, 'index.html') || file === resolve(root, 'admin.html');
+  return file === resolve(root, 'index.html') || file === resolve(root, 'admin.html') || file === resolve(root, 'demo.html');
 }
 
 export function stampThemeColor(html: string, colour: string): string {
@@ -258,6 +258,25 @@ const themes = (): PluginOption => {
   };
 };
 
+// The demo page registers no service worker: a visitor there never downloads the app's offline copy.
+export function withoutWorkerRegistration(html: string): string {
+  const tag = /\s*<script id="vite-plugin-pwa:register-sw" src="\/registerSW\.js"><\/script>/;
+  if (!tag.test(html)) throw new Error('demo.html: the service worker registration script was not where it is removed from');
+  return html.replace(tag, '');
+}
+
+function demoPageWithoutWorker(): PluginOption {
+  return {
+    name: 'cva-demo-page-without-worker',
+    apply: 'build',
+    enforce: 'post',
+    transformIndexHtml: {
+      order: 'post',
+      handler: (html, ctx) => (resolve(ctx.filename).endsWith(`${sep}demo.html`) ? withoutWorkerRegistration(html) : html),
+    },
+  };
+}
+
 export default defineConfig(({ command, mode }) => {
   const siteChrome = readThemeChrome(
     process.cwd(),
@@ -286,8 +305,8 @@ export default defineConfig(({ command, mode }) => {
     react(),
     tailwindcss(),
     thirdPartyNotices(),
-    // The service worker stores the app's built files for offline use, but not avatars, tutorial pictures
-    // or the operator console's files.
+    // The service worker stores the app's built files for offline use, but not avatars, tutorial pictures,
+    // the operator console's files or the demo page's.
     VitePWA({
       registerType: 'autoUpdate',
       strategies: 'injectManifest',
@@ -295,7 +314,7 @@ export default defineConfig(({ command, mode }) => {
       filename: 'serviceWorker.ts',
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,wasm}'],
-        globIgnores: ['avatars/**', 'tutorial/**', 'admin.html', 'admin-*.png', 'assets/admin-*.js'],
+        globIgnores: ['avatars/**', 'tutorial/**', 'admin.html', 'admin-*.png', 'assets/admin-*.js', 'demo.html', 'assets/demo-*.js'],
         buildPlugins: { vite: [serviceWorkerShipsOnlyProduction()] },
       },
       devOptions: {
@@ -321,13 +340,21 @@ export default defineConfig(({ command, mode }) => {
         ],
       },
     }),
+    demoPageWithoutWorker(),
   ],
-  // Two entry pages: the member app and the operator console.
+  // Three entry pages: the member app, the operator console and the demo.
   build: {
     rollupOptions: {
       input: {
         main: new URL('./index.html', import.meta.url).pathname,
         admin: new URL('./admin.html', import.meta.url).pathname,
+        demo: new URL('./demo.html', import.meta.url).pathname,
+      },
+      output: {
+        chunkFileNames: (chunk) =>
+          chunk.moduleIds.length > 0 && chunk.moduleIds.every((id) => id.replace(/\\/g, '/').includes('/src/demo/'))
+            ? 'assets/demo-[name]-[hash].js'
+            : 'assets/[name]-[hash].js',
       },
     },
   },

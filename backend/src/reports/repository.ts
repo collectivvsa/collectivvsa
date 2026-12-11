@@ -130,7 +130,6 @@ export async function createReport(
   );
   const params = [
     input.initiativeId,
-    input.reporterParticipantId,
     input.reporterRole,
     input.postId,
     input.authorParticipantId,
@@ -143,22 +142,22 @@ export async function createReport(
   const insert = (c: Queryable, postRef: string, reporterLink: string) =>
     c.query(
       `insert into reports
-         (initiative_id, reporter_participant_id, reporter_role, post_id, author_participant_id,
+         (initiative_id, reporter_role, post_id, author_participant_id,
           author_identified,
           reason, note_enc, meta_enc, snapshot_body_enc, post_ref, author_ref, initiative_ref, reporter_link)
-       values ($1, $2, $3, (select id from posts where id = $4), (select id from participants where id = $5),
-         $5 is not null,
-         $6, $7, $8, $9,
-         $11::uuid,
-         case when $5::uuid is not null
-                then coalesce((select author_ref from reports where author_participant_id = $5 limit 1), gen_random_uuid())
-              when $10::boolean
-                then coalesce((select author_ref from reports where post_id = $4 and author_ref is not null limit 1), gen_random_uuid())
+       values ($1, $2, (select id from posts where id = $3), (select id from participants where id = $4),
+         $4 is not null,
+         $5, $6, $7, $8,
+         $10::uuid,
+         case when $4::uuid is not null
+                then coalesce((select author_ref from reports where author_participant_id = $4 limit 1), gen_random_uuid())
+              when $9::boolean
+                then coalesce((select author_ref from reports where post_id = $3 and author_ref is not null limit 1), gen_random_uuid())
               else null end,
          coalesce((select initiative_ref from reports where initiative_id = $1 limit 1), gen_random_uuid()),
-         $12)
+         $11)
        on conflict do nothing`,
-      [...params.slice(0, 1), null, ...params.slice(2), postRef, reporterLink],
+      [...params, postRef, reporterLink],
     );
 
   const runLocked = async (c: PoolClient) => {
@@ -172,10 +171,7 @@ export async function createReport(
     if (!seat || seat.initiativeId !== input.initiativeId) throw new Error('report by a member of another group');
     const reporterLink = seatLink(seat, 'report', postRef);
     if (input.maxActiveReports != null) {
-      const already = await c.query(
-        'select 1 from reports where post_id = $2 and (reporter_participant_id = $1 or reporter_link = $3) limit 1',
-        [input.reporterParticipantId, input.postId, reporterLink],
-      );
+      const already = await c.query('select 1 from reports where post_id = $1 and reporter_link = $2 limit 1', [input.postId, reporterLink]);
       if (already.rowCount === 0) {
         const active = await countActiveReportsForReporter(c, km, input.reporterParticipantId);
         if (active >= input.maxActiveReports) {
@@ -183,11 +179,6 @@ export async function createReport(
         }
       }
     }
-    await c.query('update reports set reporter_link = $3, reporter_participant_id = null where post_id = $2 and reporter_participant_id = $1', [
-      input.reporterParticipantId,
-      input.postId,
-      reporterLink,
-    ]);
     const { rowCount: openBefore } = await c.query(
       "select 1 from reports where post_ref = $1 and status in ('open', 'escalated') limit 1",
       [postRef],
@@ -801,9 +792,9 @@ export async function reportedPostIdsForViewer(
   if (!reporterParticipantId) return new Set();
   const { links } = await filerLinks(client, km, reporterParticipantId);
   const { rows } = await client.query<{ post_id: string }>(
-    `select post_id from reports where (reporter_participant_id = $1 or reporter_link = any($2::text[])) and post_id is not null
+    `select post_id from reports where reporter_link = any($1::text[]) and post_id is not null
       order by created_at desc limit 2000`,
-    [reporterParticipantId, links],
+    [links],
   );
   return new Set(rows.map((r) => r.post_id));
 }
@@ -817,8 +808,8 @@ export async function countActiveReportsForReporter(
   if (!reporterParticipantId) return 0;
   const { links } = await filerLinks(client, km, reporterParticipantId);
   const { rows } = await client.query<{ count: string }>(
-    "select count(*)::int as count from reports where (reporter_participant_id = $1 or reporter_link = any($2::text[])) and status in ('open', 'escalated')",
-    [reporterParticipantId, links],
+    "select count(*)::int as count from reports where reporter_link = any($1::text[]) and status in ('open', 'escalated')",
+    [links],
   );
   return Number(rows[0]?.count ?? 0);
 }
@@ -851,9 +842,9 @@ export async function listOwnReports(
        from reports r
        left join withheld_cases wc on wc.post_ref = r.post_ref
        left join posts p on p.id = r.post_id
-       where (r.reporter_participant_id = $1 or r.reporter_link = any($2::text[])) order by r.created_at desc
-       ${page ? 'limit $3 offset $4' : ''}`,
-      page ? [key.reporterParticipantId, links, page.limit, page.offset] : [key.reporterParticipantId, links],
+       where r.reporter_link = any($1::text[]) order by r.created_at desc
+       ${page ? 'limit $2 offset $3' : ''}`,
+      page ? [links, page.limit, page.offset] : [links],
     );
   return rows.map((r) => ({
     reason: r.reason,

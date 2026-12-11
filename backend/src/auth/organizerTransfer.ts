@@ -160,14 +160,14 @@ export async function demoteSittingOrganizer(
       const formerLink = formerSeat ? seatLink(formerSeat, 'support', 'member') : null;
       const { rows: otherRows } = await client.query<{ handle: string }>(
         `select handle from support_conversations
-          where kind = 'member' and handle <> $2 and (author_participant_id = $1 or author_link = $3)`,
-        [formerOrganizerId, orgHandle, formerLink],
+          where kind = 'member' and handle <> $1 and author_link = $2`,
+        [orgHandle, formerLink],
       );
       const other = otherRows[0]?.handle ?? null;
       if (other === null) {
         await client.query(
           `update support_conversations
-              set author_link = case when author_participant_id is null then coalesce(author_link, $1) else author_link end,
+              set author_link = coalesce(author_link, $1),
                   owner_role = 'participant'
             where handle = $2`,
           [formerLink, orgHandle],
@@ -204,12 +204,12 @@ export async function demoteSittingOrganizer(
     await client.query(
       `delete from post_bookmarks b
         using posts p
-        where b.post_id = p.id and p.initiative_id = $2
+        where b.post_id = p.id and p.initiative_id = $1
           and b.scope = 'private' and b.owner_role = 'organizer'
           and exists (select 1 from post_bookmarks mine
                        where mine.post_id = b.post_id and mine.owner_role = 'participant'
-                         and (mine.owner_participant_id = $1 or mine.owner_link = any($3::text[])))`,
-      [formerOrganizerId, initiativeId, moved.map((m) => m.link)],
+                         and mine.owner_link = any($2::text[]))`,
+      [initiativeId, moved.map((m) => m.link)],
     );
     await client.query(
       `update post_bookmarks b

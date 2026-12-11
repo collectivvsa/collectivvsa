@@ -123,12 +123,12 @@ export async function enqueueOperatorAlert(queue: Queue<NotificationDigestJobDat
   await queue.add('digest', { kind: 'operator_alert', alert });
 }
 
-// The worker looks every five minutes for operators whose daily summary is due. A notice to one member is
-// queued once per message or key request.
+// The worker looks every five minutes for operators whose daily summary is due.
 export async function scheduleOperatorSummarySweep(queue: Queue<NotificationDigestJobData>): Promise<void> {
   await queue.add('digest', { kind: 'operator_summary_sweep' }, { repeat: { every: OPERATOR_SUMMARY_SWEEP_EVERY_MS }, jobId: 'operator-summary-sweep' });
 }
 
+// A notice to one member is queued once per message or key request.
 export async function enqueueMemberNotice(
   queue: Queue<NotificationDigestJobData>,
   params: { initiativeId: string; notice: MemberNotice; ref: string },

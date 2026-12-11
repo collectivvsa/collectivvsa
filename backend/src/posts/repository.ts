@@ -14,7 +14,7 @@ import { runDetached } from '../secrets/requestDekCache.js';
 import { extractMentionHandles, insertMentions, replaceMentions, resolveMentions } from './mentions.js';
 import { notWithheld } from './visibility.js';
 import type { ShiftFinalTotal } from '../strike/shifts.js';
-import { adoptLegacyRow, answerSeat, seatLink, type AnswerKeyManager } from '../participants/answerLink.js';
+import { answerSeat, seatLink, type AnswerKeyManager } from '../participants/answerLink.js';
 import {
   answerColumns,
   answerFromRow,
@@ -1344,7 +1344,6 @@ export async function addAgreement(
 ): Promise<void> {
   const seat = await answerSeat(client, km, participantId);
   if (!seat) return;
-  await adoptLegacyRow(client, seat, 'agreement', postId);
   const createdAtEnc = await km.wrapDek(await contentDekRefForPost(client, postId), new Date().toISOString());
   await client.query(
     `insert into post_agreements (post_id, member_link, created_at_enc) values ($1, $2, $3)
@@ -1356,11 +1355,7 @@ export async function addAgreement(
 export async function removeAgreement(client: Queryable, postId: string, participantId: string, km: AnswerKeyManager): Promise<void> {
   const seat = await answerSeat(client, km, participantId);
   if (!seat) return;
-  await client.query('delete from post_agreements where post_id = $1 and (member_link = $2 or participant_id = $3)', [
-    postId,
-    seatLink(seat, 'agreement', postId),
-    participantId,
-  ]);
+  await client.query('delete from post_agreements where post_id = $1 and member_link = $2', [postId, seatLink(seat, 'agreement', postId)]);
 }
 
 // The organizers' endorsement of a post is a flag inside its encrypted details.
@@ -1453,8 +1448,8 @@ export async function agreedPostIdsForParticipant(
   if (!seat) return new Set();
   const { rows } = await client.query<{ post_id: string }>(
     `select post_id from post_agreements
-      where post_id = any($1::uuid[]) and (member_link = any($2::text[]) or participant_id = $3)`,
-    [postIds, postIds.map((postId) => seatLink(seat, 'agreement', postId)), participantId],
+      where post_id = any($1::uuid[]) and member_link = any($2::text[])`,
+    [postIds, postIds.map((postId) => seatLink(seat, 'agreement', postId))],
   );
   return new Set(rows.map((row) => row.post_id));
 }

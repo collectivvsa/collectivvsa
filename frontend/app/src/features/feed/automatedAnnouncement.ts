@@ -24,11 +24,15 @@ const SERVER_TEXT: ReadonlyArray<readonly [text: string, key: AnnouncementKey]> 
     'codeIsEnoughOn',
   ],
   [
-    'Joining with the invite code alone is off again. New members need to verify workplace access. Members who joined with the code stay.',
+    'Joining with the invite code alone is off again. New members need to confirm workplace access. Members who joined with the code stay.',
     'codeIsEnoughOff',
   ],
   ["A structure test has started. See it above, and say privately whether you're in.", 'majorityTestStarted'],
 
+  [
+    'Joining with the invite code alone is off again. New members need to verify workplace access. Members who joined with the code stay.',
+    'codeIsEnoughOff',
+  ],
   [
     "Pledges for a union are open here. If you'd support forming a union, add your anonymous pledge in the Union tab. Only the total is ever shown, never who pledged.",
     'unionDriveStarted',

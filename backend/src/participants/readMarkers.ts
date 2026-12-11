@@ -8,19 +8,9 @@ export interface MarkerKeys {
   wrapDek(dekRef: string, plaintext: string): Promise<Buffer>;
 }
 
-export const MARKER_COLUMNS = {
-  feed: 'read_feed_at',
-  room: 'read_room_at',
-  support: 'read_support_at',
-  team: 'read_team_at',
-  verified: 'read_verified_at',
-  refsFeed: 'refs_feed_at',
-  refsRoom: 'refs_room_at',
-  refsVerified: 'refs_verified_at',
-} as const;
-export type MarkerKey = keyof typeof MARKER_COLUMNS;
+export const MARKER_KEYS = ['feed', 'room', 'support', 'team', 'verified', 'refsFeed', 'refsRoom', 'refsVerified'] as const;
+export type MarkerKey = (typeof MARKER_KEYS)[number];
 export type Markers = Record<MarkerKey, string | null>;
-export const MARKER_KEYS = Object.keys(MARKER_COLUMNS) as MarkerKey[];
 
 const EMPTY: Markers = Object.fromEntries(MARKER_KEYS.map((k) => [k, null])) as Markers;
 const US = (expr: string) => `to_char(${expr} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
@@ -44,7 +34,6 @@ export function wireTime(at: string | null): string | null {
 
 export interface MarkerState {
   markers: Markers;
-  plain: Set<MarkerKey>;
   now: string;
   dekRef: string;
 }
@@ -61,23 +50,16 @@ function opened(raw: string | null): Markers {
 }
 
 async function load(db: Queryable, km: Pick<MarkerKeys, 'unwrapDek'>, participantId: string, lock: boolean): Promise<MarkerState | null> {
-  const { rows } = await db.query<Record<MarkerKey, string | null> & { read_markers_enc: Buffer | null; content_dek_ref: string; now_us: string }>(
-    `select p.read_markers_enc, i.content_dek_ref, ${US('now()')} as now_us,
-            ${MARKER_KEYS.map((k) => `${US(`p.${MARKER_COLUMNS[k]}`)} as "${k}"`).join(', ')}
+  const { rows } = await db.query<{ read_markers_enc: Buffer | null; content_dek_ref: string; now_us: string }>(
+    `select p.read_markers_enc, i.content_dek_ref, ${US('now()')} as now_us
        from participants p join initiatives i on i.id = p.initiative_id
       where p.id = $1${lock ? ' for update of p' : ''}`,
     [participantId],
   );
   const row = rows[0];
   if (!row) return null;
-  const sealed = opened(row.read_markers_enc ? await km.unwrapDek(row.content_dek_ref, row.read_markers_enc) : null);
-  const markers = { ...EMPTY };
-  const plain = new Set<MarkerKey>();
-  for (const k of MARKER_KEYS) {
-    if (row[k] !== null) plain.add(k);
-    markers[k] = laterTime(sealed[k], row[k]);
-  }
-  return { markers, plain, now: row.now_us, dekRef: row.content_dek_ref };
+  const markers = opened(row.read_markers_enc ? await km.unwrapDek(row.content_dek_ref, row.read_markers_enc) : null);
+  return { markers, now: row.now_us, dekRef: row.content_dek_ref };
 }
 
 export async function readMarkerState(db: Queryable, km: Pick<MarkerKeys, 'unwrapDek'>, participantId: string): Promise<MarkerState | null> {
@@ -114,10 +96,10 @@ export async function moveMarkers(db: Queryable, km: MarkerKeys, participantId: 
       if (move === undefined) continue;
       next[k] = laterTime(next[k], move === 'now' ? state.now : canonicalTime(move));
     }
-    await client.query(
-      `update participants set read_markers_enc = $2, ${MARKER_KEYS.map((k) => `${MARKER_COLUMNS[k]} = null`).join(', ')} where id = $1`,
-      [participantId, await km.wrapDek(state.dekRef, JSON.stringify(next))],
-    );
+    await client.query('update participants set read_markers_enc = $2 where id = $1', [
+      participantId,
+      await km.wrapDek(state.dekRef, JSON.stringify(next)),
+    ]);
     if (next.team !== null) {
       await client.query(
         `delete from member_notice_routes r using team_messages m

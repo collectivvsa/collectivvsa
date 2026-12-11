@@ -49,14 +49,14 @@ async function contentDekRefForPost(client: Queryable, postId: string): Promise<
 function ownerMatch(viewer: BookmarkViewer, scope: BookmarkScope, links: string[]): { sql: string; params: unknown[] } {
   if (scope === 'global') {
     return {
-      sql: `scope = $2 and owner_role = 'organizer' and owner_participant_id is null and cardinality($3::text[]) >= 0`,
+      sql: `scope = $2 and owner_role = 'organizer' and cardinality($3::text[]) >= 0`,
       params: ['global', links],
     };
   }
   if (viewer.role === 'participant') {
     return {
-      sql: `scope = 'private' and owner_role = 'participant' and (owner_participant_id = $2 or owner_link = any($3::text[]))`,
-      params: [viewer.subjectId, links],
+      sql: `scope = $2 and owner_role = 'participant' and owner_link = any($3::text[])`,
+      params: ['private', links],
     };
   }
   return { sql: `scope = $2 and owner_role = 'organizer' and cardinality($3::text[]) >= 0`, params: ['private', links] };
@@ -150,13 +150,6 @@ export async function setBookmark(
   if (!dekRef) return null;
   const nameEnc = await km.wrapDek(dekRef, params.name);
   const ownLink = scope === 'private' ? (await ownBookmarkLinks(client, km, params.viewer, [params.postId]))[0] ?? null : null;
-  if (ownLink) {
-    await client.query(
-      `update post_bookmarks set owner_link = $3, owner_participant_id = null
-        where post_id = $1 and scope = 'private' and owner_role = 'participant' and owner_participant_id = $2`,
-      [params.postId, params.viewer.subjectId, ownLink],
-    );
-  }
   const match = ownerMatch(params.viewer, scope, ownLink ? [ownLink] : []);
   const sealed = params.nameSealed === true;
   const { rows: existing } = await client.query<{ name_sealed: boolean }>(
@@ -249,7 +242,7 @@ export async function bookmarksForViewer(
   const withheldFilter = audience === 'any' ? '' : 'and p.withheld_at is null';
   const ownPrivate =
     viewer.role === 'participant'
-      ? `(pb.scope = 'private' and pb.owner_role = 'participant' and (pb.owner_participant_id = $2 or pb.owner_link = any($3::text[])))`
+      ? `(pb.scope = 'private' and pb.owner_role = 'participant' and pb.owner_link = any($2::text[]))`
       : `(pb.scope = 'private' and pb.owner_role = 'organizer')`;
   const ownLinks = viewer.role === 'participant' ? await ownBookmarkLinks(client, km, viewer, await ownPostsOf(client, km, viewer)) : [];
   const canReadRoom = viewer.isLead ?? viewer.role === 'organizer';
@@ -280,9 +273,9 @@ export async function bookmarksForViewer(
      join initiatives i on i.id = p.initiative_id
      where p.initiative_id = $1 ${channelFilter} ${withheldFilter} and (pb.scope = 'global' or ${ownPrivate})
      order by pb.created_at, pb.post_id
-     ${page ? (viewer.role === 'participant' ? 'limit $4 offset $5' : 'limit $2 offset $3') : ''}`,
+     ${page ? (viewer.role === 'participant' ? 'limit $3 offset $4' : 'limit $2 offset $3') : ''}`,
     [
-      ...(viewer.role === 'participant' ? [initiativeId, viewer.subjectId, ownLinks] : [initiativeId]),
+      ...(viewer.role === 'participant' ? [initiativeId, ownLinks] : [initiativeId]),
       ...(page ? [page.limit, page.offset] : []),
     ],
   );

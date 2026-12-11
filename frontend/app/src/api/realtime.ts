@@ -9,6 +9,7 @@ import { noteRequestSent, requestsHeld, requestsResume } from './quiet';
 import type { RealtimeEvent } from './types';
 
 import { setVisibleTimeout } from '../lib/visibleTimers';
+import { isDemo } from '../demo/flag';
 
 const TOKEN_CLOSES = new Set(['missing_token', 'invalid_token', 'token_expired', 'revoked', 'session_revoked']);
 const WS_TOKEN_PROTOCOL = 'cva-access-token';
@@ -97,7 +98,7 @@ export function useRealtimeChannel(
   const missed = useRef(false);
 
   useEffect(() => {
-    if (!accessToken) {
+    if (!accessToken || isDemo()) {
       return;
     }
 

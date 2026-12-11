@@ -12,13 +12,6 @@ export interface AnswerKeyManager {
 
 export type AnswerTable = 'poll' | 'strike' | 'meeting' | 'test' | 'verified' | 'pledge' | 'agreement' | 'shift' | 'room' | 'checkin' | 'bookmark' | 'report' | 'support' | 'team';
 
-export const LEGACY_LINK_TABLES = {
-  agreement: { name: 'post_agreements', scope: 'post_id', confirmed: false },
-  shift: { name: 'strike_shift_signups', scope: 'shift_id', confirmed: true },
-  room: { name: 'room_meeting_answers', scope: 'post_id', confirmed: false },
-} as const;
-export type LegacyLinkTable = keyof typeof LEGACY_LINK_TABLES;
-
 export const VERIFIED_KINDS = ['meeting', 'strike', 'test'] as const;
 
 const ANSWER_LINK_INFO = 'answer-links-v1';
@@ -54,27 +47,6 @@ export async function answerSeat(db: Queryable, km: AnswerKeyManager, participan
 
 export function seatLink(seat: AnswerSeat, table: AnswerTable, scope = ''): string {
   return answerLink(seat.key, table, scope, seat.participantId);
-}
-
-// Before a member's agreement, shift sign-up or meeting answer is written, their own row from before, if
-// any, is moved onto the fingerprint, so a member never has one row of each kind.
-export async function adoptLegacyRow(client: Queryable, seat: AnswerSeat, table: LegacyLinkTable, scope: string): Promise<void> {
-  const t = LEGACY_LINK_TABLES[table];
-  const link = seatLink(seat, table, scope);
-  if (t.confirmed) {
-    await client.query(`update ${t.name} set member_link = $1, confirmed = $2, participant_id = null where participant_id = $3 and ${t.scope} = $4`, [
-      link,
-      seat.confirmed,
-      seat.participantId,
-      scope,
-    ]);
-  } else {
-    await client.query(`update ${t.name} set member_link = $1, participant_id = null where participant_id = $2 and ${t.scope} = $3`, [
-      link,
-      seat.participantId,
-      scope,
-    ]);
-  }
 }
 
 // For the organizing team's meeting answers, which are shown by name: works out whose each fingerprint is,
@@ -116,23 +88,10 @@ export async function ownersOfLinks(
 }
 
 // A member's conversation with the organizing team is named by the member's keyed fingerprint, one per
-// member, and a conversation from before is moved onto it whole before anything is written to it.
+// member.
 export async function teamThreadLink(db: Queryable, km: AnswerKeyManager, memberId: string): Promise<string | null> {
   const seat = await answerSeat(db, km, memberId);
   return seat ? seatLink(seat, 'team', '') : null;
-}
-
-export async function adoptLegacyTeamThread(client: Queryable, initiativeId: string, memberId: string, link: string): Promise<void> {
-  await client.query(
-    `update team_messages set member_link = $3, member_id = null, author_id = case when author_id = member_id then null else author_id end
-      where initiative_id = $1 and member_id = $2`,
-    [initiativeId, memberId, link],
-  );
-  await client.query('update team_thread_reads set member_link = $3, member_id = null where initiative_id = $1 and member_id = $2', [
-    initiativeId,
-    memberId,
-    link,
-  ]);
 }
 
 export async function teamThreadOwners(
@@ -140,9 +99,9 @@ export async function teamThreadOwners(
   km: AnswerKeyManager,
   initiativeId: string,
   dekRef: string,
-  rows: Array<{ member_link: string | null }>,
+  rows: Array<{ member_link: string }>,
 ): Promise<Map<string, string>> {
-  const links = [...new Set(rows.flatMap((r) => (r.member_link ? [r.member_link] : [])))];
+  const links = [...new Set(rows.map((r) => r.member_link))];
   if (links.length === 0) return new Map();
   return cachedOwners(db, await answerLinkKey(km, dekRef), initiativeId, 'team', '', links);
 }
@@ -191,7 +150,7 @@ async function pollIdsOf(db: Queryable, initiativeId: string): Promise<string[]>
 export async function agreedPostIdsOf(db: Queryable, initiativeId: string): Promise<string[]> {
   const { rows } = await db.query<{ post_id: string }>(
     `select distinct a.post_id from post_agreements a join posts p on p.id = a.post_id
-      where p.initiative_id = $1 and a.member_link is not null`,
+      where p.initiative_id = $1`,
     [initiativeId],
   );
   return rows.map((r) => r.post_id);
@@ -204,7 +163,7 @@ export async function shiftIdsOf(db: Queryable, initiativeId: string): Promise<s
 
 async function answeredRoomMeetingIdsOf(db: Queryable, initiativeId: string): Promise<string[]> {
   const { rows } = await db.query<{ post_id: string }>(
-    'select distinct post_id from room_meeting_answers where initiative_id = $1 and member_link is not null',
+    'select distinct post_id from room_meeting_answers where initiative_id = $1',
     [initiativeId],
   );
   return rows.map((r) => r.post_id);

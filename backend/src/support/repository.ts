@@ -200,15 +200,15 @@ async function findConversationHandle(client: Queryable, key: ConversationKey, k
   const viewer = key.viewerParticipantId ?? key.participantId ?? null;
   if (!viewer) return null;
   const { rows: mine } = await client.query<{ handle: string }>(
-    "select handle from support_conversations where kind = 'member' and (author_participant_id = $1 or author_link = $2)",
-    [viewer, await threadLink(client, km, viewer, 'member')],
+    "select handle from support_conversations where kind = 'member' and author_link = $1",
+    [await threadLink(client, km, viewer, 'member')],
   );
   if (mine[0]) return mine[0].handle;
   if (key.ownerRole !== 'organizer') return null;
   const { rows } = await client.query<{ handle: string }>(
     `select handle from support_conversations
       where initiative_id = $1 and owner_role = 'organizer' and kind = 'member'
-        and author_participant_id is null and author_link is null`,
+        and author_link is null`,
     [key.initiativeId],
   );
   return rows[0]?.handle ?? null;
@@ -560,29 +560,27 @@ async function reportersForGroup(client: Queryable, groupRef: string, km: Answer
   const { rows } = await client.query<{
     handle: string;
     initiative_id: string;
-    reporter_participant_id: string | null;
-    reporter_link: string | null;
+    reporter_link: string;
     reporter_role: 'participant' | 'organizer';
     content_dek_ref: string;
   }>(
-    `select r.handle, r.initiative_id, r.reporter_participant_id, r.reporter_link, r.reporter_role, i.content_dek_ref
+    `select r.handle, r.initiative_id, r.reporter_link, r.reporter_role, i.content_dek_ref
        from reports r join initiatives i on i.id = r.initiative_id
-      where r.post_ref = $1 and (r.reporter_participant_id is not null or r.reporter_link is not null)
+      where r.post_ref = $1 and r.reporter_link is not null
       order by r.created_at asc`,
     [groupRef],
   );
-  const fingerprinted = rows.filter((r) => r.reporter_link !== null);
-  const owners = fingerprinted.length
+  const owners = rows.length
     ? await ownersOfLinks(
         client,
-        await answerLinkKey(km, fingerprinted[0]!.content_dek_ref),
-        fingerprinted[0]!.initiative_id,
+        await answerLinkKey(km, rows[0]!.content_dek_ref),
+        rows[0]!.initiative_id,
         'report',
-        fingerprinted.map((r) => ({ scope: groupRef, link: r.reporter_link! })),
+        rows.map((r) => ({ scope: groupRef, link: r.reporter_link })),
       )
     : new Map<string, string>();
   return rows.flatMap((r) => {
-    const participantId = r.reporter_participant_id ?? owners.get(`${groupRef}:${r.reporter_link}`) ?? null;
+    const participantId = owners.get(`${groupRef}:${r.reporter_link}`) ?? null;
     return participantId ? [{ reportHandle: r.handle, initiativeId: r.initiative_id, participantId, ownerRole: r.reporter_role }] : [];
   });
 }
@@ -918,8 +916,7 @@ export async function listReportThreadsForMember(
 ): Promise<{ threads: MemberReportThread[]; hasMore: boolean }> {
   const viewer = key.viewerParticipantId ?? key.participantId ?? null;
   const owned = {
-    clause: '(c.author_participant_id = $1 or c.author_link = any($3::text[]))',
-    viewer,
+    clause: 'c.author_link = any($1::text[])',
     links: await caseThreadLinks(client, km, viewer),
   };
   const { rows } = await client.query<{
@@ -952,7 +949,7 @@ export async function listReportThreadsForMember(
       group by c.handle, c.kind, r.reason, r.created_at, c.member_read_at
       order by max(m.created_at) desc
       limit $2`,
-    [owned.viewer, MAX_MEMBER_REPORT_THREADS + 1, owned.links],
+    [owned.links, MAX_MEMBER_REPORT_THREADS + 1],
   );
   const hasMore = rows.length > MAX_MEMBER_REPORT_THREADS;
   const page = hasMore ? rows.slice(0, MAX_MEMBER_REPORT_THREADS) : rows;
@@ -983,9 +980,9 @@ export async function advanceReportThreadRead(
     `update support_conversations
         set member_read_at = greatest(member_read_at, $2::timestamptz)
       where handle = $1 and kind in ('report', 'takedown')
-        and (author_participant_id = $3 or author_link = $4)
+        and author_link = $3
       returning member_read_at`,
-    [handle, at, key.viewerParticipantId ?? key.participantId ?? null, await linkForHandle(client, km, handle, key.viewerParticipantId ?? key.participantId ?? null)],
+    [handle, at, await linkForHandle(client, km, handle, key.viewerParticipantId ?? key.participantId ?? null)],
   );
   return rows[0]?.member_read_at ? rows[0].member_read_at.toISOString() : null;
 }
@@ -1000,8 +997,8 @@ export async function reportThreadBelongsTo(
   const { rows } = await client.query(
     `select 1 from support_conversations
       where handle = $1 and kind in ('report', 'takedown')
-        and (author_participant_id = $2 or author_link = $3)`,
-    [handle, key.viewerParticipantId ?? key.participantId ?? null, await linkForHandle(client, km, handle, key.viewerParticipantId ?? key.participantId ?? null)],
+        and author_link = $2`,
+    [handle, await linkForHandle(client, km, handle, key.viewerParticipantId ?? key.participantId ?? null)],
   );
   return rows.length > 0;
 }

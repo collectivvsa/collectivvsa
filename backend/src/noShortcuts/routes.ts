@@ -3,7 +3,7 @@
 // on the organizing team is read from the database on each request.
 import { publishCommitted, publishDisconnectSubject } from '../realtime/publish.js';
 import { enqueueMemberNotice } from '../notifications/queue.js';
-import { adoptLegacyTeamThread, teamThreadLink, teamThreadOwners } from '../participants/answerLink.js';
+import { teamThreadLink, teamThreadOwners } from '../participants/answerLink.js';
 import { readMarkerState } from '../participants/readMarkers.js';
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -176,8 +176,7 @@ const heldSchema = {
 
 interface TeamMessageRow {
   id: string;
-  member_id: string | null;
-  member_link: string | null;
+  member_link: string;
   author_id: string | null;
   created_at: Date;
   edited_at: Date | null;
@@ -510,7 +509,7 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     const authorRole = r.author_is_organizer ? 'organizer' : r.author_is_co_organizer ? 'coOrganizer' : 'member';
     return {
       id: r.id,
-      fromMember: r.author_id === null || r.author_id === r.member_id,
+      fromMember: r.author_id === null,
       authorName: await displayName(km, dekRef, r.author_username_enc, r.author_handle),
       authorSealedName: await sealedNameOf(km, dekRef, r.author_handle, r.author_username_sealed, r.author_username_hash_enc),
       authorHandle: r.author_handle,
@@ -528,7 +527,7 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     };
   }
 
-  const MESSAGE_COLUMNS = `m.id, m.member_id, m.member_link, m.author_id, m.created_at, m.edited_at, m.body_enc, m.body_sealed, m.franking_tag_enc, m.meeting_enc, m.trust_share_enc,
+  const MESSAGE_COLUMNS = `m.id, m.member_link, m.author_id, m.created_at, m.edited_at, m.body_enc, m.body_sealed, m.franking_tag_enc, m.meeting_enc, m.trust_share_enc,
     a.handle as author_handle, a.username_enc as author_username_enc, a.username_sealed as author_username_sealed,
     a.username_hash_enc as author_username_hash_enc, a.avatar_enc as author_avatar_enc,
     a.emblem_enc as author_emblem_enc, a.is_organizer as author_is_organizer,
@@ -548,7 +547,7 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     const { rows } = await app.db.query<TeamMessageRow>(
       `select ${MESSAGE_COLUMNS}
          from team_messages m join participants a on a.id = coalesce(m.author_id, $2::uuid)
-        where m.initiative_id = $1 and (m.member_id = $2 or m.member_link = $4) ${keyset}
+        where m.initiative_id = $1 and m.member_link = $4 ${keyset}
         order by m.created_at ${order}, m.id ${order}
         limit $3`,
       params,
@@ -573,7 +572,7 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
       const { rows } = await app.db.query<{ unread_before: boolean }>(
         `select exists (
            select 1 from team_messages m
-            where m.initiative_id = $1 and (m.member_id = $2 or m.member_link = $4) and m.id <> $3
+            where m.initiative_id = $1 and m.member_link = $4 and m.id <> $3
               and m.author_id is not null and m.author_id is distinct from $2
               and ($5::timestamptz is null or m.created_at > $5::timestamptz)
          ) as unread_before`,
@@ -610,7 +609,6 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
       const enc = await km.wrapDek(dekRef, body);
       const link = await teamThreadLink(client, km, memberId);
       if (!link) throw new Error('team message for a member with no seat');
-      await adoptLegacyTeamThread(client, initiativeId, memberId, link);
       const { rows } = await client.query<{ id: string }>(
         `insert into team_messages (initiative_id, member_link, author_id, body_enc, body_sealed, created_at)
          values ($1, $2, $3, $4, $5, ${NOW_MS}) returning id`,
@@ -716,21 +714,20 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     const viewer = await memberParticipantId(app.db, request.auth, initiativeId);
     const before = request.query.beforeAt && request.query.beforeId ? { at: request.query.beforeAt, id: request.query.beforeId } : null;
     const pageSize = request.query.limit ?? TEAM_THREADS_LISTED;
-    const { rows } = await app.db.query<{ id: string; at_us: string; member_id: string | null; member_link: string | null; created_at: Date; from_member: boolean; unread: boolean }>(
+    const { rows } = await app.db.query<{ id: string; at_us: string; member_link: string; created_at: Date; from_member: boolean; unread: boolean }>(
       `select t.id, to_char(t.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at_us,
-              t.member_id, t.member_link, t.at as created_at, t.from_member,
+              t.member_link, t.at as created_at, t.from_member,
               (t.from_member and (r.read_at is null or t.at > r.read_at)) as unread from (
-         select distinct on (thread) thread, member_id, member_link, at, from_member, id from (
-              select coalesce(m.member_id::text, m.member_link) as thread, m.member_id, m.member_link, m.created_at as at,
-                     (m.author_id is null or m.author_id is not distinct from m.member_id) as from_member, m.id
+         select distinct on (member_link) member_link, at, from_member, id from (
+              select m.member_link, m.created_at as at, (m.author_id is null) as from_member, m.id
                 from team_messages m where m.initiative_id = $1
               union all
-              select coalesce(m.member_id::text, m.member_link), m.member_id, m.member_link, m.answered_at as at, true as from_member, m.id
+              select m.member_link, m.answered_at as at, true as from_member, m.id
                 from team_messages m where m.initiative_id = $1 and m.answered_at is not null
          ) activity
-          order by thread, at desc, from_member desc, id desc
+          order by member_link, at desc, from_member desc, id desc
        ) t
-       left join team_thread_reads r on r.lead_id = $3 and (r.member_id = t.member_id or r.member_link = t.member_link)
+       left join team_thread_reads r on r.lead_id = $3 and r.member_link = t.member_link
        where $4::timestamptz is null or (t.at, t.id) < ($4::timestamptz, $5::uuid)
        order by t.at desc, t.id desc
        limit $2`,
@@ -739,7 +736,7 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     const last = rows.at(-1);
     const next = last && rows.length === pageSize ? { at: last.at_us, id: last.id } : null;
     const owners = await teamThreadOwners(app.db, km, initiativeId, dekRef, rows);
-    const ownerOf = (r: { member_id: string | null; member_link: string | null }) => r.member_id ?? (r.member_link ? owners.get(r.member_link) ?? null : null);
+    const ownerOf = (r: { member_link: string }) => owners.get(r.member_link) ?? null;
     const ids = [...new Set(rows.flatMap((r) => { const id = ownerOf(r); return id ? [id] : []; }))];
     const { rows: people } = await app.db.query<{ id: string; handle: string; username_enc: Buffer | null; username_sealed: Buffer | null; username_hash_enc: Buffer | null; avatar_enc: Buffer | null }>(
       'select id, handle, username_enc, username_sealed, username_hash_enc, avatar_enc from participants where id = any($1::uuid[])',
@@ -850,15 +847,15 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
   // A message is found only for its author, and no such message and not yours get the same answer.
   async function ownMessage(request: FastifyRequest, messageId: string) {
     if (!UUID_RE.test(messageId)) return null;
-    const { rows } = await app.db.query<{ initiative_id: string; member_id: string | null; member_link: string | null; author_id: string | null; is_meeting: boolean; body_sealed: boolean }>(
-      'select initiative_id, member_id, member_link, author_id, (meeting_enc is not null or trust_share_enc is not null) as is_meeting, body_sealed from team_messages where id = $1',
+    const { rows } = await app.db.query<{ initiative_id: string; member_link: string; author_id: string | null; is_meeting: boolean; body_sealed: boolean }>(
+      'select initiative_id, member_link, author_id, (meeting_enc is not null or trust_share_enc is not null) as is_meeting, body_sealed from team_messages where id = $1',
       [messageId],
     );
     const row = rows[0];
     const me = row ? await memberParticipantId(app.db, request.auth, row.initiative_id) : null;
     if (!row || !me) return null;
-    const myLink = row.member_link ? await teamThreadLink(app.db, km, me) : null;
-    const inOwnThread = row.member_id === me || (row.member_link !== null && row.member_link === myLink);
+    const myLink = await teamThreadLink(app.db, km, me);
+    const inOwnThread = myLink !== null && row.member_link === myLink;
     const mine = row.author_id === me || (row.author_id === null && inOwnThread);
     return mine
       ? { initiativeId: row.initiative_id, me, isMeeting: row.is_meeting, inOwnThread, sealed: row.body_sealed, link: myLink }
@@ -957,8 +954,8 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
   }
   async function meetingMessage(messageId: string) {
     if (!UUID_RE.test(messageId)) return null;
-    const { rows } = await app.db.query<{ initiative_id: string; member_id: string | null; member_link: string | null }>(
-      'select initiative_id, member_id, member_link from team_messages where id = $1 and meeting_enc is not null',
+    const { rows } = await app.db.query<{ initiative_id: string; member_link: string }>(
+      'select initiative_id, member_link from team_messages where id = $1 and meeting_enc is not null',
       [messageId],
     );
     return rows[0] ?? null;
@@ -1032,7 +1029,6 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
         if (await leadWriteRefusal(client, request.auth, initiativeId)) return 'refused' as const;
         const link = await teamThreadLink(client, km, member.id);
         if (!link) return 'refused' as const;
-        await adoptLegacyTeamThread(client, initiativeId, member.id, link);
         const { rows } = await client.query<{ id: string }>(
           `insert into team_messages (initiative_id, member_link, author_id, body_enc, body_sealed, meeting_enc, created_at)
            values ($1, $2, $3, $4, $5, $6, ${NOW_MS}) returning id`,
@@ -1071,7 +1067,7 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     async (request, reply) => {
       const row = await meetingMessage(request.params.messageId);
       const me = row ? await memberParticipantId(app.db, request.auth, row.initiative_id) : null;
-      const isTheirs = !!row && !!me && (row.member_id === me || (row.member_link !== null && row.member_link === (await teamThreadLink(app.db, km, me))));
+      const isTheirs = !!row && !!me && row.member_link === (await teamThreadLink(app.db, km, me));
       if (!row || !me || !isTheirs) {
         reply.code(404);
         return { error: 'message_not_found' };
@@ -1181,21 +1177,21 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
     const viewer = await memberParticipantId(app.db, request.auth, initiativeId);
     const dekRef = await dekOr404(initiativeId, reply);
     if (!dekRef || !viewer) return reply;
-    const { rows: invitations } = await app.db.query<{ id: string; meeting_enc: Buffer; member_id: string | null; member_link: string | null }>(
-      `select m.id, m.meeting_enc, m.member_id, m.member_link
+    const { rows: invitations } = await app.db.query<{ id: string; meeting_enc: Buffer; member_link: string }>(
+      `select m.id, m.meeting_enc, m.member_link
          from team_messages m
         where m.initiative_id = $1 and m.author_id = $2 and m.meeting_enc is not null
           and m.created_at > now() - make_interval(days => $3)
           and not exists (
             select 1 from team_messages n
              where n.initiative_id = m.initiative_id and n.meeting_enc is not null
-               and coalesce(n.member_id::text, n.member_link) = coalesce(m.member_id::text, m.member_link)
+               and n.member_link = m.member_link
                and (n.created_at, n.id) > (m.created_at, m.id))
         order by m.created_at`,
       [initiativeId, viewer, MEETING_DAYS_AHEAD + MEETING_REMINDER_DAYS + 1],
     );
     const owners = await teamThreadOwners(app.db, km, initiativeId, dekRef, invitations);
-    const ownerIds = invitations.map((r) => r.member_id ?? (r.member_link ? owners.get(r.member_link) ?? null : null));
+    const ownerIds = invitations.map((r) => owners.get(r.member_link) ?? null);
     const { rows: invited } = await app.db.query<{ id: string; handle: string; username_enc: Buffer | null; username_sealed: Buffer | null; username_hash_enc: Buffer | null }>(
       `select id, handle, username_enc, username_sealed, username_hash_enc from participants
         where id = any($1::uuid[]) and not is_organizer and co_organizer_state <> 'accepted'`,
@@ -1296,8 +1292,8 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
 
   async function heldMeetingWith(initiativeId: string, memberId: string, dekRef: string): Promise<boolean> {
     const { rows } = await app.db.query<{ meeting_enc: Buffer }>(
-      'select meeting_enc from team_messages where initiative_id = $1 and (member_id = $2 or member_link = $3) and meeting_enc is not null',
-      [initiativeId, memberId, await teamThreadLink(app.db, km, memberId)],
+      'select meeting_enc from team_messages where initiative_id = $1 and member_link = $2 and meeting_enc is not null',
+      [initiativeId, await teamThreadLink(app.db, km, memberId)],
     );
     for (const r of rows) {
       const m = JSON.parse(await km.unwrapDek(dekRef, r.meeting_enc)) as StoredMeeting;
@@ -1449,7 +1445,6 @@ export async function registerNoShortcutsRoutes(app: FastifyInstance, config: Co
         if (stillMuted) return { refused: stillMuted } as const;
         const link = await teamThreadLink(client, km, me);
         if (!link) return { refused: 'not_a_member' } as const;
-        await adoptLegacyTeamThread(client, initiativeId, me, link);
         const { rows } = await client.query<{ id: string }>(
           `insert into team_messages (initiative_id, member_link, author_id, body_enc, trust_share_enc, created_at)
            values ($1, $2, null, $3, $4, ${NOW_MS}) returning id`,

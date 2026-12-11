@@ -296,14 +296,13 @@ export async function exportFrozenInitiative(
     if (owner) checkinsByMember.set(owner, r.checked_in_at);
   }
   const scopedOwners = new Map<AnswerTable, { scope: string; owners: Map<string, string> }>();
-  const scopedOwner = (table: AnswerTable, scope: string, row: { participant_id: string | null; member_link: string | null }): string | null => {
-    if (row.participant_id) return row.participant_id;
+  const scopedOwner = (table: AnswerTable, scope: string, row: { member_link: string }): string | null => {
     let cached = scopedOwners.get(table);
     if (cached?.scope !== scope) {
       cached = { scope, owners: ownersFor(table, scope) };
       scopedOwners.set(table, cached);
     }
-    return answerOwner({ member_link: row.member_link ?? '' }, cached.owners);
+    return answerOwner(row, cached.owners);
   };
 
   // The group's own record with its encrypted fields decrypted: title, description, employer domain,
@@ -375,7 +374,6 @@ export async function exportFrozenInitiative(
     notify_phone: boolean;
     notify_phone_enc: Buffer | null;
     joined_at: Date;
-    checked_in_at: Date | null;
     can_post: boolean;
     operator_muted: boolean;
     avatar_enc: Buffer | null;
@@ -395,7 +393,7 @@ export async function exportFrozenInitiative(
     client.query<ExportParticipantRow>(
       `select id, handle, is_organizer, username_enc, signup_meta_enc, identity_digest,
             notify_email, notify_email_enc, notify_phone, notify_phone_enc,
-            joined_at, checked_in_at, can_post, operator_muted, avatar_enc, emblem_enc,
+            joined_at, can_post, operator_muted, avatar_enc, emblem_enc,
             co_organizer_state, co_organizer_decided_at, co_organizer_outcome_ack, co_organizer_revoked_unseen,
             former_organizer_at, confirmed, organizing_meta_enc, username_sealed, username_self,
             username_hash_digest, joined_at::text as ks
@@ -431,7 +429,7 @@ export async function exportFrozenInitiative(
       notify_phone: p.notify_phone,
       notify_phone_value: await decrypt(`participant ${p.id} notify_phone`, p.notify_phone_enc),
       joined_at: p.joined_at,
-      checked_in_at: p.checked_in_at ?? checkinsByMember.get(p.id) ?? null,
+      checked_in_at: checkinsByMember.get(p.id) ?? null,
       can_post: p.can_post,
       operator_muted: p.operator_muted,
       avatar: await decryptContentField(`participant ${p.id} avatar`, p.avatar_enc),
@@ -565,7 +563,7 @@ export async function exportFrozenInitiative(
 
   const reportPage = (last: ExportReportRow | null, size: number) =>
     client.query<ExportReportRow>(
-      `select handle, reporter_participant_id, reporter_role, post_id, author_participant_id,
+      `select handle, reporter_role, post_id, author_participant_id,
               reason, note_enc, meta_enc, snapshot_body_enc, status, created_at, resolved_at, admin_note_enc
               , created_at::text as ks, reporter_link, post_ref as group_ref
        from reports
@@ -575,8 +573,7 @@ export async function exportFrozenInitiative(
       last ? [initiativeId, size, last.ks, last.handle] : [initiativeId, size],
     ).then((r) => r.rows);
   const reportOwners = new Map<string, Map<string, string>>();
-  const filerOf = (row: { reporter_participant_id: unknown; reporter_link: unknown; group_ref: unknown }): string | null => {
-    if (typeof row.reporter_participant_id === 'string') return row.reporter_participant_id;
+  const filerOf = (row: { reporter_link: unknown; group_ref: unknown }): string | null => {
     if (typeof row.reporter_link !== 'string' || typeof row.group_ref !== 'string') return null;
     let owners = reportOwners.get(row.group_ref);
     if (!owners) {
@@ -585,20 +582,21 @@ export async function exportFrozenInitiative(
     }
     return answerOwner({ member_link: row.reporter_link }, owners);
   };
-  const mapReport = async ({ snapshot_body_enc, note_enc, admin_note_enc, meta_enc, ks: _ks, reporter_link, group_ref, ...rest }: ExportReportRow) => {
+  const mapReport = async ({ snapshot_body_enc, note_enc, admin_note_enc, meta_enc, ks: _ks, reporter_link, group_ref, handle, ...rest }: ExportReportRow) => {
       const meta = await decodeReportMeta(
         (buf) => decryptContentField('report meta', buf).then((s) => s ?? ''),
         meta_enc,
       );
       return {
+        handle,
+        reporter_participant_id: filerOf({ reporter_link, group_ref }),
         ...rest,
-        reporter_participant_id: filerOf({ reporter_participant_id: rest.reporter_participant_id, reporter_link, group_ref }),
         snapshot_kind: meta.snapshotKind,
         resolution: meta.resolution,
         author_was_lead: meta.authorWasLead,
-        note: await decryptContentField(`report ${rest.handle} note`, note_enc),
-        snapshot_body: await decryptContentField(`report ${rest.handle} snapshot`, snapshot_body_enc),
-        admin_note: await decryptContentField(`report ${rest.handle} admin_note`, admin_note_enc),
+        note: await decryptContentField(`report ${handle} note`, note_enc),
+        snapshot_body: await decryptContentField(`report ${handle} snapshot`, snapshot_body_enc),
+        admin_note: await decryptContentField(`report ${handle} admin_note`, admin_note_enc),
         snapshot_from_reporter: meta.snapshotFromReporter === true,
         snapshot_verified: meta.snapshotFromReporter === true && typeof meta.snapshotVerified === 'boolean' ? meta.snapshotVerified : null,
       };
@@ -742,19 +740,19 @@ export async function exportFrozenInitiative(
   // Contact-us conversations between the group's members and the operators, every message decrypted, and
   // the operators' private case notes, labeled as operator work product.
   type ExportConversationRow = {
-    handle: string; owner_role: string; author_participant_id: string | null; created_at_enc: Buffer | null;
+    handle: string; owner_role: string; created_at_enc: Buffer | null;
     author_link: string | null; kind: string; report_handle: string | null; takedown_post_ref: string | null;
   };
   const conversationPage = (last: ExportConversationRow | null, size: number) =>
     client.query<ExportConversationRow>(
-      `select handle, owner_role, author_participant_id, created_at_enc, author_link, kind, report_handle, takedown_post_ref
+      `select handle, owner_role, created_at_enc, author_link, kind, report_handle, takedown_post_ref
        from support_conversations
        where initiative_id = $1 ${last ? 'and handle > $3' : ''}
        order by handle limit $2`,
       last ? [initiativeId, size, last.handle] : [initiativeId, size],
     ).then((r) => r.rows);
   const conversationOwner = (c: ExportConversationRow): string | null => {
-    if (c.author_participant_id || !c.author_link) return c.author_participant_id;
+    if (!c.author_link) return null;
     const scope = c.kind === 'report' ? `report:${c.report_handle}` : c.kind === 'takedown' ? `takedown:${c.takedown_post_ref}` : 'member';
     return answerOwner({ member_link: c.author_link }, ownersFor('support', scope));
   };
@@ -873,28 +871,27 @@ export async function exportFrozenInitiative(
 
   // Who agreed with which post, and each bookmark with its owner and name, decrypted. A name sealed on
   // its maker's device is exported as stored.
-  type ExportAgreementRow = { post_id: string; participant_id: string | null; member_link: string | null; created_at_enc: Buffer | null; rk: string };
+  type ExportAgreementRow = { post_id: string; member_link: string; created_at_enc: Buffer | null };
   const agreementPage = (last: ExportAgreementRow | null, size: number) =>
     client.query<ExportAgreementRow>(
-      `select pa.post_id, pa.participant_id, pa.member_link, pa.created_at_enc, coalesce(pa.member_link, pa.participant_id::text) as rk
+      `select pa.post_id, pa.member_link, pa.created_at_enc
        from post_agreements pa join posts p on p.id = pa.post_id
-       where p.initiative_id = $1 ${last ? 'and (pa.post_id, coalesce(pa.member_link, pa.participant_id::text)) > ($3::uuid, $4::text)' : ''}
-       order by pa.post_id, coalesce(pa.member_link, pa.participant_id::text) limit $2`,
-      last ? [initiativeId, size, last.post_id, last.rk] : [initiativeId, size],
+       where p.initiative_id = $1 ${last ? 'and (pa.post_id, pa.member_link) > ($3::uuid, $4::text)' : ''}
+       order by pa.post_id, pa.member_link limit $2`,
+      last ? [initiativeId, size, last.post_id, last.member_link] : [initiativeId, size],
     ).then((r) => r.rows);
   const mapAgreement = async (a: ExportAgreementRow) => {
     const owner = scopedOwner('agreement', a.post_id, a);
     return {
       post_id: a.post_id,
       participant_id: owner,
-      created_at: await decryptContentField(`post_agreement ${a.post_id}/${owner ?? a.rk}`, a.created_at_enc),
+      created_at: await decryptContentField(`post_agreement ${a.post_id}/${owner ?? a.member_link}`, a.created_at_enc),
     };
   };
   type ExportBookmarkRow = {
     post_id: string;
     scope: string;
     owner_role: string;
-    owner_participant_id: string | null;
     owner_link: string | null;
     rk: string;
     name_enc: Buffer | null;
@@ -903,19 +900,19 @@ export async function exportFrozenInitiative(
   };
   const bookmarkPage = (last: ExportBookmarkRow | null, size: number) =>
     client.query<ExportBookmarkRow>(
-      `select b.post_id, b.scope, b.owner_role, b.owner_participant_id, b.owner_link, b.name_enc, b.high_priority, b.name_sealed,
-              coalesce(b.owner_participant_id::text, b.owner_link, b.scope) as rk
+      `select b.post_id, b.scope, b.owner_role, b.owner_link, b.name_enc, b.high_priority, b.name_sealed,
+              coalesce(b.owner_link, b.scope) as rk
        from post_bookmarks b join posts p on p.id = b.post_id
        where p.initiative_id = $1
-         ${last ? 'and (b.post_id, coalesce(b.owner_participant_id::text, b.owner_link, b.scope)) > ($3::uuid, $4::text)' : ''}
-       order by b.post_id, coalesce(b.owner_participant_id::text, b.owner_link, b.scope) limit $2`,
+         ${last ? 'and (b.post_id, coalesce(b.owner_link, b.scope)) > ($3::uuid, $4::text)' : ''}
+       order by b.post_id, coalesce(b.owner_link, b.scope) limit $2`,
       last ? [initiativeId, size, last.post_id, last.rk] : [initiativeId, size],
     ).then((r) => r.rows);
   const mapBookmark = async (b: ExportBookmarkRow) => ({
       post_id: b.post_id,
       scope: b.scope,
       owner_role: b.owner_role,
-      owner_participant_id: b.owner_link ? scopedOwner('bookmark', b.post_id, { participant_id: null, member_link: b.owner_link }) : b.owner_participant_id,
+      owner_participant_id: b.owner_link ? scopedOwner('bookmark', b.post_id, { member_link: b.owner_link }) : null,
       high_priority: b.high_priority,
       name: await decryptContentField(`post_bookmark ${b.post_id}`, b.name_enc),
       name_sealed: b.name_sealed,
@@ -1025,10 +1022,10 @@ export async function exportFrozenInitiative(
 
   // Members' conversations with the organizing team, decrypted, with meeting invitations, and the weekly
   // totals of those conversations. End-to-end encrypted messages are exported as stored.
-  type ExportTeamMessageRow = { id: string; member_id: string | null; member_link: string | null; author_id: string | null; created_at: Date; edited_at: Date | null; body_enc: Buffer; meeting_enc: Buffer | null; trust_share_enc: Buffer | null; answered_at: Date | null; body_sealed: boolean; franking_tag_enc: Buffer | null; ks: string };
+  type ExportTeamMessageRow = { id: string; member_link: string; author_id: string | null; created_at: Date; edited_at: Date | null; body_enc: Buffer; meeting_enc: Buffer | null; trust_share_enc: Buffer | null; answered_at: Date | null; body_sealed: boolean; franking_tag_enc: Buffer | null; ks: string };
   const teamMessagePage = (last: ExportTeamMessageRow | null, size: number) =>
     client.query<ExportTeamMessageRow>(
-      `select id, member_id, member_link, author_id, created_at, edited_at, body_enc, meeting_enc, trust_share_enc, answered_at, body_sealed, franking_tag_enc, created_at::text as ks from team_messages
+      `select id, member_link, author_id, created_at, edited_at, body_enc, meeting_enc, trust_share_enc, answered_at, body_sealed, franking_tag_enc, created_at::text as ks from team_messages
        where initiative_id = $1 ${last ? 'and (created_at, id) > ($3::timestamptz, $4)' : ''}
        order by created_at, id limit $2`,
       last ? [initiativeId, size, last.ks, last.id] : [initiativeId, size],
@@ -1045,13 +1042,13 @@ export async function exportFrozenInitiative(
 
   // Answers to meetings of the organizing team, events for verified members only with their answers, and
   // strike shifts with their sign-ups, decrypted.
-  type ExportRoomAnswerRow = { post_id: string; participant_id: string | null; member_link: string | null; answer: string; answered_at: Date; rk: string };
+  type ExportRoomAnswerRow = { post_id: string; member_link: string; answer: string; answered_at: Date };
   const roomAnswerPage = (last: ExportRoomAnswerRow | null, size: number) =>
     client.query<ExportRoomAnswerRow>(
-      `select post_id, participant_id, member_link, answer, answered_at, coalesce(member_link, participant_id::text) as rk from room_meeting_answers
-       where initiative_id = $1 ${last ? 'and (post_id, coalesce(member_link, participant_id::text)) > ($3::uuid, $4::text)' : ''}
-       order by post_id, coalesce(member_link, participant_id::text) limit $2`,
-      last ? [initiativeId, size, last.post_id, last.rk] : [initiativeId, size],
+      `select post_id, member_link, answer, answered_at from room_meeting_answers
+       where initiative_id = $1 ${last ? 'and (post_id, member_link) > ($3::uuid, $4::text)' : ''}
+       order by post_id, member_link limit $2`,
+      last ? [initiativeId, size, last.post_id, last.member_link] : [initiativeId, size],
     ).then((r) => r.rows);
 
   type ExportVerifiedEventRow = { kind: string; event_enc: Buffer; created_at: Date };
@@ -1083,13 +1080,13 @@ export async function exportFrozenInitiative(
        order by id limit $2`,
       last ? [initiativeId, size, last.id] : [initiativeId, size],
     ).then((r) => r.rows);
-  type ExportShiftSignupRow = { shift_id: string; participant_id: string | null; member_link: string | null; signed_up_at: Date; rk: string };
+  type ExportShiftSignupRow = { shift_id: string; member_link: string; signed_up_at: Date };
   const shiftSignupPage = (last: ExportShiftSignupRow | null, size: number) =>
     client.query<ExportShiftSignupRow>(
-      `select shift_id, participant_id, member_link, signed_up_at, coalesce(member_link, participant_id::text) as rk from strike_shift_signups
-       where initiative_id = $1 ${last ? 'and (shift_id, coalesce(member_link, participant_id::text)) > ($3::uuid, $4::text)' : ''}
-       order by shift_id, coalesce(member_link, participant_id::text) limit $2`,
-      last ? [initiativeId, size, last.shift_id, last.rk] : [initiativeId, size],
+      `select shift_id, member_link, signed_up_at from strike_shift_signups
+       where initiative_id = $1 ${last ? 'and (shift_id, member_link) > ($3::uuid, $4::text)' : ''}
+       order by shift_id, member_link limit $2`,
+      last ? [initiativeId, size, last.shift_id, last.member_link] : [initiativeId, size],
     ).then((r) => r.rows);
 
   // Nominations of someone a member would go to: the pair, decrypted, and when each was made and expires.
@@ -1325,8 +1322,8 @@ export async function exportFrozenInitiative(
     walk(teamMessagePage, async (row) => {
       emit({
         id: row.id,
-        member_id: row.member_id ?? (row.member_link ? answerOwner({ member_link: row.member_link }, fixedOwners.get('team')) : null),
-        author_id: row.author_id ?? (row.member_id ?? (row.member_link ? fixedOwners.get('team')?.get(row.member_link) ?? null : null)),
+        member_id: answerOwner(row, fixedOwners.get('team')),
+        author_id: row.author_id ?? fixedOwners.get('team')?.get(row.member_link) ?? null,
         created_at: row.created_at,
         body: await decryptContentField(`team_message ${row.id}`, row.body_enc),
         edited_at: row.edited_at,

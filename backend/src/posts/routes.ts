@@ -1,6 +1,6 @@
 // Routes for posts in the feed, the organizers' room and the Verified chat: writing, reading, replies,
 // agreeing, endorsing, voting, editing, deleting and muting. A route on one post checks that the caller
-// may read that post's channel, and every write but muting is rate limited per account.
+// may read that post's channel, and every write is rate limited per account.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
 import { requireAuth } from '../auth/authenticate.js';
@@ -1775,13 +1775,13 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
 
   app.post<{ Body: ModerateBody; Params: { id: string } }>(
     '/initiatives/:id/chat/mute',
-    { schema: moderateSchema, preHandler: requireAuth(config) },
+    { schema: moderateSchema, preHandler: [requireAuth(config), writeRateLimit] },
     (request, reply) => moderateChat(request, reply, false),
   );
 
   app.post<{ Body: ModerateBody; Params: { id: string } }>(
     '/initiatives/:id/chat/unmute',
-    { schema: moderateSchema, preHandler: requireAuth(config) },
+    { schema: moderateSchema, preHandler: [requireAuth(config), writeRateLimit] },
     (request, reply) => moderateChat(request, reply, true),
   );
 
