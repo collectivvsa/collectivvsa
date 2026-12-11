@@ -3,6 +3,19 @@ import type { LocaleCopy } from './locale.js';
 
 export const es: LocaleCopy = {
   email: {
+    operatorNotice: {
+      contactUsSubject: 'CollectivvsA: una conversación de Contacto está esperando',
+      contactUsText: 'Una persona integrante escribió en Contacto, y la conversación está esperando una respuesta.',
+      reportSubject: 'CollectivvsA: se denunció una publicación',
+      reportText: 'Se denunció una publicación y está esperando en la cola de denuncias.',
+      summarySubject: 'CollectivvsA: tu resumen diario',
+      summaryText: (contactWaiting: number, contactNew: number, reportsOpen: number, reportsNew: number) =>
+        `Contacto: ${contactWaiting} esperando respuesta, ${contactNew} ${contactNew === 1 ? 'nueva' : 'nuevas'} en las últimas 24 horas.
+Publicaciones denunciadas: ${reportsOpen} ${reportsOpen === 1 ? 'abierta' : 'abiertas'}, ${reportsNew} ${reportsNew === 1 ? 'nueva' : 'nuevas'} en las últimas 24 horas.`,
+      open: 'Abre la consola para verlo.',
+      openAt: (url: string) => `Abre la consola para verlo: ${url}`,
+      footer: 'Elegiste estos correos en la configuración de la consola, donde puedes cambiarlos o desactivarlos.',
+    },
     seatRequested: {
       subject: 'Alguien pidió asumir tu rol',
       text: (windowDays: number) =>

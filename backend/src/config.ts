@@ -80,13 +80,15 @@ export interface Config {
   jwtSigningSecret: Buffer | null;
   frontendOrigin: string;
   frontendOrigins: string[];
+  operatorConsoleOrigin: string | null;
   closeGracePeriodMs: number;
   // How coarsely the roster and summary the organizers see move in time: they are served as of the start
   // of each window, five minutes by default, so reads within one window are identical.
   rosterVisibilityWindowMs: number;
   adminMetricsCacheSeconds: number;
   // A group with no organizer or co-organizer activity for this many days is closed and deleted, 14 by
-  // default.
+  // default. A roster window that is not a whole number of five-minute steps is refused, since join times
+  // are stored to that step.
   inactivityAutoDeleteDays: number;
   legalHoldDays: number;
   legalHoldRenewalDays: number;
@@ -148,6 +150,15 @@ function optionalSecret(name: string, minBytes: number): Buffer | null {
     throw new Error(`${name} must decode to at least ${minBytes} bytes of hex`);
   }
   return buf;
+}
+
+export const JOIN_TIME_STEP_MS = 5 * 60 * 1000;
+export function rosterWindowEnv(): number {
+  const ms = positiveIntEnv('ROSTER_VISIBILITY_WINDOW_MS', JOIN_TIME_STEP_MS);
+  if (ms % JOIN_TIME_STEP_MS !== 0) {
+    throw new Error(`ROSTER_VISIBILITY_WINDOW_MS must be a multiple of ${JOIN_TIME_STEP_MS} (five minutes), the step join times are stored to (got ${ms})`);
+  }
+  return ms;
 }
 
 function positiveIntEnv(name: string, def: number): number {
@@ -232,8 +243,8 @@ export type Workload = 'api' | 'notification' | 'close' | 'compliance' | 'all';
 // SHA-256 of the four policy documents as this release serves them, per language. A member's acceptance
 // records the policy version, the language and this digest.
 export const POLICY_TEXT_SHA256_DEFAULT: Readonly<Record<string, string>> = {
-  en: 'e09212856f781489fb580fda322f7875e75c712a5443f8f982bb1c799a205136',
-  es: '2416853405a26863109fcd02eab17ac92d28a7fce4d8bf7c5adc03a6fc0902cb',
+  en: '47867b2bd72e009ec631db0257ac10f6ba295c2fc25fa6729f4fb333d8a1a7af',
+  es: 'c30e8fb068845d8f069b49df7b2298187bf5ccdb7ef0df6d6330ca4e55a84a6c',
 };
 
 export const POLICY_LANGUAGE_DEFAULT = 'en';
@@ -593,7 +604,7 @@ export function loadConfig(workload: Workload = 'all'): Config {
 
   const policyTextsRaw = process.env.POLICY_TEXT_SHA256?.trim();
   const policyTexts = policyTextsRaw ? parsePolicyTexts(policyTextsRaw) : POLICY_TEXT_SHA256_DEFAULT;
-  const policyVersion = process.env.POLICY_VERSION?.trim() || '2026-11-30';
+  const policyVersion = process.env.POLICY_VERSION?.trim() || '2026-12-10';
   // In production a draft policy version is refused, since every acceptance a member records names this
   // version.
   if (isProduction && policyVersion.startsWith('draft-')) {
@@ -609,7 +620,7 @@ export function loadConfig(workload: Workload = 'all'): Config {
   const deployed = isProduction || process.env.K_SERVICE !== undefined || process.env.CLOUD_RUN_JOB !== undefined;
   const refused = isApiWorkload ? sealedSinceRefusal({ deployed, v313SealedSince }) : null;
   if (refused) throw new Error(refused);
-  const policyEffectiveDate = parsePolicyEffectiveDate(process.env.POLICY_EFFECTIVE_DATE ?? '2026-11-30');
+  const policyEffectiveDate = parsePolicyEffectiveDate(process.env.POLICY_EFFECTIVE_DATE ?? '2026-12-10');
   const policyEffectiveTimeZone = parsePolicyEffectiveTimeZone(process.env.POLICY_EFFECTIVE_TIMEZONE);
 
   return {
@@ -639,8 +650,11 @@ export function loadConfig(workload: Workload = 'all'): Config {
     jwtSigningSecret: isApiWorkload ? requiredSecret('JWT_SIGNING_SECRET', 32) : null,
     frontendOrigin,
     frontendOrigins,
+    operatorConsoleOrigin: process.env.ADMIN_FRONTEND_ORIGIN?.trim()
+      ? (parseOriginList(process.env.ADMIN_FRONTEND_ORIGIN.trim(), 'ADMIN_FRONTEND_ORIGIN')[0] ?? null)
+      : null,
     closeGracePeriodMs: isTest ? 0 : 30_000,
-    rosterVisibilityWindowMs: isTest ? 0 : positiveIntEnv('ROSTER_VISIBILITY_WINDOW_MS', 5 * 60 * 1000),
+    rosterVisibilityWindowMs: isTest ? 0 : rosterWindowEnv(),
     adminMetricsCacheSeconds: isTest ? 0 : positiveIntEnv('ADMIN_METRICS_CACHE_SECONDS', 60),
     inactivityAutoDeleteDays: positiveIntEnv('INACTIVITY_AUTODELETE_DAYS', 14),
     legalHoldDays: positiveIntEnv('LEGAL_HOLD_DAYS', 90),

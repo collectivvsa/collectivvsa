@@ -1,14 +1,17 @@
-// Loads this member's sealed memory of keys once their own key is held, and every five seconds saves it to
-// the server, sealed to their key, when it changed. Renders nothing.
+// Loads this member's sealed memory of keys once their own key is held, and saves it to the server, sealed
+// to their key, within seconds after a check and every five minutes after a first sight. Renders nothing.
 import { useEffect } from 'react';
 import { useAuth } from '../../auth/AuthContext';
 import { decodeTokenClaims } from '../../api/accessTokenClaims';
 import { loadKnownKeys, saveKnownKeys } from '../../crypto/knownKeys';
 import { heldPrivateKey, heldPublicKey } from '../../crypto/memberKeys';
 
+import { setVisibleInterval } from '../../lib/visibleTimers';
 const SAVE_EVERY_MS = 5_000;
+const SIGHTS_EVERY_MS = 5 * 60_000;
 const KEY_WAIT_MS = 500;
 const KEY_WAIT_TRIES = 40;
+export const KEY_WAIT_SLOW_MS = 2_000;
 export const LOAD_RETRY_MS = [2_000, 5_000, 15_000, 30_000, 60_000];
 
 export function KnownKeysSync({ initiativeId }: { initiativeId: string }) {
@@ -19,7 +22,7 @@ export function KnownKeysSync({ initiativeId }: { initiativeId: string }) {
     if (!subjectId) return;
     let cancelled = false;
     let tries = 0;
-    let timer: ReturnType<typeof setInterval> | null = null;
+    let stopSaving: (() => void) | null = null;
     const keys = () => {
       const privateKey = heldPrivateKey(initiativeId, subjectId);
       const publicKey = heldPublicKey(initiativeId, subjectId);
@@ -30,7 +33,7 @@ export function KnownKeysSync({ initiativeId }: { initiativeId: string }) {
       if (cancelled) return;
       const params = keys();
       if (!params) {
-        if ((tries += 1) < KEY_WAIT_TRIES && !cancelled) setTimeout(() => void start(), KEY_WAIT_MS);
+        if (!cancelled) setTimeout(() => void start(), (tries += 1) < KEY_WAIT_TRIES ? KEY_WAIT_MS : KEY_WAIT_SLOW_MS);
         return;
       }
       try {
@@ -40,15 +43,26 @@ export function KnownKeysSync({ initiativeId }: { initiativeId: string }) {
         return;
       }
       if (cancelled) return;
-      timer = setInterval(() => {
+      const save = (sightsToo: boolean) => {
         const now = keys();
-        if (now) void saveKnownKeys(authFetch, now);
-      }, SAVE_EVERY_MS);
+        if (now) void saveKnownKeys(authFetch, now, { sightsToo });
+      };
+      const stopUrgent = setVisibleInterval(() => save(false), SAVE_EVERY_MS);
+      const stopSights = setVisibleInterval(() => save(true), SIGHTS_EVERY_MS);
+      const onHidden = () => {
+        if (document.visibilityState === 'hidden') save(true);
+      };
+      document.addEventListener('visibilitychange', onHidden);
+      stopSaving = () => {
+        stopUrgent();
+        stopSights();
+        document.removeEventListener('visibilitychange', onHidden);
+      };
     };
     void start();
     return () => {
       cancelled = true;
-      if (timer) clearInterval(timer);
+      stopSaving?.();
       const now = keys();
       if (now) void saveKnownKeys(authFetch, now);
     };

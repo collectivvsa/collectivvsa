@@ -256,7 +256,7 @@ export async function registerCheckinRoutes(app: FastifyInstance, config: Config
         const initiative = await findInitiativeById(client, initiativeId, app.keyManager);
         const groupOpen = initiative !== null && isCheckinOpen(initiative) && initiative.checkinCode !== null;
         if (groupOpen && codesMatch(initiative!.checkinCode!, request.body.code)) {
-          const checkedInAt = await markCheckedIn(client, initiativeId, participantId);
+          const checkedInAt = await markCheckedIn(client, initiativeId, participantId, app.keyManager);
           return { kind: 'ok' as const, checkedInAt, group: true };
         }
         const verifiedCode = await verifiedOpenFor(client);

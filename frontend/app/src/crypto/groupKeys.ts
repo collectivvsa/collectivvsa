@@ -2,6 +2,7 @@
 // to a newcomer's public key, or as a member's own copy. Each seal is bound to the group and the epoch.
 import { b64urlDecode, b64urlEncode, randomBytes, utf8 } from './bytes';
 import { exportPublicKey, importPublicKey } from './e2ee';
+import { onSessionEnd } from './sessionEnd';
 
 const ECDH = { name: 'ECDH', namedCurve: 'P-256' } as const;
 const label = (initiativeId: string, epoch: number) => utf8(`cva group key v1|${initiativeId}|${epoch}`);
@@ -71,9 +72,29 @@ export async function openHandedOver(
 
 // A member's own copy: AES-256-GCM under a key from ECDH of their private key with their own public key,
 // which only their private key can compute. The app keeps the group keys it trusts this way.
+let ownSecrets = new WeakMap<CryptoKey, Map<string, Promise<CryptoKey>>>();
+onSessionEnd(() => {
+  ownSecrets = new WeakMap();
+});
+
+function ownSecret(privateKey: CryptoKey, ownPublicKey: string): Promise<CryptoKey> {
+  const forKey = ownSecrets.get(privateKey) ?? new Map<string, Promise<CryptoKey>>();
+  ownSecrets.set(privateKey, forKey);
+  const held = forKey.get(ownPublicKey);
+  if (held) return held;
+  const made = (async () => {
+    const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: await importPublicKey(ownPublicKey) }, privateKey, 256);
+    return crypto.subtle.importKey('raw', shared, 'HKDF', false, ['deriveKey']);
+  })();
+  forKey.set(ownPublicKey, made);
+  made.catch(() => {
+    if (forKey.get(ownPublicKey) === made) forKey.delete(ownPublicKey);
+  });
+  return made;
+}
+
 async function ownKey(privateKey: CryptoKey, ownPublicKey: string, info: Uint8Array<ArrayBuffer>): Promise<CryptoKey> {
-  const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: await importPublicKey(ownPublicKey) }, privateKey, 256);
-  const base = await crypto.subtle.importKey('raw', shared, 'HKDF', false, ['deriveKey']);
+  const base = await ownSecret(privateKey, ownPublicKey);
   return crypto.subtle.deriveKey(
     { name: 'HKDF', hash: 'SHA-256', salt: b64urlDecode(ownPublicKey), info },
     base,

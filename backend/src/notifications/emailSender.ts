@@ -1,5 +1,5 @@
-// The email interface: sign-in codes, notification emails, reset and rejoin links, the rejoin notice
-// and the organizer's seat notice. Every provider sends the same text.
+// The email interface: sign-in codes, notification emails, reset and rejoin links, the rejoin notice, the
+// organizer's seat notice and operators' own notices. Every provider sends the same text.
 import type { Redis } from 'ioredis';
 import type { Config } from '../config.js';
 import { copyFor, type Locale } from '../i18n/locale.js';
@@ -12,7 +12,19 @@ export interface EmailSender {
   sendReturnLink(params: { to: string; url: string; waitDays: number }): Promise<void>;
   sendReturnNotice(params: { to: string }): Promise<void>;
   sendSeatRequestNotice(params: SeatRequestNotice): Promise<void>;
+  sendOperatorNotice(params: OperatorNotice): Promise<void>;
 }
+
+export interface OperatorCaseCounts {
+  contactWaiting: number;
+  contactNew: number;
+  reportsOpen: number;
+  reportsNew: number;
+}
+
+export type OperatorNotice =
+  | { to: string; locale: Locale; kind: 'contact_us' | 'report'; consoleUrl: string | null }
+  | { to: string; locale: Locale; kind: 'summary'; counts: OperatorCaseCounts; consoleUrl: string | null };
 
 export type SeatRequestNotice =
   | { to: string; locale: Locale; stage: 'requested'; windowDays: number }
@@ -32,6 +44,24 @@ export function seatRequestEmail(notice: SeatRequestNotice): { subject: string; 
   }
   const when = notice.eligibleAt ? formatNoticeDate(notice.eligibleAt, notice.locale) : null;
   return { subject: copy.seatApproved.subject, text: copy.seatApproved.text(when) };
+}
+
+// An operator's notice: that a Contact us conversation is waiting or a post was reported, or the daily
+// summary's four numbers, with the console's address where one is set. Nothing about any group, member or
+// post.
+export function operatorNoticeEmail(notice: OperatorNotice): { subject: string; text: string } {
+  const copy = copyFor(notice.locale).email.operatorNotice;
+  const open = notice.consoleUrl ? copy.openAt(notice.consoleUrl) : copy.open;
+  let body: { subject: string; line: string };
+  if (notice.kind === 'summary') {
+    const c = notice.counts;
+    body = { subject: copy.summarySubject, line: copy.summaryText(c.contactWaiting, c.contactNew, c.reportsOpen, c.reportsNew) };
+  } else if (notice.kind === 'contact_us') {
+    body = { subject: copy.contactUsSubject, line: copy.contactUsText };
+  } else {
+    body = { subject: copy.reportSubject, line: copy.reportText };
+  }
+  return { subject: body.subject, text: `${body.line}\n\n${open}\n\n${copy.footer}` };
 }
 
 const BLANK_LINE = '\n\n';
@@ -91,6 +121,11 @@ export class ConsoleEmailSender implements EmailSender {
   async sendSeatRequestNotice(params: SeatRequestNotice): Promise<void> {
     const { subject, text } = seatRequestEmail(params);
     console.log(`[dev email] organizer seat notice (${params.stage}) for ${params.to}: ${subject}\n${text}`);
+  }
+
+  async sendOperatorNotice(params: OperatorNotice): Promise<void> {
+    const { subject, text } = operatorNoticeEmail(params);
+    console.log(`[dev email] operator notice (${params.kind}) for ${params.to}: ${subject}\n${text}`);
   }
 }
 

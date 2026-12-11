@@ -1,6 +1,7 @@
 // Notices when a newer build of the app has taken over this tab, and checks for one every hour.
 import { useSyncExternalStore } from 'react';
 
+import { setVisibleInterval } from '../lib/visibleTimers';
 const POLL_MS = 60 * 60 * 1000;
 
 const listeners = new Set<() => void>();
@@ -34,10 +35,9 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   });
 
   void navigator.serviceWorker.ready.then((registration) => {
-    const timer = setInterval(() => {
+    setVisibleInterval(() => {
       void registration.update().catch(() => {});
     }, POLL_MS);
-    (timer as unknown as { unref?: () => void }).unref?.();
   });
 }
 

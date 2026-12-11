@@ -118,7 +118,7 @@ export function StandingCard({
     rows.push({ key: 'pledges', text, notes: noteShown, meter: pledges.value });
   }
 
-  const test = lastTest(participation.data?.entries ?? []);
+  const test = participation.data?.lastTest !== undefined ? participation.data.lastTest : lastTest(participation.data?.entries ?? []);
   if (test) {
     const date = formatDate(new Date(test.endedAt));
     rows.push({

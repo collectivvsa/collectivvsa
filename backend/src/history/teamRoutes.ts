@@ -16,12 +16,37 @@ import { TEAM_SEALED_TEXT, teamSealedEpoch } from '../teamKeys/sealed.js';
 import { newestTeamEpoch } from '../teamKeys/repository.js';
 import { MAX_TEAM_MESSAGE, MEETING_WHERE_MAX } from '../noShortcuts/routes.js';
 import { sealedLengthFor } from './routes.js';
+import { answerLink, answerLinkKey } from '../participants/answerLink.js';
 
 type Queryable = Pool | PoolClient;
 interface Keys {
   unwrapDek(dekRef: string, enc: Buffer): Promise<string>;
   wrapDek(dekRef: string, plaintext: string): Promise<Buffer>;
+  deriveDekSubkey(dekRef: string, info: string): Promise<Buffer>;
 }
+
+async function groupPeople(db: Queryable, km: Keys, initiativeId: string) {
+  const { rows } = await db.query<{ id: string; handle: string; public_key: string | null; content_dek_ref: string }>(
+    `select p.id, p.handle, p.public_key, i.content_dek_ref
+       from participants p join initiatives i on i.id = p.initiative_id where p.initiative_id = $1`,
+    [initiativeId],
+  );
+  const byId = new Map(rows.map((p) => [p.id, { handle: p.handle, public_key: p.public_key }]));
+  const byLink = new Map<string, string>();
+  if (rows.length) {
+    const key = await answerLinkKey(km, rows[0]!.content_dek_ref);
+    for (const p of rows) byLink.set(answerLink(key, 'team', '', p.id), p.id);
+  }
+  return {
+    byId,
+    ownerOf: (r: { member_id: string | null; member_link: string | null }) => r.member_id ?? (r.member_link ? byLink.get(r.member_link) ?? null : null),
+    keyedIds: rows.filter((p) => p.public_key !== null).map((p) => p.id),
+    keyedLinks: [...byLink].filter(([, id]) => byId.get(id)?.public_key).map(([link]) => link),
+  };
+}
+
+const keyedThread = (ids: number, links: number) =>
+  `((m.member_link is null and m.member_id = any($${ids}::uuid[])) or m.member_link = any($${links}::text[]))`;
 
 const TEAM_PAGE = 200;
 const BATCH = 25;
@@ -52,7 +77,8 @@ export async function plainTeamMessagesForHistory(
   km: Keys,
   opts: { id?: string; after?: Cursor | null; before?: string | null } = {},
 ): Promise<{ items: PlainTeamMessageForHistory[]; next: Cursor | null }> {
-  const params: unknown[] = [initiativeId, TEAM_PAGE];
+  const people = await groupPeople(db, km, initiativeId);
+  const params: unknown[] = [initiativeId, TEAM_PAGE, people.keyedIds, people.keyedLinks];
   let filter = '';
   if (opts.id) {
     params.push(opts.id);
@@ -66,19 +92,24 @@ export async function plainTeamMessagesForHistory(
     params.push(opts.before);
     filter += ` and m.created_at < $${params.length}::timestamptz`;
   }
-  const { rows } = await db.query<{
-    id: string; created_at: Date; created_at_us: string; body_enc: Buffer; meeting_enc: Buffer | null; author_handle: string; member_handle: string; member_public_key: string;
-    content_dek_ref: string;
+  const { rows: page } = await db.query<{
+    id: string; created_at: Date; created_at_us: string; body_enc: Buffer; meeting_enc: Buffer | null;
+    author_id: string | null; member_id: string | null; member_link: string | null; content_dek_ref: string;
   }>(
     `select m.id, m.created_at, to_char(m.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as created_at_us,
-            m.body_enc, m.meeting_enc, a.handle as author_handle, mh.handle as member_handle, mh.public_key as member_public_key,
-            i.content_dek_ref
-       from team_messages m join participants a on a.id = m.author_id join participants mh on mh.id = m.member_id
-       join initiatives i on i.id = m.initiative_id
-      where m.initiative_id = $1 and not m.body_sealed and m.trust_share_enc is null and mh.public_key is not null${filter}
+            m.body_enc, m.meeting_enc, m.author_id, m.member_id, m.member_link, i.content_dek_ref
+       from team_messages m join initiatives i on i.id = m.initiative_id
+      where m.initiative_id = $1 and not m.body_sealed and m.trust_share_enc is null and ${keyedThread(3, 4)}${filter}
       order by m.created_at, m.id limit $2`,
     params,
   );
+  const rows = page.flatMap((r) => {
+    const member = people.byId.get(people.ownerOf(r) ?? '');
+    const author = people.byId.get(r.author_id ?? people.ownerOf(r) ?? '');
+    return member?.public_key && author
+      ? [{ ...r, author_handle: author.handle, member_handle: member.handle, member_public_key: member.public_key }]
+      : [];
+  });
   const items: PlainTeamMessageForHistory[] = [];
   for (const r of rows) {
     const text = await km.unwrapDek(r.content_dek_ref, r.body_enc).catch(() => null);
@@ -94,17 +125,18 @@ export async function plainTeamMessagesForHistory(
       createdAt: r.created_at.toISOString(), digest: teamDigest(r.id, text, where),
     });
   }
-  const last = rows.at(-1);
-  return { items, next: last && rows.length === TEAM_PAGE ? { createdAt: last.created_at_us, id: last.id } : null };
+  const last = page.at(-1);
+  return { items, next: last && page.length === TEAM_PAGE ? { createdAt: last.created_at_us, id: last.id } : null };
 }
 
 async function sealableTeamMessages(db: Queryable, initiativeId: string, km: Keys, before: string | null): Promise<number> {
+  const people = await groupPeople(db, km, initiativeId);
   const { rows } = await db.query<{ meeting_enc: Buffer | null; content_dek_ref: string }>(
     `select m.meeting_enc, i.content_dek_ref
-       from team_messages m join participants mh on mh.id = m.member_id join initiatives i on i.id = m.initiative_id
-      where m.initiative_id = $1 and not m.body_sealed and m.trust_share_enc is null and mh.public_key is not null
+       from team_messages m join initiatives i on i.id = m.initiative_id
+      where m.initiative_id = $1 and not m.body_sealed and m.trust_share_enc is null and ${keyedThread(3, 4)}
         and ($2::timestamptz is null or m.created_at < $2::timestamptz)`,
-    [initiativeId, before],
+    [initiativeId, before, people.keyedIds, people.keyedLinks],
   );
   let n = 0;
   for (const r of rows) {

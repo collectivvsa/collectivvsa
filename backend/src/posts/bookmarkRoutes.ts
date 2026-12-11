@@ -219,7 +219,7 @@ export async function registerBookmarkRoutes(app: FastifyInstance, config: Confi
       const outcome = await mutateUnlessInitiativeFrozen(app.db, initiativeId, async (client) => {
         const freshLead = await isLead(client, auth, auth.initiativeId);
         if (scope === 'global' && !freshLead) return 'revoked' as const;
-        return removeBookmark(client, { postId: request.params.postId, viewer: { ...auth, isLead: freshLead }, scope });
+        return removeBookmark(client, { postId: request.params.postId, viewer: { ...auth, isLead: freshLead }, scope }, app.keyManager);
       });
       if (outcome === 'frozen') {
         reply.code(403);

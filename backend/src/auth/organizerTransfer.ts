@@ -6,6 +6,7 @@ import { hashSignIn, type OrganizerKeys } from './e2eeCredential.js';
 import { claimReissue, RECLAIM_WINDOW_MS, type ClaimOutcome } from './organizerKeyReissue.js';
 import { REFRESH_ROTATION_LOCK_NS, revokeAllForSubject } from './session.js';
 import { forgetRecoveryRequestsForSubject } from './recoveryRequests.js';
+import { answerSeat, seatLink, type AnswerKeyManager } from '../participants/answerLink.js';
 
 export const RECLAIM_COOLDOWN_MS = 60 * 1000;
 
@@ -73,6 +74,7 @@ export async function demoteSittingOrganizer(
   client: PoolClient,
   initiativeId: string,
   incomingParticipantId: string,
+  km: AnswerKeyManager,
   options: DemotionOptions = {},
 ): Promise<string | null> {
   const memberPasswordHash = options.memberPasswordHash ?? null;
@@ -154,18 +156,21 @@ export async function demoteSittingOrganizer(
     );
     const orgHandle = orgRows[0]?.handle ?? null;
     if (orgHandle) {
+      const formerSeat = await answerSeat(client, km, formerOrganizerId);
+      const formerLink = formerSeat ? seatLink(formerSeat, 'support', 'member') : null;
       const { rows: otherRows } = await client.query<{ handle: string }>(
         `select handle from support_conversations
-          where author_participant_id = $1 and kind = 'member' and handle <> $2`,
-        [formerOrganizerId, orgHandle],
+          where kind = 'member' and handle <> $2 and (author_participant_id = $1 or author_link = $3)`,
+        [formerOrganizerId, orgHandle, formerLink],
       );
       const other = otherRows[0]?.handle ?? null;
       if (other === null) {
         await client.query(
           `update support_conversations
-              set author_participant_id = coalesce(author_participant_id, $1), owner_role = 'participant'
+              set author_link = case when author_participant_id is null then coalesce(author_link, $1) else author_link end,
+                  owner_role = 'participant'
             where handle = $2`,
-          [formerOrganizerId, orgHandle],
+          [formerLink, orgHandle],
         );
       } else {
         await client.query('update support_messages set handle = $1 where handle = $2', [other, orgHandle]);
@@ -189,6 +194,13 @@ export async function demoteSittingOrganizer(
         where initiative_id = $2 and owner_role = 'organizer'`,
       [formerOrganizerId, initiativeId],
     );
+    const { rows: seatBookmarks } = await client.query<{ post_id: string }>(
+      `select b.post_id from post_bookmarks b join posts p on p.id = b.post_id
+        where p.initiative_id = $1 and b.scope = 'private' and b.owner_role = 'organizer'`,
+      [initiativeId],
+    );
+    const formerSeat = seatBookmarks.length > 0 ? await answerSeat(client, km, formerOrganizerId) : null;
+    const moved = formerSeat ? seatBookmarks.map((r) => ({ postId: r.post_id, link: seatLink(formerSeat, 'bookmark', r.post_id) })) : [];
     await client.query(
       `delete from post_bookmarks b
         using posts p
@@ -196,17 +208,18 @@ export async function demoteSittingOrganizer(
           and b.scope = 'private' and b.owner_role = 'organizer'
           and exists (select 1 from post_bookmarks mine
                        where mine.post_id = b.post_id and mine.owner_role = 'participant'
-                         and mine.owner_participant_id = $1)`,
-      [formerOrganizerId, initiativeId],
+                         and (mine.owner_participant_id = $1 or mine.owner_link = any($3::text[])))`,
+      [formerOrganizerId, initiativeId, moved.map((m) => m.link)],
     );
     await client.query(
       `update post_bookmarks b
-          set owner_role = 'participant', owner_participant_id = $1
-         from posts p
-        where b.post_id = p.id and p.initiative_id = $2
+          set owner_role = 'participant', owner_link = v.link
+         from posts p, unnest($2::uuid[], $3::text[]) as v(post_id, link)
+        where b.post_id = p.id and p.initiative_id = $1 and b.post_id = v.post_id
           and b.scope = 'private' and b.owner_role = 'organizer'`,
-      [formerOrganizerId, initiativeId],
+      [initiativeId, moved.map((m) => m.postId), moved.map((m) => m.link)],
     );
+    if (moved.length > 0) await client.query('update participants set bookmark_posts_enc = null where id = $1', [formerOrganizerId]);
   }
 
   // Any other open offer or path C request against the seat ends, and an offer's password and key are
@@ -330,6 +343,7 @@ export async function transferOrganizerToClaimant(
   claimantParticipantId: string,
   callerAuthGeneration: number,
   organizerCredential: OrganizerKeys,
+  km: AnswerKeyManager,
 ): Promise<TransferOutcome> {
   const secrets = await organizerSecretsFromBrowser(organizerCredential);
 
@@ -348,7 +362,7 @@ export async function transferOrganizerToClaimant(
       return { ok: false, reason: claimed.reason };
     }
 
-    const formerOrganizerId = await demoteSittingOrganizer(client, initiativeId, claimantParticipantId);
+    const formerOrganizerId = await demoteSittingOrganizer(client, initiativeId, claimantParticipantId, km);
     const promoted = await promoteAndReissueCredential(
       client,
       initiativeId,

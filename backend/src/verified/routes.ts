@@ -694,7 +694,7 @@ export async function registerVerifiedEventRoutes(app: FastifyInstance, config: 
           return `${kind}_already_started` as const;
         }
         await setVerifiedAnswer(client, { initiativeId, kind, participantId: me, step, value, countsFrom: countsFrom(config.rosterVisibilityWindowMs) }, app.keyManager);
-        if (kind === 'strike' && step === 'committed' && !value) await withdrawFromAllShifts(client, initiativeId, 'verified', me);
+        if (kind === 'strike' && step === 'committed' && !value) await withdrawFromAllShifts(client, initiativeId, 'verified', me, app.keyManager);
         return 'ok' as const;
       });
       if (outcome === 'frozen') {

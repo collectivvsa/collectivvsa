@@ -1,7 +1,9 @@
 // The member calls: joining, the member lists, the member's own record and settings, leaving, co-organizer
 // invitations and recovery. Passwords and recovery codes go only as values derived from them in the
 // browser.
+import type { QueryClient } from '@tanstack/react-query';
 import { apiFetch, type Fetcher } from './client';
+import { keepMovedWindow, type MovedWindowMark } from './windowedPages';
 import { usernameHash } from '../crypto/usernameHash';
 import { sealedNameBody } from './sealedNameBody';
 import type {
@@ -33,9 +35,19 @@ export function getParticipantsPage(fetcher: Fetcher, initiativeId: string, curs
   return fetcher<ParticipantsPage>(`/initiatives/${initiativeId}/participants/page${qs}`);
 }
 
-// The members' wall, which any member can see.
+// The members' wall, which any member can see. When the wall or the organizers' list asks again for its
+// first page, a reader who has paged on keeps the rows they are reading.
 export function getMembers(fetcher: Fetcher, initiativeId: string) {
   return fetcher<MembersWallResult>(`/initiatives/${initiativeId}/members`);
+}
+
+export async function getParticipantsKeepingWindow(queryClient: QueryClient, fetcher: Fetcher, initiativeId: string) {
+  const fresh = await getParticipants(fetcher, initiativeId);
+  return keepMovedWindow(queryClient.getQueryData<ParticipantsListResult & MovedWindowMark>(['participants', initiativeId]), fresh, 'participants');
+}
+export async function getMembersKeepingWindow(queryClient: QueryClient, fetcher: Fetcher, initiativeId: string) {
+  const fresh = await getMembers(fetcher, initiativeId);
+  return keepMovedWindow(queryClient.getQueryData<MembersWallResult & MovedWindowMark>(['members', initiativeId]), fresh, 'members');
 }
 
 export function getMembersPage(fetcher: Fetcher, initiativeId: string, cursor?: string | null, limit?: number) {

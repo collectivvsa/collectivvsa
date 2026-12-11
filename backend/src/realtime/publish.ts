@@ -78,6 +78,23 @@ export async function publishCommitted(
   }
 }
 
+// The writes that start, answer, cancel or complete a move of the organizer's seat, stop a former
+// organizer's return, or let a member leave. After any of them succeeds, the organizing team's open apps
+// are told to look again.
+export const SEAT_CHANGE_ROUTES: ReadonlySet<string> = new Set([
+  'POST /initiatives/:id/organizer-handover',
+  'POST /initiatives/:id/organizer-handover/withdraw',
+  'POST /initiatives/:id/organizer-handover/decline',
+  'POST /initiatives/:id/organizer-handover/accept',
+  'POST /initiatives/:id/organizer-reissue',
+  'POST /initiatives/:id/organizer-reissue/approve',
+  'POST /initiatives/:id/organizer-reissue/cancel',
+  'POST /initiatives/:id/organizer-reissue/claim',
+  'POST /initiatives/:id/organizer-reissue/reclaim',
+  'POST /initiatives/:id/organizer-returns/:returnId/stop',
+  'DELETE /participants/me',
+]);
+
 // Asks every web server to close one account's live sockets, for example when a member leaves.
 export async function publishDisconnectSubject(redis: Redis, subjectId: string): Promise<void> {
   await redis.publish(DISCONNECT_SUBJECT_CHANNEL, JSON.stringify({ subjectId }));
@@ -90,10 +107,16 @@ export async function publishSelfChanged(
   log: { warn: (obj: unknown, msg: string) => void },
   subjectId: string,
   what: string,
+  db?: { query: <R extends Record<string, unknown>>(sql: string, params: unknown[]) => Promise<{ rows: R[] }> },
 ): Promise<void> {
-  const envelope: SubjectEnvelope = { subjectId, event: { type: 'self_changed' } };
   try {
-    await redis.publish(SUBJECT_EVENT_CHANNEL, JSON.stringify(envelope));
+    const credentials = db
+      ? (await db.query<{ id: string }>('select id from organizer_credentials where participant_id = $1 and revoked_at is null', [subjectId])).rows.map((r) => r.id)
+      : [];
+    for (const id of [subjectId, ...credentials]) {
+      const envelope: SubjectEnvelope = { subjectId: id, event: { type: 'self_changed' } };
+      await redis.publish(SUBJECT_EVENT_CHANNEL, JSON.stringify(envelope));
+    }
   } catch (err) {
     log.warn({ err }, `${what} committed but telling the member's apps failed`);
   }

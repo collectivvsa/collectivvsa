@@ -6,6 +6,7 @@ import { requireAuth } from '../auth/authenticate.js';
 import { memberParticipantId } from '../auth/memberSeat.js';
 import { rateLimit } from '../lib/rateLimitHook.js';
 import { WRITE_LIMITS } from '../lib/rateLimits.js';
+import { enqueueOperatorAlert } from '../notifications/queue.js';
 import { isInitiativeFrozen, mutateUnlessInitiativeFrozen, mutateUnlessInitiativeClosing } from '../initiatives/repository.js';
 import {
   deleteMemberMessage,
@@ -95,7 +96,7 @@ export async function registerSupportRoutes(app: FastifyInstance, config: Config
         return { error: 'empty_message' };
       }
       const ownerRole: SupportOwnerRole = auth.role;
-      const message = await mutateUnlessInitiativeClosing(app.db, auth.initiativeId, async (client) => {
+      const sent = await mutateUnlessInitiativeClosing(app.db, auth.initiativeId, async (client) => {
         const viewerParticipantId = await memberParticipantId(client, auth, auth.initiativeId);
         if (!viewerParticipantId) return 'superseded' as const;
         return sendMemberMessage(
@@ -110,16 +111,21 @@ export async function registerSupportRoutes(app: FastifyInstance, config: Config
           app.keyManager,
         );
       });
-      if (message === 'closing') {
+      if (sent === 'closing') {
         reply.code(409);
         return { error: 'initiative_closing' };
       }
-      if (message === 'superseded') {
+      if (sent === 'superseded') {
         reply.code(403);
         return { error: 'session_superseded' };
       }
+      // When the member's message makes their conversation wait for a reply, the operators who chose it
+      // are emailed that a Contact us conversation is waiting, and nothing else.
+      if (sent.startedWaiting) {
+        await enqueueOperatorAlert(app.notificationQueue, 'contact_us').catch((err) => app.log.warn({ err }, 'operator alert not queued'));
+      }
       reply.code(201);
-      return { message };
+      return { message: sent.message };
     },
   );
 
@@ -183,6 +189,7 @@ export async function registerSupportRoutes(app: FastifyInstance, config: Config
             viewerParticipantId,
           },
           request.params.id,
+          app.keyManager,
         ),
       );
       if (ok === 'frozen') {
@@ -260,7 +267,7 @@ export async function registerSupportRoutes(app: FastifyInstance, config: Config
       ownerRole: auth.role,
       participantId: auth.role === 'participant' ? auth.subjectId : null,
       viewerParticipantId: await memberParticipantId(app.db, auth, auth.initiativeId),
-    });
+    }, app.keyManager);
     return { threads, hasMore };
   });
 
@@ -284,7 +291,7 @@ export async function registerSupportRoutes(app: FastifyInstance, config: Config
         participantId: auth.role === 'participant' ? auth.subjectId : null,
         viewerParticipantId: await memberParticipantId(app.db, auth, auth.initiativeId),
       };
-      if (!(await reportThreadBelongsTo(app.db, handle, key))) {
+      if (!(await reportThreadBelongsTo(app.db, handle, key, app.keyManager))) {
         reply.code(404);
         return { error: 'not_found' };
       }
@@ -326,7 +333,7 @@ export async function registerSupportRoutes(app: FastifyInstance, config: Config
         participantId: auth.role === 'participant' ? auth.subjectId : null,
         viewerParticipantId: await memberParticipantId(app.db, auth, auth.initiativeId),
       };
-      if (!(await reportThreadBelongsTo(app.db, handle, key))) {
+      if (!(await reportThreadBelongsTo(app.db, handle, key, app.keyManager))) {
         reply.code(404);
         return { error: 'not_found' };
       }
@@ -366,11 +373,11 @@ export async function registerSupportRoutes(app: FastifyInstance, config: Config
         participantId: auth.role === 'participant' ? auth.subjectId : null,
         viewerParticipantId: await memberParticipantId(app.db, auth, auth.initiativeId),
       };
-      if (!(await reportThreadBelongsTo(app.db, handle, key))) {
+      if (!(await reportThreadBelongsTo(app.db, handle, key, app.keyManager))) {
         reply.code(404);
         return { error: 'not_found' };
       }
-      return { readAt: await advanceReportThreadRead(app.db, handle, key, request.body.at) };
+      return { readAt: await advanceReportThreadRead(app.db, handle, key, request.body.at, app.keyManager) };
     },
   );
 }

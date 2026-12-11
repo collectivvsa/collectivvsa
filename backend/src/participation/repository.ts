@@ -41,29 +41,94 @@ export async function recordParticipation(
   await client.query('insert into participation_events (initiative_id, entry_enc, audience) values ($1, $2, $3)', [initiativeId, enc, audience]);
 }
 
-export const MAX_PARTICIPATION_ENTRIES = 500;
+export const PARTICIPATION_PAGE = 50;
 
-// Lists the entries oldest first, at most 500, leaving out any that does not open.
-export async function listParticipation(
+export const LAST_TEST_LOOK = 500;
+
+export type ParticipationCursor = { at: string; id: string };
+
+const CURSOR_RE = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z)\|([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+
+export function parseParticipationCursor(value: string): ParticipationCursor | null {
+  const m = CURSOR_RE.exec(value);
+  return m ? { at: m[1]!, id: m[2]! } : null;
+}
+
+type EntryRow = { id: string; at: string; entry_enc: Buffer; audience: 'all' | 'verified' };
+
+async function entryRows(
+  client: Queryable,
+  initiativeId: string,
+  includeVerified: boolean,
+  before: ParticipationCursor | null,
+  limit: number,
+): Promise<EntryRow[]> {
+  const { rows } = await client.query<EntryRow>(
+    `select id, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at, entry_enc, audience
+       from participation_events
+      where initiative_id = $1 and (audience = 'all' or $3)
+        and ($4::timestamptz is null or (created_at, id) < ($4::timestamptz, $5::uuid))
+      order by created_at desc, id desc
+      limit $2`,
+    [initiativeId, limit, includeVerified, before?.at ?? null, before?.id ?? null],
+  );
+  return rows;
+}
+
+async function openEntry(
+  km: ParticipationKeyManager,
+  dekRef: string,
+  row: EntryRow,
+): Promise<(ParticipationEntry & { verifiedOnly: boolean }) | null> {
+  try {
+    return { ...(JSON.parse(await km.unwrapDek(dekRef, row.entry_enc)) as ParticipationEntry), verifiedOnly: row.audience === 'verified' };
+  } catch {
+    return null;
+  }
+}
+
+// Lists one page of entries: the newest by default, or those before a given entry. Each page is shown
+// oldest first, leaving out any entry that does not open.
+export async function pageParticipation(
   client: Queryable,
   km: ParticipationKeyManager,
   initiativeId: string,
   includeVerified: boolean,
-): Promise<Array<ParticipationEntry & { verifiedOnly: boolean }>> {
+  opts: { before: ParticipationCursor | null; limit: number },
+): Promise<{ entries: Array<ParticipationEntry & { verifiedOnly: boolean }>; earlier: string | null }> {
   const dekRef = await dekRefFor(client, initiativeId);
-  const { rows } = await client.query<{ entry_enc: Buffer; audience: 'all' | 'verified' }>(
-    `select entry_enc, audience from participation_events where initiative_id = $1 and (audience = 'all' or $3)
-      order by created_at asc, id asc limit $2`,
-    [initiativeId, MAX_PARTICIPATION_ENTRIES, includeVerified],
-  );
-  const out: Array<ParticipationEntry & { verifiedOnly: boolean }> = [];
-  for (const row of rows) {
-    try {
-      out.push({ ...(JSON.parse(await km.unwrapDek(dekRef, row.entry_enc)) as ParticipationEntry), verifiedOnly: row.audience === 'verified' });
-    } catch {
-    }
+  const rows = await entryRows(client, initiativeId, includeVerified, opts.before, opts.limit + 1);
+  const page = rows.slice(0, opts.limit);
+  const oldest = page.at(-1);
+  const entries: Array<ParticipationEntry & { verifiedOnly: boolean }> = [];
+  for (const row of [...page].reverse()) {
+    const entry = await openEntry(km, dekRef, row);
+    if (entry) entries.push(entry);
   }
-  return out;
+  return { entries, earlier: rows.length > opts.limit && oldest ? `${oldest.at}|${oldest.id}` : null };
+}
+
+// For the Where we stand card: the newest completed structure test the whole group can see, looked for
+// among the newest 500 entries the whole group can see.
+export async function lastCompletedTest(
+  client: Queryable,
+  km: ParticipationKeyManager,
+  initiativeId: string,
+): Promise<(ParticipationEntry & { verifiedOnly: boolean }) | null> {
+  const dekRef = await dekRefFor(client, initiativeId);
+  const batch = 100;
+  let before: ParticipationCursor | null = null;
+  for (let looked = 0; looked < LAST_TEST_LOOK; looked += batch) {
+    const rows = await entryRows(client, initiativeId, false, before, Math.min(batch, LAST_TEST_LOOK - looked));
+    for (const row of rows) {
+      const entry = await openEntry(km, dekRef, row);
+      if (entry && entry.kind === 'test' && entry.outcome === 'completed') return entry;
+    }
+    const oldest = rows.at(-1);
+    if (rows.length < batch || !oldest) return null;
+    before = { at: oldest.at, id: oldest.id };
+  }
+  return null;
 }
 
 // How many entries are stored, for the Data tab.

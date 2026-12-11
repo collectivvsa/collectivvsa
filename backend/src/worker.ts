@@ -13,7 +13,7 @@ import { createKeyManager } from './secrets/keyManagerFactory.js';
 import { createEmailSender } from './notifications/emailSenderFactory.js';
 import { createSmsSender } from './notifications/smsSender.js';
 import { createPushSender } from './notifications/pushSender.js';
-import { NOTIFICATION_QUEUE_NAME } from './notifications/queue.js';
+import { NOTIFICATION_QUEUE_NAME, createNotificationQueue, scheduleOperatorSummarySweep } from './notifications/queue.js';
 import { processNotificationDigest } from './notifications/processDigest.js';
 import { resolveWorkerHealthPort, startWorkerHealthServer } from './lib/workerHealthServer.js';
 
@@ -42,6 +42,7 @@ async function main(): Promise<void> {
       await processNotificationDigest(
         {
           db, keyManager, emailSender, smsSender, pushSender, logger: log, frontendOrigin: config.frontendOrigin,
+          operatorConsoleOrigin: config.operatorConsoleOrigin,
           claimOnce: async (key, ttlSeconds) => (await connection.set(key, '1', 'EX', ttlSeconds, 'NX')) === 'OK',
         },
         job.data,
@@ -49,6 +50,9 @@ async function main(): Promise<void> {
     },
     { connection, prefix: config.queuePrefix },
   );
+
+  const operatorQueue = createNotificationQueue(connection, config.queuePrefix);
+  await scheduleOperatorSummarySweep(operatorQueue);
 
   worker.on('failed', (job, err) => {
     handleJobFailure(log, NOTIFICATION_QUEUE_NAME, job, err, 'notification job failed');
@@ -76,6 +80,7 @@ async function main(): Promise<void> {
     try {
       await health.close();
       await worker.close();
+      await operatorQueue.close();
       await db.end();
       connection.disconnect();
       clearTimeout(timer);

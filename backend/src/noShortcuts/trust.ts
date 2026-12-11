@@ -1,6 +1,6 @@
 // The keyed digests a nomination is stored under. Who named whom is held only encrypted, and each digest
 // is an HMAC-SHA-256 under a key derived from the group's content key.
-import { createHmac } from 'node:crypto';
+import { hmacSha256Hex } from '../lib/keyedHash.js';
 import type { Pool, PoolClient } from 'pg';
 
 type Queryable = Pool | PoolClient;
@@ -16,11 +16,11 @@ export function trustKey(km: TrustKeyManager, dekRef: string): Promise<Buffer> {
 }
 
 export function memberDigest(key: Buffer, participantId: string): string {
-  return createHmac('sha256', key).update(`member:${participantId}`).digest('hex');
+  return hmacSha256Hex(key, `member:${participantId}`);
 }
 
 export function pairDigest(key: Buffer, nominatorId: string, nomineeId: string): string {
-  return createHmac('sha256', key).update(`pair:${nominatorId}:${nomineeId}`).digest('hex');
+  return hmacSha256Hex(key, `pair:${nominatorId}:${nomineeId}`);
 }
 
 // Deletes every nomination a member made or received, as they leave.

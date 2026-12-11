@@ -29,6 +29,9 @@ import { expectedArrival, nextHandOverDelay, notifyKeyArrived, waitingCheckDelay
 import { inviteWords, parseInviteWords } from '../../crypto/inviteWords';
 import { dropPendingInviteWords, peekPendingInviteWords } from '../../crypto/pendingInviteWords';
 
+import { setVisibleInterval, setVisibleTimeout } from '../../lib/visibleTimers';
+import { onLookForKeys } from './lookForKeys';
+
 const KEY_WAIT_MS = 500;
 const KEY_WAIT_TRIES = 40;
 const WAITING_CHECK_EVERY_MS = 60_000;
@@ -165,18 +168,18 @@ export function GroupKeySync({ initiativeId, onOpenSettings }: { initiativeId: s
   useEffect(() => {
     if (!holds || !subjectId) return;
     let stopped = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancel: (() => void) | undefined;
     const run = async () => {
       try {
         await handOverWaiting(authFetch, initiativeId, subjectId);
       } catch {
       }
-      if (!stopped) timer = setTimeout(() => void run(), nextHandOverDelay(nextHandOverMark(), Date.now(), Math.random()));
+      if (!stopped) cancel = setVisibleTimeout(() => void run(), nextHandOverDelay(nextHandOverMark(), Date.now(), Math.random()));
     };
     void run();
     return () => {
       stopped = true;
-      clearTimeout(timer);
+      cancel?.();
     };
   }, [holds, authFetch, initiativeId, subjectId]);
 
@@ -184,15 +187,14 @@ export function GroupKeySync({ initiativeId, onOpenSettings }: { initiativeId: s
     if (arrived) notifyKeyArrived(t('inviteWords.arrivedHeading'), t('inviteWords.arrivedBody'));
   }, [arrived, t]);
 
+  useEffect(() => onLookForKeys(() => setRound((r) => r + 1)), []);
   useEffect(() => {
     if (view === 'waiting') {
-      const id = setTimeout(() => setRound((r) => r + 1), waitingCheckDelay(Date.now() - (waitingSince.current ?? Date.now())));
-      return () => clearTimeout(id);
+      return setVisibleTimeout(() => setRound((r) => r + 1), waitingCheckDelay(Date.now() - (waitingSince.current ?? Date.now())));
     }
     const often = view === 'refused' || catchingUp;
     if (!often && !holds) return;
-    const id = setInterval(() => setRound((r) => r + 1), often ? WAITING_CHECK_EVERY_MS : UP_TO_DATE_CHECK_EVERY_MS);
-    return () => clearInterval(id);
+    return setVisibleInterval(() => setRound((r) => r + 1), often ? WAITING_CHECK_EVERY_MS : UP_TO_DATE_CHECK_EVERY_MS);
   }, [view, catchingUp, holds, round]);
 
   const cardRef = useRef<HTMLDivElement | null>(null);

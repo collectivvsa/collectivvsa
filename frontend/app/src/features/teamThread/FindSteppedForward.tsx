@@ -1,11 +1,11 @@
 // For the organizers: find by name a member who stepped forward and has a conversation with the organizing
 // team to open. The names are the ones the ladder already lists, matched on this device.
-import { useId, useMemo, useState, type KeyboardEvent } from 'react';
+import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TextInput } from '../../components/ui';
 import { MentionList } from '../feed/useMentionPicker';
-import { useLadderLevelMap } from '../ladder/ladderLevels';
-import { useOpenedNames } from '../../crypto/openedNames';
+import { useLadderLevelMap, type LevelEntry } from '../ladder/ladderLevels';
+import { nameBeforeCheck, nameCheck, useOpenedNames } from '../../crypto/openedNames';
 
 const MAX_SUGGESTIONS = 8;
 
@@ -19,16 +19,45 @@ export function FindSteppedForward({ onChoose }: { onChoose: (member: { handle: 
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
 
-  const candidates = useMemo(
-    () =>
-      [...levels.entries()]
-        .filter(([, e]) => e.teamThread && e.name)
-        .map(([handle, e]) => ({ handle, name: e.name }))
-        .sort((a, b) => a.name.localeCompare(b.name)),
-    [levels, names],
-  );
+  const opened = useRef(new Map<string, string>());
+  const inUse = open || query !== '';
+  const candidates = useMemo(() => {
+    if (!inUse) return [];
+    const out: Array<{ handle: string; name: string; named: boolean; sealedName: LevelEntry['sealedName'] }> = [];
+    for (const [handle, e] of levels) {
+      if (!e.teamThread) continue;
+      let name = opened.current.get(handle);
+      if (name === undefined) {
+        const now = nameBeforeCheck(e.sealedName, handle);
+        if (now !== null) opened.current.set(handle, (name = now));
+      }
+      out.push(name !== undefined ? { handle, name, named: true, sealedName: e.sealedName } : { handle, name: handle, named: false, sealedName: null });
+    }
+    return out.sort((a, b) => a.name.localeCompare(b.name));
+  }, [levels, names, inUse]);
   const prefix = query.trim().replace(/^@/, '').toLowerCase();
-  const matches = useMemo(() => candidates.filter((c) => c.name.toLowerCase().startsWith(prefix)).slice(0, MAX_SUGGESTIONS), [candidates, prefix]);
+  const matches = useMemo(() => {
+    const starts = (text: string) => text.toLowerCase().startsWith(prefix);
+    const shown: Array<{ handle: string; name: string }> = [];
+    let checking = 0;
+    for (const c of candidates) {
+      if (shown.length + checking >= MAX_SUGGESTIONS) break;
+      if (!c.named) {
+        if (starts(c.name)) shown.push({ handle: c.handle, name: c.name });
+        continue;
+      }
+      if (!starts(c.name) && !starts(c.handle)) continue;
+      const check = nameCheck(c.sealedName, c.handle);
+      if (check.state === 'verified') {
+        if (starts(check.name)) shown.push({ handle: c.handle, name: check.name });
+      } else if (check.state === 'pending') {
+        checking += 1;
+      } else if (starts(c.handle)) {
+        shown.push({ handle: c.handle, name: c.handle });
+      }
+    }
+    return shown;
+  }, [candidates, prefix, names]);
   const listOpen = open && matches.length > 0;
 
   function choose(name: string) {

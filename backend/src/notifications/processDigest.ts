@@ -1,6 +1,7 @@
 // The notification sender's main job: fixed notices about a group's events and reminders, and operator
 // broadcasts. Each contact is decrypted with the group's contact key just before its send, and the
 // logs hold counts only.
+import { processOperatorAlert, processOperatorSummarySweep } from './processOperatorNotice.js';
 import type { Pool } from 'pg';
 import type { Logger } from 'pino';
 import type { NotificationWorkerKeyManager } from '../secrets/keyManager.js';
@@ -32,6 +33,7 @@ export interface NotificationWorkerDeps {
   pushSender: PushSender;
   logger?: Logger;
   frontendOrigin?: string;
+  operatorConsoleOrigin?: string | null;
 }
 
 const pushTitleFor = (locale: Locale): string => copyFor(locale).push.title;
@@ -237,7 +239,7 @@ async function newcomerStillWaiting(deps: NotificationWorkerDeps, initiativeId: 
 }
 
 // Runs one job. A test push goes only to the device that asked for it. Reset links, rejoin messages,
-// member notices and seat notices have their own senders.
+// member notices, seat notices and operators' own notices have their own senders.
 export async function processNotificationDigest(
   deps: NotificationWorkerDeps,
   data: NotificationDigestJobData,
@@ -277,6 +279,16 @@ export async function processNotificationDigest(
 
   if (data.kind === 'member_notice') {
     await processMemberNotice(deps, data);
+    return;
+  }
+
+  if (data.kind === 'operator_alert') {
+    await processOperatorAlert(deps, data.alert);
+    return;
+  }
+
+  if (data.kind === 'operator_summary_sweep') {
+    await processOperatorSummarySweep(deps);
     return;
   }
 

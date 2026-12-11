@@ -2,6 +2,7 @@
 // them, newer than their last dismissal. Withheld posts and the member's own posts are left out.
 import type { Pool, PoolClient } from 'pg';
 import type { PostAudience } from './repository.js';
+import { moveMarkers, readMarkerState, type MarkerKeys } from '../participants/readMarkers.js';
 
 type Queryable = Pool | PoolClient;
 
@@ -72,16 +73,16 @@ export async function listReferences(
   };
 }
 
-// Each member has one dismissal time per channel, on their own member row. Dismissing sets it to now, and
-// it never moves back.
-export function referenceMarkColumn(audience: PostAudience): 'refs_feed_at' | 'refs_room_at' | 'refs_verified_at' {
+// Each member has one dismissal time per channel, held with their read markers in one value encrypted with
+// the group's content key. Dismissing sets it to now, and it never moves back.
+export function referenceMarkKey(audience: PostAudience): 'refsFeed' | 'refsRoom' | 'refsVerified' {
   switch (audience) {
     case 'all':
-      return 'refs_feed_at';
+      return 'refsFeed';
     case 'leads':
-      return 'refs_room_at';
+      return 'refsRoom';
     case 'verified':
-      return 'refs_verified_at';
+      return 'refsVerified';
   }
 }
 
@@ -89,23 +90,17 @@ export async function readReferenceMark(
   client: Queryable,
   participantId: string,
   audience: PostAudience,
+  km: MarkerKeys,
 ): Promise<Date | null> {
-  const col = referenceMarkColumn(audience);
-  const { rows } = await client.query<Record<string, Date | null>>(
-    `select ${col} from participants where id = $1`,
-    [participantId],
-  );
-  return rows[0]?.[col] ?? null;
+  const at = (await readMarkerState(client, km, participantId))?.markers[referenceMarkKey(audience)] ?? null;
+  return at === null ? null : new Date(Date.parse(at));
 }
 
 export async function dismissReferences(
   client: Queryable,
   participantId: string,
   audience: PostAudience,
+  km: MarkerKeys,
 ): Promise<void> {
-  const col = referenceMarkColumn(audience);
-  await client.query(
-    `update participants set ${col} = greatest(coalesce(${col}, now()), now()) where id = $1`,
-    [participantId],
-  );
+  await moveMarkers(client, km, participantId, { [referenceMarkKey(audience)]: 'now' });
 }

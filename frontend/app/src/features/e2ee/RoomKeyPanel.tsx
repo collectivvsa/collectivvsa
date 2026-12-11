@@ -31,7 +31,12 @@ import {
 import { checkWordsFor, roomKeyWords } from '../../crypto/roomKeys';
 import { useCompareWordsInfo } from './CompareWordsInfo';
 
+import { setVisibleInterval, setVisibleTimeout } from '../../lib/visibleTimers';
+import { onLookForKeys } from './lookForKeys';
+
 const RECEIVE_CHECK_EVERY_MS = 4_000;
+const RECEIVE_FAST_FOR_MS = 10 * 60_000;
+const RECEIVE_SLOW_EVERY_MS = 30_000;
 const RENEWAL_CHECK_EVERY_MS = 60_000;
 
 type Giving =
@@ -103,7 +108,8 @@ export function LanguageChoice({ language, onChange }: { language: InviteLanguag
 export type RoomKeyFocus = { kind: 'compare'; nonce: number } | { kind: 'give'; handle: string; nonce: number };
 
 // A copy is left for someone only after the person confirms the eight words match, and a copy received is
-// kept only after the three words match. Copies said not to match are not offered again.
+// kept only after the three words match. Copies said not to match are not offered again while the panel
+// is open.
 export function RoomKeyPanel({ initiativeId, myHandle, focus }: { initiativeId: string; myHandle: string | null; focus?: RoomKeyFocus | null }) {
   const { t, i18n } = useTranslation();
   const { authFetch, session } = useAuth();
@@ -129,6 +135,7 @@ export function RoomKeyPanel({ initiativeId, myHandle, focus }: { initiativeId: 
   };
 
   useEffect(() => subscribeGroupKeys(() => setRound((r) => r + 1)), []);
+  useEffect(() => onLookForKeys(() => setRound((r) => r + 1)), []);
 
   useEffect(() => {
     if (!subjectId) return;
@@ -184,8 +191,7 @@ export function RoomKeyPanel({ initiativeId, myHandle, focus }: { initiativeId: 
 
   useEffect(() => {
     if (status !== 'holder') return;
-    const id = setInterval(() => setRound((r) => r + 1), RENEWAL_CHECK_EVERY_MS);
-    return () => clearInterval(id);
+    return setVisibleInterval(() => setRound((r) => r + 1), RENEWAL_CHECK_EVERY_MS);
   }, [status]);
 
   useEffect(() => {
@@ -221,10 +227,19 @@ export function RoomKeyPanel({ initiativeId, myHandle, focus }: { initiativeId: 
       }
     };
     void look();
-    const id = setInterval(() => void look(), RECEIVE_CHECK_EVERY_MS);
+    const since = Date.now();
+    let cancel: (() => void) | undefined;
+    const next = () => {
+      cancel = setVisibleTimeout(() => {
+        if (cancelled) return;
+        void look();
+        next();
+      }, Date.now() - since < RECEIVE_FAST_FOR_MS ? RECEIVE_CHECK_EVERY_MS : RECEIVE_SLOW_EVERY_MS);
+    };
+    next();
     return () => {
       cancelled = true;
-      clearInterval(id);
+      cancel?.();
     };
   }, [receiving, refused, authFetch, initiativeId]);
 

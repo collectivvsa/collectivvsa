@@ -10,6 +10,7 @@ import { updateParticipantUsername, UsernameTakenError } from '../participants/r
 import type { ParticipantKeyManager } from '../participants/repository.js';
 import { findInitiativeById, type InitiativeKeyManager } from '../initiatives/repository.js';
 
+import { openPasswordHash, sealPasswordHash } from './passwordAtRest.js';
 type Queryable = Pool | PoolClient;
 
 // A proof must arrive within an hour. A request never completed lapses 30 days after its wait ends, and
@@ -237,7 +238,8 @@ export type CreateReturnOutcome =
     };
 
 // Opens a request, refused under a legal hold or freeze, once the key has used up its attempts, or if the
-// member row has a login. The chosen password is held as an argon2id hash only until the request ends.
+// member row has a login. The chosen password is held only until the request ends, as an argon2id hash
+// encrypted with the group's content key.
 export async function createReturnRequest(
   pool: Pool,
   km: Pick<ParticipantKeyManager, 'wrapDek' | 'deriveDekSubkey' | 'unwrapDek'>,
@@ -357,7 +359,7 @@ export async function createReturnRequest(
         match.participantId,
         match.credentialId,
         method,
-        params.passwordHash,
+        await sealPasswordHash(km, row.content_dek_ref, params.passwordHash),
         setUsername,
         link?.selector ?? null,
         linkVerifierHash,
@@ -665,7 +667,7 @@ export interface ReturnLoginCandidate {
   held: boolean;
 }
 
-export async function findReturnForLogin(db: Queryable, participantId: string): Promise<ReturnLoginCandidate | null> {
+export async function findReturnForLogin(db: Queryable, participantId: string, km: Pick<ParticipantKeyManager, 'unwrapDek'>): Promise<ReturnLoginCandidate | null> {
   const { rows } = await db.query<{
     id: string;
     password_hash: string;
@@ -676,8 +678,9 @@ export async function findReturnForLogin(db: Queryable, participantId: string): 
     pending_password_salt: string | null;
     pending_private_key_by_password: string | null;
     public_key: string | null;
+    content_dek_ref: string;
   }>(
-    `select r.id, r.pending_password_hash as password_hash, (r.eligible_at <= now()) as eligible, r.eligible_at,
+    `select r.id, r.pending_password_hash as password_hash, i.content_dek_ref, (r.eligible_at <= now()) as eligible, r.eligible_at,
             p.auth_generation, (i.frozen or i.legal_hold) as held,
             r.pending_password_salt, r.pending_private_key_by_password, p.public_key
        from organizer_returns r
@@ -691,7 +694,7 @@ export async function findReturnForLogin(db: Queryable, participantId: string): 
   return row
     ? {
         returnId: row.id,
-        passwordHash: row.password_hash,
+        passwordHash: (await openPasswordHash(km, row.content_dek_ref, row.password_hash)) ?? '',
         eligible: row.eligible,
         eligibleAt: row.eligible_at,
         authGeneration: row.auth_generation,

@@ -1,5 +1,6 @@
 // The operator console's Settings tab, also used by approver accounts: language and look, the support
-// identity members see, and the real name and contact email shown to other operators.
+// identity members see, the real name and contact email shown to other operators, and, for operators
+// only, their own notification emails.
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -25,6 +26,7 @@ import {
   type SupportAvatarTile,
 } from '../api/admin';
 import { useAdminAuth } from './AdminAuthContext';
+import { NotificationSettingsCard } from './NotificationSettingsCard';
 
 function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -398,6 +400,7 @@ export function OperatorSettings({ forApprover = false }: { forApprover?: boolea
       <LanguageSetting body={t('language.consoleBody')} />
       <IdentityCard forApprover={forApprover} />
       <TeamContactCard />
+      {!forApprover && <NotificationSettingsCard />}
       <AppearanceSetting />
       <ThemeSetting />
     </div>

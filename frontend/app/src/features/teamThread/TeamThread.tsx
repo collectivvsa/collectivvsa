@@ -22,7 +22,7 @@ import {
   replyInTeamThread,
   writeToTeam,
   type TeamMessage,
-  type TeamMessageText,
+  type TeamMessageText, type TeamThreadSummary, type TeamThreadsCursor
 } from '../../api/noShortcuts';
 import { heldPrivateKey, heldPublicKey } from '../../crypto/memberKeys';
 import { useTeamKeys, type OwnKeys } from '../../crypto/teamKeyStore';
@@ -419,6 +419,19 @@ export function LeadTeamThreads({
     queryFn: () => listTeamThreads(authFetch, initiativeId),
     refetchInterval: active && !open ? 30_000 : false,
   });
+  const [older, setOlder] = useState<{ threads: TeamThreadSummary[]; next: TeamThreadsCursor | null }>({ threads: [], next: null });
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const nextCursor = older.threads.length > 0 ? older.next : (list.data?.next ?? null);
+  const loadOlder = useCallback(async () => {
+    if (!nextCursor || loadingOlder) return;
+    setLoadingOlder(true);
+    try {
+      const page = await listTeamThreads(authFetch, initiativeId, nextCursor);
+      setOlder((o) => ({ threads: [...o.threads, ...page.threads], next: page.next ?? null }));
+    } finally {
+      setLoadingOlder(false);
+    }
+  }, [authFetch, initiativeId, nextCursor, loadingOlder]);
   const subject = session ? (decodeTokenClaims(session.accessToken)?.sub ?? null) : null;
   const handle = open?.handle ?? '';
   const [canWrite, setCanWrite] = useState<{ handle: string; canWrite: boolean | null } | null>(null);
@@ -472,7 +485,9 @@ export function LeadTeamThreads({
       </div>
     );
   }
-  const threads = list.data?.threads ?? [];
+  const firstPage = list.data?.threads ?? [];
+  const onFirstPage = new Set(firstPage.map((th) => th.memberHandle));
+  const threads = [...firstPage, ...older.threads.filter((th) => !onFirstPage.has(th.memberHandle))];
   return (
     <Card>
       <FindSteppedForward onChoose={(m) => setOpen({ handle: m.handle, name: m.name })} />
@@ -494,6 +509,16 @@ export function LeadTeamThreads({
           </li>
         ))}
       </ul>
+      {nextCursor && (
+        <button
+          type="button"
+          onClick={() => void loadOlder()}
+          disabled={loadingOlder}
+          className="mark-lift mt-2 bg-transparent border-none p-0 text-teal text-xs underline cursor-pointer disabled:opacity-60"
+        >
+          {t('teamThread.loadMore')}
+        </button>
+      )}
     </Card>
   );
 }

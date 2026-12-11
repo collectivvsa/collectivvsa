@@ -14,7 +14,7 @@ import { runDetached } from '../secrets/requestDekCache.js';
 import { extractMentionHandles, insertMentions, replaceMentions, resolveMentions } from './mentions.js';
 import { notWithheld } from './visibility.js';
 import type { ShiftFinalTotal } from '../strike/shifts.js';
-import { answerSeat, seatLink, type AnswerKeyManager } from '../participants/answerLink.js';
+import { adoptLegacyRow, answerSeat, seatLink, type AnswerKeyManager } from '../participants/answerLink.js';
 import {
   answerColumns,
   answerFromRow,
@@ -762,12 +762,13 @@ export async function withholdPost(client: Queryable, id: string): Promise<boole
   return (result.rowCount ?? 0) > 0;
 }
 
-export async function restoreWithheldPost(client: Queryable, id: string): Promise<boolean> {
-  const result = await client.query(
-    'update posts set withheld_at = null, withheld_counter_notice_at = null where id = $1 and withheld_at is not null',
+export async function restoreWithheldPost(client: Queryable, id: string): Promise<{ audience: PostAudience; createdAt: Date } | null> {
+  const { rows } = await client.query<{ audience: PostAudience; created_at: Date }>(
+    `update posts set withheld_at = null, withheld_counter_notice_at = null where id = $1 and withheld_at is not null
+     returning audience, created_at`,
     [id],
   );
-  return (result.rowCount ?? 0) > 0;
+  return rows[0] ? { audience: rows[0].audience, createdAt: rows[0].created_at } : null;
 }
 
 export async function markCounterNotice(client: Queryable, id: string): Promise<boolean> {
@@ -873,10 +874,7 @@ export interface ListPostsOptions {
   after?: { createdAt: Date; id: string };
 }
 
-// A page of one channel's posts, newest first, never a withheld post. The channel has no default, so
-// every caller names the one it reads.
-export async function listPosts(client: Queryable, initiativeId: string, opts: ListPostsOptions, km: PostKeyManager): Promise<Post[]> {
-  const params: unknown[] = [initiativeId, opts.limit, opts.audience];
+function channelCursor(opts: Pick<ListPostsOptions, 'before' | 'after'>, params: unknown[]): { cursor: string; order: 'asc' | 'desc'; after: boolean } {
   let cursor = '';
   const before = opts.before && UUID_RE.test(opts.before.id) ? opts.before : undefined;
   const after = !before && opts.after && UUID_RE.test(opts.after.id) ? opts.after : undefined;
@@ -888,6 +886,14 @@ export async function listPosts(client: Queryable, initiativeId: string, opts: L
     params.push(after.createdAt, after.id);
   }
   const order = after ? 'asc' : 'desc';
+  return { cursor, order, after: after !== undefined };
+}
+
+// A page of one channel's posts, newest first, never a withheld post. The channel has no default, so
+// every caller names the one it reads.
+export async function listPosts(client: Queryable, initiativeId: string, opts: ListPostsOptions, km: PostKeyManager): Promise<Post[]> {
+  const params: unknown[] = [initiativeId, opts.limit, opts.audience];
+  const { cursor, order, after } = channelCursor(opts, params);
   const { rows } = await client.query<PostRow>(
     `select ${POST_SELECT} where p.initiative_id = $1 and p.audience = $3 and ${NOT_WITHHELD} ${cursor}
      order by p.created_at ${order}, p.id ${order}
@@ -895,6 +901,36 @@ export async function listPosts(client: Queryable, initiativeId: string, opts: L
     params,
   );
   return mapPostRows(after ? rows.reverse() : rows, km);
+}
+
+// The ids of one channel's posts and when each was last edited, newest first like a page, never a withheld
+// post. An app that lost its live connection compares them with the posts it holds.
+export async function listPostHeads(
+  client: Queryable,
+  initiativeId: string,
+  opts: ListPostsOptions,
+  km: PostKeyManager,
+): Promise<Array<{ id: string; createdAt: Date; editedAt: string | null }>> {
+  const params: unknown[] = [initiativeId, opts.limit, opts.audience];
+  const { cursor, order, after } = channelCursor(opts, params);
+  const { rows } = await client.query<{ id: string; created_at: Date; edited_at_enc: Buffer | null; content_dek_ref: string }>(
+    `select p.id, p.created_at, p.edited_at_enc, init.content_dek_ref
+       from posts p join initiatives init on init.id = p.initiative_id
+      where p.initiative_id = $1 and p.audience = $3 and ${NOT_WITHHELD} ${cursor}
+      order by p.created_at ${order}, p.id ${order}
+      limit $2`,
+    params,
+  );
+  if (rows.length === 0) return [];
+  const decryptName = pageUsernameDecrypter(km, rows[0]!.content_dek_ref);
+  const ordered = after ? rows.reverse() : rows;
+  return Promise.all(
+    ordered.map(async (row) => ({
+      id: row.id,
+      createdAt: row.created_at,
+      editedAt: row.edited_at_enc ? ((await decryptName(row.edited_at_enc)) ?? null) : null,
+    })),
+  );
 }
 
 export async function deletePost(client: Queryable, id: string): Promise<boolean> {
@@ -1298,24 +1334,33 @@ export async function sealPostForHistory(
   }
 }
 
-// An agreement row holds the post, the member and the time, the time encrypted. Agreeing twice counts
-// once.
+// An agreement row holds the post, the member's keyed fingerprint for that post and the time, the time
+// encrypted. Agreeing twice counts once.
 export async function addAgreement(
   client: Queryable,
   postId: string,
   participantId: string,
-  km: Pick<PostKeyManager, 'wrapDek'>,
+  km: Pick<PostKeyManager, 'wrapDek'> & AnswerKeyManager,
 ): Promise<void> {
+  const seat = await answerSeat(client, km, participantId);
+  if (!seat) return;
+  await adoptLegacyRow(client, seat, 'agreement', postId);
   const createdAtEnc = await km.wrapDek(await contentDekRefForPost(client, postId), new Date().toISOString());
   await client.query(
-    `insert into post_agreements (post_id, participant_id, created_at_enc) values ($1, $2, $3)
-     on conflict (post_id, participant_id) do nothing`,
-    [postId, participantId, createdAtEnc],
+    `insert into post_agreements (post_id, member_link, created_at_enc) values ($1, $2, $3)
+     on conflict (post_id, member_link) do nothing`,
+    [postId, seatLink(seat, 'agreement', postId), createdAtEnc],
   );
 }
 
-export async function removeAgreement(client: Queryable, postId: string, participantId: string): Promise<void> {
-  await client.query('delete from post_agreements where post_id = $1 and participant_id = $2', [postId, participantId]);
+export async function removeAgreement(client: Queryable, postId: string, participantId: string, km: AnswerKeyManager): Promise<void> {
+  const seat = await answerSeat(client, km, participantId);
+  if (!seat) return;
+  await client.query('delete from post_agreements where post_id = $1 and (member_link = $2 or participant_id = $3)', [
+    postId,
+    seatLink(seat, 'agreement', postId),
+    participantId,
+  ]);
 }
 
 // The organizers' endorsement of a post is a flag inside its encrypted details.
@@ -1368,7 +1413,7 @@ export async function clearEndorsementsByAuthor(
   return cleared;
 }
 
-// Agreements are read as counts per post, or as the posts that one given member agreed to.
+// Agreements are read as counts per post, or as which of a page's posts one given member agreed to.
 export async function countAgreements(client: Queryable, postId: string): Promise<number> {
   const { rows } = await client.query<{ count: string }>(
     'select count(*) as count from post_agreements where post_id = $1',
@@ -1399,14 +1444,17 @@ export async function agreeCountsForInitiative(client: Queryable, initiativeId: 
 
 export async function agreedPostIdsForParticipant(
   client: Queryable,
-  initiativeId: string,
+  km: AnswerKeyManager,
+  postIds: string[],
   participantId: string,
 ): Promise<Set<string>> {
+  if (postIds.length === 0) return new Set();
+  const seat = await answerSeat(client, km, participantId);
+  if (!seat) return new Set();
   const { rows } = await client.query<{ post_id: string }>(
-    `select a.post_id
-     from post_agreements a join posts p on p.id = a.post_id
-     where p.initiative_id = $1 and a.participant_id = $2`,
-    [initiativeId, participantId],
+    `select post_id from post_agreements
+      where post_id = any($1::uuid[]) and (member_link = any($2::text[]) or participant_id = $3)`,
+    [postIds, postIds.map((postId) => seatLink(seat, 'agreement', postId)), participantId],
   );
   return new Set(rows.map((row) => row.post_id));
 }

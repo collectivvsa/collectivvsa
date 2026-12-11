@@ -489,7 +489,7 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
           policyTextSha256: acceptedPolicyTextSha256,
           policyTextLanguage: acceptedPolicyLanguage,
         }, app.keyManager);
-        if (!(await storeMemberKeys(client, inserted.id, keys, 0))) {
+        if (!(await storeMemberKeys(client, inserted.id, keys, 0, app.keyManager))) {
           throw new Error('a member row inserted in this transaction did not take its keys');
         }
         if ((await writeSealedUsername(client, inserted.id, { self: usernameSelf }, nameKey.usernameHash, app.keyManager)) !== 'written') {
@@ -540,7 +540,7 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
       isLead: await isLead(app.db, request.auth, initiativeId),
       isMainOrganizer: request.auth?.role === 'organizer',
       readsVerified: await canReadVerified(app.db, app.keyManager, request.auth, initiativeId),
-    });
+    }, app.keyManager);
 
   // First step of using a recovery code: the code is checked by its selector and a value derived from
   // the rest, and the reply carries the key as that code locked it. Nothing changes. Limited per IP
@@ -618,7 +618,7 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
       const live = await findRecoveryKeysBySelector(app.db, selector);
       const ok = await verifyPasswordOrDummy(live?.passwordSalt ? live.verifierHash : null, signIn);
       if (!live || !ok) {
-        const done = await findRedeemedBySpentSelector(app.db, selector, SPENT_CODE_BACKSTOP_MS);
+        const done = await findRedeemedBySpentSelector(app.db, selector, SPENT_CODE_BACKSTOP_MS, app.keyManager);
         const spentOk = await verifyPasswordOrDummy(done?.spentVerifierHash ?? null, signIn);
         const sameOutcome = done !== null && done.recoverySelector === newRecovery.selector
           && (await verifyPasswordOrDummy(done.passwordHash, newPassword.signIn));
@@ -642,7 +642,7 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
           nextSelector: newRecovery.selector,
           nextVerifierHash,
           privateKeyByRecovery: newRecovery.privateKeyByRecovery,
-        });
+        }, app.keyManager);
         if (!wrote) return false;
         await forgetRecoveryRequestsForSubject(client, { participantId: live.participantId });
         await revokeAllForSubject(client, 'participant', live.participantId);
@@ -798,7 +798,7 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
       };
       const done = await withSubjectRevocationLock(app.db, 'participant', participantId, async (client) => {
         if (!(await consumeRecoveryRequest(client, parsed.selector, provedGeneration))) return false;
-        if (!(await resetPasswordWithNewKeys(client, participantId, keys, provedGeneration))) return false;
+        if (!(await resetPasswordWithNewKeys(client, participantId, keys, provedGeneration, app.keyManager))) return false;
         await forgetRecoveryRequestsForSubject(client, { participantId });
         await revokeAllForSubject(client, 'participant', participantId);
         return true;
@@ -859,7 +859,7 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
           reply.code(409);
           return { error: 'not_on_new_scheme' };
         }
-        const credential = await findParticipantCredentialById(app.db, participantId);
+        const credential = await findParticipantCredentialById(app.db, participantId, app.keyManager);
         if (!credential?.passwordSalt) {
           reply.code(409);
           return { error: 'not_on_new_scheme' };
@@ -948,7 +948,7 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
         return { error: 'not_a_member' };
       }
       const [markers, unread] = await Promise.all([
-        readMarkersFor(app.db, participantId),
+        readMarkersFor(app.db, participantId, app.keyManager),
         unreadFor(request, initiativeId, participantId),
       ]);
       return { ...markers, unread };
@@ -965,7 +965,7 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
         reply.code(403);
         return { error: 'not_a_member' };
       }
-      const markers = await advanceReadMarkers(app.db, participantId, request.body);
+      const markers = await advanceReadMarkers(app.db, participantId, request.body, app.keyManager);
       const unread = await unreadFor(request, initiativeId, participantId);
       return { ...markers, unread };
     },
@@ -1234,7 +1234,7 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
           reply.code(400);
           return { error: 'password_required' };
         }
-        const credential = await findParticipantCredentialById(app.db, participantId!);
+        const credential = await findParticipantCredentialById(app.db, participantId!, app.keyManager);
         const checked = credential?.passwordSalt != null ? credential.passwordHash : null;
         const proved = await verifyPasswordOrDummy(checked, signIn);
         if (!proved) {
@@ -1319,7 +1319,7 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
         reply.code(404);
         return { error: 'participant_not_found' };
       }
-      await publishSelfChanged(app.redis, request.log, outcome, 'a co-organizer invitation');
+      await publishSelfChanged(app.redis, request.log, outcome, 'a co-organizer invitation', app.db);
       return { handle: request.body.handle, state: 'pending' };
     },
   );
@@ -1502,7 +1502,7 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
         reply.code(409);
         return { error: 'recovery_selector_taken' };
       }
-      const outcome = await transferOrganizerToClaimant(app.db, initiativeId, me, request.auth!.gen, organizerCredential);
+      const outcome = await transferOrganizerToClaimant(app.db, initiativeId, me, request.auth!.gen, organizerCredential, app.keyManager);
       if (!outcome.ok) {
         reply.code(409);
         return { error: outcome.reason };

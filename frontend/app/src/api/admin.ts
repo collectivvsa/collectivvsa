@@ -6,6 +6,7 @@ import { withRefreshLock } from './refreshLock';
 import type { Broadcast, BroadcastLevel, SupportMessage } from './types';
 import { supportThreadQuery, type SupportThreadPageOpts } from './support';
 import type { SearchCursor, SearchPage } from './search';
+import type { Language } from '../i18n/language';
 
 // Platform-wide counts for the operators, never per member.
 export interface AdminInitiativeActivity {
@@ -233,6 +234,24 @@ export interface AdminProfile {
 
 export function getAdminProfile(fetcher: Fetcher): Promise<AdminProfile> {
   return fetcher('/admin/profile');
+}
+
+// The signed-in operator's own notification email and choices.
+export interface OperatorNotificationSettings {
+  notifyEmail: string | null;
+  notifyContactUs: boolean;
+  notifyReports: boolean;
+  summaryHour: number | null;
+  summaryTimeZone: string | null;
+  language: Language;
+}
+
+export function getNotificationSettings(fetcher: Fetcher): Promise<OperatorNotificationSettings> {
+  return fetcher('/admin/notification-settings');
+}
+
+export function saveNotificationSettings(fetcher: Fetcher, settings: OperatorNotificationSettings): Promise<OperatorNotificationSettings> {
+  return fetcher('/admin/notification-settings', { method: 'PUT', body: settings });
 }
 
 export function updateAdminProfile(
@@ -593,13 +612,13 @@ export function askReporters(fetcher: Fetcher, ref: string, body: string): Promi
   return fetcher(`/admin/reports/${encodeURIComponent(ref)}/ask`, { body: { body } });
 }
 
-export function fetchReportFollowup(fetcher: Fetcher, ref: string): Promise<{ messages: SupportMessage[] }> {
-  return fetcher(`/admin/reports/${encodeURIComponent(ref)}/followup`);
+export function fetchReportFollowup(fetcher: Fetcher, ref: string, before?: string): Promise<{ messages: SupportMessage[]; earlier?: string | null }> {
+  return fetcher(`/admin/reports/${encodeURIComponent(ref)}/followup${before ? `?before=${encodeURIComponent(before)}` : ''}`);
 }
 
 // The conversation with the author of a withheld post, kept apart from the reporters'.
-export function fetchReportTakedown(fetcher: Fetcher, ref: string): Promise<{ messages: SupportMessage[] }> {
-  return fetcher(`/admin/reports/${encodeURIComponent(ref)}/takedown`);
+export function fetchReportTakedown(fetcher: Fetcher, ref: string, before?: string): Promise<{ messages: SupportMessage[]; earlier?: string | null }> {
+  return fetcher(`/admin/reports/${encodeURIComponent(ref)}/takedown${before ? `?before=${encodeURIComponent(before)}` : ''}`);
 }
 
 export function replyToTakedownAuthor(fetcher: Fetcher, ref: string, body: string): Promise<{ message: SupportMessage }> {

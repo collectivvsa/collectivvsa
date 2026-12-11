@@ -152,6 +152,7 @@ export interface DataField {
   deletedOnLeave?: boolean;
   encKey?: 1 | 2;
   sealed?: boolean;
+  fingerprintKey?: 1;
   opens?: SealedOpening;
 }
 
@@ -646,12 +647,17 @@ export interface CloseInitiativeResult {
   status: 'closing';
 }
 
-// What the live connection pushes: posts, counts as plain numbers that name nobody, and bare signals that a
-// view changed and should be asked for again, which carry nothing else.
+// What the live connection pushes: posts, counts as plain numbers that name nobody, and signals that a
+// view changed and should be asked for again, carrying at most the id of the post or document concerned
+// and a post's time and channel.
 export type RealtimeEvent =
   | { type: 'post_created'; post: Post }
   | { type: 'post_updated'; post: Post }
   | { type: 'post_deleted'; postId: string }
+  | { type: 'post_restored'; postId: string; createdAt: string; audience: 'all' | 'leads' | 'verified' }
+  | { type: 'documents_changed'; documentId: string }
+  | { type: 'post_changed'; postId: string; createdAt: string; audience: 'all' | 'leads' | 'verified' }
+  | { type: 'group_keys_renewed' }
   | { type: 'poll_tally_updated'; postId: string; tally: PollTallyEntry[]; responded?: number }
   | { type: 'post_agreement_updated'; postId: string; count: number }
   | { type: 'post_organizer_agreement_updated'; postId: string; organizerAgreed: boolean }

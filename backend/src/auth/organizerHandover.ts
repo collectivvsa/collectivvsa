@@ -3,6 +3,7 @@
 // private key, cleared when it ends: accepted, withdrawn, declined or lapsed after 7 days.
 import type { Pool, PoolClient } from 'pg';
 import type { OrganizerKeys } from './e2eeCredential.js';
+import type { AnswerKeyManager } from '../participants/answerLink.js';
 import {
   demoteSittingOrganizer,
   lockInitiativeForTransfer,
@@ -228,6 +229,7 @@ export async function acceptHandoverOffer(
   successorParticipantId: string,
   callerAuthGeneration: number,
   organizerCredential: OrganizerKeys,
+  km: AnswerKeyManager,
 ): Promise<AcceptOutcome> {
   const secrets = await organizerSecretsFromBrowser(organizerCredential);
 
@@ -291,7 +293,7 @@ export async function acceptHandoverOffer(
       return { ok: false, reason: 'nothing_offered' };
     }
 
-    const formerOrganizerId = await demoteSittingOrganizer(client, initiativeId, successorParticipantId, {
+    const formerOrganizerId = await demoteSittingOrganizer(client, initiativeId, successorParticipantId, km, {
       memberPasswordHash: offer.outgoing_password_hash,
       memberKey: offer.outgoing_password_salt && offer.outgoing_private_key_by_password
         ? { salt: offer.outgoing_password_salt, privateKeyByPassword: offer.outgoing_private_key_by_password }

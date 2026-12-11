@@ -32,6 +32,7 @@ import { decryptUsername, storedNameHash } from '../participants/username.js';
 import { rateLimit } from '../lib/rateLimitHook.js';
 import { WRITE_LIMITS } from '../lib/rateLimits.js';
 
+import { sealPasswordHash } from './passwordAtRest.js';
 const offerSchema = {
   body: {
     type: 'object',
@@ -168,7 +169,12 @@ export async function registerOrganizerHandoverRoutes(app: FastifyInstance, conf
         reply.code(409);
         return { error: 'stale_salt' };
       }
-      const outgoingPasswordHash = await hashSignIn(outgoing.signIn);
+      const { rows: [group] } = await app.db.query<{ content_dek_ref: string }>('select content_dek_ref from initiatives where id = $1', [initiativeId]);
+      if (!group) {
+        reply.code(404);
+        return { error: 'not_found' };
+      }
+      const outgoingPasswordHash = await sealPasswordHash(app.keyManager, group.content_dek_ref, await hashSignIn(outgoing.signIn));
       const outcome = await mutateUnlessInitiativeFrozen(app.db, initiativeId, async (client) => {
         if (!(await organizerCredentialStillLive(client, request.auth, initiativeId))) {
           return { ok: false, reason: 'session_superseded' } as const;
@@ -273,7 +279,7 @@ export async function registerOrganizerHandoverRoutes(app: FastifyInstance, conf
         reply.code(409);
         return { error: 'recovery_selector_taken' };
       }
-      const outcome = await acceptHandoverOffer(app.db, initiativeId, me, request.auth!.gen!, organizerCredential);
+      const outcome = await acceptHandoverOffer(app.db, initiativeId, me, request.auth!.gen!, organizerCredential, app.keyManager);
       if (!outcome.ok) {
         reply.code(409);
         return { error: outcome.reason };

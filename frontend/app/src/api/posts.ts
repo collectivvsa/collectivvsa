@@ -41,6 +41,25 @@ export function listPosts(fetcher: Fetcher, initiativeId: string, opts?: ListPos
   return fetcher<Post[]>(`/initiatives/${initiativeId}/posts${qs ? `?${qs}` : ''}`).then((posts) => posts.map((p) => inChannel(p, 'feed')));
 }
 
+export interface PostHead {
+  id: string;
+  createdAt: string;
+  editedAt: string | null;
+}
+
+const CHANNEL_PATH: Record<FeedChannel, string> = { feed: 'posts', room: 'room/posts', verified: 'verified/posts' };
+
+// The ids and edit times of a stretch of one channel, which an app back from a dropped connection compares
+// with the posts it holds. Never the posts' words.
+export async function listPostHeads(fetcher: Fetcher, initiativeId: string, channel: FeedChannel, opts: ListPostsOptions): Promise<PostHead[]> {
+  const params = new URLSearchParams();
+  cursorParams(params, opts);
+  params.set('heads', 'true');
+  const answer = await fetcher<{ heads: PostHead[] } | null>(`/initiatives/${initiativeId}/${CHANNEL_PATH[channel]}?${params.toString()}`);
+  if (answer == null || !Array.isArray(answer.heads)) throw new Error('heads_unavailable');
+  return answer.heads;
+}
+
 export function createPost(fetcher: Fetcher, initiativeId: string, params: CreatePostParams) {
   return fetcher<Post>(`/initiatives/${initiativeId}/posts`, { body: params });
 }

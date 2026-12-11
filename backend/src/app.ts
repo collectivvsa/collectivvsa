@@ -45,7 +45,7 @@ import { registerNoShortcutsRoutes } from './noShortcuts/routes.js';
 import { registerVerifiedEventRoutes } from './verified/routes.js';
 import { registerStrikeShiftRoutes } from './strike/shiftRoutes.js';
 import { registerDisplaySettingsRoutes } from './participants/displaySettingsRoutes.js';
-import { setCountsSnapshottedResolver } from './realtime/publish.js';
+import { SEAT_CHANGE_ROUTES, publishCommitted, setCountsSnapshottedResolver } from './realtime/publish.js';
 import { readJoiningSettings } from './initiatives/repository.js';
 import { countsAreSplit } from './vouch/counts.js';
 import { registerRealtimeGateway } from './realtime/gateway.js';
@@ -275,6 +275,16 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
   // Counts responses by method, route pattern and status class only, for the operator console.
   app.addHook('onResponse', async (request, reply) => {
     app.errorCounter.record(request.method, request.routeOptions?.url, reply.statusCode);
+  });
+
+  // After a change to the organizer's seat or to the organizing team succeeds, the team's apps are told.
+  app.addHook('onResponse', async (request, reply) => {
+    if (reply.statusCode >= 300) return;
+    const route = `${request.method} ${request.routeOptions?.url ?? ''}`;
+    if (!SEAT_CHANGE_ROUTES.has(route)) return;
+    const initiativeId = (request.params as { id?: string } | undefined)?.id ?? request.auth?.initiativeId;
+    if (!initiativeId) return;
+    await publishCommitted(app.redis, request.log, initiativeId, { type: 'team_changed' }, 'lead', `a seat or team change (${route})`);
   });
 
   // After a successful write by an organizer session, other than reads and the app's own upkeep, the

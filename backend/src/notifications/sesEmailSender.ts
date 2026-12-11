@@ -1,7 +1,7 @@
 // Sends email through Amazon SES, with a 20-second deadline on every send. A failed send reports only
 // the error name and HTTP status, never the address.
 import type { Config } from '../config.js';
-import { digestEmailBody, seatRequestEmail, type EmailSender, type SeatRequestNotice } from './emailSender.js';
+import { digestEmailBody, operatorNoticeEmail, seatRequestEmail, type EmailSender, type OperatorNotice, type SeatRequestNotice } from './emailSender.js';
 import type { Locale } from '../i18n/locale.js';
 import { email } from '../i18n/en.js';
 
@@ -68,8 +68,8 @@ export class SesEmailSender implements EmailSender {
   }
 
   // Sign-in codes, reset and rejoin links and the rejoin notice are written in English. A notification
-  // email has an English subject over a body in the recipient's language. The seat notice is all in
-  // their language.
+  // email has an English subject over a body in the recipient's language. The seat notice and an
+  // operator's notice are all in the recipient's language.
   async sendVerificationCode(params: { to: string; code: string }): Promise<void> {
     const transport = await this.getTransport();
     await withDeadline(transport.sendEmail({
@@ -123,6 +123,12 @@ export class SesEmailSender implements EmailSender {
   async sendSeatRequestNotice(params: SeatRequestNotice): Promise<void> {
     const transport = await this.getTransport();
     const { subject, text } = seatRequestEmail(params);
+    await withDeadline(transport.sendEmail({ from: this.from, to: params.to, subject, text }));
+  }
+
+  async sendOperatorNotice(params: OperatorNotice): Promise<void> {
+    const transport = await this.getTransport();
+    const { subject, text } = operatorNoticeEmail(params);
     await withDeadline(transport.sendEmail({ from: this.from, to: params.to, subject, text }));
   }
 }

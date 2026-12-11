@@ -17,7 +17,7 @@ import { useVerifiedHandles, VerifiedLegend } from '../verified/verified';
 import { LeadEmblemLegend } from './LeadEmblemLegend';
 import type { CoOrganizerState, InitiativeSummary, ParticipantsListResult } from '../../api/types';
 import { invalidateAllChannels } from '../../api/postsCache';
-import { useWindowedCache } from '../../api/windowedPages';
+import { useWindowedCache, type MovedWindowMark } from '../../api/windowedPages';
 import { RosterFileCard } from '../roster/RosterFileCard';
 import { shownName, useOpenedNames } from '../../crypto/openedNames';
 import { useActiveTheme } from '../../themes/store';
@@ -57,9 +57,9 @@ export function Participants({
     [authFetch, initiativeId],
   );
   const write = useCallback(
-    (next: { rows: ParticipantsListResult['participants']; cursor: string | null; hasMore: boolean }) => {
-      queryClient.setQueryData<ParticipantsListResult>(['participants', initiativeId], (old) =>
-        old ? { ...old, participants: next.rows, pagination: { cursor: next.cursor, hasMore: next.hasMore } } : old,
+    (next: { rows: ParticipantsListResult['participants']; cursor: string | null; hasMore: boolean; moved: boolean }) => {
+      queryClient.setQueryData<ParticipantsListResult & MovedWindowMark>(['participants', initiativeId], (old) =>
+        old ? { ...old, participants: next.rows, pagination: { cursor: next.cursor, hasMore: next.hasMore }, windowMoved: next.moved } : old,
       );
     },
     [initiativeId, queryClient],

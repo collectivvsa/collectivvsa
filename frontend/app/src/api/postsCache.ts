@@ -2,7 +2,8 @@
 // caches so a post never shows in the wrong channel. At most 150 per channel are kept.
 import type { QueryClient } from '@tanstack/react-query';
 import type { Post } from './types';
-import { inChannel, isSittingOrganizerPost } from './posts';
+import { inChannel, isSittingOrganizerPost, type ListPostsOptions, type PostHead } from './posts';
+import { askAgain } from './askAgain';
 
 export type FeedChannel = 'feed' | 'room' | 'verified';
 
@@ -51,6 +52,115 @@ export async function fetchNewestPage(
   return history.length ? capPosts([...page, ...history]) : page;
 }
 
+export const HELD_CHECK_LIMIT = 200;
+const SINGLE_FETCHES = 5;
+const NIL_ID = '00000000-0000-0000-0000-000000000000';
+
+function fetchOne(page: (opts: ListPostsOptions) => Promise<Post[]>, at: { id: string; createdAt: string }): Promise<Post[]> {
+  return page({ limit: 3, before: { createdAt: new Date(Date.parse(at.createdAt) + 1).toISOString(), id: at.id } });
+}
+
+function byMoment(a: { createdAt: string; id: string }, b: { createdAt: string; id: string }): number {
+  if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? -1 : 1;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+// After a dropped connection, the posts the page holds are checked against the server's ids and edit
+// times: one deleted or withheld meanwhile is taken off the screen, one edited is fetched again.
+export async function refreshHeldPosts(
+  queryClient: QueryClient,
+  initiativeId: string,
+  channel: FeedChannel,
+  fetch: { heads: (opts: ListPostsOptions) => Promise<PostHead[]>; page: (opts: ListPostsOptions) => Promise<Post[]> },
+): Promise<void> {
+  const held = queryClient.getQueryData<Post[]>(postsQueryKey(initiativeId, channel));
+  if (!held || held.length === 0) return;
+  let oldest = held[0]!;
+  let newest = held[0]!;
+  for (const post of held) {
+    if (byMoment(post, oldest) < 0) oldest = post;
+    if (byMoment(post, newest) > 0) newest = post;
+  }
+  const from = { createdAt: new Date(Date.parse(oldest.createdAt) - 1).toISOString(), id: NIL_ID };
+  let heads: PostHead[];
+  try {
+    heads = await fetch.heads({ limit: HELD_CHECK_LIMIT, after: from });
+  } catch {
+    return;
+  }
+  const live = new Map(heads.map((head) => [head.id, head]));
+  const last = heads.length >= HELD_CHECK_LIMIT ? heads.reduce((a, b) => (byMoment(a, b) >= 0 ? a : b)) : null;
+  const heldIds = new Set(held.map((post) => post.id));
+
+  for (const post of held) {
+    if ((last === null || byMoment(post, last) <= 0) && !live.has(post.id)) removePostFromCache(queryClient, initiativeId, post.id, channel);
+  }
+  const wanted = [
+    ...held.filter((post) => {
+      const head = live.get(post.id);
+      return head !== undefined && (head.editedAt ?? null) !== (post.editedAt ?? null);
+    }),
+    ...heads.filter((head) => !heldIds.has(head.id) && byMoment(head, oldest) > 0 && byMoment(head, newest) < 0),
+  ].map((post) => live.get(post.id)!);
+  if (wanted.length === 0) return;
+
+  let fresh: Post[];
+  try {
+    fresh = wanted.length <= SINGLE_FETCHES ? (await Promise.all(wanted.map((head) => fetchOne(fetch.page, head)))).flat() : await fetch.page({ limit: HELD_CHECK_LIMIT, after: from });
+  } catch {
+    return;
+  }
+  const wantedIds = new Set(wanted.map((head) => head.id));
+  for (const post of fresh) {
+    if (!wantedIds.has(post.id)) continue;
+    wantedIds.delete(post.id);
+    if (heldIds.has(post.id)) replacePostInCache(queryClient, initiativeId, post, channel);
+    else prependPostIfNew(queryClient, initiativeId, post, channel);
+  }
+}
+
+// A withheld post put back by the operators appears again in a chat that holds the stretch it sits in.
+export async function restoreHeldPost(
+  queryClient: QueryClient,
+  initiativeId: string,
+  channel: FeedChannel,
+  restored: { postId: string; createdAt: string },
+  page: (opts: ListPostsOptions) => Promise<Post[]>,
+): Promise<void> {
+  const held = queryClient.getQueryData<Post[]>(postsQueryKey(initiativeId, channel));
+  if (!held || held.length === 0 || held.some((post) => post.id === restored.postId)) return;
+  const at = { id: restored.postId, createdAt: restored.createdAt };
+  if (!held.some((post) => byMoment(post, at) < 0) || !held.some((post) => byMoment(post, at) > 0)) return;
+  let fresh: Post[];
+  try {
+    fresh = await fetchOne(page, at);
+  } catch {
+    return;
+  }
+  const post = fresh.find((p) => p.id === restored.postId);
+  if (post) prependPostIfNew(queryClient, initiativeId, post, channel);
+}
+
+// A post whose reader-specific view changed is fetched again by an app that holds it.
+export async function refreshHeldPost(
+  queryClient: QueryClient,
+  initiativeId: string,
+  channel: FeedChannel,
+  changed: { postId: string; createdAt: string },
+  page: (opts: ListPostsOptions) => Promise<Post[]>,
+): Promise<void> {
+  const held = queryClient.getQueryData<Post[]>(postsQueryKey(initiativeId, channel));
+  if (!held?.some((post) => post.id === changed.postId)) return;
+  let fresh: Post[];
+  try {
+    fresh = await fetchOne(page, { id: changed.postId, createdAt: changed.createdAt });
+  } catch {
+    return;
+  }
+  const post = fresh.find((p) => p.id === changed.postId);
+  if (post) replacePostInCache(queryClient, initiativeId, post, channel);
+}
+
 export function prependPostIfNew(queryClient: QueryClient, initiativeId: string, incoming: Post, channel: FeedChannel = 'feed'): void {
   const post = inChannel(incoming, channel);
   let added = false;
@@ -77,7 +187,7 @@ function shiftReplyCount(
   queryClient.setQueryData<Post[]>(postsQueryKey(initiativeId, channel), (old) =>
     old?.map((p) => (p.id === parentId ? { ...p, replyCount: Math.max(0, (p.replyCount ?? 0) + delta) } : p)),
   );
-  void queryClient.invalidateQueries({ queryKey: ['post-replies'] });
+  askAgain(queryClient, ['post-replies']);
 }
 
 export function removePostFromCache(queryClient: QueryClient, initiativeId: string, postId: string, channel: FeedChannel = 'feed'): void {

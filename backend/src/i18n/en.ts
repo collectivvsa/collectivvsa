@@ -51,6 +51,19 @@ Open the app to see who asked. If you did not expect this, sign in with your org
 
 To stop it, open the app and sign in with your organizer key. The request is at the top of your dashboard, with a button to stop it. If you have lost your key and want this to happen, there is nothing you need to do.`,
   },
+  operatorNotice: {
+    contactUsSubject: 'CollectivvsA: a Contact us conversation is waiting',
+    contactUsText: 'A member wrote in Contact us, and the conversation is waiting for a reply.',
+    reportSubject: 'CollectivvsA: a post was reported',
+    reportText: 'A post was reported and is waiting in the reports queue.',
+    summarySubject: 'CollectivvsA: your daily summary',
+    summaryText: (contactWaiting: number, contactNew: number, reportsOpen: number, reportsNew: number) =>
+      `Contact us: ${contactWaiting} waiting for a reply, ${contactNew} new in the last 24 hours.
+Reported posts: ${reportsOpen} open, ${reportsNew} new in the last 24 hours.`,
+    open: 'Open the operator console to see it.',
+    openAt: (url: string) => `Open the operator console to see it: ${url}`,
+    footer: 'You chose these emails in the console settings, where you can change or turn them off.',
+  },
 } as const;
 
 // Push notification text, saying only what kind of thing happened. The test one goes only to the device

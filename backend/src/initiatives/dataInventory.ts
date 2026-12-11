@@ -7,18 +7,23 @@ import type { PostAudience, PostLabel } from '../posts/repository.js';
 import { countingCutoff, isLadderLevel, shownLevel, totalsAsOf, type LadderLevel, type OrganizingMeta } from '../noShortcuts/common.js';
 import { readInitiativeAreaSettings, readInitiativeAreas, type InitiativeArea } from './repository.js';
 import { countTest, readMajorityTest } from '../noShortcuts/majorityTest.js';
-import { answerLink, answerLinkKey, answerSeat, seatLink } from '../participants/answerLink.js';
+import { agreedPostIdsOf, answerLink, answerLinkKey, answerSeat, seatLink, shiftIdsOf, teamThreadLink, teamThreadOwners } from '../participants/answerLink.js';
+import { readMarkerState, type MarkerKey, type MarkerState } from '../participants/readMarkers.js';
+import { PLAIN_PASSWORD_HASH } from '../auth/passwordAtRest.js';
+import { resolvedRoomAnswers } from '../posts/roomMeetings.js';
 import { countVerifiedAnswers, isTestEvent, ownVerifiedAnswers, readVerifiedEvents, type VerifiedEventKind, type VerifiedTimedEvent } from '../verified/repository.js';
 import { memberDigest, trustKey } from '../noShortcuts/trust.js';
 import type { Pool } from 'pg';
 import { listBlockedEmails, type Initiative } from './repository.js';
-import { bookmarksForViewer } from '../posts/bookmarks.js';
+import { bookmarksForViewer, ownBookmarkLinks } from '../posts/bookmarks.js';
+import { indexedBookmarkPosts, ownBookmarkedPosts } from '../posts/ownBookmarkIndex.js';
 import { REFRESH_IDLE_TIMEOUT_MS } from '../auth/session.js';
 import { DEFAULT_AVATAR } from '../avatars.js';
 import { UNDECRYPTABLE_USERNAME } from '../participants/username.js';
 import { countPushSubscriptions } from '../push/repository.js';
-import { listOwnReports, decodeReportMeta, type OwnReport, type ReportReason } from '../reports/repository.js';
+import { filerLinks, listOwnReports, decodeReportMeta, type OwnReport, type ReportReason } from '../reports/repository.js';
 import { listPostDeletions } from '../posts/deletionMarkers.js';
+import { ownThreadLinks } from '../support/repository.js';
 import { hasVisiblePost } from '../posts/visibility.js';
 import { invCopy, type Copy } from './dataCopy.js';
 import { hasLiveRecoveryRequest } from '../auth/recoveryRequests.js';
@@ -80,8 +85,9 @@ const NOT_STORED = '—';
 export const DATA_PAGE_SIZE = 25;
 export const DATA_MAX_PAGE_SIZE = 200;
 
-// A field also says which of the group's two keys encrypts it, whether it was sealed end to end on a
-// member's device, and, for a sealed value this viewer may read, what their app needs to open it there.
+// A field also says which of the group's two keys encrypts it or made its one-way fingerprint, whether it
+// was sealed end to end on a member's device, and, for a sealed value this viewer may read, what their app
+// needs to open it there.
 export interface DataField {
   label: Copy;
   value: Copy;
@@ -92,6 +98,7 @@ export interface DataField {
   deletedOnLeave?: boolean;
   encKey?: 1 | 2;
   sealed?: true;
+  fingerprintKey?: 1;
   opens?: SealedOpening;
 }
 
@@ -179,6 +186,9 @@ function hiddenFromYou(label: Copy, note?: Copy): DataField {
 function oneWay(label: Copy, note?: Copy): DataField {
   return { label, value: REDACTED, present: true, accessibleToAnyone: false, accessibleToYou: false, note };
 }
+function keyedOneWay(label: Copy, note?: Copy): DataField {
+  return { ...oneWay(label, note), fingerprintKey: 1 };
+}
 function notStored(label: Copy, note?: Copy): DataField {
   return { label, value: NOT_STORED, present: false, accessibleToAnyone: false, accessibleToYou: false, note };
 }
@@ -195,6 +205,40 @@ function notifyLanguageValue(raw: string | null): Copy {
 
 function dateField(label: Copy, d: Date | null | undefined, note?: Copy): DataField {
   return d ? visible(label, d.toISOString(), note) : notStored(label, note);
+}
+
+const READ_NOTE: Copy = 'data.inv.fieldNote.kept-so-the-new-message-badges-do-not-return';
+const REFS_NOTE: Copy = 'data.inv.fieldNote.kept-so-the-references-note-stays-dismissed';
+const OTHERS_READ_NOTE: Copy = 'data.inv.fieldNote.when-someone-else-last-read-a-chat-is-theirs';
+const OTHERS_REFS_NOTE: Copy = 'data.inv.fieldNote.when-someone-else-cleared-their-note-is-theirs';
+function ownMarkerField(label: Copy, state: MarkerState | null, key: MarkerKey, note: Copy): DataField {
+  const at = state?.markers[key] ?? null;
+  const field = dateField(label, at === null ? null : new Date(Date.parse(at)), note);
+  return state?.plain.has(key) ? field : encIfPresent(field, 1);
+}
+function othersMarkerField(label: Copy, note: Copy, sealed: boolean): DataField {
+  const field = hiddenFromYou(label, note);
+  return sealed ? enc(field, 1) : field;
+}
+interface GroupSealed {
+  markers: boolean;
+  passwords: boolean;
+}
+async function groupSealed(db: Pool, initiativeId: string): Promise<GroupSealed> {
+  const { rows } = await db.query<{ markers: boolean; passwords: boolean }>(
+    `select not exists (
+       select 1 from participants where initiative_id = $1
+          and (read_feed_at is not null or read_room_at is not null or read_support_at is not null or read_team_at is not null
+               or read_verified_at is not null or refs_feed_at is not null or refs_room_at is not null or refs_verified_at is not null)
+     ) as markers,
+     not exists (select 1 from participants where initiative_id = $1 and ${PLAIN_PASSWORD_HASH('password_hash')}) as passwords`,
+    [initiativeId],
+  );
+  return { markers: rows[0]?.markers ?? false, passwords: rows[0]?.passwords ?? false };
+}
+function passwordField(label: Copy, note: Copy, sealed: boolean): DataField {
+  const field = oneWay(label, note);
+  return sealed ? enc(field, 1) : field;
 }
 
 function ownTeamReadFields(reads: { count: number; last: Date | null }): DataField[] {
@@ -295,14 +339,14 @@ export async function buildDataInventory(
   const decryptContent: DecryptContent = (buf) => km.unwrapDek(initiative.contentDekRef, buf);
   const categories: (DataCategory | null)[] = [
     await buildInitiativeCategory(db, initiative, isOrganizer, viewer.isLead, decryptContent, viewer.verifiedChat === 'reader'),
-    await buildParticipantsCategory(db, initiative.id, viewer, decryptContent, initiative.verificationMethod),
+    await buildParticipantsCategory(db, initiative.id, viewer, decryptContent, initiative.verificationMethod, km),
     await buildBlocklistCategory(db, initiative.id, initiative.verificationMethod, isOrganizer, km),
-    await buildPostsCategory(db, initiative.id, initiative.organizerUsername, viewer, mediaUploadsEnabled, decryptContent),
-    await buildRoomCategory(db, initiative.id, initiative.organizerUsername, viewer, mediaUploadsEnabled, decryptContent),
+    await buildPostsCategory(db, initiative.id, initiative.organizerUsername, viewer, mediaUploadsEnabled, decryptContent, km),
+    await buildRoomCategory(db, initiative.id, initiative.organizerUsername, viewer, mediaUploadsEnabled, decryptContent, km),
     await buildVerifiedCategory(db, initiative.id, initiative.organizerUsername, viewer, mediaUploadsEnabled, decryptContent, km),
-    await buildTeamThreadCategory(db, initiative.id, viewer, decryptContent),
+    await buildTeamThreadCategory(db, initiative.id, viewer, decryptContent, km),
     await buildPollVotesCategory(db, initiative.id, viewer, decryptContent, km),
-    await buildAgreementsCategory(db, initiative.id, viewer, decryptContent),
+    await buildAgreementsCategory(db, initiative.id, viewer, decryptContent, km),
     await buildBookmarksCategory(db, initiative.id, viewer, km),
     await buildDeletionMarkersCategory(db, initiative.id, viewer, km),
     await buildPhotosCategory(db, initiative.id, viewer, mediaUploadsEnabled, decryptContent),
@@ -320,8 +364,8 @@ export async function buildDataInventory(
     await buildSessionsCategory(db, initiative.id, viewer),
     await buildPushCategory(db, initiative.id, viewer),
     buildDeviceStorageCategory(),
-    await buildSupportCategory(db, initiative.id, viewer, decryptContent),
-    await buildReportsCategory(db, initiative.id, viewer, decryptContent),
+    await buildSupportCategory(db, initiative.id, viewer, decryptContent, km),
+    await buildReportsCategory(db, initiative.id, viewer, decryptContent, km),
     buildLogsCategory(),
     buildEphemeralCategory(),
     buildPlatformTotalsCategory(),
@@ -427,39 +471,41 @@ async function categoryPage(
   const decryptContent: DecryptContent = (buf) => km.unwrapDek(initiative.contentDekRef, buf);
   switch (key) {
     case 'posts':
-      return pagePosts(db, initiative.id, initiative.organizerUsername, viewer, opts, mediaUploadsEnabled, decryptContent, 'all');
+      return pagePosts(db, initiative.id, initiative.organizerUsername, viewer, opts, mediaUploadsEnabled, decryptContent, 'all', km);
     case 'room':
       return viewer.isLead
-        ? pagePosts(db, initiative.id, initiative.organizerUsername, viewer, opts, mediaUploadsEnabled, decryptContent, 'leads')
+        ? pagePosts(db, initiative.id, initiative.organizerUsername, viewer, opts, mediaUploadsEnabled, decryptContent, 'leads', km)
         : null;
     case 'verified':
       return viewer.verifiedChat === 'reader'
-        ? pagePosts(db, initiative.id, initiative.organizerUsername, viewer, opts, mediaUploadsEnabled, decryptContent, 'verified')
+        ? pagePosts(db, initiative.id, initiative.organizerUsername, viewer, opts, mediaUploadsEnabled, decryptContent, 'verified', km)
         : null;
     case 'participants':
-      return pageParticipants(db, initiative.id, viewer, opts, decryptContent, initiative.verificationMethod);
+      return pageParticipants(db, initiative.id, viewer, opts, decryptContent, initiative.verificationMethod, km);
     case 'poll_votes':
       return pagePollVotes(db, initiative.id, viewer, opts, decryptContent, km);
     case 'agreements':
-      return pageAgreements(db, initiative.id, viewer, opts, decryptContent);
+      return pageAgreements(db, initiative.id, viewer, opts, decryptContent, km);
     case 'photos':
       return pagePhotos(db, initiative.id, viewer, opts, decryptContent);
     case 'files':
       return pageFiles(db, initiative.id, viewer, opts, decryptContent);
     case 'support':
-      return pageSupport(db, initiative.id, viewer, opts, decryptContent);
+      return pageSupport(db, initiative.id, viewer, opts, decryptContent, km);
     case 'bookmarks':
       return pageBookmarks(db, initiative.id, viewer, opts, km);
     case 'blocklist':
       return pageBlocklist(db, initiative.id, viewer, opts, km);
     case 'reports':
-      return pageReports(db, initiative.id, viewer, opts, decryptContent);
+      return pageReports(db, initiative.id, viewer, opts, decryptContent, km);
     case 'documents':
       return pageDocuments(db, initiative.id, viewer, opts, decryptContent);
     case 'team_thread':
-      return pageTeamThread(db, initiative.id, viewer, opts, decryptContent);
+      return pageTeamThread(db, initiative.id, viewer, opts, decryptContent, km);
     case 'post_deletions':
       return viewer.role === 'organizer' ? pagePostDeletions(db, initiative.id, opts, km) : null;
+    case 'organizer_returns':
+      return pageReturnRequests(db, initiative.id, viewer, opts, km);
     default:
       return null;
   }
@@ -515,14 +561,22 @@ async function strikeShiftFields(db: Pool, initiativeId: string, scope: 'group' 
 
 // A member's own shift sign-ups and when they signed up. Everyone else's are listed as stored, and not
 // shown.
-async function ownShiftFields(db: Pool, viewer: InventoryViewer, decryptContent: DecryptContent): Promise<DataField[]> {
+async function ownShiftFields(
+  db: Pool,
+  initiativeId: string,
+  viewer: InventoryViewer,
+  decryptContent: DecryptContent,
+  km: ContentDecryptor,
+): Promise<DataField[]> {
   const fields: DataField[] = [];
   const participantId = viewer.participantId;
   if (participantId) {
+    const seat = await answerSeat(db, km, participantId);
+    const links = seat ? (await shiftIdsOf(db, initiativeId)).map((shiftId) => seatLink(seat, 'shift', shiftId)) : [];
     const { rows } = await db.query<{ signed_up_at: Date; shift_enc: Buffer; scope: 'group' | 'verified' }>(
       `select g.signed_up_at, s.shift_enc, s.scope from strike_shift_signups g join strike_shifts s on s.id = g.shift_id
-        where g.participant_id = $1 order by g.signed_up_at`,
-      [participantId],
+        where s.initiative_id = $1 and (g.participant_id = $2 or g.member_link = any($3::text[])) order by g.signed_up_at`,
+      [initiativeId, participantId, links],
     );
     for (const r of rows) {
       let shift: StoredShift | null = null;
@@ -536,7 +590,7 @@ async function ownShiftFields(db: Pool, viewer: InventoryViewer, decryptContent:
       fields.push({ ...dateField('data.inv.field.when-you-signed-up-for-a-shift', r.signed_up_at), deletedOnLeave: true });
     }
   }
-  fields.push(oneWay('data.inv.field.who-signed-up-for-which-shift', 'data.inv.fieldNote.stored-against-participant-ids-and-revealed-to'));
+  fields.push(keyedOneWay('data.inv.field.who-signed-up-for-which-shift', 'data.inv.fieldNote.stored-against-participant-ids-and-revealed-to'));
   return fields;
 }
 
@@ -914,15 +968,9 @@ function organizerParticipantRecord(row: {
   operator_mute_ref: string | null;
   co_organizer_revoked_unseen: boolean;
   identity_notice_dismissed_at: Date | null;
-  read_feed_at: Date | null;
-  read_room_at: Date | null;
-  read_support_at: Date | null;
-  read_team_at: Date | null;
-  read_verified_at: Date | null;
+  markers?: MarkerState | null;
+  sealed: GroupSealed;
   teamReads?: { count: number; last: Date | null };
-  refs_feed_at: Date | null;
-  refs_room_at: Date | null;
-  refs_verified_at: Date | null;
   former_organizer_at: Date | null;
   recovery_selector: string | null;
   recovery_code_acknowledged: boolean;
@@ -975,46 +1023,46 @@ function organizerParticipantRecord(row: {
         : hiddenFromYou('data.inv.field.co-organizer-removal-notice', 'data.inv.fieldNote.whether-they-are-still-waiting-to-be-told-a-co'),
       ...(row.is_organizer
         ? ([
-            dateField('data.inv.field.last-read-the-general-feed', row.read_feed_at, 'data.inv.fieldNote.kept-so-the-new-message-badges-do-not-return'),
-            dateField('data.inv.field.last-read-the-organizers-room', row.read_room_at, 'data.inv.fieldNote.kept-so-the-new-message-badges-do-not-return'),
-            dateField('data.inv.field.last-read-the-support-chat', row.read_support_at, 'data.inv.fieldNote.kept-so-the-new-message-badges-do-not-return'),
-            dateField('data.inv.field.last-read-the-conversation-with-the-team', row.read_team_at, 'data.inv.fieldNote.kept-so-the-new-message-badges-do-not-return'),
+            ownMarkerField('data.inv.field.last-read-the-general-feed', row.markers ?? null, 'feed', READ_NOTE),
+            ownMarkerField('data.inv.field.last-read-the-organizers-room', row.markers ?? null, 'room', READ_NOTE),
+            ownMarkerField('data.inv.field.last-read-the-support-chat', row.markers ?? null, 'support', READ_NOTE),
+            ownMarkerField('data.inv.field.last-read-the-conversation-with-the-team', row.markers ?? null, 'team', READ_NOTE),
             ...ownTeamReadFields(row.teamReads ?? { count: 0, last: null }),
-            dateField('data.inv.field.last-read-the-verified-chat', row.read_verified_at, 'data.inv.fieldNote.kept-so-the-new-message-badges-do-not-return'),
-            dateField('data.inv.field.references-note-cleared-in-the-feed', row.refs_feed_at, 'data.inv.fieldNote.kept-so-the-references-note-stays-dismissed'),
-            dateField('data.inv.field.references-note-cleared-in-the-room', row.refs_room_at, 'data.inv.fieldNote.kept-so-the-references-note-stays-dismissed'),
-            dateField('data.inv.field.references-note-cleared-in-the-verified-chat', row.refs_verified_at, 'data.inv.fieldNote.kept-so-the-references-note-stays-dismissed'),
+            ownMarkerField('data.inv.field.last-read-the-verified-chat', row.markers ?? null, 'verified', READ_NOTE),
+            ownMarkerField('data.inv.field.references-note-cleared-in-the-feed', row.markers ?? null, 'refsFeed', REFS_NOTE),
+            ownMarkerField('data.inv.field.references-note-cleared-in-the-room', row.markers ?? null, 'refsRoom', REFS_NOTE),
+            ownMarkerField('data.inv.field.references-note-cleared-in-the-verified-chat', row.markers ?? null, 'refsVerified', REFS_NOTE),
             dateField('data.inv.field.identity-notice-dismissed', row.identity_notice_dismissed_at, 'data.inv.fieldNote.kept-so-the-safety-note-stays-dismissed-when'),
             hiddenFromYou('data.inv.field.reset-link-pending', 'data.inv.fieldNote.whether-somebody-else-is-recovering-their-own'),
             dateField('data.inv.field.stopped-being-the-organizer', row.former_organizer_at, 'data.inv.fieldNote.set-only-when-a-transfer-moved-the-initiative'),
           ] as DataField[])
         : ([
-            hiddenFromYou('data.inv.field.last-read-the-general-feed', 'data.inv.fieldNote.when-someone-else-last-read-a-chat-is-theirs'),
-            hiddenFromYou('data.inv.field.last-read-the-organizers-room', 'data.inv.fieldNote.when-someone-else-last-read-a-chat-is-theirs'),
-            hiddenFromYou('data.inv.field.last-read-the-support-chat', 'data.inv.fieldNote.when-someone-else-last-read-a-chat-is-theirs'),
-            hiddenFromYou('data.inv.field.last-read-the-conversation-with-the-team', 'data.inv.fieldNote.when-someone-else-last-read-a-chat-is-theirs'),
+            othersMarkerField('data.inv.field.last-read-the-general-feed', OTHERS_READ_NOTE, row.sealed.markers),
+            othersMarkerField('data.inv.field.last-read-the-organizers-room', OTHERS_READ_NOTE, row.sealed.markers),
+            othersMarkerField('data.inv.field.last-read-the-support-chat', OTHERS_READ_NOTE, row.sealed.markers),
+            othersMarkerField('data.inv.field.last-read-the-conversation-with-the-team', OTHERS_READ_NOTE, row.sealed.markers),
             ...othersTeamReadFields(),
-            hiddenFromYou('data.inv.field.last-read-the-verified-chat', 'data.inv.fieldNote.when-someone-else-last-read-a-chat-is-theirs'),
-            hiddenFromYou('data.inv.field.references-note-cleared-in-the-feed', 'data.inv.fieldNote.when-someone-else-cleared-their-note-is-theirs'),
-            hiddenFromYou('data.inv.field.references-note-cleared-in-the-room', 'data.inv.fieldNote.when-someone-else-cleared-their-note-is-theirs'),
-            hiddenFromYou('data.inv.field.references-note-cleared-in-the-verified-chat', 'data.inv.fieldNote.when-someone-else-cleared-their-note-is-theirs'),
+            othersMarkerField('data.inv.field.last-read-the-verified-chat', OTHERS_READ_NOTE, row.sealed.markers),
+            othersMarkerField('data.inv.field.references-note-cleared-in-the-feed', OTHERS_REFS_NOTE, row.sealed.markers),
+            othersMarkerField('data.inv.field.references-note-cleared-in-the-room', OTHERS_REFS_NOTE, row.sealed.markers),
+            othersMarkerField('data.inv.field.references-note-cleared-in-the-verified-chat', OTHERS_REFS_NOTE, row.sealed.markers),
           ] as DataField[])),
       row.has_username_digest
-        ? oneWay('data.inv.field.username-index','data.inv.fieldNote.a-one-way-hmac-of-their-username-stored-so-two')
+        ? keyedOneWay('data.inv.field.username-index','data.inv.fieldNote.a-one-way-hmac-of-their-username-stored-so-two')
         : notStored('data.inv.field.username-index', row.has_username_hash ? 'data.inv.fieldNote.not-kept-their-display-name-reaches-us-only-as' : 'data.inv.fieldNote.this-member-has-not-chosen-a-display-name'),
       row.has_username_hash
-        ? oneWay('data.inv.field.username-sign-in-index', 'data.inv.fieldNote.a-one-way-hmac-of-a-hash-their-phone-makes-of-their-username')
+        ? keyedOneWay('data.inv.field.username-sign-in-index', 'data.inv.fieldNote.a-one-way-hmac-of-a-hash-their-phone-makes-of-their-username')
         : notStored('data.inv.field.username-sign-in-index', 'data.inv.fieldNote.this-member-has-not-chosen-a-display-name'),
       ...(row.is_organizer
         ? []
         : [notStored('data.inv.field.work-email', 'data.inv.fieldNote.never-stored-we-keep-only-the-one-way-digest')]),
       row.has_identity_digest
-        ? oneWay('data.inv.field.identity-digest', 'data.inv.fieldNote.a-one-way-hmac-used-only-to-prevent-double')
+        ? keyedOneWay('data.inv.field.identity-digest', 'data.inv.fieldNote.a-one-way-hmac-used-only-to-prevent-double')
         : notStored('data.inv.field.identity-digest','data.inv.fieldNote.none-held-for-this-record-it-predates',
           ),
       row.is_organizer
         ? notStored('data.inv.field.password', 'data.inv.fieldNote.you-sign-in-with-your-organizer-key-not-a')
-        : oneWay('data.inv.field.password', 'data.inv.fieldNote.stored-only-as-a-one-way-argon2-hash-the'),
+        : passwordField('data.inv.field.password', 'data.inv.fieldNote.stored-only-as-a-one-way-argon2-hash-the', row.sealed.passwords),
       row.recovery_selector === null
         ? notStored('data.inv.field.recovery-code', 'data.inv.fieldNote.everybody-has-one-and-nobody-can-read-any')
         : oneWay('data.inv.field.recovery-code', 'data.inv.fieldNote.stored-only-as-a-one-way-argon2-hash-a-lost'),
@@ -1049,6 +1097,7 @@ async function pageParticipants(
   opts: { limit: number; cursor: string | null },
   decryptContent: DecryptContent,
   verificationMethod: string,
+  km: ContentDecryptor,
 ): Promise<CategoryPage> {
   if (viewer.role !== 'organizer') {
     return otherMemberRecords(db, initiativeId, viewer, decryptContent, {
@@ -1058,7 +1107,7 @@ async function pageParticipants(
     });
   }
   const offset = decOffset(opts.cursor);
-  const { rows } = await db.query<{ handle: string; username_enc: Buffer | null; avatar_enc: Buffer | null; emblem_enc: Buffer | null; can_post: boolean; operator_muted: boolean; operator_mute_ref: string | null; co_organizer_revoked_unseen: boolean; read_feed_at: Date | null; read_room_at: Date | null; read_support_at: Date | null; read_team_at: Date | null; read_verified_at: Date | null; identity_notice_dismissed_at: Date | null; refs_feed_at: Date | null; refs_room_at: Date | null; refs_verified_at: Date | null; recovery_selector: string | null; recovery_code_acknowledged: boolean; bucket: string; is_organizer: boolean; co_organizer_state: string; has_identity_digest: boolean; former_organizer_at: Date | null; confirmed: boolean; organizing_meta_enc: Buffer | null; display_settings_enc: Buffer | null; public_key: string | null; password_salt: string | null; locked_by_password: boolean; locked_by_recovery: boolean; locked_by_organizer_key: boolean; has_username_sealed: boolean; has_username_self: boolean; has_username_hash: boolean; has_username_digest: boolean; username_sealed: Buffer | null; username_hash_enc: Buffer | null; sign_public_key: string | null; has_sign_locked: boolean; has_key_confirmed: boolean; team_can_write_enc: Buffer | null; }>(
+  const { rows } = await db.query<{ handle: string; username_enc: Buffer | null; avatar_enc: Buffer | null; emblem_enc: Buffer | null; can_post: boolean; operator_muted: boolean; operator_mute_ref: string | null; co_organizer_revoked_unseen: boolean; identity_notice_dismissed_at: Date | null; recovery_selector: string | null; recovery_code_acknowledged: boolean; bucket: string; is_organizer: boolean; co_organizer_state: string; has_identity_digest: boolean; former_organizer_at: Date | null; confirmed: boolean; organizing_meta_enc: Buffer | null; display_settings_enc: Buffer | null; public_key: string | null; password_salt: string | null; locked_by_password: boolean; locked_by_recovery: boolean; locked_by_organizer_key: boolean; has_username_sealed: boolean; has_username_self: boolean; has_username_hash: boolean; has_username_digest: boolean; username_sealed: Buffer | null; username_hash_enc: Buffer | null; sign_public_key: string | null; has_sign_locked: boolean; has_key_confirmed: boolean; team_can_write_enc: Buffer | null; }>(
     `select handle, username_enc, avatar_enc, emblem_enc, can_post, operator_muted, operator_mute_ref, is_organizer, co_organizer_state, co_organizer_revoked_unseen,
             identity_notice_dismissed_at, confirmed, organizing_meta_enc, display_settings_enc, public_key, password_salt,
             (private_key_by_password is not null) as locked_by_password,
@@ -1069,8 +1118,7 @@ async function pageParticipants(
             (username_hash_enc is not null) as has_username_hash, (username_digest is not null) as has_username_digest,
             username_sealed, username_hash_enc, sign_public_key, (sign_private_locked is not null) as has_sign_locked,
             (key_confirmed_enc is not null) as has_key_confirmed, team_can_write_enc,
-            read_feed_at, read_room_at, read_support_at, read_team_at, read_verified_at,
-            refs_feed_at, refs_room_at, refs_verified_at, former_organizer_at,
+            former_organizer_at,
             recovery_selector, recovery_code_acknowledged,
             (identity_digest is not null) as has_identity_digest,
             case
@@ -1089,6 +1137,7 @@ async function pageParticipants(
     : null;
   const areas = await areasFor(db, initiativeId, decryptContent);
   const asOf = organizingAsOf(viewer);
+  const sealed = await groupSealed(db, initiativeId);
   const records = await Promise.all(
     page.map(async (row) =>
       organizerParticipantRecord({
@@ -1116,17 +1165,11 @@ async function pageParticipants(
         operator_muted: row.operator_muted,
         operator_mute_ref: row.operator_mute_ref,
         co_organizer_revoked_unseen: row.co_organizer_revoked_unseen,
-        refs_feed_at: row.refs_feed_at,
-        refs_room_at: row.refs_room_at,
-        refs_verified_at: row.refs_verified_at,
         former_organizer_at: row.former_organizer_at,
         recovery_selector: row.recovery_selector,
         recovery_code_acknowledged: row.recovery_code_acknowledged,
-        read_feed_at: row.read_feed_at,
-        read_room_at: row.read_room_at,
-        read_support_at: row.read_support_at,
-        read_team_at: row.read_team_at,
-        read_verified_at: row.read_verified_at,
+        markers: row.is_organizer && viewer.participantId ? await readMarkerState(db, km, viewer.participantId) : undefined,
+        sealed,
         teamReads: row.is_organizer ? await ownTeamThreadReads(db, viewer.participantId) : undefined,
         identity_notice_dismissed_at: row.identity_notice_dismissed_at,
         bucket: row.bucket,
@@ -1151,10 +1194,11 @@ async function buildParticipantsCategory(
   viewer: InventoryViewer,
   decryptContent: DecryptContent,
   verificationMethod: string,
+  km: ContentDecryptor,
 ): Promise<DataCategory> {
   if (viewer.role === 'organizer') {
     const [page, total] = await Promise.all([
-      pageParticipants(db, initiativeId, viewer, { limit: DATA_PAGE_SIZE, cursor: null }, decryptContent, verificationMethod),
+      pageParticipants(db, initiativeId, viewer, { limit: DATA_PAGE_SIZE, cursor: null }, decryptContent, verificationMethod, km),
       countRows(db, 'select count(*) as count from participants where initiative_id = $1', [initiativeId]),
     ]);
     return {
@@ -1183,14 +1227,7 @@ async function buildParticipantsCategory(
     notify_phone: boolean;
     notify_lang: string | null;
     identity_notice_dismissed_at: Date | null;
-    read_feed_at: Date | null;
-    read_room_at: Date | null;
-    read_support_at: Date | null;
-    read_team_at: Date | null;
-    read_verified_at: Date | null;
-    refs_feed_at: Date | null;
-    refs_room_at: Date | null;
-    refs_verified_at: Date | null;
+    password_sealed: boolean | null;
     former_organizer_at: Date | null;
     recovery_selector: string | null;
     recovery_code_acknowledged: boolean;
@@ -1209,9 +1246,8 @@ async function buildParticipantsCategory(
   }>(
     `select handle, username_enc, avatar_enc, emblem_enc, can_post, is_organizer, co_organizer_state, co_organizer_revoked_unseen,
             (identity_digest is not null) as has_identity_digest, operator_muted, operator_mute_ref, notify_email, notify_email_digests, notify_email_undeliverable_at, notify_phone, notify_lang, joined_at, checked_in_at, signup_meta_enc,
-            identity_notice_dismissed_at,
-            read_feed_at, read_room_at, read_support_at, read_team_at, read_verified_at,
-            refs_feed_at, refs_room_at, refs_verified_at, former_organizer_at,
+            (password_hash like 'k1.%') as password_sealed,
+            identity_notice_dismissed_at, former_organizer_at,
             recovery_selector, recovery_code_acknowledged, confirmed, organizing_meta_enc, display_settings_enc,
             (private_key_by_password is not null) as locked_by_password,
             (private_key_by_recovery is not null) as locked_by_recovery,
@@ -1226,6 +1262,14 @@ async function buildParticipantsCategory(
     [viewer.subjectId, initiativeId],
   );
   const me = rows[0];
+  const ownMarkers = me ? await readMarkerState(db, km, viewer.subjectId) : null;
+  const ownCheckinSeat = me ? await answerSeat(db, km, viewer.subjectId) : null;
+  const ownCheckedInAt =
+    me?.checked_in_at ??
+    (ownCheckinSeat
+      ? ((await db.query<{ checked_in_at: Date }>('select checked_in_at from strike_checkins where member_link = $1', [seatLink(ownCheckinSeat, 'checkin')]))
+          .rows[0]?.checked_in_at ?? null)
+      : null);
   const hasPendingReset = me ? await hasLiveRecoveryRequest(db, { participantId: viewer.subjectId }) : false;
   let signupMeta: AcceptanceMeta & { identityMethod?: string; ageAttestedAt?: string | null; usAttestedAt?: string | null } = {};
   if (me?.signup_meta_enc) {
@@ -1254,8 +1298,8 @@ async function buildParticipantsCategory(
   const namedRecords = otherPage.records;
   const organizerNamed = await organizerMemberRow(db, initiativeId);
 
-  // A member's own record shows their exact join time and check-in. Their notification address and number
-  // are encrypted with the contact key, and are listed without being shown, even to them.
+  // A member's own record shows their join time as stored and their check-in. Their notification address
+  // and number are encrypted with the contact key, and are listed without being shown, even to them.
   const ownRecords: DataRecord[] = me
     ? [
         {
@@ -1299,7 +1343,7 @@ async function buildParticipantsCategory(
                 ),
             enc(visible('data.inv.field.verification-method', signupMeta.identityMethod ?? 'Not recorded'), 1),
             dateField('data.inv.field.joined', me.joined_at),
-            visible('data.inv.field.checked-in', me.checked_in_at ? fmt(me.checked_in_at) : 'data.inv.fieldValue.no'),
+            visible('data.inv.field.checked-in', ownCheckedInAt ? fmt(ownCheckedInAt) : 'data.inv.fieldValue.no'),
             visible('data.inv.field.can-post-in-chat', yesNo(me.can_post && !me.operator_muted)),
             me.operator_muted
               ? visible('data.inv.field.muted-by-the-team','data.inv.fieldValue.yes','data.inv.fieldNote.a-platform-moderator-turned-off-your-posting-2',
@@ -1326,29 +1370,29 @@ async function buildParticipantsCategory(
               : notStored('data.inv.field.notification-language', 'data.inv.fieldNote.you-have-not-chosen-a-notification-language'),
             ...ownDisplayFields(await decryptDisplaySettings(decryptContent, me.display_settings_enc)),
             ...ownKeyFields(me, false, await ownNameOpening(me, decryptContent), await ownCanWrite(me, decryptContent)),
-            dateField('data.inv.field.last-read-the-general-feed', me.read_feed_at, 'data.inv.fieldNote.kept-so-the-new-message-badges-do-not-return'),
-            dateField('data.inv.field.last-read-the-organizers-room', me.read_room_at, 'data.inv.fieldNote.kept-so-the-new-message-badges-do-not-return'),
-            dateField('data.inv.field.last-read-the-support-chat', me.read_support_at, 'data.inv.fieldNote.kept-so-the-new-message-badges-do-not-return'),
-            dateField('data.inv.field.last-read-the-conversation-with-the-team', me.read_team_at, 'data.inv.fieldNote.kept-so-the-new-message-badges-do-not-return'),
+            ownMarkerField('data.inv.field.last-read-the-general-feed', ownMarkers, 'feed', READ_NOTE),
+            ownMarkerField('data.inv.field.last-read-the-organizers-room', ownMarkers, 'room', READ_NOTE),
+            ownMarkerField('data.inv.field.last-read-the-support-chat', ownMarkers, 'support', READ_NOTE),
+            ownMarkerField('data.inv.field.last-read-the-conversation-with-the-team', ownMarkers, 'team', READ_NOTE),
             ...ownTeamReadFields(await ownTeamThreadReads(db, viewer.participantId)),
-            dateField('data.inv.field.last-read-the-verified-chat', me.read_verified_at, 'data.inv.fieldNote.kept-so-the-new-message-badges-do-not-return'),
-            dateField('data.inv.field.references-note-cleared-in-the-feed', me.refs_feed_at, 'data.inv.fieldNote.kept-so-the-references-note-stays-dismissed'),
+            ownMarkerField('data.inv.field.last-read-the-verified-chat', ownMarkers, 'verified', READ_NOTE),
+            ownMarkerField('data.inv.field.references-note-cleared-in-the-feed', ownMarkers, 'refsFeed', REFS_NOTE),
             dateField('data.inv.field.identity-notice-dismissed', me.identity_notice_dismissed_at, 'data.inv.fieldNote.kept-so-the-safety-note-stays-dismissed-when'),
-            dateField('data.inv.field.references-note-cleared-in-the-room', me.refs_room_at, 'data.inv.fieldNote.kept-so-the-references-note-stays-dismissed'),
-            dateField('data.inv.field.references-note-cleared-in-the-verified-chat', me.refs_verified_at, 'data.inv.fieldNote.kept-so-the-references-note-stays-dismissed'),
+            ownMarkerField('data.inv.field.references-note-cleared-in-the-room', ownMarkers, 'refsRoom', REFS_NOTE),
+            ownMarkerField('data.inv.field.references-note-cleared-in-the-verified-chat', ownMarkers, 'refsVerified', REFS_NOTE),
             dateField('data.inv.field.stopped-being-the-organizer', me.former_organizer_at, 'data.inv.fieldNote.set-only-when-a-transfer-moved-the-initiative'),
             me.has_username_digest
-              ? oneWay('data.inv.field.username-index','data.inv.fieldNote.a-one-way-hmac-of-your-display-name-stored-so')
+              ? keyedOneWay('data.inv.field.username-index','data.inv.fieldNote.a-one-way-hmac-of-your-display-name-stored-so')
               : notStored('data.inv.field.username-index', me.has_username_hash ? 'data.inv.fieldNote.not-kept-your-display-name-reaches-us-only-as' : 'data.inv.fieldNote.you-have-not-chosen-a-display-name'),
             me.has_username_hash
-              ? oneWay('data.inv.field.username-sign-in-index', 'data.inv.fieldNote.a-one-way-hmac-of-a-hash-your-phone-makes-of')
+              ? keyedOneWay('data.inv.field.username-sign-in-index', 'data.inv.fieldNote.a-one-way-hmac-of-a-hash-your-phone-makes-of')
               : notStored('data.inv.field.username-sign-in-index', 'data.inv.fieldNote.you-have-not-chosen-a-display-name'),
             notStored('data.inv.field.work-email', 'data.inv.fieldNote.your-email-is-never-stored-we-keep-only-the'),
-            oneWay('data.inv.field.identity-digest',
+            keyedOneWay('data.inv.field.identity-digest',
               signupMeta.identityMethod === 'code'
                 ? 'data.inv.fieldNote.you-joined-with-the-code-alone-so-no-work'
                 : 'data.inv.fieldNote.a-one-way-hmac-of-your-email-used-only-to'),
-            oneWay('data.inv.field.password', 'data.inv.fieldNote.stored-only-as-a-one-way-argon2-hash-your'),
+            passwordField('data.inv.field.password', 'data.inv.fieldNote.stored-only-as-a-one-way-argon2-hash-your', me.password_sealed === true),
             me.recovery_selector === null
               ? notStored('data.inv.field.recovery-code', 'data.inv.fieldNote.everybody-has-one-and-nobody-can-read-any')
               : oneWay('data.inv.field.recovery-code', 'data.inv.fieldNote.stored-only-as-a-one-way-argon2-hash-a-lost'),
@@ -1407,6 +1451,7 @@ async function buildParticipantsCategory(
               emblem: await decryptName(decryptContent, organizerNamed?.emblem_enc ?? null),
               isCoOrganizer: false,
               isOrganizer: true,
+              sealed: await groupSealed(db, initiativeId),
             })).fields.filter((f) => !organizerWithheld.some((o) => o.label === f.label)),
             ...organizerWithheld,
           ],
@@ -1487,6 +1532,7 @@ async function otherMemberRecords(
   const hasMore = rows.length > opts.limit;
   const page = hasMore ? rows.slice(0, opts.limit) : rows;
   const asOf = organizingAsOf(viewer);
+  const sealed = await groupSealed(db, initiativeId);
   const records = await Promise.all(
     page.map(async (row) =>
       row.is_organizer || row.is_co_organizer || row.has_posted
@@ -1498,8 +1544,9 @@ async function otherMemberRecords(
             isCoOrganizer: row.is_co_organizer,
             isOrganizer: row.is_organizer,
             level: visibleLevelFor(await decryptOrganizingMeta(decryptContent, row.organizing_meta_enc), viewer.isLead, asOf),
+            sealed,
           })
-        : withheldParticipantRecord(),
+        : withheldParticipantRecord(sealed),
     ),
   );
   return { records, hasMore, cursor: hasMore ? encOffset(offset + opts.limit) : null };
@@ -1513,13 +1560,14 @@ async function namedParticipantRecord(member: {
   isCoOrganizer: boolean;
   isOrganizer?: boolean;
   level?: LadderLevel | null;
+  sealed: GroupSealed;
 }): Promise<DataRecord> {
   const role = member.isOrganizer ? 'Organizer' : member.isCoOrganizer ? 'Co-organizer' : 'Member';
   const shownName = member.username ?? (member.nameOpening ? member.handle : '(no display name)');
   const sealedOnly = member.username === null && member.nameOpening ? member.nameOpening : null;
   return {
     title: invCopy.participants.memberWithheldTitle(shownName, member.isOrganizer, member.isCoOrganizer),
-    fields: withheldParticipantRecord().fields.filter((f) => !(sealedOnly && f.label === 'data.inv.field.username')).map((f) => {
+    fields: withheldParticipantRecord(member.sealed).fields.filter((f) => !(sealedOnly && f.label === 'data.inv.field.username')).map((f) => {
       if (f.label === SEALED_NAME_LABEL && sealedOnly) {
         return openable(enc(hiddenFromYou(SEALED_NAME_LABEL, 'data.inv.fieldNote.kept-only-sealed-their-app-seals-their-display-name'), 1), sealedOnly);
       }
@@ -1614,7 +1662,7 @@ async function joiningFields(db: Pool, initiative: Initiative, isLead: boolean):
       fields.push(hiddenFromYou('data.inv.field.vouches-each-week', 'data.inv.fieldNote.how-many-people-each-member-of-the-organizing'));
     }
   } else if (initiative.codeIsEnough || hasVerified) {
-    fields.push(oneWay('data.inv.field.work-accounts-and-emails-that-verified-a', 'data.inv.fieldNote.fingerprints-that-stop-one-account-or-email'));
+    fields.push(keyedOneWay('data.inv.field.work-accounts-and-emails-that-verified-a', 'data.inv.fieldNote.fingerprints-that-stop-one-account-or-email'));
   }
   return fields;
 }
@@ -1969,8 +2017,8 @@ async function groupOrganizingFields(db: Pool, initiativeId: string, decryptCont
 }
 
 interface TeamMessageRow {
-  author_id: string;
-  member_id: string;
+  author_id: string | null;
+  member_id: string | null;
   body_enc: Buffer;
   body_sealed: boolean;
   meeting_enc: Buffer | null;
@@ -1988,11 +2036,6 @@ interface TeamMessageRow {
   member_username_hash_enc: Buffer | null;
   franking_tag_enc: Buffer | null;
 }
-
-const TEAM_MESSAGE_COLUMNS = `m.author_id, m.member_id, m.body_enc, m.body_sealed, m.meeting_enc, m.trust_share_enc, m.created_at, m.edited_at,
-  m.answered_at, m.franking_tag_enc, a.handle as author_handle, a.username_enc as author_username_enc,
-  a.username_sealed as author_username_sealed, a.username_hash_enc as author_username_hash_enc, mh.handle as member_handle,
-  mh.username_enc as member_username_enc, mh.username_sealed as member_username_sealed, mh.username_hash_enc as member_username_hash_enc`;
 
 function teamSealedNote(history: boolean, team: boolean): string {
   if (team) {
@@ -2014,23 +2057,49 @@ async function pageTeamThread(
   viewer: InventoryViewer,
   opts: { limit: number; cursor: string | null },
   decryptContent: DecryptContent,
+  km: ContentDecryptor,
 ): Promise<CategoryPage> {
   const offset = decOffset(opts.cursor);
   const team = viewer.isLead;
   if (!team && !viewer.participantId) return { records: [], hasMore: false, cursor: null };
-  const { rows } = await db.query<TeamMessageRow>(
+  const { rows: page0 } = await db.query<{
+    author_id: string | null; member_id: string | null; member_link: string | null; body_enc: Buffer; body_sealed: boolean;
+    meeting_enc: Buffer | null; trust_share_enc: Buffer | null; created_at: Date; edited_at: Date | null; answered_at: Date | null;
+    franking_tag_enc: Buffer | null; content_dek_ref: string;
+  }>(
+    `select m.author_id, m.member_id, m.member_link, m.body_enc, m.body_sealed, m.meeting_enc, m.trust_share_enc, m.created_at,
+            m.edited_at, m.answered_at, m.franking_tag_enc, i.content_dek_ref
+       from team_messages m join initiatives i on i.id = m.initiative_id
+      where m.initiative_id = $1 ${team ? '' : 'and (m.member_id = $4 or m.member_link = $5)'}
+      order by ${team ? 'coalesce(m.member_id::text, m.member_link), ' : ''}m.created_at, m.id limit $2 offset $3`,
     team
-      ? `select ${TEAM_MESSAGE_COLUMNS}
-           from team_messages m join participants a on a.id = m.author_id join participants mh on mh.id = m.member_id
-          where m.initiative_id = $1
-          order by mh.handle, m.created_at, m.id limit $2 offset $3`
-      : `select ${TEAM_MESSAGE_COLUMNS}
-           from team_messages m join participants a on a.id = m.author_id join participants mh on mh.id = m.member_id
-          where m.initiative_id = $1 and m.member_id = $4
-          order by m.created_at, m.id limit $2 offset $3`,
-    team ? [initiativeId, opts.limit + 1, offset] : [initiativeId, opts.limit + 1, offset, viewer.participantId],
+      ? [initiativeId, opts.limit + 1, offset]
+      : [initiativeId, opts.limit + 1, offset, viewer.participantId, await teamThreadLink(db, km, viewer.participantId!)],
   );
-  const hasMore = rows.length > opts.limit;
+  const owners = page0.length ? await teamThreadOwners(db, km, initiativeId, page0[0]!.content_dek_ref, page0) : new Map<string, string>();
+  const ownerOf = (r: { member_id: string | null; member_link: string | null }) =>
+    r.member_id ?? (r.member_link ? owners.get(r.member_link) ?? null : team ? null : viewer.participantId);
+  const ids = [...new Set(page0.flatMap((r) => [ownerOf(r), r.author_id]).filter((id): id is string => id !== null))];
+  const { rows: people } = await db.query<{ id: string; handle: string; username_enc: Buffer | null; username_sealed: Buffer | null; username_hash_enc: Buffer | null }>(
+    'select id, handle, username_enc, username_sealed, username_hash_enc from participants where id = any($1::uuid[])',
+    [ids],
+  );
+  const byId = new Map(people.map((p) => [p.id, p]));
+  const rows: TeamMessageRow[] = page0.flatMap((r) => {
+    const owner = ownerOf(r);
+    const member = byId.get(owner ?? '');
+    const author = byId.get(r.author_id ?? owner ?? '');
+    if (!member || !author) return [];
+    return [{
+      author_id: r.author_id ?? owner, member_id: owner, body_enc: r.body_enc, body_sealed: r.body_sealed, meeting_enc: r.meeting_enc,
+      trust_share_enc: r.trust_share_enc, created_at: r.created_at, edited_at: r.edited_at, answered_at: r.answered_at,
+      franking_tag_enc: r.franking_tag_enc,
+      author_handle: author.handle, author_username_enc: author.username_enc, author_username_sealed: author.username_sealed,
+      author_username_hash_enc: author.username_hash_enc, member_handle: member.handle, member_username_enc: member.username_enc,
+      member_username_sealed: member.username_sealed, member_username_hash_enc: member.username_hash_enc,
+    }];
+  });
+  const hasMore = page0.length > opts.limit;
   const page = hasMore ? rows.slice(0, opts.limit) : rows;
   return {
     records: await Promise.all(page.map((r) => teamMessageRecord(r, team, viewer.participantId, decryptContent))),
@@ -2201,16 +2270,25 @@ async function meetingFields(
   ];
 }
 
-async function buildTeamThreadCategory(db: Pool, initiativeId: string, viewer: InventoryViewer, decryptContent: DecryptContent): Promise<DataCategory> {
-  const page = await pageTeamThread(db, initiativeId, viewer, { limit: DATA_PAGE_SIZE, cursor: null }, decryptContent);
+async function buildTeamThreadCategory(db: Pool, initiativeId: string, viewer: InventoryViewer, decryptContent: DecryptContent, km: ContentDecryptor): Promise<DataCategory> {
+  const page = await pageTeamThread(db, initiativeId, viewer, { limit: DATA_PAGE_SIZE, cursor: null }, decryptContent, km);
   const others: DataRecord = {
     fields: [hiddenFromYou('data.inv.field.other-members-conversations-with-the-team', 'data.inv.fieldNote.only-that-member-and-the-organizing-team-can')],
+  };
+  const { rows: waiting } = viewer.participantId
+    ? await db.query<{ n: number }>('select count(*)::int as n from member_notice_routes where participant_id = $1', [viewer.participantId])
+    : { rows: [{ n: 0 }] };
+  const notices: DataRecord = {
+    fields: [
+      visible('data.inv.field.notices-waiting-to-be-sent', String(waiting[0]?.n ?? 0), 'data.inv.fieldNote.kept-only-until-you-are-told-the-team-wrote'),
+      hiddenFromYou('data.inv.field.other-members-notices-waiting', 'data.inv.fieldNote.kept-only-until-each-member-is-told'),
+    ],
   };
   return {
     key: 'team_thread',
     title: invCopy.teamThread.title,
     description: viewer.isLead ? invCopy.teamThread.leadDescription : invCopy.teamThread.memberDescription,
-    records: viewer.isLead ? page.records : [...page.records, others],
+    records: viewer.isLead ? [...page.records, notices] : [...page.records, others, notices],
     note: page.records.length === 0 ? invCopy.teamThread.emptyNote : undefined,
     pagination: { hasMore: page.hasMore, cursor: page.cursor },
   };
@@ -2263,8 +2341,8 @@ async function buildTrustCategory(db: Pool, initiativeId: string, contentDekRef:
   records.push({
     fields: [
       visible('data.inv.field.members-who-named-you', namedCount >= 2 ? String(namedCount) : 'data.inv.fieldValue.fewer-than-two', 'data.inv.fieldNote.you-are-shown-the-number-only-from-two'),
-      oneWay('data.inv.field.who-named-you', 'data.inv.fieldNote.stored-only-as-encrypted-pairs-and-fingerprints'),
-      oneWay('data.inv.field.nominations-between-other-members', 'data.inv.fieldNote.stored-only-as-encrypted-pairs-and-fingerprints'),
+      keyedOneWay('data.inv.field.who-named-you', 'data.inv.fieldNote.stored-only-as-encrypted-pairs-and-fingerprints'),
+      keyedOneWay('data.inv.field.nominations-between-other-members', 'data.inv.fieldNote.stored-only-as-encrypted-pairs-and-fingerprints'),
     ],
   });
   return { key: 'trust', title: invCopy.trust.title, description: invCopy.trust.description, records };
@@ -2279,9 +2357,9 @@ function teamMuteReferenceField(ref: string | null, own: boolean): DataField {
     : notStored('data.inv.field.team-mute-reference', 'data.inv.fieldNote.set-only-while-our-team-has-muted-you');
 }
 
-// The record a member sees for another member who is not named. It is the same for everyone, and is built
-// without reading anything about that member.
-function withheldParticipantRecord(): DataRecord {
+// The record a member sees for another member who is not named. It is the same for every unnamed member of
+// the group, and nothing in it is about that member alone.
+function withheldParticipantRecord(sealed: GroupSealed): DataRecord {
   return {
     title: invCopy.participants.anotherWithheldTitle,
     fields: [
@@ -2296,15 +2374,15 @@ function withheldParticipantRecord(): DataRecord {
       enc(visible('data.inv.field.avatar-emblem', 'data.inv.fieldValue.leads-only', 'data.inv.fieldNote.only-the-organizers-and-co-organizers-badges'), 1),
       hiddenFromYou('data.inv.field.co-organizer-removal-notice','data.inv.fieldNote.whether-they-are-still-waiting-to-be-told-a-co',
       ),
-      hiddenFromYou('data.inv.field.last-read-the-general-feed', 'data.inv.fieldNote.when-someone-else-last-read-a-chat-is-theirs'),
-      hiddenFromYou('data.inv.field.last-read-the-organizers-room', 'data.inv.fieldNote.when-someone-else-last-read-a-chat-is-theirs'),
-      hiddenFromYou('data.inv.field.last-read-the-support-chat', 'data.inv.fieldNote.when-someone-else-last-read-a-chat-is-theirs'),
-      hiddenFromYou('data.inv.field.last-read-the-conversation-with-the-team', 'data.inv.fieldNote.when-someone-else-last-read-a-chat-is-theirs'),
+      othersMarkerField('data.inv.field.last-read-the-general-feed', OTHERS_READ_NOTE, sealed.markers),
+      othersMarkerField('data.inv.field.last-read-the-organizers-room', OTHERS_READ_NOTE, sealed.markers),
+      othersMarkerField('data.inv.field.last-read-the-support-chat', OTHERS_READ_NOTE, sealed.markers),
+      othersMarkerField('data.inv.field.last-read-the-conversation-with-the-team', OTHERS_READ_NOTE, sealed.markers),
       ...othersTeamReadFields(),
-      hiddenFromYou('data.inv.field.last-read-the-verified-chat', 'data.inv.fieldNote.when-someone-else-last-read-a-chat-is-theirs'),
-      hiddenFromYou('data.inv.field.references-note-cleared-in-the-feed', 'data.inv.fieldNote.when-someone-else-cleared-their-note-is-theirs'),
-      hiddenFromYou('data.inv.field.references-note-cleared-in-the-room', 'data.inv.fieldNote.when-someone-else-cleared-their-note-is-theirs'),
-      hiddenFromYou('data.inv.field.references-note-cleared-in-the-verified-chat', 'data.inv.fieldNote.when-someone-else-cleared-their-note-is-theirs'),
+      othersMarkerField('data.inv.field.last-read-the-verified-chat', OTHERS_READ_NOTE, sealed.markers),
+      othersMarkerField('data.inv.field.references-note-cleared-in-the-feed', OTHERS_REFS_NOTE, sealed.markers),
+      othersMarkerField('data.inv.field.references-note-cleared-in-the-room', OTHERS_REFS_NOTE, sealed.markers),
+      othersMarkerField('data.inv.field.references-note-cleared-in-the-verified-chat', OTHERS_REFS_NOTE, sealed.markers),
       hiddenFromYou('data.inv.field.stopped-being-the-organizer', 'data.inv.fieldNote.whether-somebody-else-once-held-this-initiative'),
       hiddenFromYou('data.inv.field.reset-link-pending', 'data.inv.fieldNote.whether-somebody-else-is-recovering-their-own'),
       hiddenFromYou('data.inv.field.when-they-joined', 'data.inv.fieldNote.the-organizer-sees-a-coarse-bucket-you-see'),
@@ -2314,12 +2392,12 @@ function withheldParticipantRecord(): DataRecord {
       teamMuteReferenceField(null, false),
       hiddenFromYou('data.inv.field.checked-in', 'data.inv.fieldNote.whether-they-checked-in-at-the-strike-is'),
       enc(hiddenFromYou('data.inv.field.notification-preference-contact', 'data.inv.fieldNote.readable-only-by-the-notification-worker-while'), 2),
-      oneWay('data.inv.field.username-index','data.inv.fieldNote.a-one-way-hmac-of-their-display-name-stored-so',
+      keyedOneWay('data.inv.field.username-index','data.inv.fieldNote.a-one-way-hmac-of-their-display-name-stored-so',
       ),
-      oneWay('data.inv.field.username-sign-in-index', 'data.inv.fieldNote.a-one-way-hmac-of-a-hash-their-phone-makes-of-their-display'),
+      keyedOneWay('data.inv.field.username-sign-in-index', 'data.inv.fieldNote.a-one-way-hmac-of-a-hash-their-phone-makes-of-their-display'),
       notStored('data.inv.field.work-email', 'data.inv.fieldNote.never-stored-for-anyone-we-keep-only-the-one'),
-      oneWay('data.inv.field.identity-digest', 'data.inv.fieldNote.a-one-way-hmac-used-only-to-prevent-double-2'),
-      oneWay('data.inv.field.password', 'data.inv.fieldNote.stored-only-as-a-one-way-argon2-hash-the'),
+      keyedOneWay('data.inv.field.identity-digest', 'data.inv.fieldNote.a-one-way-hmac-used-only-to-prevent-double-2'),
+      passwordField('data.inv.field.password', 'data.inv.fieldNote.stored-only-as-a-one-way-argon2-hash-the', sealed.passwords),
       oneWay('data.inv.field.recovery-code', 'data.inv.fieldNote.stored-only-as-a-one-way-argon2-hash-a-lost'),
       hiddenFromYou('data.inv.field.recovery-code-saved', 'data.inv.fieldNote.whether-somebody-else-saved-their-code-is'),
       enc(hiddenFromYou('data.inv.field.confirmed-18-or-older', 'data.inv.fieldNote.their-signup-age-attestation-is-stored-but'), 1),
@@ -2813,6 +2891,7 @@ async function pagePosts(
   mediaUploadsEnabled: boolean,
   decryptContent: DecryptContent,
   audience: PostAudience,
+  km: ContentDecryptor,
 ): Promise<CategoryPage> {
   const before = decKeyset(opts.cursor);
   const params: unknown[] = [initiativeId, opts.limit + 1, audience];
@@ -2864,16 +2943,21 @@ async function pagePosts(
   }
   const roomAnswers = new Map<string, { name: string; answer: 'yes' | 'no' }[]>();
   if (audience === 'leads' && page.length > 0) {
-    const { rows: answerRows } = await db.query<{ post_id: string; handle: string; username_enc: Buffer | null; answer: 'yes' | 'no' }>(
-      `select a.post_id, p.handle, p.username_enc, a.answer
-         from room_meeting_answers a join participants p on p.id = a.participant_id
-        where a.post_id = any($1::uuid[]) order by a.answered_at, a.participant_id`,
-      [page.map((r) => r.id)],
-    );
-    for (const r of answerRows) {
-      const list = roomAnswers.get(r.post_id) ?? [];
-      list.push({ name: (await decryptName(decryptContent, r.username_enc)) ?? r.handle, answer: r.answer });
-      roomAnswers.set(r.post_id, list);
+    const dekRef = (await db.query<{ content_dek_ref: string }>('select content_dek_ref from initiatives where id = $1', [initiativeId])).rows[0]?.content_dek_ref;
+    const answers = dekRef ? await resolvedRoomAnswers(db, km, dekRef, page.map((r) => r.id)) : [];
+    if (answers.length > 0) {
+      const { rows: members } = await db.query<{ id: string; handle: string; username_enc: Buffer | null }>(
+        'select id, handle, username_enc from participants where id = any($1::uuid[])',
+        [[...new Set(answers.map((a) => a.participantId))]],
+      );
+      const byId = new Map(members.map((m) => [m.id, m]));
+      for (const a of answers) {
+        const m = byId.get(a.participantId);
+        if (!m) continue;
+        const list = roomAnswers.get(a.postId) ?? [];
+        list.push({ name: (await decryptName(decryptContent, m.username_enc)) ?? m.handle, answer: a.answer });
+        roomAnswers.set(a.postId, list);
+      }
     }
   }
   const records = await Promise.all(
@@ -2960,6 +3044,7 @@ async function buildRoomCategory(
   viewer: InventoryViewer,
   mediaUploadsEnabled: boolean,
   decryptContent: DecryptContent,
+  km: ContentDecryptor,
 ): Promise<DataCategory> {
   const total = await countRows(
     db,
@@ -2987,7 +3072,7 @@ async function buildRoomCategory(
   }
   const page = await pagePosts(
     db, initiativeId, organizerUsername, viewer,
-    { limit: DATA_PAGE_SIZE, cursor: null }, mediaUploadsEnabled, decryptContent, 'leads',
+    { limit: DATA_PAGE_SIZE, cursor: null }, mediaUploadsEnabled, decryptContent, 'leads', km,
   );
   return {
     key: 'room',
@@ -3031,7 +3116,7 @@ async function buildVerifiedCategory(
   }
   const page = await pagePosts(
     db, initiativeId, organizerUsername, viewer,
-    { limit: DATA_PAGE_SIZE, cursor: null }, mediaUploadsEnabled, decryptContent, 'verified',
+    { limit: DATA_PAGE_SIZE, cursor: null }, mediaUploadsEnabled, decryptContent, 'verified', km,
   );
   return {
     key: 'verified',
@@ -3119,7 +3204,7 @@ async function verifiedEventRecords(
           })(),
           visible('data.inv.field.total-said-they-are-in', String(totals.committed)),
           visible('data.inv.field.total-said-they-did-it', String(totals.tookPart)),
-          oneWay('data.inv.field.who-answered-the-majority-test', 'data.inv.fieldNote.stored-against-participant-ids-and-revealed-to'),
+          keyedOneWay('data.inv.field.who-answered-the-majority-test', 'data.inv.fieldNote.stored-against-participant-ids-and-revealed-to'),
         ]
       : kind === 'strike'
         ? [
@@ -3136,7 +3221,7 @@ async function verifiedEventRecords(
                 ]
               : []),
             visible('data.inv.field.total-strike-commitments', String(totals.committed)),
-            oneWay('data.inv.field.who-else-committed-rsvpd-pledged', 'data.inv.fieldNote.stored-against-participant-ids-and-revealed-to'),
+            keyedOneWay('data.inv.field.who-else-committed-rsvpd-pledged', 'data.inv.fieldNote.stored-against-participant-ids-and-revealed-to'),
             ...(await strikeShiftFields(db, initiativeId, 'verified', decryptContent)),
           ]
         : [
@@ -3144,7 +3229,7 @@ async function verifiedEventRecords(
             enc(dateField('data.inv.field.meeting-end', state.end ? new Date(state.end) : null), 1),
             verifiedDetails('data.inv.field.meeting-details', state, 'meeting-details'),
             visible('data.inv.field.total-meeting-rsvps', String(totals.committed)),
-            oneWay('data.inv.field.who-else-committed-rsvpd-pledged', 'data.inv.fieldNote.stored-against-participant-ids-and-revealed-to'),
+            keyedOneWay('data.inv.field.who-else-committed-rsvpd-pledged', 'data.inv.fieldNote.stored-against-participant-ids-and-revealed-to'),
           ];
     records.push({ title, fields: [...eventFields, ...ownFields] });
   }
@@ -3158,9 +3243,10 @@ async function buildPostsCategory(
   viewer: InventoryViewer,
   mediaUploadsEnabled: boolean,
   decryptContent: DecryptContent,
+  km: ContentDecryptor,
 ): Promise<DataCategory> {
   const [page, total] = await Promise.all([
-    pagePosts(db, initiativeId, organizerUsername, viewer, { limit: DATA_PAGE_SIZE, cursor: null }, mediaUploadsEnabled, decryptContent, 'all'),
+    pagePosts(db, initiativeId, organizerUsername, viewer, { limit: DATA_PAGE_SIZE, cursor: null }, mediaUploadsEnabled, decryptContent, 'all', km),
     countRows(db, `select count(*) as count from posts where initiative_id = $1 and audience = 'all'`, [initiativeId]),
   ]);
 
@@ -3178,7 +3264,7 @@ function pollVotesDisclosureRecord(): DataRecord {
   return {
     title: invCopy.pollVotes.othersTitle,
     fields: [
-      oneWay('data.inv.field.who-voted-which-way','data.inv.fieldNote.while-a-poll-is-open-every-participants-vote',
+      keyedOneWay('data.inv.field.who-voted-which-way','data.inv.fieldNote.while-a-poll-is-open-every-participants-vote',
       ),
     ],
   };
@@ -3271,7 +3357,7 @@ async function pagePollVotes(
                   return stored.opening ? openable(field, stored.opening) : field;
                 })()]
               : []),
-            oneWay('data.inv.field.who-voted-which-way', 'data.inv.fieldNote.stored-against-a-participant-id-but-revealed'),
+            keyedOneWay('data.inv.field.who-voted-which-way', 'data.inv.fieldNote.stored-against-a-participant-id-but-revealed'),
             ...(() => {
               const mine = ownVotes.get(poll.id);
               if (!mine) return [];
@@ -3419,7 +3505,7 @@ function agreementsDisclosureRecord(): DataRecord {
   return {
     title: invCopy.agreements.othersTitle,
     fields: [
-      oneWay('data.inv.field.who-agreed', 'data.inv.fieldNote.stored-as-post-participant-rows-and-revealed'),
+      keyedOneWay('data.inv.field.who-agreed', 'data.inv.fieldNote.stored-as-post-participant-rows-and-revealed'),
     ],
   };
 }
@@ -3430,9 +3516,12 @@ async function pageAgreements(
   viewer: InventoryViewer,
   opts: { limit: number; cursor: string | null },
   decryptContent: DecryptContent,
+  km: ContentDecryptor,
 ): Promise<CategoryPage> {
   if (viewer.role !== 'participant') return { records: [], hasMore: false, cursor: null };
   const offset = decOffset(opts.cursor);
+  const seat = await answerSeat(db, km, viewer.subjectId);
+  const ownLinks = seat ? (await agreedPostIdsOf(db, initiativeId)).map((postId) => seatLink(seat, 'agreement', postId)) : [];
   const { rows } = await db.query<{
     content_enc: Buffer | null;
     question_enc: Buffer | null;
@@ -3443,9 +3532,9 @@ async function pageAgreements(
   }>(
     `select p.content_enc, p.question_enc, p.meta_enc, pa.created_at_enc, p.withheld_at, p.type, ${POST_AUTHOR_COLUMNS}
      from post_agreements pa join posts p on p.id = pa.post_id left join participants a on a.id = p.author_participant_id
-     where p.initiative_id = $1 and pa.participant_id = $2
+     where p.initiative_id = $1 and (pa.participant_id = $2 or pa.member_link = any($5::text[]))
      order by p.id limit $3 offset $4`,
-    [initiativeId, viewer.subjectId, opts.limit + 1, offset],
+    [initiativeId, viewer.subjectId, opts.limit + 1, offset, ownLinks],
   );
   const hasMore = rows.length > opts.limit;
   const page = hasMore ? rows.slice(0, opts.limit) : rows;
@@ -3547,6 +3636,10 @@ async function buildHandoverOfferCategory(
   if (!live) return null;
   const from = await displayNameForParticipant(db, live.fromParticipantId, km);
   const to = await displayNameForParticipant(db, live.toParticipantId, km);
+  const { rows: [held] } = await db.query<{ sealed: boolean }>(
+    "select (outgoing_password_hash like 'k1.%') as sealed from organizer_handover_offers where initiative_id = $1 and status = 'offered'",
+    [initiativeId],
+  );
   return {
     key: 'organizer_handover_offers',
     title: invCopy.handoverOffer.title,
@@ -3561,7 +3654,7 @@ async function buildHandoverOfferCategory(
             live.stayCoOrganizer ? 'data.inv.fieldValue.yes' : 'data.inv.fieldValue.no',
           ),
           dateField('data.inv.field.handover-lapses', live.expiresAt, 'data.inv.fieldNote.handover-lapses'),
-          oneWay('data.inv.field.handover-new-member-password', 'data.inv.fieldNote.handover-new-member-password'),
+          passwordField('data.inv.field.handover-new-member-password', 'data.inv.fieldNote.handover-new-member-password', held?.sealed === true),
           ...(live.holdsOutgoingKey
             ? [
                 oneWay(KEYS_LABEL, 'data.inv.fieldNote.the-outgoing-organizers-private-key-locked-on-their-device'),
@@ -3916,17 +4009,56 @@ async function buildReturnRequestsCategory(
   viewer: InventoryViewer,
   km: ContentDecryptor,
 ): Promise<DataCategory | null> {
-  const { rows } = await db.query<{
-    participant_id: string;
-    method: string;
-    status: string;
-    created_at: Date;
-    eligible_at: Date | null;
-    decided_at: Date | null;
-    holds_password: boolean;
-    holds_key: boolean;
-    holds_salt: boolean;
-  }>(
+  const rows = await returnRequestRows(db, initiativeId, viewer, DATA_PAGE_SIZE + 1, 0);
+  if (rows.length === 0) return null;
+  const hasMore = rows.length > DATA_PAGE_SIZE;
+  return {
+    key: 'organizer_returns',
+    title: invCopy.orgReturn.title,
+    description: invCopy.orgReturn.description,
+    records: await returnRequestRecords(db, hasMore ? rows.slice(0, DATA_PAGE_SIZE) : rows, viewer, km),
+    pagination: { hasMore, cursor: hasMore ? encOffset(DATA_PAGE_SIZE) : null },
+  };
+}
+
+async function pageReturnRequests(
+  db: Pool,
+  initiativeId: string,
+  viewer: InventoryViewer,
+  opts: { limit: number; cursor: string | null },
+  km: ContentDecryptor,
+): Promise<CategoryPage> {
+  const offset = decOffset(opts.cursor);
+  const rows = await returnRequestRows(db, initiativeId, viewer, opts.limit + 1, offset);
+  const hasMore = rows.length > opts.limit;
+  return {
+    records: await returnRequestRecords(db, hasMore ? rows.slice(0, opts.limit) : rows, viewer, km),
+    hasMore,
+    cursor: hasMore ? encOffset(offset + opts.limit) : null,
+  };
+}
+
+type ReturnRequestRow = {
+  participant_id: string;
+  method: string;
+  status: string;
+  created_at: Date;
+  eligible_at: Date | null;
+  decided_at: Date | null;
+  holds_password: boolean;
+  holds_key: boolean;
+  holds_salt: boolean;
+  password_sealed: boolean | null;
+};
+
+async function returnRequestRows(
+  db: Pool,
+  initiativeId: string,
+  viewer: InventoryViewer,
+  limit: number,
+  offset: number,
+): Promise<ReturnRequestRow[]> {
+  const { rows } = await db.query<ReturnRequestRow>(
     `select r.participant_id, r.method,
             case
               when r.status = 'awaiting_proof' and r.proof_expires_at <= now() then 'expired'
@@ -3935,17 +4067,26 @@ async function buildReturnRequestsCategory(
             end as status,
             r.created_at, r.eligible_at, r.decided_at,
             (r.pending_password_hash is not null) as holds_password,
+            (r.pending_password_hash like 'k1.%') as password_sealed,
             (r.pending_password_salt is not null) as holds_salt,
             -- v3.13 (migration 1796000000000): the key locked under that password, held with it.
             (r.pending_private_key_by_password is not null) as holds_key
        from organizer_returns r
       where r.initiative_id = $1
         and (r.participant_id = $2 or ($3 and r.status = 'pending' and ${pendingReturnStillLive('r')}))
-      order by r.created_at desc
-      limit ${DATA_PAGE_SIZE}`,
-    [initiativeId, viewer.participantId, viewer.isLead],
+      order by r.created_at desc, r.id desc
+      limit $4 offset $5`,
+    [initiativeId, viewer.participantId, viewer.isLead, limit, offset],
   );
-  if (rows.length === 0) return null;
+  return rows;
+}
+
+async function returnRequestRecords(
+  db: Pool,
+  rows: ReturnRequestRow[],
+  viewer: InventoryViewer,
+  km: ContentDecryptor,
+): Promise<DataRecord[]> {
   const records: DataRecord[] = [];
   for (const row of rows) {
     const name = await displayNameForParticipant(db, row.participant_id, km);
@@ -3958,7 +4099,7 @@ async function buildReturnRequestsCategory(
         dateField('data.inv.field.return-takes-effect', row.eligible_at, 'data.inv.fieldNote.return-takes-effect'),
         dateField('data.inv.field.return-settled-on', row.decided_at),
         row.holds_password
-          ? oneWay('data.inv.field.return-chosen-password', 'data.inv.fieldNote.return-chosen-password')
+          ? passwordField('data.inv.field.return-chosen-password', 'data.inv.fieldNote.return-chosen-password', row.password_sealed === true)
           : notStored('data.inv.field.return-chosen-password', 'data.inv.fieldNote.return-chosen-password'),
         ...(row.holds_key
           ? [
@@ -3983,12 +4124,7 @@ async function buildReturnRequestsCategory(
       ],
     });
   }
-  return {
-    key: 'organizer_returns',
-    title: invCopy.orgReturn.title,
-    description: invCopy.orgReturn.description,
-    records,
-  };
+  return records;
 }
 
 // Records of one of the organizers removing a post they did not write. The main organizer sees who removed
@@ -4103,8 +4239,15 @@ async function buildBookmarksCategory(
     `select count(*) as count from post_bookmarks pb join posts p on p.id = pb.post_id
       where p.initiative_id = $1 ${visibleAudience}
         and (pb.scope = 'global'
-             or (pb.owner_role = $2 and ($3::uuid is null or pb.owner_participant_id = $3)))`,
-    [initiativeId, viewer.role, viewer.role === 'participant' ? viewer.subjectId : null],
+             or (pb.owner_role = $2 and ($3::uuid is null or pb.owner_participant_id = $3 or pb.owner_link = any($4::text[]))))`,
+    [
+      initiativeId,
+      viewer.role,
+      viewer.role === 'participant' ? viewer.subjectId : null,
+      viewer.role === 'participant'
+        ? await ownBookmarkLinks(db, km, { role: 'participant', subjectId: viewer.subjectId }, await ownBookmarkedPosts(db, km, viewer.subjectId))
+        : [],
+    ],
   );
   const roomTotal = viewer.isLead
     ? 0
@@ -4137,13 +4280,22 @@ async function buildBookmarksCategory(
       }]
     : [];
   const page = await pageBookmarks(db, initiativeId, viewer, { limit: DATA_PAGE_SIZE, cursor: null }, km);
+  const ownList = viewer.participantId ? await indexedBookmarkPosts(db, km, viewer.participantId) : null;
+  const listRecord: DataRecord = {
+    fields: [
+      ownList === null
+        ? notStored('data.inv.field.your-list-of-bookmarked-posts', 'data.inv.fieldNote.which-posts-you-bookmarked-kept-so-yours-can-be-found')
+        : enc(visible('data.inv.field.your-list-of-bookmarked-posts', String(ownList.length), 'data.inv.fieldNote.which-posts-you-bookmarked-kept-so-yours-can-be-found'), 1),
+      enc(hiddenFromYou('data.inv.field.other-members-lists-of-bookmarked-posts', 'data.inv.fieldNote.each-members-own-list-shown-to-no-one-else'), 1),
+    ],
+  };
   return {
     key: 'bookmarks',
     title: invCopy.bookmarks.title,
     description: invCopy.bookmarks.description,
     records: viewer.isLead
-      ? [...page.records, ...verifiedWithheld]
-      : [...page.records, ...verifiedWithheld, {
+      ? [...page.records, ...verifiedWithheld, listRecord]
+      : [...page.records, ...verifiedWithheld, listRecord, {
           title: invCopy.bookmarks.roomWithheldTitle,
           fields: [
             enc(
@@ -4196,7 +4348,13 @@ async function pageBookmarks(
 }
 
 // The main organizer sees only how many agreements are recorded, not who agreed with what.
-async function buildAgreementsCategory(db: Pool, initiativeId: string, viewer: InventoryViewer, decryptContent: DecryptContent): Promise<DataCategory> {
+async function buildAgreementsCategory(
+  db: Pool,
+  initiativeId: string,
+  viewer: InventoryViewer,
+  decryptContent: DecryptContent,
+  km: ContentDecryptor,
+): Promise<DataCategory> {
   if (viewer.role === 'organizer') {
     const total = await countRows(
       db,
@@ -4211,14 +4369,14 @@ async function buildAgreementsCategory(db: Pool, initiativeId: string, viewer: I
         {
           fields: [
             visible('data.inv.field.total-agreements-recorded', String(total)),
-            oneWay('data.inv.field.who-agreed', 'data.inv.fieldNote.each-agreement-is-stored-as-a-post-participant'),
+            keyedOneWay('data.inv.field.who-agreed', 'data.inv.fieldNote.each-agreement-is-stored-as-a-post-participant'),
           ],
         },
       ],
     };
   }
 
-  const page = await pageAgreements(db, initiativeId, viewer, { limit: DATA_PAGE_SIZE, cursor: null }, decryptContent);
+  const page = await pageAgreements(db, initiativeId, viewer, { limit: DATA_PAGE_SIZE, cursor: null }, decryptContent, km);
   return {
     key: 'agreements',
     title: invCopy.agreements.title,
@@ -4259,9 +4417,9 @@ async function buildCommitmentsCategory(
     ...(myTest?.took_part_from ? [{ ...dateField('data.inv.field.counted-from-you-did-it', myTest.took_part_from, 'data.inv.fieldNote.rounded-up-to-the-next-five-minute-update'), deletedOnLeave: true }] : []),
     visible('data.inv.field.total-said-they-are-in', String(testTotals.committed)),
     visible('data.inv.field.total-said-they-did-it', String(testTotals.tookPart)),
-    oneWay('data.inv.field.who-answered-the-majority-test', 'data.inv.fieldNote.stored-against-participant-ids-and-revealed-to'),
+    keyedOneWay('data.inv.field.who-answered-the-majority-test', 'data.inv.fieldNote.stored-against-participant-ids-and-revealed-to'),
   ];
-  const shiftFields = await ownShiftFields(db, viewer, decryptContent);
+  const shiftFields = await ownShiftFields(db, initiativeId, viewer, decryptContent, km);
 
   const me = seat
     ? (
@@ -4308,7 +4466,7 @@ async function buildCommitmentsCategory(
             visible('data.inv.field.strike-commitments-count-only', String(strikeCount)),
             visible('data.inv.field.meeting-rsvps-count-only', String(meetingCount)),
             visible('data.inv.field.authorization-pledges-count-only', String(pledgeCount)),
-            oneWay('data.inv.field.who-else-committed-rsvpd-pledged', 'data.inv.fieldNote.stored-against-participant-ids-and-revealed-to'),
+            keyedOneWay('data.inv.field.who-else-committed-rsvpd-pledged', 'data.inv.fieldNote.stored-against-participant-ids-and-revealed-to'),
             ...ownCommitmentFields,
             ...ownTestFields,
             ...shiftFields,
@@ -4329,7 +4487,7 @@ async function buildCommitmentsCategory(
           visible('data.inv.field.total-strike-commitments', String(strikeCount)),
           visible('data.inv.field.total-meeting-rsvps', String(meetingCount)),
           visible('data.inv.field.total-pledges', String(pledgeCount)),
-          oneWay('data.inv.field.who-else-committed-rsvpd-pledged', 'data.inv.fieldNote.stored-against-participant-ids-and-revealed-to'),
+          keyedOneWay('data.inv.field.who-else-committed-rsvpd-pledged', 'data.inv.fieldNote.stored-against-participant-ids-and-revealed-to'),
           ...ownTestFields,
           ...shiftFields,
         ],
@@ -4529,7 +4687,7 @@ function blocklistRecords(entries: Array<{ label: string | null; labelSealed: bo
             form: 'text', sealed: e.label, purpose: 'blocklist-label', channel: 'leads',
           })
         : enc(visible('data.inv.field.label', e.label ?? '(no label)'), 1),
-      oneWay('data.inv.field.blocked-email'),
+      keyedOneWay('data.inv.field.blocked-email'),
       encIfPresent(dateField('data.inv.field.added', e.createdAt ? new Date(e.createdAt) : null), 1),
     ],
   }));
@@ -4616,6 +4774,7 @@ async function pageSupport(
   viewer: InventoryViewer,
   opts: { limit: number; cursor: string | null },
   decryptContent: DecryptContent,
+  km: ContentDecryptor,
 ): Promise<CategoryPage> {
   const offset = decOffset(opts.cursor);
   const { rows: convRows } = await db.query<{
@@ -4624,11 +4783,12 @@ async function pageSupport(
     member_read_at: Date | null;
     owned: boolean;
   }>(
-    `select handle, kind, member_read_at, (author_participant_id = $1) as owned from support_conversations
-      where author_participant_id = $1
+    `select handle, kind, member_read_at, coalesce(author_participant_id = $1 or author_link = any($3::text[]), false) as owned
+       from support_conversations
+      where author_participant_id = $1 or author_link = any($3::text[])
          or ($2::text is not null and initiative_id = $2 and owner_role = 'organizer'
-             and author_participant_id is null)`,
-    [viewer.participantId, viewer.role === 'organizer' ? initiativeId : null],
+             and author_participant_id is null and author_link is null)`,
+    [viewer.participantId, viewer.role === 'organizer' ? initiativeId : null, await ownThreadLinks(db, km, viewer.participantId)],
   );
   if (convRows.length === 0) return { records: [], hasMore: false, cursor: null };
   const kindByHandle = new Map(convRows.map((r) => [r.handle, r.kind]));
@@ -4709,16 +4869,16 @@ function supportDisclosureRecord(): DataRecord {
   };
 }
 
-async function hasOwnSupportNote(db: Pool, initiativeId: string, viewer: InventoryViewer): Promise<boolean> {
+async function hasOwnSupportNote(db: Pool, initiativeId: string, viewer: InventoryViewer, km: ContentDecryptor): Promise<boolean> {
   const { rows } = await db.query<{ has: boolean }>(
     `select exists(
        select 1 from support_notes n join support_conversations c on c.handle = n.handle
        where n.note_enc is not null
-         and (c.author_participant_id = $1
+         and (c.author_participant_id = $1 or c.author_link = any($3::text[])
               or ($2::text is not null and c.initiative_id = $2 and c.owner_role = 'organizer'
-                  and c.author_participant_id is null))
+                  and c.author_participant_id is null and c.author_link is null))
      ) as has`,
-    [viewer.participantId, viewer.role === 'organizer' ? initiativeId : null],
+    [viewer.participantId, viewer.role === 'organizer' ? initiativeId : null, await ownThreadLinks(db, km, viewer.participantId)],
   );
   return rows[0]?.has ?? false;
 }
@@ -4728,18 +4888,19 @@ async function buildSupportCategory(
   initiativeId: string,
   viewer: InventoryViewer,
   decryptContent: DecryptContent,
+  km: ContentDecryptor,
 ): Promise<DataCategory> {
   const [page, hasNote, convRow] = await Promise.all([
-    pageSupport(db, initiativeId, viewer, { limit: DATA_PAGE_SIZE, cursor: null }, decryptContent),
-    hasOwnSupportNote(db, initiativeId, viewer),
+    pageSupport(db, initiativeId, viewer, { limit: DATA_PAGE_SIZE, cursor: null }, decryptContent, km),
+    hasOwnSupportNote(db, initiativeId, viewer, km),
     db
       .query<{ created_at_enc: Buffer | null }>(
         `select created_at_enc from support_conversations
           where kind = 'member'
-            and (author_participant_id = $1
+            and (author_participant_id = $1 or author_link = any($3::text[])
                  or ($2::text is not null and initiative_id = $2 and owner_role = 'organizer'
-                     and author_participant_id is null))`,
-        [viewer.participantId, viewer.role === 'organizer' ? initiativeId : null],
+                     and author_participant_id is null and author_link is null))`,
+        [viewer.participantId, viewer.role === 'organizer' ? initiativeId : null, await ownThreadLinks(db, km, viewer.participantId)],
       )
       .then((r) => r.rows[0] ?? null),
   ]);
@@ -4867,11 +5028,14 @@ function reportOutcome(resolution: string): Copy {
 // The reports the viewer filed: reason, the copy of the post kept with it, their note, status and outcome.
 // Others' reports are listed as existing and withheld. An operator's private note, and whether the
 // reported author was an organizer, are listed without being shown.
-async function buildReportsCategory(db: Pool, initiativeId: string, viewer: InventoryViewer, decryptContent: DecryptContent): Promise<DataCategory> {
+async function buildReportsCategory(db: Pool, initiativeId: string, viewer: InventoryViewer, decryptContent: DecryptContent, km: ContentDecryptor): Promise<DataCategory> {
   const total = viewer.participantId
-    ? await countRows(db, 'select count(*) as count from reports where reporter_participant_id = $1', [viewer.participantId])
+    ? await countRows(db, 'select count(*) as count from reports where reporter_participant_id = $1 or reporter_link = any($2::text[])', [
+        viewer.participantId,
+        (await filerLinks(db, km, viewer.participantId)).links,
+      ])
     : 0;
-  const reports = await listOwnReports(db, { reporterParticipantId: viewer.participantId }, { limit: DATA_PAGE_SIZE + 1, offset: 0 });
+  const reports = await listOwnReports(db, { reporterParticipantId: viewer.participantId }, km, { limit: DATA_PAGE_SIZE + 1, offset: 0 });
   const hasMore = reports.length > DATA_PAGE_SIZE;
   const deletedOnLeave = viewer.role === 'participant';
   const othersDisclosure: DataRecord = {
@@ -4960,9 +5124,10 @@ async function pageReports(
   viewer: InventoryViewer,
   opts: { limit: number; cursor: string | null },
   decryptContent: DecryptContent,
+  km: ContentDecryptor,
 ): Promise<CategoryPage> {
   const offset = decOffset(opts.cursor);
-  const reports = await listOwnReports(db, { reporterParticipantId: viewer.participantId }, { limit: opts.limit + 1, offset });
+  const reports = await listOwnReports(db, { reporterParticipantId: viewer.participantId }, km, { limit: opts.limit + 1, offset });
   const hasMore = reports.length > opts.limit;
   return {
     records: await reportRecords(hasMore ? reports.slice(0, opts.limit) : reports, viewer.role === 'participant', decryptContent),
@@ -5318,7 +5483,7 @@ export async function buildKeyViewPage(
   const matching = (records: DataRecord[], cat: DataCategory): KeyViewRow[] =>
     records.flatMap((record) =>
       record.fields
-        .filter((f) => (keyNum === 'e2ee' ? f.sealed === true : f.encKey === keyNum))
+        .filter((f) => (keyNum === 'e2ee' ? f.sealed === true : f.encKey === keyNum || f.fingerprintKey === keyNum))
         .map((field) => ({ categoryKey: cat.key, categoryTitle: cat.title, field })),
     );
 

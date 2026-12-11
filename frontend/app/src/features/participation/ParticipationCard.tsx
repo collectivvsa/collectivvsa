@@ -1,12 +1,14 @@
 // Participation over time, for every member: each ended poll, meeting, strike and structure test with how
 // many took part, never who, and this week's count of organizing conversations, from meetings marked held.
+import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Card } from '../../components/ui';
 import { NoteMark, type NoteMarkName } from '../../components/noteMarks';
 import { cardMark } from '../../components/cardMark';
 import { useAuth } from '../../auth/AuthContext';
-import { getParticipation } from '../../api/initiatives';
+import { getParticipation, getParticipationEarlier } from '../../api/initiatives';
+import { useWindowedPages, type FetchedPage } from '../../api/windowedPages';
 import type { ParticipationEntry } from '../../api/types';
 import { formatDate, formatNumber } from '../../i18n/dates';
 import { useWorkforceSize } from '../workforce/useWorkforceSize';
@@ -25,6 +27,10 @@ const ROW_KEY: Record<ParticipationEntry['kind'], { of: string; plain: string }>
   test: { of: 'participation.rowTest', plain: 'participation.rowTestPlain' },
 };
 
+function newestFirst(page: { entries: ParticipationEntry[]; earlier?: string | null }): FetchedPage<ParticipationEntry> {
+  return { rows: [...page.entries].reverse(), cursor: page.earlier ?? null, hasMore: Boolean(page.earlier) };
+}
+
 export function ParticipationCard({ initiativeId }: { initiativeId: string }) {
   const { t } = useTranslation();
   const { authFetch } = useAuth();
@@ -33,7 +39,14 @@ export function ParticipationCard({ initiativeId }: { initiativeId: string }) {
     queryKey: ['participation', initiativeId],
     queryFn: () => getParticipation(authFetch, initiativeId),
   });
-  const entries = query.data?.entries ?? [];
+  const first = useMemo(() => (query.data ? newestFirst(query.data) : null), [query.data]);
+  const fetchPage = useCallback(
+    async (cursor: string | null) =>
+      newestFirst(cursor ? await getParticipationEarlier(authFetch, initiativeId, cursor) : await getParticipation(authFetch, initiativeId)),
+    [authFetch, initiativeId],
+  );
+  const w = useWindowedPages(first, fetchPage);
+  const entries = w.rows;
 
   function rowText(e: ParticipationEntry): string {
     const date = formatDate(new Date(e.endedAt));
@@ -56,7 +69,16 @@ export function ParticipationCard({ initiativeId }: { initiativeId: string }) {
           {...cardMark('chart')}
         />
       </div>
-      {query.isSuccess && entries.length === 0 && <p className="text-muted text-sm">{t('participation.empty')}</p>}
+      {query.isSuccess && query.data.entries.length === 0 && <p className="text-muted text-sm">{t('participation.empty')}</p>}
+      {(w.hasEarlier || w.trailTruncated) && (
+        <div className="flex justify-center mb-2">
+          {w.hasEarlier ? (
+            <PageButton label={t('data.loadEarlier')} busy={w.loading === 'earlier'} disabled={w.loading !== null} onClick={w.loadEarlier} />
+          ) : (
+            <PageButton label={t('data.backToStart')} busy={false} disabled={w.loading !== null} onClick={w.reset} />
+          )}
+        </div>
+      )}
       {entries.length > 0 && (
         <ul className="flex flex-col gap-1.5" data-testid="participation-list">
           {entries.map((e, i) => (
@@ -74,6 +96,11 @@ export function ParticipationCard({ initiativeId }: { initiativeId: string }) {
           ))}
         </ul>
       )}
+      {w.hasMore && (
+        <div className="flex justify-center mt-3">
+          <PageButton label={t('data.loadMore')} busy={w.loading === 'more'} disabled={w.loading !== null} onClick={w.loadMore} />
+        </div>
+      )}
       {query.data && (
         <div className="mt-4 border-t border-border pt-3" data-testid="conversations">
           <p className="flex items-center gap-2 text-sm">
@@ -84,5 +111,19 @@ export function ParticipationCard({ initiativeId }: { initiativeId: string }) {
         </div>
       )}
     </Card>
+  );
+}
+
+function PageButton({ label, busy, disabled, onClick }: { label: string; busy: boolean; disabled: boolean; onClick: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="font-body text-sm px-4 py-2 rounded-md border border-border text-muted hover:text-text cursor-pointer disabled:opacity-50"
+    >
+      {busy ? t('data.loadingMore') : label}
+    </button>
   );
 }

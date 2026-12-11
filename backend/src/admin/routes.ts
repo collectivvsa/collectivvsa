@@ -10,6 +10,12 @@ import { hashClientIp } from '../lib/hashClientIp.js';
 import { LOGIN_LIMITS, SUPPORT_AVATAR_LIMITS, WRITE_LIMITS } from '../lib/rateLimits.js';
 import { ADMIN_REFRESH_COOKIE, clearAdminRefreshCookie, setAdminRefreshCookie } from '../auth/cookies.js';
 import { requireAdmin } from './authenticate.js';
+import {
+  getOperatorNotificationSettings,
+  saveOperatorNotificationSettings,
+  settingsProblem,
+  type OperatorNotificationSettings,
+} from './notificationSettings.js';
 import { dismissOperatorReferences, listOperatorReferences } from './operatorChatMentions.js';
 import {
   findAdminByUsername,
@@ -444,6 +450,59 @@ export async function registerAdminRoutes(app: FastifyInstance, config: Config):
       await logAdminAccess(adminDb, request.admin.adminId, '/admin/profile', 200).catch(() => undefined);
       const profile = await getAdminProfile(adminDb, request.admin.adminId);
       return profile ?? emptyProfile;
+    },
+  );
+
+  const notificationSettingsSchema = {
+    body: {
+      type: 'object',
+      required: ['notifyEmail', 'notifyContactUs', 'notifyReports', 'summaryHour', 'summaryTimeZone', 'language'],
+      additionalProperties: false,
+      properties: {
+        notifyEmail: { type: ['string', 'null'], maxLength: 254 },
+        notifyContactUs: { type: 'boolean' },
+        notifyReports: { type: 'boolean' },
+        summaryHour: { type: ['integer', 'null'], minimum: 0, maximum: 23 },
+        summaryTimeZone: { type: ['string', 'null'], maxLength: 64 },
+        language: { type: 'string', enum: ['en', 'es'] },
+      },
+    },
+  } as const;
+
+  // The signed-in operator's own notification email and choices. Read and changed for their account only,
+  // and logged.
+  app.get('/admin/notification-settings', { preHandler: authGate }, async (request, reply) => {
+    if (!request.admin) {
+      reply.code(401);
+      return { error: 'unauthorized' };
+    }
+    const settings = await getOperatorNotificationSettings(adminDb, request.admin.adminId);
+    await logAdminAccess(adminDb, request.admin.adminId, '/admin/notification-settings', 200).catch(() => undefined);
+    return settings ?? { notifyEmail: null, notifyContactUs: false, notifyReports: false, summaryHour: null, summaryTimeZone: null, language: 'en' };
+  });
+
+  // Saves the whole set. Any choice needs an email, the summary an hour and a real time zone.
+  app.put<{ Body: OperatorNotificationSettings }>(
+    '/admin/notification-settings',
+    { schema: notificationSettingsSchema, preHandler: [authGate, adminWriteRateLimit] },
+    async (request, reply) => {
+      if (!request.admin) {
+        reply.code(401);
+        return { error: 'unauthorized' };
+      }
+      const settings: OperatorNotificationSettings = {
+        ...request.body,
+        notifyEmail: clean(request.body.notifyEmail),
+        summaryTimeZone: clean(request.body.summaryTimeZone),
+      };
+      const problem = settingsProblem(settings);
+      if (problem) {
+        reply.code(400);
+        return { error: problem };
+      }
+      await saveOperatorNotificationSettings(adminDb, request.admin.adminId, settings);
+      await logAdminAccess(adminDb, request.admin.adminId, '/admin/notification-settings', 200).catch(() => undefined);
+      return (await getOperatorNotificationSettings(adminDb, request.admin.adminId)) ?? settings;
     },
   );
 

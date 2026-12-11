@@ -123,7 +123,7 @@ export async function registerOwnBookmarkHistoryRoutes(app: FastifyInstance, con
             skipped.push({ postId: sent.postId, reason: 'changed' });
             continue;
           }
-          if (!(await writeOwnBookmarkNameSealed(client, viewer, sent.postId, await km.wrapDek(dekRef, sent.sealed)))) {
+          if (!(await writeOwnBookmarkNameSealed(client, viewer, sent.postId, await km.wrapDek(dekRef, sent.sealed), km))) {
             skipped.push({ postId: sent.postId, reason: 'not_plain' });
             continue;
           }

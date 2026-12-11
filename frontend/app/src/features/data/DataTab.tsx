@@ -522,6 +522,13 @@ function FieldProtectionIcon({ field }: { field: DataField }) {
       </span>
     );
   }
+  if (field.fingerprintKey) {
+    return (
+      <span data-testid="fingerprint-key">
+        <FingerprintKeyBadge />
+      </span>
+    );
+  }
   return <OwnProtectionIcon field={field} />;
 }
 
@@ -681,6 +688,24 @@ function SealedKeyBadge() {
   );
 }
 
+function FingerprintKeyBadge({ stacked = true }: { stacked?: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <Tip
+      trigger={
+        <span className="flex flex-col items-center gap-1">
+          {stacked && <KeyGlyph keyNum={1} fill="var(--color-gold)" className="h-9 w-9" />}
+          <NoteMark name="oneWay" fill="var(--mark-quiet)" secondaryFill="var(--color-surface)" size={27} />
+        </span>
+      }
+      triggerLabel={t('data.unlocked.keyedOneWay.label')}
+      triggerClassName="inline-flex items-center cursor-help leading-none bg-transparent border-0 p-0 text-gold"
+      heading={t('data.unlocked.keyedOneWay.label')}
+      lines={[t('data.unlocked.keyedOneWay.body')]}
+    />
+  );
+}
+
 function EncKeyLegend() {
   const { t } = useTranslation();
   return (
@@ -710,6 +735,16 @@ function UnlockedLegend() {
       ),
       label: t('data.unlocked.oneWay.label'),
       body: t('data.unlocked.oneWay.body'),
+    },
+    {
+      icon: (
+        <span className="flex flex-col items-center gap-0.5">
+          <KeyGlyph keyNum={1} fill="var(--color-gold)" className="h-6 w-6" />
+          <NoteMark name="oneWay" className="text-border" fill="var(--mark-quiet)" secondaryFill="var(--color-surface)" size={22} />
+        </span>
+      ),
+      label: t('data.unlocked.keyedOneWay.label'),
+      body: t('data.unlocked.keyedOneWay.body'),
     },
     {
       icon: <NoteMark name="gear" className="text-border" fill="var(--mark-quiet)" size={30} />,
@@ -874,6 +909,7 @@ function KeyView({
           <KeyMark keyNum={keyNum} className="h-9 w-9 shrink-0" />
           <span className="text-[13px] text-muted">
             {t(keyNum === 'e2ee' ? 'data.encBadge.sealed' : keyNum === 1 ? 'data.encBadge.content' : 'data.encBadge.contact')}
+            {keyNum === 1 && <span className="block mt-1">{t('data.keyView.key1Fingerprints')}</span>}
           </span>
         </span>
         <button
@@ -970,6 +1006,11 @@ function KeyFieldRow({ row, columns }: { row: KeyRow; columns: Columns }) {
         >
           {categoryTitle}
         </span>
+        {field.fingerprintKey && (
+          <div className="mt-1.5" data-testid="key-view-fingerprint">
+            <FingerprintKeyBadge stacked={false} />
+          </div>
+        )}
       </div>
       <FieldBody field={field} columns={columns} />
     </div>

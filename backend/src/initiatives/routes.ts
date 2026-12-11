@@ -21,7 +21,7 @@ import { LOCALES, type Locale } from '../i18n/locale.js';
 import { DRAFT_LIMITS, ORGANIZER_BROADCAST_LIMITS, PUBLIC_SUMMARY_LIMITS, WRITE_LIMITS } from '../lib/rateLimits.js';
 import { SMALL_GROUP_THRESHOLD } from '../lib/smallGroup.js';
 import { clearCheckins, countCheckedIn, countParticipants, leadModerationContext } from '../participants/repository.js';
-import { listParticipation, recordParticipation } from '../participation/repository.js';
+import { PARTICIPATION_PAGE, lastCompletedTest, pageParticipation, parseParticipationCursor, recordParticipation } from '../participation/repository.js';
 import { countShiftsOutside, endStrikeShifts, strikeWindowOf, withdrawFromAllShifts } from '../strike/shifts.js';
 import { broadcastStrikeCommitmentCount } from '../strike/commitmentBroadcast.js';
 import { countTest, finalTestTotals, MAX_TEST_ACTION, MAX_TEST_HORIZON_MS, publicTest, readMajorityTest, type MajorityTestState } from '../noShortcuts/majorityTest.js';
@@ -578,21 +578,37 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
 
   // For every member: each finished poll, strike, meeting and structure test with how many took part, as
   // totals only. Entries from the Verified chat go only to those who can read it.
-  app.get<{ Params: { id: string } }>(
+  app.get<{ Params: { id: string }; Querystring: { before?: string } }>(
     '/initiatives/:id/participation',
-    { preHandler: requireAuth(config) },
+    {
+      preHandler: requireAuth(config),
+      schema: {
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { before: { type: 'string', maxLength: 128 } },
+        },
+      },
+    },
     async (request, reply) => {
       const { id: initiativeId } = request.params;
       if (!request.auth || request.auth.initiativeId !== initiativeId) {
         reply.code(403);
         return { error: 'members_only' };
       }
+      const before = request.query.before === undefined ? null : parseParticipationCursor(request.query.before);
+      if (request.query.before !== undefined && !before) {
+        reply.code(400);
+        return { error: 'invalid_cursor' };
+      }
+      const includeVerified = await canReadVerified(app.db, app.keyManager, request.auth, initiativeId);
+      const page = await pageParticipation(app.db, app.keyManager, initiativeId, includeVerified, { before, limit: PARTICIPATION_PAGE });
+      if (before) return page;
       const { rows } = await app.db.query<{ count: number }>(
         'select count from organizing_conversations_weekly where initiative_id = $1 and week = $2',
         [initiativeId, currentEpoch()],
       );
-      const includeVerified = await canReadVerified(app.db, app.keyManager, request.auth, initiativeId);
-      return { entries: await listParticipation(app.db, app.keyManager, initiativeId, includeVerified), conversationsThisWeek: rows[0]?.count ?? 0 };
+      return { ...page, lastTest: await lastCompletedTest(app.db, app.keyManager, initiativeId), conversationsThisWeek: rows[0]?.count ?? 0 };
     },
   );
 
@@ -1762,7 +1778,7 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
       const subjectId = (await memberParticipantId(app.db, request.auth, initiativeId))!;
       const outcome = await mutateUnlessInitiativeFrozen(app.db, initiativeId, async (client) => {
         await withdrawFromStrike(client, subjectId, app.keyManager);
-        await withdrawFromAllShifts(client, initiativeId, 'group', subjectId);
+        await withdrawFromAllShifts(client, initiativeId, 'group', subjectId, app.keyManager);
       });
       if (outcome === 'frozen') {
         reply.code(403);

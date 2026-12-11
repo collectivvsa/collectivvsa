@@ -1,7 +1,8 @@
-// Reports of posts and their review by the operators. A report names its group, reporter, post and
-// author, with a reason and, encrypted with the group's content key, the reporter's note, a copy of the
-// reported text and its details. The operator console sees reports only through opaque references.
+// Reports of posts and their review by the operators. A report names its group, post, author and reason,
+// and its filer by a keyed fingerprint. The filer's note, a copy of the reported text and its details are
+// encrypted with the group's content key. The operator console sees them only through opaque references.
 import type { Pool, PoolClient } from 'pg';
+import { answerSeat, seatLink, type AnswerKeyManager, type AnswerSeat } from '../participants/answerLink.js';
 
 type Queryable = Pool | PoolClient;
 
@@ -108,8 +109,8 @@ export class ReportBudgetExceededError extends Error {
 export async function createReport(
   client: Queryable,
   input: CreateReportInput,
-  km: { wrapDek(dekRef: string, plaintext: string): Promise<Buffer> },
-): Promise<void> {
+  km: { wrapDek(dekRef: string, plaintext: string): Promise<Buffer> } & AnswerKeyManager,
+): Promise<{ newlyReported: boolean }> {
   const dekRes = await client.query<{ content_dek_ref: string }>(
     'select content_dek_ref from initiatives where id = $1',
     [input.initiativeId],
@@ -139,52 +140,71 @@ export async function createReport(
     snapshotBodyEnc,
     input.authorDelegated === true,
   ];
-  const insert = (c: Queryable) =>
+  const insert = (c: Queryable, postRef: string, reporterLink: string) =>
     c.query(
       `insert into reports
          (initiative_id, reporter_participant_id, reporter_role, post_id, author_participant_id,
           author_identified,
-          reason, note_enc, meta_enc, snapshot_body_enc, post_ref, author_ref, initiative_ref)
+          reason, note_enc, meta_enc, snapshot_body_enc, post_ref, author_ref, initiative_ref, reporter_link)
        values ($1, $2, $3, (select id from posts where id = $4), (select id from participants where id = $5),
          $5 is not null,
          $6, $7, $8, $9,
-         coalesce((select post_ref from reports where post_id = $4 limit 1), gen_random_uuid()),
+         $11::uuid,
          case when $5::uuid is not null
                 then coalesce((select author_ref from reports where author_participant_id = $5 limit 1), gen_random_uuid())
               when $10::boolean
                 then coalesce((select author_ref from reports where post_id = $4 and author_ref is not null limit 1), gen_random_uuid())
               else null end,
-         coalesce((select initiative_ref from reports where initiative_id = $1 limit 1), gen_random_uuid()))
+         coalesce((select initiative_ref from reports where initiative_id = $1 limit 1), gen_random_uuid()),
+         $12)
        on conflict do nothing`,
-      params,
+      [...params.slice(0, 1), null, ...params.slice(2), postRef, reporterLink],
     );
 
   const runLocked = async (c: PoolClient) => {
     await c.query('select pg_advisory_xact_lock(hashtext($1))', [`report_ref:${input.initiativeId}`]);
+    const { rows: refRows } = await c.query<{ ref: string }>(
+      'select coalesce((select post_ref from reports where post_id = $1 limit 1), gen_random_uuid()) as ref',
+      [input.postId],
+    );
+    const postRef = refRows[0]!.ref;
+    const seat = await answerSeat(c, km, input.reporterParticipantId);
+    if (!seat || seat.initiativeId !== input.initiativeId) throw new Error('report by a member of another group');
+    const reporterLink = seatLink(seat, 'report', postRef);
     if (input.maxActiveReports != null) {
-      const already = await c.query('select 1 from reports where reporter_participant_id = $1 and post_id = $2 limit 1', [
-        input.reporterParticipantId,
-        input.postId,
-      ]);
+      const already = await c.query(
+        'select 1 from reports where post_id = $2 and (reporter_participant_id = $1 or reporter_link = $3) limit 1',
+        [input.reporterParticipantId, input.postId, reporterLink],
+      );
       if (already.rowCount === 0) {
-        const active = await countActiveReportsForReporter(c, input.reporterParticipantId);
+        const active = await countActiveReportsForReporter(c, km, input.reporterParticipantId);
         if (active >= input.maxActiveReports) {
           throw new ReportBudgetExceededError();
         }
       }
     }
-    await insert(c);
+    await c.query('update reports set reporter_link = $3, reporter_participant_id = null where post_id = $2 and reporter_participant_id = $1', [
+      input.reporterParticipantId,
+      input.postId,
+      reporterLink,
+    ]);
+    const { rowCount: openBefore } = await c.query(
+      "select 1 from reports where post_ref = $1 and status in ('open', 'escalated') limit 1",
+      [postRef],
+    );
+    const { rowCount: added } = await insert(c, postRef, reporterLink);
+    return { newlyReported: openBefore === 0 && added === 1 };
   };
 
   if ('release' in client && typeof (client as PoolClient).release === 'function') {
-    await runLocked(client as PoolClient);
-    return;
+    return runLocked(client as PoolClient);
   }
   const c = await (client as Pool).connect();
   try {
     await c.query('begin');
-    await runLocked(c);
+    const outcome = await runLocked(c);
     await c.query('commit');
+    return outcome;
   } catch (err) {
     await c.query('rollback');
     throw err;
@@ -762,14 +782,28 @@ export interface OwnReport {
 
 // The posts a member has reported, found by the member and never by the organizer seat, so the feed
 // can hide Report on them.
+export async function filerLinks(client: Queryable, km: AnswerKeyManager, participantId: string | null): Promise<{ seat: AnswerSeat | null; links: string[] }> {
+  if (!participantId) return { seat: null, links: [] };
+  const seat = await answerSeat(client, km, participantId);
+  if (!seat) return { seat: null, links: [] };
+  const { rows } = await client.query<{ post_ref: string }>(
+    'select distinct post_ref from reports where initiative_id = $1 and reporter_link is not null',
+    [seat.initiativeId],
+  );
+  return { seat, links: rows.map((r) => seatLink(seat, 'report', r.post_ref)) };
+}
+
 export async function reportedPostIdsForViewer(
   client: Queryable,
+  km: AnswerKeyManager,
   reporterParticipantId: string | null,
 ): Promise<Set<string>> {
   if (!reporterParticipantId) return new Set();
+  const { links } = await filerLinks(client, km, reporterParticipantId);
   const { rows } = await client.query<{ post_id: string }>(
-    'select post_id from reports where reporter_participant_id = $1 and post_id is not null order by created_at desc limit 2000',
-    [reporterParticipantId],
+    `select post_id from reports where (reporter_participant_id = $1 or reporter_link = any($2::text[])) and post_id is not null
+      order by created_at desc limit 2000`,
+    [reporterParticipantId, links],
   );
   return new Set(rows.map((r) => r.post_id));
 }
@@ -777,12 +811,14 @@ export async function reportedPostIdsForViewer(
 // How many of a member's reports are still open or under review, for the limit on open reports.
 export async function countActiveReportsForReporter(
   client: Queryable,
+  km: AnswerKeyManager,
   reporterParticipantId: string | null,
 ): Promise<number> {
   if (!reporterParticipantId) return 0;
+  const { links } = await filerLinks(client, km, reporterParticipantId);
   const { rows } = await client.query<{ count: string }>(
-    "select count(*)::int as count from reports where reporter_participant_id = $1 and status in ('open', 'escalated')",
-    [reporterParticipantId],
+    "select count(*)::int as count from reports where (reporter_participant_id = $1 or reporter_link = any($2::text[])) and status in ('open', 'escalated')",
+    [reporterParticipantId, links],
   );
   return Number(rows[0]?.count ?? 0);
 }
@@ -791,6 +827,7 @@ export async function countActiveReportsForReporter(
 export async function listOwnReports(
   client: Queryable,
   key: { reporterParticipantId: string | null },
+  km: AnswerKeyManager,
   page?: { limit: number; offset: number },
 ): Promise<OwnReport[]> {
   type Row = {
@@ -805,6 +842,7 @@ export async function listOwnReports(
     post_withheld: boolean;
   };
   if (!key.reporterParticipantId) return [];
+  const { links } = await filerLinks(client, km, key.reporterParticipantId);
   const { rows } = await client.query<Row>(
       `select r.reason, r.snapshot_body_enc, r.status, r.created_at, r.resolved_at, r.note_enc, r.meta_enc,
               (r.admin_note_enc is not null) as has_admin_note,
@@ -813,9 +851,9 @@ export async function listOwnReports(
        from reports r
        left join withheld_cases wc on wc.post_ref = r.post_ref
        left join posts p on p.id = r.post_id
-       where r.reporter_participant_id = $1 order by r.created_at desc
-       ${page ? 'limit $2 offset $3' : ''}`,
-      page ? [key.reporterParticipantId, page.limit, page.offset] : [key.reporterParticipantId],
+       where (r.reporter_participant_id = $1 or r.reporter_link = any($2::text[])) order by r.created_at desc
+       ${page ? 'limit $3 offset $4' : ''}`,
+      page ? [key.reporterParticipantId, links, page.limit, page.offset] : [key.reporterParticipantId, links],
     );
   return rows.map((r) => ({
     reason: r.reason,

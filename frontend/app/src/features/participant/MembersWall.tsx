@@ -12,12 +12,12 @@ import { useVerifiedHandles, VerifiedLegend } from '../verified/verified';
 import { LeadEmblemLegend } from '../organizer/LeadEmblemLegend';
 import { useAuth } from '../../auth/AuthContext';
 import { describeError } from '../../api/client';
-import { getMembers, getMembersPage } from '../../api/participants';
+import { getMembersKeepingWindow, getMembersPage } from '../../api/participants';
 import { afterNextMark } from '../../api/rosterMark';
 import { muteParticipant, unmuteParticipant } from '../../api/posts';
 import type { MembersWallResult, VerificationMethod } from '../../api/types';
 import { splitPart } from '../vouch/splitCount';
-import { useWindowedCache } from '../../api/windowedPages';
+import { useWindowedCache, type MovedWindowMark } from '../../api/windowedPages';
 import { shownName, useOpenedNames } from '../../crypto/openedNames';
 
 export function MembersWall({
@@ -41,7 +41,7 @@ export function MembersWall({
   // again and again does not reveal exact join times.
   const query = useQuery({
     queryKey: ['members', initiativeId],
-    queryFn: () => getMembers(authFetch, initiativeId),
+    queryFn: () => getMembersKeepingWindow(queryClient, authFetch, initiativeId),
     refetchInterval: (q) => afterNextMark(q.state.data?.nextMarkInMs),
   });
   const fetchPage = useCallback(
@@ -52,9 +52,9 @@ export function MembersWall({
     [authFetch, initiativeId],
   );
   const write = useCallback(
-    (next: { rows: MembersWallResult['members']; cursor: string | null; hasMore: boolean }) => {
-      queryClient.setQueryData<MembersWallResult>(['members', initiativeId], (old) =>
-        old ? { ...old, members: next.rows, pagination: { cursor: next.cursor, hasMore: next.hasMore } } : old,
+    (next: { rows: MembersWallResult['members']; cursor: string | null; hasMore: boolean; moved: boolean }) => {
+      queryClient.setQueryData<MembersWallResult & MovedWindowMark>(['members', initiativeId], (old) =>
+        old ? { ...old, members: next.rows, pagination: { cursor: next.cursor, hasMore: next.hasMore }, windowMoved: next.moved } : old,
       );
     },
     [initiativeId, queryClient],

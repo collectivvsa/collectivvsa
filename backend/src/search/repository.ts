@@ -308,20 +308,20 @@ export async function searchDocuments(
 // one of the organizers.
 export async function searchTeamThread(
   db: Pool,
-  params: { initiativeId: string; memberId: string; query: string | null; cursor: SearchCursor | null; batch?: number },
+  params: { initiativeId: string; memberId: string; memberLink: string | null; query: string | null; cursor: SearchCursor | null; batch?: number },
   decrypt: DecryptContent,
 ): Promise<SearchPage> {
   const batch = params.batch ?? SEARCH_BATCH;
-  const values: unknown[] = [params.initiativeId, params.memberId, batch];
+  const values: unknown[] = [params.initiativeId, params.memberId, batch, params.memberLink];
   let keyset = '';
   if (params.cursor) {
-    keyset = 'and (m.created_at < $4 or (m.created_at = $4 and m.id < $5))';
+    keyset = 'and (m.created_at < $5 or (m.created_at = $5 and m.id < $6))';
     values.push(params.cursor.createdAt, params.cursor.id);
   }
   const { rows } = await db.query<{ id: string; created_at: Date; body_enc: Buffer; body_sealed: boolean; franking_tag_enc: Buffer | null; author_handle: string }>(
     `select m.id, m.created_at, m.body_enc, m.body_sealed, m.franking_tag_enc, a.handle as author_handle
-       from team_messages m join participants a on a.id = m.author_id
-      where m.initiative_id = $1 and m.member_id = $2 ${keyset}
+       from team_messages m join participants a on a.id = coalesce(m.author_id, $2::uuid)
+      where m.initiative_id = $1 and (m.member_id = $2 or m.member_link = $4) ${keyset}
       order by m.created_at desc, m.id desc
       limit $3`,
     values,

@@ -1,7 +1,9 @@
 // Answers to meetings of the organizing team in the organizers' room. Each of the organizers answers yes
-// or no, and the organizers see every answer by name.
+// or no, and the organizers see every answer by name. An answer is stored under the member's keyed
+// fingerprint for that meeting, and the server works out whose it is to show the name.
 import type { Pool, PoolClient } from 'pg';
 import { pageUsernameDecrypter, sealedNameOf, type SealedName, type UsernameDecryptor } from '../participants/username.js';
+import { adoptLegacyRow, answerLinkKey, answerSeat, ownersOfLinks, seatLink, type AnswerKeyManager } from '../participants/answerLink.js';
 
 type Queryable = Pool | PoolClient;
 
@@ -16,43 +18,90 @@ export interface RoomMeetingAnswer {
   answeredAt: string;
 }
 
-export async function roomAnswersForPosts(
+export async function resolvedRoomAnswers(
   db: Queryable,
-  km: UsernameDecryptor,
+  km: AnswerKeyManager,
   contentDekRef: string,
   postIds: string[],
-): Promise<Map<string, RoomMeetingAnswer[]>> {
-  const out = new Map<string, RoomMeetingAnswer[]>();
-  if (postIds.length === 0) return out;
-  const { rows } = await db.query<{ post_id: string; participant_id: string; handle: string; username_enc: Buffer | null; username_sealed: Buffer | null; username_hash_enc: Buffer | null; answer: RoomAnswer; answered_at: Date }>(
-    `select a.post_id, a.participant_id, p.handle, p.username_enc, p.username_sealed, p.username_hash_enc, a.answer, a.answered_at
-       from room_meeting_answers a join participants p on p.id = a.participant_id
-      where a.post_id = any($1::uuid[])
-      order by a.answered_at, a.participant_id`,
+): Promise<Array<{ postId: string; participantId: string; answer: RoomAnswer; answeredAt: Date }>> {
+  if (postIds.length === 0) return [];
+  const { rows } = await db.query<{ post_id: string; initiative_id: string; participant_id: string | null; member_link: string | null; answer: RoomAnswer; answered_at: Date }>(
+    `select post_id, initiative_id, participant_id, member_link, answer, answered_at from room_meeting_answers
+      where post_id = any($1::uuid[])
+      order by answered_at, coalesce(member_link, participant_id::text)`,
     [postIds],
   );
-  const decrypt = pageUsernameDecrypter(km, contentDekRef);
+  const fingerprinted = rows.filter((r) => r.member_link !== null);
+  const owners = new Map<string, string>();
+  if (fingerprinted.length > 0) {
+    const key = await answerLinkKey(km, contentDekRef);
+    for (const initiativeId of new Set(fingerprinted.map((r) => r.initiative_id))) {
+      const found = await ownersOfLinks(
+        db,
+        key,
+        initiativeId,
+        'room',
+        fingerprinted.filter((r) => r.initiative_id === initiativeId).map((r) => ({ scope: r.post_id, link: r.member_link! })),
+      );
+      for (const [k, v] of found) owners.set(k, v);
+    }
+  }
+  const out: Array<{ postId: string; participantId: string; answer: RoomAnswer; answeredAt: Date }> = [];
   for (const r of rows) {
-    const list = out.get(r.post_id) ?? [];
-    list.push({
-      participantId: r.participant_id,
-      handle: r.handle,
-      name: (await decrypt(r.username_enc)) ?? r.handle,
-      sealedName: await sealedNameOf(km, contentDekRef, r.handle, r.username_sealed, r.username_hash_enc),
-      answer: r.answer,
-      answeredAt: r.answered_at.toISOString(),
-    });
-    out.set(r.post_id, list);
+    const participantId = r.participant_id ?? owners.get(`${r.post_id}:${r.member_link}`);
+    if (participantId) out.push({ postId: r.post_id, participantId, answer: r.answer, answeredAt: r.answered_at });
   }
   return out;
 }
 
-export async function setRoomAnswer(client: Queryable, postId: string, initiativeId: string, participantId: string, answer: RoomAnswer): Promise<void> {
+export async function roomAnswersForPosts(
+  db: Queryable,
+  km: UsernameDecryptor & AnswerKeyManager,
+  contentDekRef: string,
+  postIds: string[],
+): Promise<Map<string, RoomMeetingAnswer[]>> {
+  const out = new Map<string, RoomMeetingAnswer[]>();
+  const answers = await resolvedRoomAnswers(db, km, contentDekRef, postIds);
+  if (answers.length === 0) return out;
+  const { rows: members } = await db.query<{ id: string; handle: string; username_enc: Buffer | null; username_sealed: Buffer | null; username_hash_enc: Buffer | null }>(
+    'select id, handle, username_enc, username_sealed, username_hash_enc from participants where id = any($1::uuid[])',
+    [[...new Set(answers.map((a) => a.participantId))]],
+  );
+  const byId = new Map(members.map((m) => [m.id, m]));
+  const decrypt = pageUsernameDecrypter(km, contentDekRef);
+  for (const a of answers) {
+    const m = byId.get(a.participantId);
+    if (!m) continue;
+    const list = out.get(a.postId) ?? [];
+    list.push({
+      participantId: a.participantId,
+      handle: m.handle,
+      name: (await decrypt(m.username_enc)) ?? m.handle,
+      sealedName: await sealedNameOf(km, contentDekRef, m.handle, m.username_sealed, m.username_hash_enc),
+      answer: a.answer,
+      answeredAt: a.answeredAt.toISOString(),
+    });
+    out.set(a.postId, list);
+  }
+  return out;
+}
+
+export async function setRoomAnswer(
+  client: Queryable,
+  postId: string,
+  initiativeId: string,
+  participantId: string,
+  answer: RoomAnswer,
+  km: AnswerKeyManager,
+): Promise<void> {
+  const seat = await answerSeat(client, km, participantId);
+  if (!seat || seat.initiativeId !== initiativeId) return;
+  await adoptLegacyRow(client, seat, 'room', postId);
   await client.query(
-    `insert into room_meeting_answers (post_id, initiative_id, participant_id, answer)
+    `insert into room_meeting_answers (post_id, initiative_id, member_link, answer)
      values ($1, $2, $3, $4)
-     on conflict (post_id, participant_id) do update set answer = excluded.answer, answered_at = now()`,
-    [postId, initiativeId, participantId, answer],
+     on conflict (post_id, member_link) do update set answer = excluded.answer, answered_at = now()`,
+    [postId, initiativeId, seatLink(seat, 'room', postId), answer],
   );
 }
 

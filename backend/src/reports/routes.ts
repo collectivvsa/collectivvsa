@@ -10,6 +10,7 @@ import { FRANKING_VALUE, frankingMatches, recordWords, sealedAuthor } from '../p
 import { requireAdmin } from '../admin/authenticate.js';
 import { rateLimit } from '../lib/rateLimitHook.js';
 import { REPORT_LIMITS, WRITE_LIMITS } from '../lib/rateLimits.js';
+import { enqueueOperatorAlert } from '../notifications/queue.js';
 import { getAdminProfile, logAdminAccess } from '../admin/repository.js';
 import {
   deletePost,
@@ -39,6 +40,8 @@ import {
   askReportersOfGroup,
   getMergedReportLogForGroup,
   getTakedownLogForGroup,
+  parseCaseLogCursor,
+  type CaseLogCursor,
   getReportFollowupActivity,
   getTakedownActivity,
   refsAwaitingAuthorReply,
@@ -94,6 +97,17 @@ const askSchema = {
 } as const;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const CASE_LOG_QUERY = {
+  type: 'object',
+  additionalProperties: false,
+  properties: { before: { type: 'string', maxLength: 128 } },
+} as const;
+
+function caseLogBefore(value: string | undefined): CaseLogCursor | null | 'invalid' {
+  if (value === undefined) return null;
+  return parseCaseLogCursor(value) ?? 'invalid';
+}
 
 const reportSchema = {
   body: {
@@ -282,9 +296,9 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
         reply.code(403);
         return { error: 'session_superseded' };
       }
-      const alreadyReported = (await reportedPostIdsForViewer(app.db, reporterParticipantRow)).has(post.id);
+      const alreadyReported = (await reportedPostIdsForViewer(app.db, app.keyManager, reporterParticipantRow)).has(post.id);
       if (!alreadyReported) {
-        const active = await countActiveReportsForReporter(app.db, reporterParticipantRow);
+        const active = await countActiveReportsForReporter(app.db, app.keyManager, reporterParticipantRow);
         if (active >= MAX_ACTIVE_REPORTS_PER_MEMBER) {
           reply.code(429);
           return { error: 'too_many_open_reports' };
@@ -292,6 +306,7 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
       }
       // The report is written under the group's row lock, from one reading of the post, so the copied
       // words and their author always come from the same version.
+      let newlyReported = false;
       const client = await app.db.connect();
       try {
         await client.query('begin');
@@ -324,7 +339,7 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
           return { error: 'cannot_report_own' };
         }
         const answerable = answerableFor(reported, attribution);
-        await createReport(client, {
+        ({ newlyReported } = await createReport(client, {
           initiativeId: auth.initiativeId,
           reporterRole: auth.role,
           reporterParticipantId: reporterParticipantRow,
@@ -339,7 +354,7 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
           snapshotVerified: reported.textSealed === true && copyMatches(reported, attribution.frankingTag, attribution.authorKey, request.body),
           authorWasLead: attribution.authorLead,
           maxActiveReports: MAX_ACTIVE_REPORTS_PER_MEMBER,
-        }, app.keyManager);
+        }, app.keyManager));
         await client.query('commit');
       } catch (err) {
         await client.query('rollback').catch(() => undefined);
@@ -350,6 +365,11 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
         throw err;
       } finally {
         client.release();
+      }
+      // When a report makes a post newly reported, the operators who chose it are emailed that a post was
+      // reported, and nothing else.
+      if (newlyReported) {
+        await enqueueOperatorAlert(app.notificationQueue, 'report').catch((err) => app.log.warn({ err }, 'operator alert not queued'));
       }
       reply.code(201);
       return { ok: true };
@@ -657,7 +677,7 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
           (err: unknown) => request.log.error({ err }, 'report resolve: post_deleted broadcast failed after commit'),
         );
       }
-      if (outcome.mutedParticipantId) await publishSelfChanged(app.redis, request.log, outcome.mutedParticipantId, 'an operator mute');
+      if (outcome.mutedParticipantId) await publishSelfChanged(app.redis, request.log, outcome.mutedParticipantId, 'an operator mute', app.db);
       if (request.admin) {
         await logAdminAccess(adminDb, request.admin.adminId, '/admin/reports/:ref/resolve', 200).catch(() => undefined);
       }
@@ -687,9 +707,9 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
           );
           if (held.rows[0]?.frozen || held.rows[0]?.legal_hold) return { kind: 'frozen' as const };
         }
-        const restored = await restoreWithheldPost(client, st.postId);
+        const back = await restoreWithheldPost(client, st.postId);
         await markCaseRestored(client, request.params.ref);
-        return { kind: 'done' as const, restored };
+        return { kind: 'done' as const, restored: back !== null, back, postId: st.postId, initiativeId: st.initiativeId };
       });
       if (outcome.kind === 'not_found') {
         reply.code(404);
@@ -702,6 +722,12 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
       if (outcome.kind === 'frozen') {
         reply.code(409);
         return { error: 'report_frozen' };
+      }
+      if (outcome.back && outcome.initiativeId) {
+        const event = { type: 'post_restored' as const, postId: outcome.postId, createdAt: outcome.back.createdAt.toISOString(), audience: outcome.back.audience };
+        await publishRealtimeEvent(app.redis, outcome.initiativeId, event, audienceForPost(outcome.back.audience)).catch((err: unknown) =>
+          request.log.error({ err }, 'restore: post_restored broadcast failed after commit'),
+        );
       }
       if (request.admin) {
         await logAdminAccess(adminDb, request.admin.adminId, '/admin/reports/:ref/restore-post', 200).catch(() => undefined);
@@ -784,7 +810,7 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
           reply.code(403);
           return { error: 'initiative_frozen' };
         }
-        if (outcome) await publishSelfChanged(app.redis, request.log, authorId, 'an operator unmute');
+        if (outcome) await publishSelfChanged(app.redis, request.log, authorId, 'an operator unmute', app.db);
       }
       if (request.admin) {
         await logAdminAccess(adminDb, request.admin.adminId, '/admin/reports/:ref/unmute-author', 200).catch(() => undefined);
@@ -1005,32 +1031,40 @@ export async function registerReportRoutes(app: FastifyInstance, config: Config)
     },
   );
 
-  // The reporters' answers merged in time order, each marked only as from a member or an operator. Not
-  // logged.
-  app.get<{ Params: { ref: string } }>(
+  // The reporters' answers merged in time order, a page at a time, each answer marked only as a member's,
+  // never as which reporter's. Not logged.
+  app.get<{ Params: { ref: string }; Querystring: { before?: string } }>(
     '/admin/reports/:ref/followup',
-    { preHandler: authGate },
+    { preHandler: authGate, schema: { querystring: CASE_LOG_QUERY } },
     async (request, reply) => {
       if (!UUID_RE.test(request.params.ref)) {
         reply.code(404);
         return { error: 'not_found' };
       }
-      const messages = await getMergedReportLogForGroup(app.db, request.params.ref, app.keyManager);
-      return { messages };
+      const before = caseLogBefore(request.query.before);
+      if (before === 'invalid') {
+        reply.code(400);
+        return { error: 'invalid_cursor' };
+      }
+      return getMergedReportLogForGroup(app.db, request.params.ref, app.keyManager, { before });
     },
   );
 
   // The author's thread about the case, kept apart from the reporters'. Not logged.
-  app.get<{ Params: { ref: string } }>(
+  app.get<{ Params: { ref: string }; Querystring: { before?: string } }>(
     '/admin/reports/:ref/takedown',
-    { preHandler: authGate },
+    { preHandler: authGate, schema: { querystring: CASE_LOG_QUERY } },
     async (request, reply) => {
       if (!UUID_RE.test(request.params.ref)) {
         reply.code(404);
         return { error: 'not_found' };
       }
-      const messages = await getTakedownLogForGroup(app.db, request.params.ref, app.keyManager);
-      return { messages };
+      const before = caseLogBefore(request.query.before);
+      if (before === 'invalid') {
+        reply.code(400);
+        return { error: 'invalid_cursor' };
+      }
+      return getTakedownLogForGroup(app.db, request.params.ref, app.keyManager, { before });
     },
   );
 

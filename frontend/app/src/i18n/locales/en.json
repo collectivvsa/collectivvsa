@@ -285,6 +285,8 @@
         "shown-in-each-members-conversation": "Shown in each member's conversation"
       },
       "field": {
+        "your-list-of-bookmarked-posts": "Your list of bookmarked posts",
+        "other-members-lists-of-bookmarked-posts": "Other members' lists of bookmarked posts",
         "verified-only-events": "Verified-only meetings, strikes and structure tests",
         "verified-documents": "Documents for members verified in person",
         "identity-notice-dismissed": "Identity notice dismissed",
@@ -540,6 +542,8 @@
         "counted-from-you-did-it": "Counted from (you did it)",
         "member": "Member",
         "other-members-conversations-with-the-team": "Other members' conversations with the organizing team",
+        "notices-waiting-to-be-sent": "Notices waiting to be sent",
+        "other-members-notices-waiting": "Other members' notices waiting to be sent",
         "you-named": "You named",
         "named-on": "Named on",
         "deleted-on": "Deleted on",
@@ -612,6 +616,8 @@
         "can-write-to-the-organizing-team-yet": "Can write to the organizing team yet"
       },
       "fieldNote": {
+        "which-posts-you-bookmarked-kept-so-yours-can-be-found": "Which posts you bookmarked, kept so your own bookmarks can be found again. Deleted with your record.",
+        "each-members-own-list-shown-to-no-one-else": "Each member's own list, shown to no one else.",
         "verified-only-events-are-withheld": "The organizing team can schedule a meeting, a strike or a structure test for the members it verified in person alone. Each one and its answers are stored, encrypted with key 1, and withheld from you.",
         "documents-shared-only-with-verified-members_one": "The organizing team can share a document with the members it verified in person alone. Its title and contents are sealed end to end with the Verified chat's key, locked again with key 1, and withheld from you. There is {{count}} of them.",
         "documents-shared-only-with-verified-members_other": "The organizing team can share a document with the members it verified in person alone. Their titles and contents are sealed end to end with the Verified chat's key, locked again with key 1, and withheld from you. There are {{count}} of them.",
@@ -780,11 +786,11 @@
         "the-verified-chat-keeps-its-own-bookmarks_other": "The Verified chat keeps its own bookmarks, shared and private. A shared bookmark's name is sealed with the chat's key and a private one's with its maker's own key, each locked again with key 1 and withheld from you. There are {{count}} of them.",
         "the-organizers-room-keeps-its-own-bookmarks_one": "The organizers' room keeps its own bookmarks, shared and private. A shared bookmark's name is sealed with the room's key and a private one's with its maker's own key, each locked again with key 1 and withheld from you. There is {{count}} of them.",
         "the-organizers-room-keeps-its-own-bookmarks_other": "The organizers' room keeps its own bookmarks, shared and private. A shared bookmark's name is sealed with the room's key and a private one's with its maker's own key, each locked again with key 1 and withheld from you. There are {{count}} of them.",
-        "kept-so-the-new-message-badges-do-not-return": "When you last had messages in view, kept so the new-message counts do not come back each time you sign in. Not encrypted, since the app reads it to know what to show you. Nobody else is given it, not the organizer and not the CollectivvsA team. Deleted with your record.",
+        "kept-so-the-new-message-badges-do-not-return": "When you last had messages in view, kept so the new-message counts do not come back each time you sign in. Nobody else is given it, not the organizer and not the CollectivvsA team. Deleted with your record.",
         "one-date-for-each-members-conversation-the-last-time": "One date for each member's conversation with the organizing team, the last time you opened it, kept so the Members' messages count and its New marks clear for you and nobody else. Not encrypted, since the app reads it to know what to show you. Nobody else is given it, not the organizer and not the CollectivvsA team. Deleted with your record, or with the member's.",
         "when-someone-else-last-read-a-chat-is-theirs": "Stored for every member, the same as for you, and shown to none of them. When somebody else last read a chat is theirs to know. The organizer is not given it either, because reading is not the same as taking part.",
         "recorded-per-device-when-you-switch-push-on": "Recorded for each device when you turn push on there, since your devices may not all use the same language. If none is stored, that device gets English. Deleted with the device when you turn push off.",
-        "kept-so-the-references-note-stays-dismissed": "When you last cleared the note that counts replies to you and posts that name you, so it stays cleared and counts only what came after. One moment per chat, not a record per message. Not encrypted, since the app reads it to know what to show you. Nobody else is given it, not the organizer and not the CollectivvsA team. Deleted with your record.",
+        "kept-so-the-references-note-stays-dismissed": "When you last cleared the note that counts replies to you and posts that name you, so it stays cleared and counts only what came after. One moment per chat, not a record per message. Nobody else is given it, not the organizer and not the CollectivvsA team. Deleted with your record.",
         "when-someone-else-cleared-their-note-is-theirs": "Stored for every member, the same as for you, and shown to none of them. When somebody else stopped being told about messages that name them is theirs to know. The organizer is not given it either.",
         "one-plaintext-link-per-member-this-message": "One link per member named here, not encrypted, so the app can count the note at the top of a chat without reading any message. Only a name already public in this chat can be named, so it says nothing the message does not. Visible to everyone who can read the message, and deleted with it.",
         "a-reset-link-was-requested-for-your-account": "A reset link was requested for your account and sent to your own notification contact. It works once, expires within the hour, and changes nothing unless used. Whoever asked could not see where it went.",
@@ -834,6 +840,8 @@
         "one-number-per-week-never-by-whom-or": "One number per week, never by whom or with whom. Each week is deleted after four weeks.",
         "rounded-up-to-the-next-five-minute-update": "Rounded up to the next five-minute update, so your answer joined the total with everyone else's in that step.",
         "only-that-member-and-the-organizing-team-can": "Stored. Only that member and the organizing team can read them.",
+        "kept-only-until-you-are-told-the-team-wrote": "Kept only until we let you know the organizing team wrote to you, usually seconds, then deleted.",
+        "kept-only-until-each-member-is-told": "Kept only until each member is told, then deleted. Shown to no one.",
         "each-one-is-deleted-thirty-days-after-it": "Each one is deleted thirty days after it was made, or sooner if either of you leaves.",
         "you-are-shown-the-number-only-from-two": "You are shown the number only once two or more have named you, and never who.",
         "stored-only-as-encrypted-pairs-and-fingerprints": "Stored only as encrypted pairs, filed under one-way fingerprints. Shown to no one, not the organizer and not the CollectivvsA team.",
@@ -1250,18 +1258,23 @@
     "erasedIfYouLeaveNote": "These highlighted items are yours and are erased at once if you leave through Settings. Nobody is told you left.",
     "encLegend": "A key marks encrypted data. Key 1 protects posts, messages, polls, documents, and initiative details. Key 2 protects notification addresses and push-subscription details. Both keys are destroyed when the initiative closes, making everything they protect unreadable, including in backups. What members write is also <e>end-to-end encrypted</e> on their devices before it reaches us. The end-to-end key marks those rows.",
     "unlocked": {
-      "intro": "Some fields are stored without encryption. They fall into two categories:",
+      "intro": "Some fields are stored without encryption. They fall into three categories:",
       "oneWay": {
         "label": "One-way fingerprint",
-        "body": "A one-way scramble of something like a work email or a password, which nobody, us included, can turn back. The app compares fingerprints to check a sign-in or spot a duplicate signup, and encrypting them would add a step without adding protection."
+        "body": "A one-way scramble of something like a password, which nobody, us included, can turn back. The app compares fingerprints to check a sign-in."
+      },
+      "keyedOneWay": {
+        "label": "Fingerprint made with key 1",
+        "body": "A one-way fingerprint made with key 1, such as the one that stops anyone joining twice or the one your answers are filed under. Nobody can turn it back, and only key 1 can make the same fingerprint again to find a match. Once the initiative closes and key 1 is destroyed, it matches no one, in older backups too."
       },
       "working": {
         "label": "App working data",
         "body": "Data the app must read to work, such as a post's date, which orders the feed. Encrypting it would slow the app without protecting the posts, whose words are encrypted on their own."
       },
-      "note": "Both categories are fully removed from our live service when the initiative closes. Because they are not encrypted, copies may remain in older backups until those backups expire."
+      "note": "All three are fully removed from our live service when the initiative closes. Because they are not encrypted, copies may remain in older backups until those backups expire."
     },
     "keyView": {
+      "key1Fingerprints": "Rows with the one-way mark are fingerprints this key makes. They are not encrypted, and once the key is destroyed they match no one.",
       "openLabel": "Browse data by encryption key",
       "pickTitle": "Browse by encryption key",
       "pickBody": "When this initiative closes, our two keys are destroyed, making everything they protected permanently unreadable. The end-to-end key is held only on members' devices. Select a key to see every item it protects and the section where that item appears.",
@@ -2167,6 +2180,8 @@
       "post_admin_operator_chat_search": "Searches the team chat, newest first, up to 5,000 messages per request. Nothing about a search is stored.",
       "get_admin_profile": "Loads the signed-in account's own profile: support name, avatar, emblem colors, real name and contact email. Operators and approvers can both reach it.",
       "patch_admin_profile": "An operator or an approver updates their own profile, changing only the fields sent. The support name and avatar show to members on support replies. The real name and contact email appear only on the Team tab.",
+      "get_admin_notification_settings": "Loads the signed-in operator's own notification email and the emails they chose. Approvers are refused.",
+      "put_admin_notification_settings": "An operator saves their own notification email, whether they want an email for each Contact us conversation that starts waiting and for each newly reported post, and the hour and time zone of a daily summary. Approvers are refused.",
       "get_admin_queue_counts": "Returns the badge totals the console polls every 15 seconds: open reports, support conversations awaiting a reply, initiatives under legal hold, and authors of withheld posts waiting for an answer. It returns totals only and is not access-logged.",
       "post_admin_refresh": "Trades the console's refresh cookie for a new access token and rotates the cookie, for operators and approvers alike. A session idle for more than 30 minutes is refused and revoked.",
       "get_admin_reports": "An operator lists the report queue, one row per reported post, and can filter it by status, by reason or by an anonymous author or initiative cluster. Each row carries the reported text, the reporters' notes and the enforcement in effect, but never who wrote or reported it or which initiative it is in.",
@@ -3962,6 +3977,24 @@
     "saving": "Saving…",
     "saveError": "Couldn't save. Please try again."
   },
+  "operatorNotify": {
+    "heading": "Notification emails",
+    "intro": "Emails to you about work waiting in this console. They never name a group, a member or a post: only what is waiting, with a link here.",
+    "emailLabel": "Send them to",
+    "emailPlaceholder": "you@example.com",
+    "contactUs": "When a Contact us conversation starts waiting for a reply",
+    "reports": "When a post is reported",
+    "summary": "A summary once a day: Contact us conversations waiting and reported posts open, and how many are new in the last 24 hours",
+    "summaryHourLabel": "At",
+    "timeZoneLabel": "Time zone",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Saved.",
+    "errorEmailRequired": "Add the email address they should go to.",
+    "errorEmail": "That email address does not look right.",
+    "errorTimeZone": "Choose a time zone from the list.",
+    "error": "Couldn’t save your notification settings. Please try again."
+  },
   "push": {
     "testLocalCta": "Show a test here",
     "testSendCta": "Send one through the app",
@@ -5027,6 +5060,7 @@
     "writeTooltip": "Opens @{{username}}'s conversation with the organizing team"
   },
   "teamThread": {
+    "loadMore": "Load more conversations",
     "channel": "Organizing team",
     "channelWho": "Only you, the organizer and co-organizers",
     "leadChannel": "Members' messages",

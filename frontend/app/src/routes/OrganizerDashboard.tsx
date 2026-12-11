@@ -22,9 +22,9 @@ import { getInitiative, getOrganizerNotifyPreference, updateOrganizerNotifyPrefe
 import { OrganizerRecoveryCodeSetting } from '../features/organizer/OrganizerRecoveryCodeSetting';
 import { ReissueNotice } from '../features/organizer/ReissueNotice';
 import { ReturnRequestsNotice } from '../features/organizer/ReturnRequestsNotice';
-import { getParticipants, getSelf } from '../api/participants';
+import { getParticipantsKeepingWindow, getSelf } from '../api/participants';
 import { afterNextMark } from '../api/rosterMark';
-import { INITIATIVE_POLL_INTERVAL_MS } from '../api/initiativePoll';
+import { summaryGone, summaryPoll } from '../api/initiativePoll';
 import { isSittingOrganizerPost, listPosts } from '../api/posts';
 import { listOpenedDocuments } from '../features/documents/sealedDocuments';
 import { Feed } from '../features/organizer/Feed';
@@ -252,8 +252,6 @@ export default function OrganizerDashboard() {
     });
   }, [settingsFocusNonce, tab]);
 
-  const liveCheckedInCount = useOrganizerRealtime(initiativeId, session?.accessToken ?? null);
-
   const queryClient = useQueryClient();
   const notifyQuery = useQuery({
     queryKey: ['organizer-notify', initiativeId],
@@ -267,15 +265,17 @@ export default function OrganizerDashboard() {
   const initiativeQuery = useQuery({
     queryKey: ['initiative', initiativeId],
     queryFn: () => getInitiative(initiativeId, authFetch),
-    refetchInterval: INITIATIVE_POLL_INTERVAL_MS,
+    refetchInterval: summaryPoll,
   });
+  const groupGone = summaryGone(initiativeQuery);
+  const liveCheckedInCount = useOrganizerRealtime(initiativeId, groupGone ? null : (session?.accessToken ?? null), authFetch);
   const postsQuery = useQuery({
     queryKey: ['posts', initiativeId],
     queryFn: () => fetchNewestPage(queryClient, initiativeId, 'feed', () => listPosts(authFetch, initiativeId)),
   });
   const participantsQuery = useQuery({
     queryKey: ['participants', initiativeId],
-    queryFn: () => getParticipants(authFetch, initiativeId),
+    queryFn: () => getParticipantsKeepingWindow(queryClient, authFetch, initiativeId),
     refetchInterval: (q) => afterNextMark(q.state.data?.nextMarkInMs),
   });
   const selfQuery = useQuery({ queryKey: ['participant-self'], queryFn: () => getSelf(authFetch) });

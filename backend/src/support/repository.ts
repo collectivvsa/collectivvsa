@@ -3,6 +3,7 @@
 // Every message, and the operator's note on a thread, is encrypted with the group's content key.
 import type { Pool, PoolClient } from 'pg';
 import { adminAvatarRefSql } from '../admin/avatarRef.js';
+import { answerLinkKey, answerSeat, ownersOfLinks, seatLink, type AnswerKeyManager } from '../participants/answerLink.js';
 import type { ReportReason } from '../reports/repository.js';
 
 type Queryable = Pool | PoolClient;
@@ -13,9 +14,66 @@ const FOREIGN_KEY_VIOLATION = '23503';
 export type SupportSenderRole = 'member' | 'admin';
 export type SupportOwnerRole = 'participant' | 'organizer';
 
-export interface SupportKeyManager {
+export interface SupportKeyManager extends AnswerKeyManager {
   wrapDek(dekRef: string, plaintext: string): Promise<Buffer>;
   unwrapDek(dekRef: string, wrapped: Buffer): Promise<string>;
+}
+
+// Each conversation names the member it belongs to by a keyed fingerprint scoped to that conversation, so
+// one member's conversations share no value: their Contact-us thread, each report's follow-up and each
+// takedown case.
+function threadScope(t: { kind: string; report_handle: string | null; takedown_post_ref: string | null }): string {
+  if (t.kind === 'report') return `report:${t.report_handle}`;
+  if (t.kind === 'takedown') return `takedown:${t.takedown_post_ref}`;
+  return 'member';
+}
+
+async function threadLink(client: Queryable, km: AnswerKeyManager, participantId: string | null, scope: string): Promise<string | null> {
+  if (!participantId) return null;
+  const seat = await answerSeat(client, km, participantId);
+  return seat ? seatLink(seat, 'support', scope) : null;
+}
+
+export async function caseThreadLinks(client: Queryable, km: AnswerKeyManager, participantId: string | null): Promise<string[]> {
+  if (!participantId) return [];
+  const seat = await answerSeat(client, km, participantId);
+  if (!seat) return [];
+  const { rows } = await client.query<{ kind: string; report_handle: string | null; takedown_post_ref: string | null }>(
+    `select kind, report_handle, takedown_post_ref from support_conversations
+      where initiative_id = $1 and kind in ('report', 'takedown') and author_link is not null`,
+    [seat.initiativeId],
+  );
+  return rows.map((r) => seatLink(seat, 'support', threadScope(r)));
+}
+
+export async function ownThreadLinks(client: Queryable, km: AnswerKeyManager, participantId: string | null): Promise<string[]> {
+  const standing = await threadLink(client, km, participantId, 'member');
+  return [...(standing ? [standing] : []), ...(await caseThreadLinks(client, km, participantId))];
+}
+
+// For the unread counts: the member's fingerprint for their Contact-us thread, and for the case
+// conversations holding an answer their owner has not read, which is all an unread count needs.
+export async function unreadThreadLinks(client: Queryable, km: AnswerKeyManager, participantId: string | null): Promise<string[]> {
+  if (!participantId) return [];
+  const seat = await answerSeat(client, km, participantId);
+  if (!seat) return [];
+  const { rows } = await client.query<{ kind: string; report_handle: string | null; takedown_post_ref: string | null }>(
+    `select c.kind, c.report_handle, c.takedown_post_ref from support_conversations c
+      where c.initiative_id = $1 and c.kind in ('report', 'takedown') and c.author_link is not null
+        and exists (select 1 from support_messages m
+                     where m.handle = c.handle and m.sender_role = 'admin'
+                       and m.created_at >= coalesce(c.member_read_at, to_timestamp(0)) + interval '1 millisecond')`,
+    [seat.initiativeId],
+  );
+  return [seatLink(seat, 'support', 'member'), ...rows.map((r) => seatLink(seat, 'support', threadScope(r)))];
+}
+
+async function linkForHandle(client: Queryable, km: AnswerKeyManager, handle: string, participantId: string | null): Promise<string | null> {
+  const { rows } = await client.query<{ kind: string; report_handle: string | null; takedown_post_ref: string | null }>(
+    'select kind, report_handle, takedown_post_ref from support_conversations where handle = $1',
+    [handle],
+  );
+  return rows[0] ? threadLink(client, km, participantId, threadScope(rows[0])) : null;
 }
 
 async function contentDekRefForInitiative(client: Queryable, initiativeId: string): Promise<string> {
@@ -132,25 +190,25 @@ interface ConversationKey {
   viewerParticipantId?: string | null;
 }
 
-// A member's own thread is found from their session, by the member row that owns it, never from a
-// handle the browser sends. A session that resolves to no member owns no thread.
-export async function handleForViewer(client: Queryable, key: ConversationKey): Promise<string | null> {
-  return findConversationHandle(client, key);
+// A member's own thread is found from their session, never from a handle the browser sends. A session
+// that resolves to no member owns no thread.
+export async function handleForViewer(client: Queryable, key: ConversationKey, km: AnswerKeyManager): Promise<string | null> {
+  return findConversationHandle(client, key, km);
 }
 
-async function findConversationHandle(client: Queryable, key: ConversationKey): Promise<string | null> {
+async function findConversationHandle(client: Queryable, key: ConversationKey, km: AnswerKeyManager): Promise<string | null> {
   const viewer = key.viewerParticipantId ?? key.participantId ?? null;
   if (!viewer) return null;
   const { rows: mine } = await client.query<{ handle: string }>(
-    "select handle from support_conversations where author_participant_id = $1 and kind = 'member'",
-    [viewer],
+    "select handle from support_conversations where kind = 'member' and (author_participant_id = $1 or author_link = $2)",
+    [viewer, await threadLink(client, km, viewer, 'member')],
   );
   if (mine[0]) return mine[0].handle;
   if (key.ownerRole !== 'organizer') return null;
   const { rows } = await client.query<{ handle: string }>(
     `select handle from support_conversations
       where initiative_id = $1 and owner_role = 'organizer' and kind = 'member'
-        and author_participant_id is null`,
+        and author_participant_id is null and author_link is null`,
     [key.initiativeId],
   );
   return rows[0]?.handle ?? null;
@@ -160,25 +218,27 @@ async function findConversationHandle(client: Queryable, key: ConversationKey): 
 export async function findOrCreateConversation(
   client: Queryable,
   key: ConversationKey,
-  km: Pick<SupportKeyManager, 'wrapDek'>,
+  km: Pick<SupportKeyManager, 'wrapDek' | 'deriveDekSubkey'>,
 ): Promise<string> {
   const owner = key.viewerParticipantId ?? key.participantId ?? null;
   if (!owner) throw new Error('A support conversation must name the member who owns it');
-  const existing = await findConversationHandle(client, key);
+  const existing = await findConversationHandle(client, key, km);
   if (existing) return existing;
+  const ownerLink = await threadLink(client, km, owner, 'member');
+  if (!ownerLink) throw new Error('A support conversation must name the member who owns it');
   const createdAtEnc = await km.wrapDek(await contentDekRefForInitiative(client, key.initiativeId), new Date().toISOString());
   try {
     const { rows } = await client.query<{ handle: string }>(
-      `insert into support_conversations (initiative_id, author_participant_id, owner_role, created_at_enc)
+      `insert into support_conversations (initiative_id, author_link, owner_role, created_at_enc)
        values ($1, $2, $3, $4) returning handle`,
-      [key.initiativeId, owner, key.ownerRole, createdAtEnc],
+      [key.initiativeId, ownerLink, key.ownerRole, createdAtEnc],
     );
     const handle = rows[0]?.handle;
     if (!handle) throw new Error('Failed to create support conversation');
     return handle;
   } catch (err) {
     if (typeof err === 'object' && err !== null && (err as { code?: string }).code === UNIQUE_VIOLATION) {
-      const won = await findConversationHandle(client, key);
+      const won = await findConversationHandle(client, key, km);
       if (won) return won;
     }
     throw err;
@@ -191,8 +251,13 @@ export async function sendMemberMessage(
   key: ConversationKey,
   body: string,
   km: SupportKeyManager,
-): Promise<SupportMessage> {
+): Promise<{ message: SupportMessage; startedWaiting: boolean }> {
   const handle = await findOrCreateConversation(client, key, km);
+  const { rows: newest } = await client.query<{ sender_role: SupportSenderRole }>(
+    'select sender_role from support_messages where handle = $1 order by created_at desc, id desc limit 1',
+    [handle],
+  );
+  const startedWaiting = newest[0]?.sender_role !== 'member';
   const dekRef = await contentDekRefForInitiative(client, key.initiativeId);
   const bodyEnc = await km.wrapDek(dekRef, body);
   const { rows } = await client.query<InsertedRow>(
@@ -202,20 +267,23 @@ export async function sendMemberMessage(
   const row = rows[0];
   if (!row) throw new Error('Failed to insert support message');
   return {
-    id: row.id,
-    senderRole: 'member',
-    body,
-    createdAt: row.created_at.toISOString(),
-    adminDisplayName: null,
-    adminAvatar: null,
-    adminEmblemColor: null,
-    editedAt: null,
+    message: {
+      id: row.id,
+      senderRole: 'member',
+      body,
+      createdAt: row.created_at.toISOString(),
+      adminDisplayName: null,
+      adminAvatar: null,
+      adminEmblemColor: null,
+      editedAt: null,
+    },
+    startedWaiting,
   };
 }
 
 // A member may delete only their own messages in their own thread, never an operator's reply.
-export async function deleteMemberMessage(client: Queryable, key: ConversationKey, messageId: string): Promise<boolean> {
-  const handle = await findConversationHandle(client, key);
+export async function deleteMemberMessage(client: Queryable, key: ConversationKey, messageId: string, km: AnswerKeyManager): Promise<boolean> {
+  const handle = await findConversationHandle(client, key, km);
   if (!handle) return false;
   const { rowCount } = await client.query(
     "delete from support_messages where id = $1 and handle = $2 and sender_role = 'member'",
@@ -268,7 +336,7 @@ export async function editMemberMessage(
   body: string,
   km: SupportKeyManager,
 ): Promise<SupportMessage | null> {
-  const handle = await findConversationHandle(client, key);
+  const handle = await findConversationHandle(client, key, km);
   if (!handle) return null;
   const dekRef = await contentDekRefForInitiative(client, key.initiativeId);
   const bodyEnc = await km.wrapDek(dekRef, body);
@@ -334,7 +402,7 @@ export async function getThreadForMember(
   km: SupportKeyManager,
   opts?: { limit?: number; before?: ThreadCursor; after?: ThreadCursor },
 ): Promise<SupportMessage[]> {
-  const handle = await findConversationHandle(client, key);
+  const handle = await findConversationHandle(client, key, km);
   if (!handle) return [];
   const [enc, dekRef] = await Promise.all([
     queryThreadPageEnc(client, handle, opts),
@@ -488,31 +556,41 @@ interface ReportReporter {
   ownerRole: SupportOwnerRole;
 }
 
-async function reportersForGroup(client: Queryable, groupRef: string): Promise<ReportReporter[]> {
+async function reportersForGroup(client: Queryable, groupRef: string, km: AnswerKeyManager): Promise<ReportReporter[]> {
   const { rows } = await client.query<{
     handle: string;
     initiative_id: string;
-    reporter_participant_id: string;
+    reporter_participant_id: string | null;
+    reporter_link: string | null;
     reporter_role: 'participant' | 'organizer';
+    content_dek_ref: string;
   }>(
-    `select handle, initiative_id, reporter_participant_id, reporter_role
-       from reports
-      where post_ref = $1 and reporter_participant_id is not null
-      order by created_at asc`,
+    `select r.handle, r.initiative_id, r.reporter_participant_id, r.reporter_link, r.reporter_role, i.content_dek_ref
+       from reports r join initiatives i on i.id = r.initiative_id
+      where r.post_ref = $1 and (r.reporter_participant_id is not null or r.reporter_link is not null)
+      order by r.created_at asc`,
     [groupRef],
   );
-  return rows.map((r) => ({
-    reportHandle: r.handle,
-    initiativeId: r.initiative_id,
-    participantId: r.reporter_participant_id,
-    ownerRole: r.reporter_role,
-  }));
+  const fingerprinted = rows.filter((r) => r.reporter_link !== null);
+  const owners = fingerprinted.length
+    ? await ownersOfLinks(
+        client,
+        await answerLinkKey(km, fingerprinted[0]!.content_dek_ref),
+        fingerprinted[0]!.initiative_id,
+        'report',
+        fingerprinted.map((r) => ({ scope: groupRef, link: r.reporter_link! })),
+      )
+    : new Map<string, string>();
+  return rows.flatMap((r) => {
+    const participantId = r.reporter_participant_id ?? owners.get(`${groupRef}:${r.reporter_link}`) ?? null;
+    return participantId ? [{ reportHandle: r.handle, initiativeId: r.initiative_id, participantId, ownerRole: r.reporter_role }] : [];
+  });
 }
 
 async function findOrCreateReportConversation(
   client: Queryable,
   reporter: ReportReporter,
-  km: Pick<SupportKeyManager, 'wrapDek'>,
+  km: Pick<SupportKeyManager, 'wrapDek' | 'deriveDekSubkey'>,
 ): Promise<string> {
   const find = async (): Promise<string | null> => {
     const { rows } = await client.query<{ handle: string }>(
@@ -530,9 +608,15 @@ async function findOrCreateReportConversation(
   try {
     const { rows } = await client.query<{ handle: string }>(
       `insert into support_conversations
-         (initiative_id, author_participant_id, owner_role, kind, report_handle, created_at_enc)
+         (initiative_id, author_link, owner_role, kind, report_handle, created_at_enc)
        values ($1, $2, $3, 'report', $4, $5) returning handle`,
-      [reporter.initiativeId, reporter.participantId, reporter.ownerRole, reporter.reportHandle, createdAtEnc],
+      [
+        reporter.initiativeId,
+        await threadLink(client, km, reporter.participantId, `report:${reporter.reportHandle}`),
+        reporter.ownerRole,
+        reporter.reportHandle,
+        createdAtEnc,
+      ],
     );
     const handle = rows[0]?.handle;
     if (!handle) throw new Error('Failed to create report conversation');
@@ -555,7 +639,7 @@ export async function askReportersOfGroup(
   admin: AdminSupportIdentity,
   km: SupportKeyManager,
 ): Promise<{ delivered: number }> {
-  const reporters = await reportersForGroup(client, groupRef);
+  const reporters = await reportersForGroup(client, groupRef, km);
   let delivered = 0;
   for (const reporter of reporters) {
     const handle = await findOrCreateReportConversation(client, reporter, km);
@@ -605,9 +689,9 @@ export async function notifyAuthorOfTakedown(
     try {
       const { rows } = await client.query<{ handle: string }>(
         `insert into support_conversations
-           (initiative_id, author_participant_id, owner_role, kind, takedown_post_ref, created_at_enc)
+           (initiative_id, author_link, owner_role, kind, takedown_post_ref, created_at_enc)
          values ($1, $2, $3, 'takedown', $4, $5) returning handle`,
-        [key.initiativeId, key.participantId, key.ownerRole, key.groupRef, createdAtEnc],
+        [key.initiativeId, await threadLink(client, km, key.participantId, `takedown:${key.groupRef}`), key.ownerRole, key.groupRef, createdAtEnc],
       );
       handle = rows[0]?.handle ?? null;
     } catch (err) {
@@ -669,44 +753,15 @@ export async function getReportFollowupActivity(
   return out;
 }
 
-// All reporters' threads about one post, merged in time order and decrypted. Each message says only
-// whether a member or an operator wrote it.
+// One page of all reporters' threads about one post, merged in time order and decrypted. A reporter's
+// message says only that a member wrote it, never which one.
 export async function getMergedReportLogForGroup(
   client: Queryable,
   groupRef: string,
   km: SupportKeyManager,
-  opts?: { limit?: number },
-): Promise<SupportMessage[]> {
-  const limit = opts?.limit ?? DEFAULT_THREAD_LIMIT;
-  const { rows } = await client.query<MessageRowEnc & { initiative_id: string }>(
-    `select m.id, m.sender_role, m.body_enc, m.created_at, m.edited_at, m.admin_id,
-            a.support_display_name as admin_display_name,
-            ${adminAvatarRefSql('a')} as admin_avatar,
-            a.support_emblem_color as admin_emblem_color,
-            c.initiative_id
-       from support_messages m
-       join support_conversations c on c.handle = m.handle and c.kind = 'report'
-       join reports r on r.handle = c.report_handle
-       left join admin_accounts a on a.id = m.admin_id
-      where r.post_ref = $1
-      order by m.created_at asc, m.id asc
-      limit $2`,
-    [groupRef, limit],
-  );
-  if (rows.length === 0) return [];
-  const dekRef = await contentDekRefForInitiative(client, rows[0]!.initiative_id);
-  return Promise.all(
-    rows.map(async (row) => ({
-      id: row.id,
-      senderRole: row.sender_role,
-      body: await km.unwrapDek(dekRef, row.body_enc).catch(() => '[unavailable]'),
-      createdAt: row.created_at.toISOString(),
-      adminDisplayName: row.admin_display_name,
-      adminAvatar: row.admin_avatar,
-      adminEmblemColor: row.admin_emblem_color,
-      editedAt: row.edited_at ? row.edited_at.toISOString() : null,
-    })),
-  );
+  opts?: { limit?: number; before?: CaseLogCursor | null },
+): Promise<CaseLogPage> {
+  return caseLogPage(client, km, 'report', groupRef, opts);
 }
 
 export interface TakedownActivity {
@@ -758,27 +813,58 @@ export async function getTakedownLogForGroup(
   client: Queryable,
   groupRef: string,
   km: SupportKeyManager,
-  opts?: { limit?: number },
-): Promise<SupportMessage[]> {
+  opts?: { limit?: number; before?: CaseLogCursor | null },
+): Promise<CaseLogPage> {
+  return caseLogPage(client, km, 'takedown', groupRef, opts);
+}
+
+export type CaseLogCursor = { at: string; id: string };
+
+export type CaseLogPage = { messages: SupportMessage[]; earlier: string | null };
+
+const CASE_LOG_CURSOR_RE = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z)\|([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+
+export function parseCaseLogCursor(value: string): CaseLogCursor | null {
+  const m = CASE_LOG_CURSOR_RE.exec(value);
+  return m ? { at: m[1]!, id: m[2]! } : null;
+}
+
+// One page of a case's log for the operator, decrypted: the newest messages, or those before a given one.
+async function caseLogPage(
+  client: Queryable,
+  km: SupportKeyManager,
+  kind: 'report' | 'takedown',
+  groupRef: string,
+  opts?: { limit?: number; before?: CaseLogCursor | null },
+): Promise<CaseLogPage> {
   const limit = opts?.limit ?? DEFAULT_THREAD_LIMIT;
-  const { rows } = await client.query<MessageRowEnc & { initiative_id: string }>(
+  const before = opts?.before ?? null;
+  const scope = kind === 'report'
+    ? { join: "join support_conversations c on c.handle = m.handle and c.kind = 'report' join reports r on r.handle = c.report_handle", where: 'r.post_ref = $1' }
+    : { join: "join support_conversations c on c.handle = m.handle and c.kind = 'takedown'", where: 'c.takedown_post_ref = $1' };
+  const { rows } = await client.query<MessageRowEnc & { initiative_id: string; at_us: string }>(
     `select m.id, m.sender_role, m.body_enc, m.created_at, m.edited_at, m.admin_id,
             a.support_display_name as admin_display_name,
             ${adminAvatarRefSql('a')} as admin_avatar,
             a.support_emblem_color as admin_emblem_color,
-            c.initiative_id
+            c.initiative_id,
+            to_char(m.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at_us
        from support_messages m
-       join support_conversations c on c.handle = m.handle and c.kind = 'takedown'
+       ${scope.join}
        left join admin_accounts a on a.id = m.admin_id
-      where c.takedown_post_ref = $1
-      order by m.created_at asc, m.id asc
+      where ${scope.where}
+        and ($3::timestamptz is null or (m.created_at, m.id) < ($3::timestamptz, $4::uuid))
+      order by m.created_at desc, m.id desc
       limit $2`,
-    [groupRef, limit],
+    [groupRef, limit + 1, before?.at ?? null, before?.id ?? null],
   );
-  if (rows.length === 0) return [];
-  const dekRef = await contentDekRefForInitiative(client, rows[0]!.initiative_id);
-  return Promise.all(
-    rows.map(async (row) => ({
+  const page = rows.slice(0, limit);
+  const oldest = page.at(-1);
+  const earlier = rows.length > limit && oldest ? `${oldest.at_us}|${oldest.id}` : null;
+  if (page.length === 0) return { messages: [], earlier: null };
+  const dekRef = await contentDekRefForInitiative(client, page[0]!.initiative_id);
+  const messages = await Promise.all(
+    [...page].reverse().map(async (row) => ({
       id: row.id,
       senderRole: row.sender_role,
       body: await km.unwrapDek(dekRef, row.body_enc).catch(() => '[unavailable]'),
@@ -789,6 +875,7 @@ export async function getTakedownLogForGroup(
       editedAt: row.edited_at ? row.edited_at.toISOString() : null,
     })),
   );
+  return { messages, earlier };
 }
 
 // Answers the author in their case thread. It never makes one, since only the withhold notice does.
@@ -827,10 +914,13 @@ export const MAX_MEMBER_REPORT_THREADS = 50;
 export async function listReportThreadsForMember(
   client: Queryable,
   key: ConversationKey,
+  km: AnswerKeyManager,
 ): Promise<{ threads: MemberReportThread[]; hasMore: boolean }> {
+  const viewer = key.viewerParticipantId ?? key.participantId ?? null;
   const owned = {
-    clause: 'c.author_participant_id = $1',
-    viewer: key.viewerParticipantId ?? key.participantId ?? null,
+    clause: '(c.author_participant_id = $1 or c.author_link = any($3::text[]))',
+    viewer,
+    links: await caseThreadLinks(client, km, viewer),
   };
   const { rows } = await client.query<{
     handle: string;
@@ -862,7 +952,7 @@ export async function listReportThreadsForMember(
       group by c.handle, c.kind, r.reason, r.created_at, c.member_read_at
       order by max(m.created_at) desc
       limit $2`,
-    [owned.viewer, MAX_MEMBER_REPORT_THREADS + 1],
+    [owned.viewer, MAX_MEMBER_REPORT_THREADS + 1, owned.links],
   );
   const hasMore = rows.length > MAX_MEMBER_REPORT_THREADS;
   const page = hasMore ? rows.slice(0, MAX_MEMBER_REPORT_THREADS) : rows;
@@ -887,14 +977,15 @@ export async function advanceReportThreadRead(
   handle: string,
   key: ConversationKey,
   at: string,
+  km: AnswerKeyManager,
 ): Promise<string | null> {
   const { rows } = await client.query<{ member_read_at: Date | null }>(
     `update support_conversations
         set member_read_at = greatest(member_read_at, $2::timestamptz)
       where handle = $1 and kind in ('report', 'takedown')
-        and author_participant_id = $3
+        and (author_participant_id = $3 or author_link = $4)
       returning member_read_at`,
-    [handle, at, key.viewerParticipantId ?? key.participantId ?? null],
+    [handle, at, key.viewerParticipantId ?? key.participantId ?? null, await linkForHandle(client, km, handle, key.viewerParticipantId ?? key.participantId ?? null)],
   );
   return rows[0]?.member_read_at ? rows[0].member_read_at.toISOString() : null;
 }
@@ -904,12 +995,13 @@ export async function reportThreadBelongsTo(
   client: Queryable,
   handle: string,
   key: ConversationKey,
+  km: AnswerKeyManager,
 ): Promise<boolean> {
   const { rows } = await client.query(
     `select 1 from support_conversations
       where handle = $1 and kind in ('report', 'takedown')
-        and author_participant_id = $2`,
-    [handle, key.viewerParticipantId ?? key.participantId ?? null],
+        and (author_participant_id = $2 or author_link = $3)`,
+    [handle, key.viewerParticipantId ?? key.participantId ?? null, await linkForHandle(client, km, handle, key.viewerParticipantId ?? key.participantId ?? null)],
   );
   return rows.length > 0;
 }

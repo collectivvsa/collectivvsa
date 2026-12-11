@@ -138,7 +138,7 @@ export async function registerParticipantAuthRoutes(app: FastifyInstance, config
       const returningId = credential
         ? null
         : await findPasswordlessFormerOrganizerByUsername(app.db, initiativeId, nameKey, app.keyManager);
-      const returning = returningId ? await findReturnForLogin(app.db, returningId) : null;
+      const returning = returningId ? await findReturnForLogin(app.db, returningId, app.keyManager) : null;
       const converted = credential?.passwordSalt != null;
       const checkedHash = credential
         ? converted ? credential.passwordHash : null

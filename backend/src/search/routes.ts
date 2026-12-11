@@ -4,6 +4,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.js';
 import { requireAuth } from '../auth/authenticate.js';
+import { teamThreadLink } from '../participants/answerLink.js';
 import { memberParticipantId } from '../auth/memberSeat.js';
 import { isLead } from '../auth/lead.js';
 import { canReadVerified, verifiedChatStanding } from '../auth/verified.js';
@@ -123,7 +124,7 @@ export function registerSearchRoutes(app: FastifyInstance, config: Config): void
             ownerRole: auth.role === 'participant' ? 'participant' : 'organizer',
             participantId: auth.role === 'participant' ? auth.subjectId : null,
             viewerParticipantId: await memberParticipantId(app.db, auth, auth.initiativeId),
-          });
+          }, app.keyManager);
           page = handle
             ? await searchSupportThread(app.db, { handle, query: query!, cursor: cursor ?? null }, decrypt)
             : { matches: [], scanned: 0, scannedBackTo: null, cursor: null };
@@ -140,7 +141,7 @@ export function registerSearchRoutes(app: FastifyInstance, config: Config): void
             ownerRole: auth.role === 'participant' ? 'participant' : 'organizer',
             participantId: auth.role === 'participant' ? auth.subjectId : null,
             viewerParticipantId: await memberParticipantId(app.db, auth, auth.initiativeId),
-          });
+          }, app.keyManager);
           if (!mine) {
             reply.code(403);
             return { error: 'not_your_thread' };
@@ -151,7 +152,7 @@ export function registerSearchRoutes(app: FastifyInstance, config: Config): void
         case 'team': {
           const me = await memberParticipantId(app.db, auth, initiative.id);
           page = me
-            ? await searchTeamThread(app.db, { initiativeId: initiative.id, memberId: me, query, cursor: cursor ?? null }, decrypt)
+            ? await searchTeamThread(app.db, { initiativeId: initiative.id, memberId: me, memberLink: await teamThreadLink(app.db, app.keyManager, me), query, cursor: cursor ?? null }, decrypt)
             : { matches: [], scanned: 0, scannedBackTo: null, cursor: null };
           break;
         }
@@ -167,7 +168,7 @@ export function registerSearchRoutes(app: FastifyInstance, config: Config): void
           }
           const { rows } = await app.db.query<{ id: string }>('select id from participants where initiative_id = $1 and handle = $2', [initiative.id, handle]);
           page = rows[0]
-            ? await searchTeamThread(app.db, { initiativeId: initiative.id, memberId: rows[0].id, query, cursor: cursor ?? null }, decrypt)
+            ? await searchTeamThread(app.db, { initiativeId: initiative.id, memberId: rows[0].id, memberLink: await teamThreadLink(app.db, app.keyManager, rows[0].id), query, cursor: cursor ?? null }, decrypt)
             : { matches: [], scanned: 0, scannedBackTo: null, cursor: null };
           break;
         }

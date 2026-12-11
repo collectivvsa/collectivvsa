@@ -9,6 +9,7 @@ import { rateLimit } from '../lib/rateLimitHook.js';
 import { WRITE_LIMITS } from '../lib/rateLimits.js';
 import { msUntilNextRosterMark, msUntilShownAtRosterMark, rosterVisibleAsOf } from '../participants/repository.js';
 import { isLead } from '../auth/lead.js';
+import { publishCommitted } from '../realtime/publish.js';
 import {
   advanceRequestsForRenewal,
   answerRequest,
@@ -19,6 +20,7 @@ import {
   holdsEveryLiveEpoch,
   ownEpochs,
   liveEpochs,
+  newestEpoch,
   listEpochs,
   makeNextEpoch,
   myGrants,
@@ -51,38 +53,48 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
 
   // A member's own view: every epoch with its locked invite words' secret, their own copies, their latest
   // request and its answers, copies a renewal left for them, and whether their app may renew or restart
-  // the key.
-  app.get<{ Params: { id: string } }>('/initiatives/:id/group-keys', { preHandler: requireAuth(config) }, async (request, reply) => {
-    const me = await memberParticipantId(app.db, request.auth, request.params.id);
-    if (!me) {
-      reply.code(403);
-      return { error: 'not_a_member' };
-    }
-    const [epochs, grants, latest, own, live] = await Promise.all([
-      listEpochs(app.db, request.params.id),
-      myGrants(app.db, request.params.id, me),
-      myLatestRequest(app.db, me),
-      ownEpochs(app.db, request.params.id, me),
-      liveEpochs(app.db, request.params.id),
-    ]);
-    const newestLive = live.at(-1);
-    const holds = newestLive !== undefined && own.includes(newestLive);
-    return {
-      epochs,
-      grants,
-      liveEpochs: live,
-      request: latest
-        ? {
-            status: latest.status, createdAt: latest.createdAt.toISOString(), wordsLocked: latest.wordsLocked, answers: latest.answers,
-            visibleInMs: latest.status === 'waiting' ? msUntilShownAtRosterMark(latest.createdAt, keyRequestWindowMs(config)) : null,
-          }
-        : null,
-      renewDue: holds && (await renewalDue(app.db, request.params.id, rosterVisibleAsOf(config.rosterVisibilityWindowMs))),
-      canRestart: epochs.length > 0 && live.length === 0 && (await isLead(app.db, request.auth, request.params.id)),
-      advanceRequest: await hasAdvanceRequest(app.db, me),
-      renewalCopies: await myRenewalCopies(app.db, request.params.id, me),
-    };
-  });
+  // the key. Asked again, it can leave out the epochs and copies the app already holds.
+  app.get<{ Params: { id: string }; Querystring: { since?: number } }>(
+    '/initiatives/:id/group-keys',
+    {
+      preHandler: requireAuth(config),
+      schema: { querystring: { type: 'object', additionalProperties: false, properties: { since: { type: 'integer', minimum: 0 } } } },
+    },
+    async (request, reply) => {
+      const me = await memberParticipantId(app.db, request.auth, request.params.id);
+      if (!me) {
+        reply.code(403);
+        return { error: 'not_a_member' };
+      }
+      const since = request.query.since ?? null;
+      const [epochs, grants, latest, own, live, newest] = await Promise.all([
+        listEpochs(app.db, request.params.id, since),
+        myGrants(app.db, request.params.id, me, since),
+        myLatestRequest(app.db, me),
+        ownEpochs(app.db, request.params.id, me),
+        liveEpochs(app.db, request.params.id),
+        newestEpoch(app.db, request.params.id),
+      ]);
+      const newestLive = live.at(-1);
+      const holds = newestLive !== undefined && own.includes(newestLive);
+      return {
+        epochs,
+        grants,
+        liveEpochs: live,
+        request: latest
+          ? {
+              status: latest.status, createdAt: latest.createdAt.toISOString(), wordsLocked: latest.wordsLocked, answers: latest.answers,
+              visibleInMs: latest.status === 'waiting' ? msUntilShownAtRosterMark(latest.createdAt, keyRequestWindowMs(config)) : null,
+            }
+          : null,
+        renewDue: holds && (await renewalDue(app.db, request.params.id, rosterVisibleAsOf(config.rosterVisibilityWindowMs))),
+        canRestart: newest !== null && live.length === 0 && (await isLead(app.db, request.auth, request.params.id)),
+        advanceRequest: await hasAdvanceRequest(app.db, me),
+        renewalCopies: await myRenewalCopies(app.db, request.params.id, me),
+        newestEpoch: newest,
+      };
+    },
+  );
 
   // A member's app holding an epoch asks in advance for the next one, with its invite words proof.
   app.put<{ Params: { id: string }; Body: { proof: string } }>(
@@ -260,6 +272,7 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
         reply.code(409);
         return { error: outcome === 'not_due' ? 'renewal_not_due' : 'epoch_not_next' };
       }
+      await publishCommitted(app.redis, request.log, request.params.id, { type: 'group_keys_renewed' }, 'all', 'a group key renewal');
       reply.code(201);
       return { epoch: request.body.epoch };
     },
@@ -314,6 +327,7 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
       } finally {
         client.release();
       }
+      await publishCommitted(app.redis, request.log, request.params.id, { type: 'group_keys_renewed' }, 'all', 'a group key renewal');
       reply.code(201);
       return { epoch: request.body.epoch };
     },
@@ -381,7 +395,7 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
   // it.
   app.post<{
     Params: { id: string; rid: string };
-    Body: { decision: 'grant'; grants: Array<{ epoch: number; sealedKey: string }> } | { decision: 'refuse' };
+    Body: { decision: 'grant'; grants: Array<{ epoch: number; sealedKey: string }>; more?: boolean } | { decision: 'refuse' };
   }>(
     '/initiatives/:id/group-keys/requests/:rid',
     {
@@ -411,6 +425,7 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
                 properties: { epoch: { type: 'integer', minimum: 1 }, sealedKey: { type: 'string', pattern: HANDED_OVER, maxLength: 600 } },
               },
             },
+            more: { type: 'boolean' },
           },
         },
       },
@@ -438,7 +453,7 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
         rid,
         me,
         rosterVisibleAsOf(keyRequestWindowMs(config)),
-        body.decision === 'grant' ? { decision: 'grant', grants: body.grants } : { decision: 'refuse' },
+        body.decision === 'grant' ? { decision: 'grant', grants: body.grants, more: 'more' in body && body.more === true } : { decision: 'refuse' },
       );
       if (outcome === 'not_found') {
         reply.code(404);

@@ -8,7 +8,7 @@ import { memberParticipantId } from '../auth/memberSeat.js';
 import { rateLimit } from '../lib/rateLimitHook.js';
 import { ORGANIZER_BROADCAST_LIMITS, WRITE_LIMITS } from '../lib/rateLimits.js';
 import { isInitiativeFrozen, mutateUnlessInitiativeFrozen, touchOrganizerActivity } from '../initiatives/repository.js';
-import { audienceForPost, publishRealtimeEvent } from '../realtime/publish.js';
+import { audienceForPost, publishCommitted, publishRealtimeEvent } from '../realtime/publish.js';
 import { canReadVerified } from '../auth/verified.js';
 import type { Document } from './repository.js';
 import { enqueueNotificationDigest } from '../notifications/queue.js';
@@ -166,6 +166,18 @@ export async function registerDocumentRoutes(app: FastifyInstance, config: Confi
     if (!doc.verifiedOnly) return doc;
     return (await canReadVerified(app.db, app.keyManager, auth, doc.initiativeId)) ? doc : null;
   }
+
+  // After a document changes, the apps that show it are told: the organizing team for a suggestion or its
+  // answer, everyone who can read the document for an edit, a merge or a deletion.
+  const tellDocumentChanged = (log: FastifyRequest['log'], doc: Document, who: 'team' | 'readers') =>
+    publishCommitted(
+      app.redis,
+      log,
+      doc.initiativeId,
+      { type: 'documents_changed', documentId: doc.id },
+      who === 'team' ? 'lead' : audienceForPost(channelOf(doc)),
+      'a document change',
+    );
 
   // An organizer or co-organizer who may write creates a document under the group's row lock, with a feed
   // announcement quoting its title. One shared only with verified members is announced in the Verified
@@ -401,6 +413,7 @@ export async function registerDocumentRoutes(app: FastifyInstance, config: Confi
         reply.code(404);
         return { error: 'document_not_found' };
       }
+      await tellDocumentChanged(request.log, doc, 'readers');
       return updated;
     },
   );
@@ -437,6 +450,7 @@ export async function registerDocumentRoutes(app: FastifyInstance, config: Confi
         reply.code(403);
         return { error: 'initiative_frozen' };
       }
+      await tellDocumentChanged(request.log, doc, 'readers');
       reply.code(204);
     },
   );
@@ -564,6 +578,7 @@ export async function registerDocumentRoutes(app: FastifyInstance, config: Confi
       } finally {
         client.release();
       }
+      await tellDocumentChanged(request.log, doc, 'team');
       reply.code(201);
       return suggestion;
     },
@@ -641,6 +656,7 @@ export async function registerDocumentRoutes(app: FastifyInstance, config: Confi
         reply.code(404);
         return { error: 'suggestion_not_found' };
       }
+      await tellDocumentChanged(request.log, doc, 'team');
       return { id: suggestion.id, status: request.body.status };
     },
   );
@@ -764,6 +780,7 @@ export async function registerDocumentRoutes(app: FastifyInstance, config: Confi
           return { error: 'document_not_found' };
         }
         await client.query('commit');
+        await tellDocumentChanged(request.log, doc, 'readers');
         return updated;
       } catch (err) {
         await client.query('rollback');

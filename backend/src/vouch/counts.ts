@@ -71,8 +71,10 @@ async function computeSnapshot(db: Queryable, initiativeId: string): Promise<Cou
        (select count(*) from strike_commitments where initiative_id = $1 and confirmed) as strike_conf,
        (select count(*) from meeting_commitments where initiative_id = $1) as meeting_all,
        (select count(*) from meeting_commitments where initiative_id = $1 and confirmed) as meeting_conf,
-       (select count(*) from participants where initiative_id = $1 and checked_in_at is not null) as checkins_all,
-       (select count(*) from participants where initiative_id = $1 and checked_in_at is not null and confirmed) as checkins_conf,
+       (select count(*) from strike_checkins where initiative_id = $1)
+         + (select count(*) from participants where initiative_id = $1 and checked_in_at is not null) as checkins_all,
+       (select count(*) from strike_checkins where initiative_id = $1 and confirmed)
+         + (select count(*) from participants where initiative_id = $1 and checked_in_at is not null and confirmed) as checkins_conf,
        (select count(*) from test_commitments where initiative_id = $1 and committed_from is not null) as test_all,
        (select count(*) from test_commitments where initiative_id = $1 and committed_from is not null and confirmed) as test_conf,
        (select count(*) from test_commitments where initiative_id = $1 and took_part_from is not null) as took_all,

@@ -17,6 +17,7 @@ export interface LevelEntry {
   level: ShownLevel;
   name: string;
   teamThread: boolean;
+  sealedName?: SealedName | null;
 }
 
 export const LEVEL_MARKS: Record<ShownLevel, { mark: NoteMarkName; fill: string }> = {
@@ -57,6 +58,7 @@ export function LadderLevelsProvider({
             return shownName(n.sealedName, n.name, n.handle) ?? n.handle;
           },
           teamThread: n.teamThread === true,
+          sealedName: n.sealedName ?? null,
         });
       }
     };

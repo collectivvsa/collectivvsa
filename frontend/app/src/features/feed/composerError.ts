@@ -3,6 +3,7 @@
 import type { TFunction } from 'i18next';
 import { ApiError, describeError } from '../../api/client';
 import { SEALING_LOCKED } from './sealedComposer';
+import { lookForKeysNow } from '../e2ee/lookForKeys';
 
 export function composerErrorMessage(t: TFunction, err: unknown, genericKey: string): string {
   if (err instanceof ApiError && err.code === 'initiative_frozen') return t('feed.frozenNotice');
@@ -12,7 +13,9 @@ export function composerErrorMessage(t: TFunction, err: unknown, genericKey: str
 }
 
 export function sealingLockedMessage(t: TFunction, err: unknown): string | null {
-  return err instanceof ApiError && SEALED_TOO_EARLY.has(err.code) ? t('inviteWords.lockedMessage') : null;
+  if (!(err instanceof ApiError && SEALED_TOO_EARLY.has(err.code))) return null;
+  if (err.code !== SEALING_LOCKED) lookForKeysNow();
+  return t('inviteWords.lockedMessage');
 }
 
 export const SEALED_TOO_EARLY: ReadonlySet<string> = new Set([SEALING_LOCKED, 'key_not_newest', 'team_key_not_newest']);

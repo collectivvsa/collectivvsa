@@ -2,8 +2,11 @@
 // with their keyed lookup values, a random handle, sign-in secrets as hashes, and contact details
 // encrypted with the contact key. Also what the organizers and other members may read of a member.
 import { deleteTrustForMember, type TrustKeyManager } from '../noShortcuts/trust.js';
-import { answerLink, answerLinkKey, deleteAnswersForMember, type AnswerKeyManager } from './answerLink.js';
+import { answerLink, answerLinkKey, answerSeat, deleteAnswersForMember, seatLink, teamThreadLink, type AnswerKeyManager } from './answerLink.js';
+import { unreadThreadLinks } from '../support/repository.js';
 import type { Pool, PoolClient } from 'pg';
+import { moveMarkers, readMarkerState, wireTime, type MarkerKeys, type Markers } from './readMarkers.js';
+import { openPasswordHash, sealPasswordHash } from '../auth/passwordAtRest.js';
 import { DEFAULT_AVATAR } from '../avatars.js';
 import { UNDECRYPTABLE_USERNAME, bothUsernameDigests, computeUsernameDigest, computeUsernameHashDigest, decryptUsername, nameColumns, sealedNameOf, storedNameHash, type NameKey, type SealedName } from './username.js';
 import { generateParticipantHandle } from './handle.js';
@@ -28,6 +31,11 @@ async function contentDekRefForInitiative(client: Queryable, initiativeId: strin
     [initiativeId],
   );
   return rows[0]?.content_dek_ref ?? null;
+}
+
+async function sealedForParticipant(client: Queryable, km: Pick<ParticipantKeyManager, 'wrapDek'>, participantId: string, hash: string): Promise<string | null> {
+  const dekRef = await contentDekRefForParticipant(client, participantId);
+  return dekRef ? sealPasswordHash(km, dekRef, hash) : null;
 }
 
 async function contentDekRefForParticipant(client: Queryable, participantId: string): Promise<string | null> {
@@ -135,6 +143,7 @@ export async function insertParticipant(
   const columns = nameKey === null ? null : await nameColumns(km, contentDekRef, params.initiativeId, nameKey);
   const usernameEnc = columns?.usernameEnc ?? null;
   const usernameHashEnc = columns?.usernameHashEnc ?? null;
+  const passwordHashAtRest = params.passwordHash ? await sealPasswordHash(km, contentDekRef, params.passwordHash) : params.passwordHash;
 
   for (let attempt = 0; attempt < MAX_HANDLE_ATTEMPTS; attempt += 1) {
     const handle = generateParticipantHandle();
@@ -150,7 +159,7 @@ export async function insertParticipant(
           handle,
           usernameEnc,
           columns?.usernameDigest ?? null,
-          params.passwordHash,
+          passwordHashAtRest,
           params.identityDigest,
           params.notifyEmailEnc !== null,
           params.notifyEmailEnc,
@@ -298,12 +307,13 @@ export async function findParticipantCredentialByUsername(
   client: Queryable,
   initiativeId: string,
   username: string | NameKey,
-  km: Pick<ParticipantKeyManager, 'deriveDekSubkey'>,
+  km: Pick<ParticipantKeyManager, 'deriveDekSubkey' | 'unwrapDek'>,
 ): Promise<ParticipantCredential | null> {
   const found = await usernameDigestFor(client, initiativeId, username, km);
   if (found === null) return null;
   const { rows } = await client.query<{
     id: string;
+    content_dek_ref: string;
     password_hash: string | null;
     auth_generation: number;
     password_salt: string | null;
@@ -311,15 +321,15 @@ export async function findParticipantCredentialByUsername(
     private_key_by_password: string | null;
     is_organizer: boolean;
   }>(
-    `select id, password_hash, auth_generation, password_salt, public_key, private_key_by_password, is_organizer
-       from participants where initiative_id = $1 and ${found.column} = $2`,
+    `select p.id, i.content_dek_ref, p.password_hash, p.auth_generation, p.password_salt, p.public_key, p.private_key_by_password, p.is_organizer
+       from participants p join initiatives i on i.id = p.initiative_id where p.initiative_id = $1 and p.${found.column} = $2`,
     [initiativeId, found.digest],
   );
   const row = rows[0];
   return row && row.password_hash !== null
     ? {
         id: row.id,
-        passwordHash: row.password_hash,
+        passwordHash: (await openPasswordHash(km, row.content_dek_ref, row.password_hash)) ?? '',
         authGeneration: row.auth_generation,
         passwordSalt: row.password_salt,
         publicKey: row.public_key,
@@ -332,13 +342,15 @@ export async function findParticipantCredentialByUsername(
 export async function findParticipantCredentialById(
   client: Queryable,
   participantId: string,
+  km: Pick<ParticipantKeyManager, 'unwrapDek'>,
 ): Promise<{ passwordHash: string | null; passwordSalt: string | null } | null> {
-  const { rows } = await client.query<{ password_hash: string | null; password_salt: string | null }>(
-    'select password_hash, password_salt from participants where id = $1',
+  const { rows } = await client.query<{ password_hash: string | null; password_salt: string | null; content_dek_ref: string }>(
+    `select p.password_hash, p.password_salt, i.content_dek_ref
+       from participants p join initiatives i on i.id = p.initiative_id where p.id = $1`,
     [participantId],
   );
   const row = rows[0];
-  return row ? { passwordHash: row.password_hash, passwordSalt: row.password_salt } : null;
+  return row ? { passwordHash: await openPasswordHash(km, row.content_dek_ref, row.password_hash), passwordSalt: row.password_salt } : null;
 }
 
 // A member's public key and their private key as locked by their password in the browser, which the
@@ -356,7 +368,7 @@ export async function findMemberKeysById(
 }
 
 // A recovery code is found by its selector and checked against a stored hash of its verifier. The key it
-// unlocks is stored as the browser locked it, and nothing here is decrypted.
+// unlocks is stored as the browser locked it and is never opened here.
 export async function findRecoveryKeysBySelector(
   client: Queryable,
   selector: string,
@@ -393,6 +405,7 @@ export async function findRedeemedBySpentSelector(
   client: Queryable,
   selector: string,
   windowMs: number,
+  km: Pick<ParticipantKeyManager, 'unwrapDek'>,
 ): Promise<{
   participantId: string;
   initiativeId: string;
@@ -406,11 +419,12 @@ export async function findRedeemedBySpentSelector(
     spent_recovery_verifier_hash: string | null;
     password_hash: string | null;
     recovery_selector: string | null;
+    content_dek_ref: string;
   }>(
-    `select id, initiative_id, spent_recovery_verifier_hash, password_hash, recovery_selector
-       from participants
-      where spent_recovery_selector = $1 and password_salt is not null
-        and spent_recovery_at > now() - ($2::bigint * interval '1 millisecond')
+    `select p.id, p.initiative_id, p.spent_recovery_verifier_hash, p.password_hash, p.recovery_selector, i.content_dek_ref
+       from participants p join initiatives i on i.id = p.initiative_id
+      where p.spent_recovery_selector = $1 and p.password_salt is not null
+        and p.spent_recovery_at > now() - ($2::bigint * interval '1 millisecond')
       limit 1`,
     [selector, windowMs],
   );
@@ -420,7 +434,7 @@ export async function findRedeemedBySpentSelector(
     participantId: row.id,
     initiativeId: row.initiative_id,
     spentVerifierHash: row.spent_recovery_verifier_hash,
-    passwordHash: row.password_hash,
+    passwordHash: await openPasswordHash(km, row.content_dek_ref, row.password_hash),
     recoverySelector: row.recovery_selector,
   };
 }
@@ -438,7 +452,10 @@ export async function redeemRecoveryCodeKeepingKeys(
     nextVerifierHash: string;
     privateKeyByRecovery: string;
   },
+  km: Pick<ParticipantKeyManager, 'wrapDek'>,
 ): Promise<boolean> {
+  const passwordHash = await sealedForParticipant(client, km, participantId, params.passwordHash);
+  if (passwordHash === null) return false;
   const { rows } = await client.query<{ id: string }>(
     `update participants
         set password_hash = $2,
@@ -455,7 +472,7 @@ export async function redeemRecoveryCodeKeepingKeys(
       returning id`,
     [
       participantId,
-      params.passwordHash,
+      passwordHash,
       params.privateKeyByPassword,
       params.nextSelector,
       params.nextVerifierHash,
@@ -481,7 +498,10 @@ export async function resetPasswordWithNewKeys(
     privateKeyByRecovery: string;
   },
   expectedGeneration: number,
+  km: Pick<ParticipantKeyManager, 'wrapDek'>,
 ): Promise<boolean> {
+  const passwordHash = await sealedForParticipant(client, km, participantId, params.passwordHash);
+  if (passwordHash === null) return false;
   const { rowCount } = await client.query(
     `update participants
         set password_hash = $2,
@@ -500,7 +520,7 @@ export async function resetPasswordWithNewKeys(
         and not is_organizer`,
     [
       participantId,
-      params.passwordHash,
+      passwordHash,
       params.salt,
       params.publicKey,
       params.privateKeyByPassword,
@@ -579,10 +599,13 @@ export async function storeMemberKeys(
     privateKeyByRecovery: string;
   },
   provedGeneration: number,
+  km: Pick<ParticipantKeyManager, 'wrapDek'>,
 ): Promise<boolean> {
+  const passwordHash = await sealedForParticipant(client, km, participantId, keys.passwordHash);
+  if (passwordHash === null) return false;
   const params: unknown[] = [
     participantId,
-    keys.passwordHash,
+    passwordHash,
     keys.salt,
     keys.publicKey,
     keys.privateKeyByPassword,
@@ -1275,13 +1298,21 @@ export async function markCheckedIn(
   client: Queryable,
   initiativeId: string,
   participantId: string,
+  km: AnswerKeyManager,
 ): Promise<Date | null> {
-  const { rows } = await client.query<{ checked_in_at: Date }>(
-    `update participants set checked_in_at = coalesce(checked_in_at, now())
-     where id = $1 and initiative_id = $2
-     returning checked_in_at`,
-    [participantId, initiativeId],
+  const seat = await answerSeat(client, km, participantId);
+  if (!seat || seat.initiativeId !== initiativeId) return null;
+  const link = seatLink(seat, 'checkin');
+  const { rows: before } = await client.query<{ checked_in_at: Date }>(
+    'update participants p set checked_in_at = null from participants o where p.id = o.id and p.id = $1 and o.checked_in_at is not null returning o.checked_in_at',
+    [participantId],
   );
+  await client.query(
+    `insert into strike_checkins (initiative_id, member_link, confirmed, checked_in_at) values ($1, $2, $3, coalesce($4::timestamptz, now()))
+     on conflict (member_link) do nothing`,
+    [initiativeId, link, seat.confirmed, before[0]?.checked_in_at ?? null],
+  );
+  const { rows } = await client.query<{ checked_in_at: Date }>('select checked_in_at from strike_checkins where member_link = $1', [link]);
   return rows[0]?.checked_in_at ?? null;
 }
 
@@ -1300,12 +1331,14 @@ export async function countParticipants(
 }
 
 export async function clearCheckins(client: Queryable, initiativeId: string): Promise<void> {
-  await client.query('update participants set checked_in_at = null where initiative_id = $1', [initiativeId]);
+  await client.query('delete from strike_checkins where initiative_id = $1', [initiativeId]);
+  await client.query('update participants set checked_in_at = null where initiative_id = $1 and checked_in_at is not null', [initiativeId]);
 }
 
 export async function countCheckedIn(client: Queryable, initiativeId: string): Promise<number> {
   const { rows } = await client.query<{ count: string }>(
-    'select count(*) as count from participants where initiative_id = $1 and checked_in_at is not null',
+    `select (select count(*) from strike_checkins where initiative_id = $1)
+          + (select count(*) from participants where initiative_id = $1 and checked_in_at is not null) as count`,
     [initiativeId],
   );
   return Number(rows[0]?.count ?? 0);
@@ -1588,7 +1621,9 @@ export async function summarizeParticipants(
   }>(
     `select
        count(p.id) as total_participants,
-       count(p.id) filter (where p.checked_in_at is not null) as checked_in_count,
+       count(p.id) filter (where p.checked_in_at is not null)
+         + (select count(*) from strike_checkins c
+             where c.initiative_id = $1 and ($2::timestamptz is null or c.checked_in_at < $2)) as checked_in_count,
        count(p.id) filter (where not p.notify_email and not p.notify_phone) as notify_none,
        count(p.id) filter (where p.notify_email) as notify_email,
        count(p.id) filter (where p.notify_phone) as notify_phone,
@@ -1706,16 +1741,18 @@ export async function leaveInitiative(
       'select post_id from post_agreements where participant_id = $1',
       [participantId],
     );
-    const agreedPostIds = agreed.rows.map((r) => r.post_id).filter((id) => !authoredSet.has(id));
 
     const self = await client.query<{ checked_in_at: Date | null }>(
       'select checked_in_at from participants where id = $1',
       [participantId],
     );
-    const wasCheckedIn = Boolean(self.rows[0]?.checked_in_at);
+    const legacyCheckedIn = Boolean(self.rows[0]?.checked_in_at);
 
     await deleteTrustForMember(client, km, participantId);
-    const votedPollIds = [...new Set(await deleteAnswersForMember(client, km, participantId))];
+    const deletedAnswers = await deleteAnswersForMember(client, km, participantId);
+    const wasCheckedIn = legacyCheckedIn || deletedAnswers.checkedIn;
+    const votedPollIds = [...new Set(deletedAnswers.pollIds)];
+    const agreedPostIds = [...new Set([...agreed.rows.map((r) => r.post_id), ...deletedAnswers.agreedPostIds])].filter((id) => !authoredSet.has(id));
     const removed = await client.query<{ initiative_id: string }>(
       'delete from participants where id = $1 returning initiative_id',
       [participantId],
@@ -1757,7 +1794,8 @@ export async function leadModerationContext(
        (select coalesce(array_agg(handle), '{}') from participants
           where initiative_id = $1 and not can_post) as handles,
        (select count(*) from participants
-          where initiative_id = $1 and checked_in_at is not null) as checked_in_count`,
+          where initiative_id = $1 and checked_in_at is not null)
+         + (select count(*) from strike_checkins where initiative_id = $1) as checked_in_count`,
     [initiativeId],
   );
   const row = rows[0] as unknown as { handles: string[] | null; checked_in_count: string } | undefined;
@@ -1783,51 +1821,37 @@ const RETIRED_SECTION_MARKER = null;
 
 const NO_MARKERS: ReadMarkers = { feed: null, room: null, support: null, reportThreads: null, team: null, verified: null };
 
-// A member's read markers: one time per chat, on their own member row, read and moved for that member.
-// They only move forward.
-export async function readMarkersFor(db: Queryable, participantId: string): Promise<ReadMarkers> {
-  const { rows } = await db.query<{ read_feed_at: Date | null; read_room_at: Date | null; read_support_at: Date | null; read_team_at: Date | null; read_verified_at: Date | null }>(
-    'select read_feed_at, read_room_at, read_support_at, read_team_at, read_verified_at from participants where id = $1',
-    [participantId],
-  );
-  const row = rows[0];
-  if (!row) return NO_MARKERS;
+function wireMarkers(m: Markers | null): ReadMarkers {
+  if (!m) return NO_MARKERS;
   return {
-    feed: row.read_feed_at?.toISOString() ?? null,
-    room: row.read_room_at?.toISOString() ?? null,
-    support: row.read_support_at?.toISOString() ?? null,
+    feed: wireTime(m.feed),
+    room: wireTime(m.room),
+    support: wireTime(m.support),
     reportThreads: RETIRED_SECTION_MARKER,
-    team: row.read_team_at?.toISOString() ?? null,
-    verified: row.read_verified_at?.toISOString() ?? null,
+    team: wireTime(m.team),
+    verified: wireTime(m.verified),
   };
+}
+
+// A member's read markers: one time per chat, held for that member as one value encrypted with the group's
+// content key, read and moved for that member alone. They only move forward.
+export async function readMarkersFor(db: Queryable, participantId: string, km: MarkerKeys): Promise<ReadMarkers> {
+  return wireMarkers((await readMarkerState(db, km, participantId))?.markers ?? null);
 }
 
 export async function advanceReadMarkers(
   db: Queryable,
   participantId: string,
   at: Partial<Record<ReadChannel, string>>,
+  km: MarkerKeys,
 ): Promise<ReadMarkers> {
-  const { rows } = await db.query<{ read_feed_at: Date | null; read_room_at: Date | null; read_support_at: Date | null; read_team_at: Date | null; read_verified_at: Date | null }>(
-    `update participants set
-       read_feed_at    = greatest(read_feed_at,    $2::timestamptz),
-       read_room_at    = greatest(read_room_at,    $3::timestamptz),
-       read_support_at = greatest(read_support_at, $4::timestamptz),
-       read_team_at    = greatest(read_team_at,    $5::timestamptz),
-       read_verified_at = greatest(read_verified_at, $6::timestamptz)
-     where id = $1
-     returning read_feed_at, read_room_at, read_support_at, read_team_at, read_verified_at`,
-    [participantId, at.feed ?? null, at.room ?? null, at.support ?? null, at.team ?? null, at.verified ?? null],
-  );
-  const row = rows[0];
-  if (!row) return NO_MARKERS;
-  return {
-    feed: row.read_feed_at?.toISOString() ?? null,
-    room: row.read_room_at?.toISOString() ?? null,
-    support: row.read_support_at?.toISOString() ?? null,
-    reportThreads: RETIRED_SECTION_MARKER,
-    team: row.read_team_at?.toISOString() ?? null,
-    verified: row.read_verified_at?.toISOString() ?? null,
-  };
+  return wireMarkers(await moveMarkers(db, km, participantId, {
+    ...(at.feed !== undefined ? { feed: at.feed } : {}),
+    ...(at.room !== undefined ? { room: at.room } : {}),
+    ...(at.support !== undefined ? { support: at.support } : {}),
+    ...(at.team !== undefined ? { team: at.team } : {}),
+    ...(at.verified !== undefined ? { verified: at.verified } : {}),
+  }));
 }
 
 export interface UnreadCounts {
@@ -1842,11 +1866,25 @@ export interface UnreadCounts {
 // Unread counts per chat, against the member's own markers, leaving out their own and withheld posts. The
 // room counts only for the organizers and the Verified chat only for its readers.
 // Records when someone on the organizing team opened a member's conversation, for them alone.
-export async function markTeamThreadRead(db: Queryable, initiativeId: string, leadId: string, memberId: string): Promise<void> {
+export async function markTeamThreadRead(db: Queryable, initiativeId: string, leadId: string, memberId: string, km: AnswerKeyManager): Promise<void> {
+  const { rows } = await db.query<{ legacy: boolean }>(
+    'select exists (select 1 from team_messages where initiative_id = $1 and member_id = $2) as legacy',
+    [initiativeId, memberId],
+  );
+  if (rows[0]?.legacy) {
+    await db.query(
+      `insert into team_thread_reads (initiative_id, lead_id, member_id, read_at) values ($1, $2, $3, now())
+       on conflict (lead_id, member_id) do update set read_at = excluded.read_at`,
+      [initiativeId, leadId, memberId],
+    );
+    return;
+  }
+  const link = await teamThreadLink(db, km, memberId);
+  if (!link) return;
   await db.query(
-    `insert into team_thread_reads (initiative_id, lead_id, member_id, read_at) values ($1, $2, $3, now())
-     on conflict (lead_id, member_id) do update set read_at = excluded.read_at`,
-    [initiativeId, leadId, memberId],
+    `insert into team_thread_reads (initiative_id, lead_id, member_link, read_at) values ($1, $2, $3, now())
+     on conflict (lead_id, member_link) do update set read_at = excluded.read_at`,
+    [initiativeId, leadId, link],
   );
 }
 
@@ -1855,7 +1893,10 @@ export async function unreadCountsFor(
   initiativeId: string,
   participantId: string,
   opts: { isLead: boolean; isMainOrganizer: boolean; readsVerified?: boolean },
+  km: AnswerKeyManager & MarkerKeys,
 ): Promise<UnreadCounts> {
+  const markers = (await readMarkerState(db, km, participantId))?.markers;
+  const threadLinks = await unreadThreadLinks(db, km, participantId);
   const unreadSince = (col: string) => `p.created_at >= coalesce(me.${col}, to_timestamp(0)) + interval '1 millisecond'`;
 
   const notMine = `not (
@@ -1864,7 +1905,8 @@ export async function unreadCountsFor(
     or ($4 and p.author_type = 'organizer' and p.author_participant_id is null and not p.actor_recorded)
   )`;
   const { rows } = await db.query<{ feed: string; room: string; support: string; report_threads: string; team: string; verified: string }>(
-    `with me as (select read_feed_at, read_room_at, read_support_at, read_team_at, read_verified_at from participants where id = $2)
+    `with me as (select $8::timestamptz as read_feed_at, $9::timestamptz as read_room_at, $10::timestamptz as read_support_at,
+                        $11::timestamptz as read_team_at, $12::timestamptz as read_verified_at)
      select
        (select count(*) from posts p, me
           where p.initiative_id = $1 and p.audience = 'all'
@@ -1892,8 +1934,8 @@ export async function unreadCountsFor(
             and m.sender_role = 'admin'
             and m.created_at >= coalesce(me.read_support_at, to_timestamp(0)) + interval '1 millisecond'
             and c.kind = 'member'
-            and (c.author_participant_id = $2
-                 or ($4 and c.owner_role = 'organizer' and c.author_participant_id is null))
+            and (c.author_participant_id = $2 or c.author_link = any($6::text[])
+                 or ($4 and c.owner_role = 'organizer' and c.author_participant_id is null and c.author_link is null))
         ) as support,
        (select count(*) from support_messages m
           join support_conversations c on c.handle = m.handle
@@ -1901,28 +1943,33 @@ export async function unreadCountsFor(
             and m.sender_role = 'admin'
             and m.created_at >= coalesce(c.member_read_at, to_timestamp(0)) + interval '1 millisecond'
             and c.kind in ('report', 'takedown')
-            and (c.author_participant_id = $2
-                 or ($4 and c.owner_role = 'organizer' and c.author_participant_id is null))
+            and (c.author_participant_id = $2 or c.author_link = any($6::text[])
+                 or ($4 and c.owner_role = 'organizer' and c.author_participant_id is null and c.author_link is null))
         ) as report_threads,
        (select case when $3 then (
           select count(*) from (
-            select distinct on (member_id) member_id, at, from_member from (
-              select t.member_id, t.created_at as at, (t.author_id = t.member_id) as from_member, t.id
+            select distinct on (thread) thread, member_id, member_link, at, from_member from (
+              select coalesce(t.member_id::text, t.member_link) as thread, t.member_id, t.member_link, t.created_at as at,
+                     (t.author_id is null or t.author_id is not distinct from t.member_id) as from_member, t.id
                 from team_messages t where t.initiative_id = $1
               union all
-              select t.member_id, t.answered_at as at, true as from_member, t.id
+              select coalesce(t.member_id::text, t.member_link), t.member_id, t.member_link, t.answered_at as at, true as from_member, t.id
                 from team_messages t where t.initiative_id = $1 and t.answered_at is not null
             ) activity
-             order by member_id, at desc, from_member desc, id desc
+             order by thread, at desc, from_member desc, id desc
           ) last
-          left join team_thread_reads r on r.lead_id = $2 and r.member_id = last.member_id
+          left join team_thread_reads r on r.lead_id = $2 and (r.member_id = last.member_id or r.member_link = last.member_link)
           where last.from_member and (r.read_at is null or last.at > r.read_at)
         ) else (
           select count(*) from team_messages t, me
-           where t.initiative_id = $1 and t.member_id = $2 and t.author_id <> $2
+           where t.initiative_id = $1 and (t.member_id = $2 or t.member_link = $7)
+             and t.author_id is not null and t.author_id is distinct from $2
              and t.created_at >= coalesce(me.read_team_at, to_timestamp(0)) + interval '1 millisecond'
         ) end) as team`,
-    [initiativeId, participantId, opts.isLead, opts.isMainOrganizer, opts.readsVerified === true],
+    [
+      initiativeId, participantId, opts.isLead, opts.isMainOrganizer, opts.readsVerified === true, threadLinks, await teamThreadLink(db, km, participantId),
+      markers?.feed ?? null, markers?.room ?? null, markers?.support ?? null, markers?.team ?? null, markers?.verified ?? null,
+    ],
   );
   const row = rows[0];
   return {

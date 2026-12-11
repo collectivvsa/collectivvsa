@@ -112,6 +112,24 @@ export function shownName(
   return opened?.state === 'verified' ? opened.name : null;
 }
 
+// For a search over many names: the name as it opened, before its hash is checked, and the state of the
+// check for the few the search is about to show. A name is shown only once its check holds.
+export function nameBeforeCheck(person: { handle: string; sealed?: string | null; hash?: string | null } | null | undefined, handle: string): string | null {
+  const own = theirs(person, handle);
+  if (!own?.sealed || !own.hash) return null;
+  const session = heldSession();
+  if (!session) return null;
+  const opened = openedText(own.sealed, 'username', { author: `@${own.handle}`, parent: '', place: '' });
+  if (opened.state !== 'open') return null;
+  const words = nameAndKey(opened.text);
+  if (!words || !NAME_RULE.test(words.name)) return null;
+  return keyStatus(session.initiativeId, session.subjectId, own.handle, words.fingerprint) === 'known' ? words.name : null;
+}
+export function nameCheck(person: { handle: string; sealed?: string | null; hash?: string | null } | null | undefined, handle: string): OpenedName {
+  const own = theirs(person, handle);
+  return own ? openedName(own) : { state: 'none' };
+}
+
 // The fingerprint a member's name names when it differs from the key remembered for their handle, for the
 // key-change notice. Nothing is recorded.
 export function nameKeyChange(person: { handle: string; sealed?: string | null; hash?: string | null } | null | undefined, handle: string): string | null {

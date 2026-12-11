@@ -111,7 +111,7 @@ import { KeyWordsSetting } from '../features/e2ee/KeyWordsSetting';
 import { TeamCheckWordsSetting } from '../features/e2ee/TeamKeySync';
 import { MeetingCard } from '../features/meeting/MeetingCard';
 import { useParticipantRealtime } from '../features/participant/useParticipantRealtime';
-import { INITIATIVE_POLL_INTERVAL_MS } from '../api/initiativePoll';
+import { INITIATIVE_POLL_INTERVAL_MS, summaryGone, summaryPoll } from '../api/initiativePoll';
 import { DocumentsTab } from '../features/documents/DocumentsTab';
 import { listOpenedDocuments } from '../features/documents/sealedDocuments';
 import type { Post } from '../api/types';
@@ -142,8 +142,6 @@ export default function ParticipantDashboard() {
     setTab('documents');
     setDocumentsFocus((prev) => ({ id, nonce: (prev?.nonce ?? 0) + 1 }));
   };
-
-  useParticipantRealtime(initiativeId, session?.accessToken ?? null);
 
   useEffect(() => {
     if (supportFocusNonce === 0 || tab !== 'support') return;
@@ -237,8 +235,10 @@ export default function ParticipantDashboard() {
   const initiativeQuery = useQuery({
     queryKey: ['initiative', initiativeId],
     queryFn: () => getInitiative(initiativeId, authFetch),
-    refetchInterval: INITIATIVE_POLL_INTERVAL_MS,
+    refetchInterval: summaryPoll,
   });
+  const groupGone = summaryGone(initiativeQuery);
+  useParticipantRealtime(initiativeId, groupGone ? null : (session?.accessToken ?? null), authFetch);
   const queryClient = useQueryClient();
   const postsQuery = useQuery({
     queryKey: ['posts', initiativeId],
@@ -261,7 +261,9 @@ export default function ParticipantDashboard() {
   const mustAcceptPolicy = selfQuery.data?.policy?.mustAccept === true;
   const WIND_DOWN_TABS: Tab[] = ['data', 'settings', 'manage', 'support'];
   const tabAllowed = (key: Tab) => !mustAcceptPolicy || WIND_DOWN_TABS.includes(key);
-  const activeTab: Tab = tabAllowed(tab) ? tab : 'data';
+  const documentsGone =
+    documentsQuery.isSuccess && !hasDocuments && selfQuery.isSuccess && selfQuery.data?.coOrganizerState !== 'accepted';
+  const activeTab: Tab = !tabAllowed(tab) ? 'data' : tab === 'documents' && documentsGone ? 'feed' : tab;
 
   const feedPagination = useFeedPagination(initiativeId);
 
@@ -337,7 +339,7 @@ export default function ParticipantDashboard() {
     queryKey: ['lead-context', initiativeId],
     queryFn: () => getLeadContext(authFetch, initiativeId),
     enabled: isLead,
-    refetchInterval: INITIATIVE_POLL_INTERVAL_MS,
+    refetchInterval: groupGone ? false : INITIATIVE_POLL_INTERVAL_MS,
   });
   const mutedHandles = new Set(leadContextQuery.data?.mutedHandles ?? []);
 

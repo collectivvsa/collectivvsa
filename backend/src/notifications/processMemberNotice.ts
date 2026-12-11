@@ -55,4 +55,5 @@ export async function processMemberNotice(deps: NotificationWorkerDeps, job: { n
       );
     }
   }
+  if (job.notice === 'team_message') await deps.db.query('select member_notice_done($1, $2)', [job.notice, job.ref]);
 }

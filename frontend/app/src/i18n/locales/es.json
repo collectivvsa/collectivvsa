@@ -25,18 +25,23 @@
     "erasedIfYouLeaveNote": "Estos elementos resaltados son tuyos y se borran al instante si sales desde Ajustes. No se avisa a nadie de que te fuiste.",
     "encLegend": "Una llave marca los datos cifrados. La clave 1 protege las publicaciones, los mensajes, las encuestas, los documentos y los detalles de la iniciativa. La clave 2 protege las direcciones de notificación y los detalles de las suscripciones push. Las dos claves se destruyen cuando la iniciativa se cierra, y todo lo que protegen queda ilegible, también en los respaldos. Lo que escriben las personas del grupo también se <e>cifra de extremo a extremo</e> en sus dispositivos antes de llegarnos. La llave de extremo a extremo marca esas filas.",
     "unlocked": {
-      "intro": "Algunos campos se guardan sin cifrar. Son de dos tipos:",
+      "intro": "Algunos campos se guardan sin cifrar. Son de tres tipos:",
       "oneWay": {
         "label": "Huella de un solo sentido",
-        "body": "Una mezcla de un solo sentido de algo como un correo del trabajo o una contraseña, que nadie, tampoco nosotros, puede revertir. La aplicación compara huellas para comprobar un inicio de sesión o detectar un registro duplicado, y cifrarlas añadiría un paso sin añadir protección."
+        "body": "Una mezcla de un solo sentido de algo como una contraseña, que nadie, tampoco nosotros, puede revertir. La aplicación compara huellas para comprobar un inicio de sesión."
+      },
+      "keyedOneWay": {
+        "label": "Huella hecha con la clave 1",
+        "body": "Una huella de un solo sentido hecha con la clave 1, como la que impide que alguien se una dos veces o la que guarda tus respuestas. Nadie puede revertirla, y solo la clave 1 puede volver a hacer la misma huella para encontrar una coincidencia. Cuando la iniciativa se cierra y la clave 1 se destruye, ya no coincide con nadie, tampoco en respaldos anteriores."
       },
       "working": {
         "label": "Datos de funcionamiento",
         "body": "Datos que la aplicación tiene que leer para funcionar, como la fecha de una publicación, que ordena el muro. Cifrarlos haría la aplicación más lenta sin proteger más las publicaciones, cuyas palabras ya se cifran aparte."
       },
-      "note": "Los dos tipos se retiran por completo de nuestro servicio activo cuando la iniciativa se cierra. Como no están cifrados, pueden quedar copias en respaldos anteriores hasta que esos respaldos caduquen."
+      "note": "Los tres tipos se retiran por completo de nuestro servicio activo cuando la iniciativa se cierra. Como no están cifrados, pueden quedar copias en respaldos anteriores hasta que esos respaldos caduquen."
     },
     "keyView": {
+      "key1Fingerprints": "Las filas con la marca de un solo sentido son huellas que hace esta clave. No están cifradas, y una vez destruida la clave ya no coinciden con nadie.",
       "openLabel": "Explorar los datos por clave de cifrado",
       "pickTitle": "Explorar por clave de cifrado",
       "pickBody": "Cuando esta iniciativa se cierre, nuestras dos claves se destruyen y todo lo que protegían queda ilegible de forma permanente. La clave de extremo a extremo solo está en los dispositivos de las personas del grupo. Elige una clave para ver cada elemento que protege y la sección donde aparece.",
@@ -277,6 +282,8 @@
         "note": "Después de cerrar o de salir, nadie puede leer esos datos, ni siquiera con una orden judicial posterior. Se conservan fuera de la destrucción de claves los registros bajo una retención legal y el registro de auditoría de los accesos exigidos legalmente, con quién hizo cada exportación, cuándo, su referencia de caso y una huella del archivo. Las huellas de identidad, los reportes y las conversaciones de soporte se eliminan con la iniciativa."
       },
       "field": {
+        "your-list-of-bookmarked-posts": "Tu lista de publicaciones marcadas",
+        "other-members-lists-of-bookmarked-posts": "Listas de publicaciones marcadas de otras personas",
         "verified-only-events": "Reuniones, huelgas y pruebas de estructura solo para personas verificadas",
         "verified-documents": "Documentos para las personas verificadas presencialmente",
         "identity-notice-dismissed": "Aviso de identidad descartado",
@@ -532,6 +539,8 @@
         "counted-from-you-did-it": "Se cuenta desde (lo hiciste)",
         "member": "Integrante",
         "other-members-conversations-with-the-team": "Las conversaciones de otras personas con el equipo de organización",
+        "notices-waiting-to-be-sent": "Avisos por enviar",
+        "other-members-notices-waiting": "Avisos por enviar a otras personas",
         "you-named": "Nombraste a",
         "named-on": "Fecha en que nombraste",
         "deleted-on": "Se borra el",
@@ -716,6 +725,8 @@
         "shown-in-each-members-conversation": "Se muestra en la conversación de cada persona"
       },
       "fieldNote": {
+        "which-posts-you-bookmarked-kept-so-yours-can-be-found": "Qué publicaciones marcaste, para poder encontrar de nuevo tus marcadores. Se elimina con tu registro.",
+        "each-members-own-list-shown-to-no-one-else": "La lista de cada persona, que no se muestra a nadie más.",
         "verified-only-events-are-withheld": "El equipo de organización puede convocar una reunión, una huelga o una prueba de estructura solo para las personas que verificó en persona. Cada una y sus respuestas se guardan cifradas con la clave 1 y no se te muestran.",
         "documents-shared-only-with-verified-members_one": "El equipo de organización puede compartir un documento solo con las personas que verificó en persona. Su título y su contenido se sellan de extremo a extremo con la clave del chat verificado, se cifran otra vez con la clave 1 y no se te muestran. Hay {{count}}.",
         "documents-shared-only-with-verified-members_other": "El equipo de organización puede compartir un documento solo con las personas que verificó en persona. Sus títulos y su contenido se sellan de extremo a extremo con la clave del chat verificado, se cifran otra vez con la clave 1 y no se te muestran. Hay {{count}}.",
@@ -884,11 +895,11 @@
         "the-verified-chat-keeps-its-own-bookmarks_other": "El chat verificado tiene sus propios marcadores, compartidos y privados. El nombre de un marcador compartido se sella con la clave del chat y el de uno privado con la propia clave de quien lo creó. Cada uno se cifra otra vez con la clave 1 y no se te muestra. Hay {{count}}.",
         "the-organizers-room-keeps-its-own-bookmarks_one": "La sala de organización tiene sus propios marcadores, compartidos y privados. El nombre de un marcador compartido se sella con la clave de la sala y el de uno privado con la propia clave de quien lo creó. Cada uno se cifra otra vez con la clave 1 y no se te muestra. Hay {{count}}.",
         "the-organizers-room-keeps-its-own-bookmarks_other": "La sala de organización tiene sus propios marcadores, compartidos y privados. El nombre de un marcador compartido se sella con la clave de la sala y el de uno privado con la propia clave de quien lo creó. Cada uno se cifra otra vez con la clave 1 y no se te muestra. Hay {{count}}.",
-        "kept-so-the-new-message-badges-do-not-return": "Cuándo tuviste los mensajes a la vista por última vez, para que los contadores de mensajes nuevos no vuelvan cada vez que inicias sesión. No está cifrado, porque la aplicación lo lee para saber qué mostrarte. No se le da a nadie más, ni a quien organiza ni al equipo de CollectivvsA. Se elimina con tu registro.",
+        "kept-so-the-new-message-badges-do-not-return": "Cuándo tuviste los mensajes a la vista por última vez, para que los contadores de mensajes nuevos no vuelvan cada vez que inicias sesión. No se le da a nadie más, ni a quien organiza ni al equipo de CollectivvsA. Se elimina con tu registro.",
         "one-date-for-each-members-conversation-the-last-time": "Una fecha por cada conversación de integrantes con el equipo de organización: la última vez que la abriste, para que el contador de Mensajes de integrantes y sus marcas de Nuevo se borren para ti y para nadie más. No está cifrado, porque la aplicación lo lee para saber qué mostrarte. No se le da a nadie más, ni a quien organiza ni al equipo de CollectivvsA. Se elimina con tu registro o con el de la persona integrante.",
         "when-someone-else-last-read-a-chat-is-theirs": "Se guarda para cada integrante, igual que para ti, y no se muestra a ninguno. Cuándo leyó otra persona un chat le pertenece a ella. Quien organiza tampoco lo recibe, porque leer no es lo mismo que participar.",
         "recorded-per-device-when-you-switch-push-on": "Se registra en cada dispositivo cuando activas los avisos push ahí, porque tus dispositivos pueden no usar todos el mismo idioma. Si no hay ninguno guardado, ese dispositivo recibe inglés. Se elimina junto con el dispositivo cuando desactivas los avisos.",
-        "kept-so-the-references-note-stays-dismissed": "Cuándo borraste por última vez la nota que cuenta las respuestas a ti y las publicaciones que te nombran, para que siga borrada y cuente solo lo que llegó después. Un momento por chat, no un registro por mensaje. No está cifrado, porque la aplicación lo lee para saber qué mostrarte. No se le da a nadie más, ni a quien organiza ni al equipo de CollectivvsA. Se elimina con tu registro.",
+        "kept-so-the-references-note-stays-dismissed": "Cuándo borraste por última vez la nota que cuenta las respuestas a ti y las publicaciones que te nombran, para que siga borrada y cuente solo lo que llegó después. Un momento por chat, no un registro por mensaje. No se le da a nadie más, ni a quien organiza ni al equipo de CollectivvsA. Se elimina con tu registro.",
         "when-someone-else-cleared-their-note-is-theirs": "Se guarda para cada integrante, igual que para ti, y no se muestra a ninguno. Cuándo dejó otra persona de recibir avisos sobre mensajes que la nombran le pertenece a ella. Quien organiza tampoco lo recibe.",
         "one-plaintext-link-per-member-this-message": "Un enlace por cada integrante nombrada aquí, sin cifrar, para que la aplicación pueda contar el aviso de arriba del chat sin leer ningún mensaje. Solo se puede nombrar a alguien cuyo nombre ya es público en este chat, así que no dice nada que el mensaje no diga. Lo ve todo el mundo que puede leer el mensaje, y se elimina con él.",
         "a-reset-link-was-requested-for-your-account": "Se pidió un enlace de restablecimiento para tu cuenta y se envió a tu propio contacto de notificaciones. Funciona una sola vez, caduca en menos de una hora y no cambia nada si no se usa. Quien lo pidió no pudo ver adónde se envió.",
@@ -938,6 +949,8 @@
         "one-number-per-week-never-by-whom-or": "Una cifra por semana, nunca quién ni con quién. Cada semana se borra a las cuatro semanas.",
         "rounded-up-to-the-next-five-minute-update": "Redondeado a la siguiente actualización de cinco minutos, así que tu respuesta se sumó al total junto con las demás de ese tramo.",
         "only-that-member-and-the-organizing-team-can": "Se guardan. Solo esa persona y el equipo de organización pueden leerlas.",
+        "kept-only-until-you-are-told-the-team-wrote": "Se guarda solo hasta avisarte de que el equipo de organización te escribió, normalmente unos segundos, y luego se borra.",
+        "kept-only-until-each-member-is-told": "Se guarda solo hasta avisar a cada persona, y luego se borra. No se muestra a nadie.",
         "each-one-is-deleted-thirty-days-after-it": "Cada uno se borra treinta días después de hacerse, o antes si alguna de las dos personas sale.",
         "you-are-shown-the-number-only-from-two": "Solo se te muestra la cifra cuando dos o más personas te han nombrado, y nunca quiénes.",
         "stored-only-as-encrypted-pairs-and-fingerprints": "Solo se guarda como pares cifrados, archivados con huellas de un solo sentido. No se muestra a nadie, ni a quien organiza ni al equipo de CollectivvsA.",
@@ -2887,6 +2900,24 @@
     "saving": "Guardando…",
     "saveError": "No se pudo guardar. Vuelve a intentarlo."
   },
+  "operatorNotify": {
+    "heading": "Correos de aviso",
+    "intro": "Correos para ti sobre el trabajo pendiente en esta consola. Nunca nombran un grupo, una persona integrante ni una publicación: solo lo que está pendiente, con un enlace hasta aquí.",
+    "emailLabel": "Enviarlos a",
+    "emailPlaceholder": "tu@ejemplo.com",
+    "contactUs": "Cuando una conversación de Contacto empieza a esperar respuesta",
+    "reports": "Cuando se denuncia una publicación",
+    "summary": "Un resumen una vez al día: conversaciones de Contacto en espera y publicaciones denunciadas abiertas, y cuántas son nuevas en las últimas 24 horas",
+    "summaryHourLabel": "A las",
+    "timeZoneLabel": "Zona horaria",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "saved": "Guardado.",
+    "errorEmailRequired": "Añade la dirección de correo a la que deben llegar.",
+    "errorEmail": "Esa dirección de correo no parece correcta.",
+    "errorTimeZone": "Elige una zona horaria de la lista.",
+    "error": "No se pudo guardar la configuración de avisos. Vuelve a intentarlo."
+  },
   "agree": {
     "readOnly": "De acuerdo: {{count}}",
     "organizerBadge": "Respaldado por la organización",
@@ -4195,6 +4226,8 @@
       "post_admin_operator_chat_search": "Busca en el chat del equipo, de lo más reciente a lo más antiguo, hasta 5.000 mensajes por solicitud. No se guarda nada de una búsqueda.",
       "get_admin_profile": "Carga el perfil propio de la cuenta que inició sesión: nombre y avatar de soporte, colores del emblema, nombre real y correo de contacto. Tienen acceso tanto el equipo operador como las personas aprobadoras.",
       "patch_admin_profile": "Una persona del equipo operador o una persona aprobadora actualiza su propio perfil, y solo cambian los campos enviados. El nombre y el avatar de soporte se ven en las respuestas de soporte. El nombre real y el correo de contacto solo aparecen en la pestaña Equipo.",
+      "get_admin_notification_settings": "Carga el correo de avisos propio de la persona del equipo operador que inició sesión y los correos que eligió. Las personas aprobadoras no tienen acceso.",
+      "put_admin_notification_settings": "Una persona del equipo operador guarda su propio correo de avisos, si quiere un correo por cada conversación de Contacto que empieza a esperar respuesta y por cada nueva publicación denunciada, y la hora y la zona horaria de un resumen diario. Las personas aprobadoras no tienen acceso.",
       "get_admin_queue_counts": "Devuelve los totales de los contadores que la consola consulta cada 15 segundos: reportes abiertos, conversaciones de soporte pendientes de respuesta, iniciativas bajo retención legal y personas autoras de publicaciones retenidas que esperan respuesta. Solo devuelve totales y no queda en el registro de accesos.",
       "post_admin_refresh": "Cambia la cookie de renovación de la consola por un nuevo token de acceso y rota la cookie, tanto para el equipo operador como para las personas aprobadoras. Una sesión inactiva durante más de 30 minutos se rechaza y se revoca.",
       "get_admin_reports": "Una persona del equipo operador ve la cola de reportes, una fila por publicación reportada, y puede filtrarla por estado, por motivo o por una agrupación anónima de autoría o de iniciativa. Cada fila trae el texto reportado, las notas de quienes reportaron y las medidas en vigor, pero nunca quién lo escribió o lo reportó ni en qué iniciativa está.",
@@ -5020,6 +5053,7 @@
     "writeTooltip": "Abre la conversación de @{{username}} con el equipo de organización"
   },
   "teamThread": {
+    "loadMore": "Cargar más conversaciones",
     "channel": "Equipo de organización",
     "channelWho": "Solo tú, quien organiza y el equipo de co-organización",
     "leadChannel": "Mensajes de integrantes",

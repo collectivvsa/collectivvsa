@@ -1,14 +1,15 @@
 // On the report case of a withheld post: the conversation with that post's author, which operators read
 // and answer. It is kept apart from the reporters' conversation, and the author's messages are labelled as
 // theirs.
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../components/ui';
 import { useAdminAuth } from './AdminAuthContext';
 import { describeError } from '../api/client';
 import { fetchReportTakedown, replyToTakedownAuthor } from '../api/admin';
 import { formatTime } from '../i18n/dates';
+import { useCaseLog } from './caseLog';
 
 export const TAKEDOWN_LOOK_EVERY_MS = 60_000;
 
@@ -20,12 +21,8 @@ export function TakedownExchange({ ref: reportRef }: { ref: string }) {
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
 
-  const log = useQuery({
-    queryKey: ['admin', 'reports', reportRef, 'takedown'],
-    queryFn: () => fetchReportTakedown(adminFetch, reportRef),
-    refetchInterval: TAKEDOWN_LOOK_EVERY_MS,
-    retry: false,
-  });
+  const fetchPage = useCallback((before?: string) => fetchReportTakedown(adminFetch, reportRef, before), [adminFetch, reportRef]);
+  const log = useCaseLog(['admin', 'reports', reportRef, 'takedown'], fetchPage, { refetchInterval: TAKEDOWN_LOOK_EVERY_MS });
 
   const answer = useMutation({
     mutationFn: (body: string) => replyToTakedownAuthor(adminFetch, reportRef, body),
@@ -41,7 +38,7 @@ export function TakedownExchange({ ref: reportRef }: { ref: string }) {
     },
   });
 
-  const messages = log.data?.messages ?? [];
+  const messages = log.messages;
 
   return (
     <div className="border-t-2 border-border/60 pt-3 mt-3 mb-4">
@@ -50,6 +47,11 @@ export function TakedownExchange({ ref: reportRef }: { ref: string }) {
       </div>
       <p className="text-muted text-[12px] leading-snug mb-2">{t('reports.admin.takedownNote')}</p>
 
+      {log.hasEarlier && (
+        <Button variant="secondary" className="mb-2" onClick={() => void log.loadEarlier()} disabled={log.loadingEarlier}>
+          {log.loadingEarlier ? t('reports.admin.loadingMore') : t('data.loadEarlier')}
+        </Button>
+      )}
       {messages.length > 0 && (
         <ul className="flex flex-col gap-1.5 mb-3">
           {messages.map((m) => (

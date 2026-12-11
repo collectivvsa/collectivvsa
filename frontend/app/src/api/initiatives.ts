@@ -466,7 +466,15 @@ export function updateOrganizerNotifyPreference(
 
 // Finished polls, strikes, meetings and structure tests, each with how many took part, never who.
 export function getParticipation(fetcher: Fetcher, initiativeId: string) {
-  return fetcher<{ entries: ParticipationEntry[]; conversationsThisWeek: number }>(`/initiatives/${initiativeId}/participation`);
+  return fetcher<{ entries: ParticipationEntry[]; earlier?: string | null; lastTest?: ParticipationEntry | null; conversationsThisWeek: number }>(
+    `/initiatives/${initiativeId}/participation`,
+  );
+}
+
+export function getParticipationEarlier(fetcher: Fetcher, initiativeId: string, before: string) {
+  return fetcher<{ entries: ParticipationEntry[]; earlier: string | null }>(
+    `/initiatives/${initiativeId}/participation?before=${encodeURIComponent(before)}`,
+  );
 }
 
 // For the organizers: the muted members, by handle, and the check-in count.

@@ -1,6 +1,6 @@
 // Routes for posts in the feed, the organizers' room and the Verified chat: writing, reading, replies,
 // agreeing, endorsing, voting, editing, deleting and muting. A route on one post checks that the caller
-// may read that post's channel, and writes are rate limited per account.
+// may read that post's channel, and every write but muting is rate limited per account.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
 import { requireAuth } from '../auth/authenticate.js';
@@ -55,6 +55,7 @@ import {
   insertPost,
   isPollClosed,
   listPosts,
+  listPostHeads,
   ownPollAnswersForPosts,
   POST_LABELS,
   removeAgreement,
@@ -109,6 +110,7 @@ const listPostsSchema = {
       beforeId: { type: 'string', maxLength: 64 },
       afterCreatedAt: { type: 'string', format: 'date-time' },
       afterId: { type: 'string', maxLength: 64 },
+      heads: { type: 'boolean' },
     },
   },
   params: {
@@ -124,6 +126,7 @@ interface ListPostsQuery {
   beforeId?: string;
   afterCreatedAt?: string;
   afterId?: string;
+  heads?: boolean;
 }
 
 const createPostSchema = {
@@ -876,6 +879,10 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
       const after =
         afterCreatedAt && afterId ? { createdAt: new Date(afterCreatedAt), id: afterId } : undefined;
 
+      if (request.query.heads) {
+        return { heads: await listPostHeads(app.db, initiativeId, { audience, limit, before, after }, app.keyManager) };
+      }
+
       const posts = await listPosts(app.db, initiativeId, { audience, limit, before, after }, app.keyManager);
 
       const livePollIds = posts.filter((post) => post.type === 'poll' && post.frozenResult === undefined).map((post) => post.id);
@@ -906,7 +913,7 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
             )
           : tallyPolls(app.db, livePollIds),
         agreeCountsForPosts(app.db, posts.map((post) => post.id)),
-        memberParticipantId(app.db, request.auth, initiativeId).then((pid) => reportedPostIdsForViewer(app.db, pid)),
+        memberParticipantId(app.db, request.auth, initiativeId).then((pid) => reportedPostIdsForViewer(app.db, app.keyManager, pid)),
       ]);
 
       const attachTally = (post: Post): Post & { tally?: PollTallyEntry[]; responded?: number } => {
@@ -934,7 +941,7 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
 
       if (request.auth.role === 'participant') {
         const [agreedIds, ownResponses] = await Promise.all([
-          agreedPostIdsForParticipant(app.db, initiativeId, request.auth.subjectId),
+          agreedPostIdsForParticipant(app.db, app.keyManager, posts.map((post) => post.id), request.auth.subjectId),
           ownPollAnswersForPosts(app.db, livePollIds, request.auth.subjectId, app.keyManager),
         ]);
         const withMyResponse = posts.map((post) => {
@@ -956,7 +963,7 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
 
       const organizerSeat = await memberParticipantId(app.db, request.auth, initiativeId);
       const ownAgreed = organizerSeat
-        ? await agreedPostIdsForParticipant(app.db, initiativeId, organizerSeat)
+        ? await agreedPostIdsForParticipant(app.db, app.keyManager, posts.map((post) => post.id), organizerSeat)
         : new Set<string>();
       const ownResponses = organizerSeat ? await ownPollAnswersForPosts(app.db, livePollIds, organizerSeat, app.keyManager) : new Map();
       scheduleCollapse();
@@ -1207,7 +1214,7 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
       }
       const outcome = await mutateUnlessInitiativeFrozen(app.db, post.initiativeId, async (client) => {
         if (!(await isLead(client, request.auth as MemberAuth, post.initiativeId))) return 'gone' as const;
-        await setRoomAnswer(client, post.id, post.initiativeId, seat, request.body.answer);
+        await setRoomAnswer(client, post.id, post.initiativeId, seat, request.body.answer, app.keyManager);
         return 'ok' as const;
       });
       if (outcome === 'frozen') {
@@ -1220,6 +1227,14 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
       }
       const dek = (await contentDekRef(app.db, post.initiativeId))!;
       const answers = (await roomAnswersForPosts(app.db, app.keyManager, dek, [post.id])).get(post.id) ?? [];
+      await publishCommitted(
+        app.redis,
+        request.log,
+        post.initiativeId,
+        { type: 'post_changed', postId: post.id, createdAt: post.createdAt.toISOString(), audience: 'leads' },
+        'lead',
+        'a team meeting answer',
+      );
       return { roomMeeting: wireRoomMeeting(post.roomMeeting, answers, seat) };
     },
   );
@@ -1616,7 +1631,7 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
       }
       const subjectId = memberId;
       const outcome = await mutateUnlessInitiativeFrozen(app.db, post.initiativeId, (client) =>
-        agreed ? addAgreement(client, postId, subjectId, app.keyManager) : removeAgreement(client, postId, subjectId));
+        agreed ? addAgreement(client, postId, subjectId, app.keyManager) : removeAgreement(client, postId, subjectId, app.keyManager));
       if (outcome === 'frozen') {
         reply.code(403);
         return { error: 'initiative_frozen' };
@@ -1753,7 +1768,7 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
       reply.code(404);
       return { error: 'participant_not_found' };
     }
-    await publishSelfChanged(app.redis, app.log, outcome, canPost ? 'an unmute' : 'a mute');
+    await publishSelfChanged(app.redis, app.log, outcome, canPost ? 'an unmute' : 'a mute', app.db);
     await publishCommitted(app.redis, app.log, initiativeId, { type: 'team_changed' }, 'lead', canPost ? 'an unmute' : 'a mute');
     return { handle: request.body.handle, canPost };
   }
@@ -1801,7 +1816,7 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
         return { error: refusal };
       }
       const isMainOrganizer = request.auth?.role === 'organizer';
-      const since = await readReferenceMark(app.db, participantId, audience);
+      const since = await readReferenceMark(app.db, participantId, audience, app.keyManager);
       const { entries, total } = await listReferences(app.db, {
         initiativeId,
         participantId,
@@ -1838,7 +1853,7 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
         reply.code(403);
         return { error: refusal };
       }
-      await dismissReferences(app.db, participantId, audience);
+      await dismissReferences(app.db, participantId, audience, app.keyManager);
       return { entries: [], total: 0 };
     },
   );

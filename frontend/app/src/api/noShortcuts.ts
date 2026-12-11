@@ -87,8 +87,13 @@ const asText = (text: string | TeamMessageText): TeamMessageText => (typeof text
 export function writeToTeam(fetcher: Fetcher, initiativeId: string, text: string | TeamMessageText) {
   return fetcher<TeamMessage>(`/initiatives/${initiativeId}/team-thread`, { method: 'POST', body: asText(text) });
 }
-export function listTeamThreads(fetcher: Fetcher, initiativeId: string) {
-  return fetcher<{ threads: TeamThreadSummary[] }>(`/initiatives/${initiativeId}/team-threads`);
+export interface TeamThreadsCursor {
+  at: string;
+  id: string;
+}
+export function listTeamThreads(fetcher: Fetcher, initiativeId: string, before?: TeamThreadsCursor | null) {
+  const q = before ? `?${new URLSearchParams({ beforeAt: before.at, beforeId: before.id }).toString()}` : '';
+  return fetcher<{ threads: TeamThreadSummary[]; next?: TeamThreadsCursor | null }>(`/initiatives/${initiativeId}/team-threads${q}`);
 }
 export function getTeamThread(fetcher: Fetcher, initiativeId: string, handle: string, opts?: SupportThreadPageOpts) {
   return fetcher<{ member: { handle: string; name: string; sealedName?: SealedName | null; canWrite?: boolean | null }; messages: TeamMessage[] }>(

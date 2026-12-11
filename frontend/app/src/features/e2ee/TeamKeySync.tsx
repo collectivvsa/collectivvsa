@@ -1,12 +1,12 @@
 // The team key kept current, and the team check: a member whose app takes no team key scans the flyer of,
 // or compares words with, someone on the organizing team.
 import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Button, Card } from '../../components/ui';
 import { useAuth } from '../../auth/AuthContext';
 import { decodeTokenClaims } from '../../api/accessTokenClaims';
-import { getMembers } from '../../api/participants';
+import { getMembersKeepingWindow } from '../../api/participants';
 import type { TeamSigner } from '../../api/teamKeys';
 import { heldGroupKeys, subscribeGroupKeys } from '../../crypto/groupKeyStore';
 import type { InviteLanguage } from '../../crypto/inviteWords';
@@ -21,6 +21,9 @@ import { dropPendingSigner, peekPendingSigner } from '../../crypto/pendingInvite
 import { TeamFlyerScanner } from './TeamFlyerScanner';
 import { LanguageChoice, WordList } from './RoomKeyPanel';
 import { useCompareWordsInfo } from './CompareWordsInfo';
+
+import { setVisibleInterval } from '../../lib/visibleTimers';
+import { onLookForKeys } from './lookForKeys';
 
 const LOOK_EVERY_MS = 60_000;
 
@@ -63,7 +66,8 @@ export function useTeamCheck(initiativeId: string) {
 function useTeamNames(initiativeId: string): (handle: string) => string {
   const { authFetch } = useAuth();
   useOpenedNames();
-  const wall = useQuery({ queryKey: ['members', initiativeId], queryFn: () => getMembers(authFetch, initiativeId) });
+  const queryClient = useQueryClient();
+  const wall = useQuery({ queryKey: ['members', initiativeId], queryFn: () => getMembersKeepingWindow(queryClient, authFetch, initiativeId) });
   return (handle) => {
     const tile = wall.data?.members.find((m) => m.handle === handle);
     return shownName(tile?.name ?? null, tile?.username ?? null, handle) ?? handle;
@@ -229,8 +233,9 @@ export function TeamCheckWordsSetting({ initiativeId }: { initiativeId: string }
   );
 }
 
-// Every minute and when keys change: reads the team keys, applies the team's key confirmations, reports
-// whether this app can write to the team, and on the team's side keeps the keys current.
+// Every minute while the page is shown, and when keys change: reads the team keys, applies the team's key
+// confirmations, reports whether this app can write to the team, and on the team's side keeps the keys
+// current.
 export function TeamKeySync({ initiativeId }: { initiativeId: string }) {
   const { authFetch } = useAuth();
   const subjectId = useSubject();
@@ -270,10 +275,8 @@ export function TeamKeySync({ initiativeId }: { initiativeId: string }) {
   }, [authFetch, initiativeId, subjectId]);
   useEffect(() => subscribeGroupKeys(() => setRound((r) => r + 1)), []);
   useEffect(() => subscribeRoomKeys(() => setRound((r) => r + 1)), []);
-  useEffect(() => {
-    const id = setInterval(() => setRound((r) => r + 1), LOOK_EVERY_MS);
-    return () => clearInterval(id);
-  }, []);
+  useEffect(() => setVisibleInterval(() => setRound((r) => r + 1), LOOK_EVERY_MS), []);
+  useEffect(() => onLookForKeys(() => setRound((r) => r + 1)), []);
 
   useEffect(() => {
     if (!subjectId) return;

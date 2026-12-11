@@ -1,14 +1,15 @@
 // On a report case: asks every member who reported the post the same question and shows the answers
 // merged. Each reply shows only whether the team or a reporter wrote it, so reporters cannot be told
 // apart.
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../components/ui';
 import { useAdminAuth } from './AdminAuthContext';
 import { describeError } from '../api/client';
 import { askReporters, fetchReportFollowup } from '../api/admin';
 import { formatTime } from '../i18n/dates';
+import { useCaseLog } from './caseLog';
 
 export function ReportFollowup({
   ref: reportRef,
@@ -31,9 +32,8 @@ export function ReportFollowup({
   const [error, setError] = useState('');
   const [sent, setSent] = useState<number | null>(null);
 
-  const followup = useQuery({
-    queryKey: ['admin', 'reports', reportRef, 'followup'],
-    queryFn: () => fetchReportFollowup(adminFetch, reportRef),
+  const fetchPage = useCallback((before?: string) => fetchReportFollowup(adminFetch, reportRef, before), [adminFetch, reportRef]);
+  const followup = useCaseLog(['admin', 'reports', reportRef, 'followup'], fetchPage, {
     enabled: open,
     refetchInterval: watching ? 20_000 : false,
   });
@@ -54,7 +54,7 @@ export function ReportFollowup({
     },
   });
 
-  const messages = followup.data?.messages ?? [];
+  const messages = followup.messages;
 
   if (!open) {
     return (
@@ -78,6 +78,11 @@ export function ReportFollowup({
       </div>
       <p className="text-muted text-[12px] leading-snug mb-2">{t('reports.admin.followupNote')}</p>
 
+      {followup.hasEarlier && (
+        <Button variant="secondary" className="mb-2" onClick={() => void followup.loadEarlier()} disabled={followup.loadingEarlier}>
+          {followup.loadingEarlier ? t('reports.admin.loadingMore') : t('data.loadEarlier')}
+        </Button>
+      )}
       {messages.length > 0 && (
         <ul className="flex flex-col gap-1.5 mb-3">
           {messages.map((m) => (

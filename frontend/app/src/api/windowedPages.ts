@@ -201,6 +201,17 @@ export function useWindowedPages<T>(
   };
 }
 
+export interface MovedWindowMark {
+  windowMoved?: boolean;
+}
+
+// While the reader has moved a list past its first page, a refetch keeps the rows they are reading and
+// updates only its counts.
+export function keepMovedWindow<T extends { pagination?: unknown }>(held: (T & MovedWindowMark) | undefined, fresh: T, rowsKey: keyof T): T & MovedWindowMark {
+  if (!held?.windowMoved) return fresh;
+  return { ...fresh, [rowsKey]: held[rowsKey], pagination: held.pagination, windowMoved: true };
+}
+
 export function useWindowedCache<T>({
   rows,
   nextCursor,
@@ -212,7 +223,7 @@ export function useWindowedCache<T>({
   nextCursor: string | null;
   hasMore: boolean;
   fetchPage: (cursor: string | null) => Promise<FetchedPage<T>>;
-  write: (next: { rows: T[]; cursor: string | null; hasMore: boolean }) => void;
+  write: (next: { rows: T[]; cursor: string | null; hasMore: boolean; moved: boolean }) => void;
 }) {
   const [pages, setPages] = useState<{ at: string | null; size: number }[]>([]);
   const [trail, setTrail] = useState<(string | null)[]>([]);
@@ -250,7 +261,7 @@ export function useWindowedCache<T>({
       setTrail(dropped);
       setRowsAbove(above);
       setTrailTruncated(truncated);
-      write({ rows: merged, cursor: page.cursor, hasMore: page.hasMore });
+      write({ rows: merged, cursor: page.cursor, hasMore: page.hasMore, moved: true });
     } catch (e) {
       setError(e);
     } finally {
@@ -281,7 +292,7 @@ export function useWindowedCache<T>({
       setPages(grown);
       setTrail(trail.slice(0, -1));
       setRowsAbove((n) => Math.max(0, n - page.rows.length));
-      write({ rows: merged, cursor, hasMore: more });
+      write({ rows: merged, cursor, hasMore: more, moved: trail.length > 1 || grown.length > 1 });
     } catch (e) {
       setError(e);
     } finally {
@@ -301,7 +312,7 @@ export function useWindowedCache<T>({
       setTrail([]);
       setRowsAbove(0);
       setTrailTruncated(false);
-      write({ rows: page.rows, cursor: page.cursor, hasMore: page.hasMore });
+      write({ rows: page.rows, cursor: page.cursor, hasMore: page.hasMore, moved: false });
     } catch (e) {
       setError(e);
     } finally {

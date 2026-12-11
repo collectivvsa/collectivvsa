@@ -30,6 +30,7 @@ interface Held extends KnownMemory {
   subjectId: string;
   loaded: boolean;
   dirty: boolean;
+  urgent: boolean;
   signersVersion: number;
 }
 
@@ -137,7 +138,7 @@ export async function loadKnownKeys(fetcher: Fetcher, params: MemberKeys): Promi
   const pending = held && held.initiativeId === params.initiativeId && held.subjectId === params.subjectId ? held.entries : new Map<string, Entry>();
   for (const [handle, entry] of pending) if (!memory.entries.has(handle)) memory.entries.set(handle, entry);
   held = {
-    initiativeId: params.initiativeId, subjectId: params.subjectId, ...memory, loaded: true, dirty: pending.size > 0,
+    initiativeId: params.initiativeId, subjectId: params.subjectId, ...memory, loaded: true, dirty: pending.size > 0, urgent: false,
     signersVersion: (held?.signersVersion ?? 0) + 1,
   };
   changed();
@@ -155,6 +156,7 @@ export function rememberHistoryDone(initiativeId: string, subjectId: string): vo
   if (!memory || memory.historyDone) return;
   memory.historyDone = true;
   memory.dirty = true;
+  memory.urgent = true;
   changed();
 }
 
@@ -172,6 +174,7 @@ export function rememberSignerCheck(initiativeId: string, subjectId: string, han
   memory.signers.set(handle, fingerprint);
   memory.signersVersion += 1;
   memory.dirty = true;
+  memory.urgent = true;
   changed();
 }
 
@@ -187,6 +190,7 @@ export function forgetSignerChecksBut(initiativeId: string, subjectId: string, l
   if (forgot) {
     memory.signersVersion += 1;
     memory.dirty = true;
+    memory.urgent = true;
     changed();
   }
 }
@@ -195,9 +199,9 @@ export function knownSignersMark(initiativeId: string, subjectId: string): numbe
   return loadedFor(initiativeId, subjectId)?.signersVersion ?? null;
 }
 
-// Saves the sealed memory to the server when it changed, keeping at most 6,000 handles by dropping the
-// oldest first sights the member never confirmed. A save that fails on the way is tried again after a
-// growing pause.
+// Saves the sealed memory to the server when it changed. First sights alone can wait for a later save.
+// Past 6,000 handles the oldest first sights the member never confirmed are dropped. A save that fails
+// on the way is tried again after a growing pause.
 export const KNOWN_ENTRIES_KEPT = 6000;
 function prune(memory: Held): void {
   if (memory.entries.size <= KNOWN_ENTRIES_KEPT) return;
@@ -211,12 +215,15 @@ const SAVE_RETRY_MS = [5_000, 10_000, 20_000, 40_000, 60_000];
 let saveFailures = 0;
 let saveNotBefore = 0;
 
-export async function saveKnownKeys(fetcher: Fetcher, params: MemberKeys): Promise<void> {
+export async function saveKnownKeys(fetcher: Fetcher, params: MemberKeys, opts: { sightsToo: boolean } = { sightsToo: true }): Promise<void> {
   fetcher = boundToSession(fetcher);
   const now = held;
   if (!now || !now.loaded || !now.dirty || now.initiativeId !== params.initiativeId || now.subjectId !== params.subjectId) return;
+  if (!opts.sightsToo && !now.urgent) return;
   if (Date.now() < saveNotBefore) return;
+  const wasUrgent = now.urgent;
   now.dirty = false;
+  now.urgent = false;
   prune(now);
   try {
     await putKnownKeys(fetcher, params.initiativeId, await lockKnownKeys(now, params.privateKey, params.publicKey, params.initiativeId));
@@ -225,6 +232,7 @@ export async function saveKnownKeys(fetcher: Fetcher, params: MemberKeys): Promi
   } catch (err) {
     if (err instanceof ApiError && err.status >= 400 && err.status < 500) return;
     now.dirty = true;
+    now.urgent = now.urgent || wasUrgent;
     saveNotBefore = Date.now() + SAVE_RETRY_MS[Math.min(saveFailures, SAVE_RETRY_MS.length - 1)]!;
     saveFailures += 1;
   }
@@ -302,5 +310,6 @@ export function confirmKey(initiativeId: string, subjectId: string, handle: stri
     entry.confirmed.push(fingerprint);
   }
   held.dirty = true;
+  held.urgent = true;
   changed();
 }

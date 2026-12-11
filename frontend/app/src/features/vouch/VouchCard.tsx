@@ -10,6 +10,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { ApiError, describeError } from '../../api/client';
 import { getWeeklyVouches, mintVouchCode, vouchCodeStatus } from '../../api/vouch';
 
+import { usePageVisible } from '../../lib/visibleTimers';
 const CODE_LIFE_MS = 30_000;
 const POLL_MS = 2_000;
 const SAVED_PAUSE_MS = 3_000;
@@ -75,7 +76,7 @@ export function VouchCard({ initiativeId, windingDown }: { initiativeId: string;
 }
 
 // The vouching screen: a QR code that works once and lasts 30 seconds, replaced when it expires or is
-// used, and how many vouches remain. It names nobody and keeps the screen awake while open.
+// used, and how many vouches remain. It names nobody and asks to keep the screen awake while open.
 function VouchScreen({ initiativeId, onClose }: { initiativeId: string; onClose: () => void }) {
   const { t } = useTranslation();
   const { authFetch } = useAuth();
@@ -84,6 +85,7 @@ function VouchScreen({ initiativeId, onClose }: { initiativeId: string; onClose:
   const [remaining, setRemaining] = useState<{ remaining: number; limit: number } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const visible = usePageVisible();
   const [announced, setAnnounced] = useState('');
   const minting = useRef(false);
   const alive = useRef(true);
@@ -152,11 +154,11 @@ function VouchScreen({ initiativeId, onClose }: { initiativeId: string; onClose:
   }, [minted, saved, secondsLeft, t]);
 
   useEffect(() => {
-    if (minted && !saved && msLeft === 0) void mint();
-  }, [minted, saved, msLeft, mint]);
+    if (minted && !saved && msLeft === 0 && visible) void mint();
+  }, [minted, saved, msLeft, mint, visible]);
 
   useEffect(() => {
-    if (!minted || saved) return;
+    if (!minted || saved || !visible) return;
     const timer = window.setInterval(async () => {
       try {
         const status = await vouchCodeStatus(authFetch, initiativeId, minted.code);
@@ -167,7 +169,7 @@ function VouchScreen({ initiativeId, onClose }: { initiativeId: string; onClose:
       }
     }, POLL_MS);
     return () => window.clearInterval(timer);
-  }, [authFetch, initiativeId, minted, saved]);
+  }, [authFetch, initiativeId, minted, saved, visible]);
 
   useEffect(() => {
     if (!saved) return;

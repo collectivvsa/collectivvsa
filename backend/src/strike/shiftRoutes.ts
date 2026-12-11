@@ -127,7 +127,7 @@ export async function registerStrikeShiftRoutes(app: FastifyInstance, config: Co
           ? await shiftsSnapshot(app.redis, initiativeId, scope, () => shiftTotals(app.db, initiativeId, scope))
           : await shiftTotals(app.db, initiativeId, scope);
       const me = await memberParticipantId(app.db, request.auth, initiativeId);
-      const mine = me ? await ownShiftIds(app.db, initiativeId, scope, me) : new Set<string>();
+      const mine = me ? await ownShiftIds(app.db, initiativeId, scope, me, app.keyManager) : new Set<string>();
       const now = Date.now();
       const wire: WireShift[] = shifts.map((s) => {
         const t = totals[s.id] ?? { all: 0, confirmed: 0 };
@@ -301,7 +301,7 @@ export async function registerStrikeShiftRoutes(app: FastifyInstance, config: Co
         if (rows.length === 0) return { refused: 'shift_not_found', status: 404 } as const;
         const stillMuted = await memberWriteRefusal(client, request.auth, shift.initiativeId);
         if (stillMuted) return { refused: stillMuted, status: 403 } as const;
-        await signUpForShift(client, { shiftId: shift.id, initiativeId: shift.initiativeId, participantId: me });
+        await signUpForShift(client, { shiftId: shift.id, initiativeId: shift.initiativeId, participantId: me }, app.keyManager);
         const committed = await commitIfOpen(client, shift.initiativeId, shift.scope, me);
         return { committed } as const;
       });
@@ -331,7 +331,7 @@ export async function registerStrikeShiftRoutes(app: FastifyInstance, config: Co
         return { error: 'participant_only' };
       }
       const result = await mutateUnlessInitiativeFrozen(app.db, shift.initiativeId, async (client) => {
-        await withdrawFromShift(client, { shiftId: shift.id, participantId: me });
+        await withdrawFromShift(client, { shiftId: shift.id, participantId: me }, app.keyManager);
         return { ok: true } as const;
       });
       if (result === 'frozen') {

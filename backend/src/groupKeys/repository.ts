@@ -11,23 +11,30 @@ export interface GroupKeyEpoch {
   inviteSecretLocked: string;
 }
 
-// Every epoch of the group's key, each with the invite words' secret locked under it.
-export async function listEpochs(db: Queryable, initiativeId: string): Promise<GroupKeyEpoch[]> {
+// Every epoch of the group's key, or those after a given one, each with the invite words' secret locked
+// under it.
+export async function listEpochs(db: Queryable, initiativeId: string, since: number | null = null): Promise<GroupKeyEpoch[]> {
   const { rows } = await db.query<{ epoch: number; invite_secret_locked: string }>(
-    'select epoch, invite_secret_locked from group_key_epochs where initiative_id = $1 order by epoch',
-    [initiativeId],
+    'select epoch, invite_secret_locked from group_key_epochs where initiative_id = $1 and ($2::int is null or epoch > $2) order by epoch',
+    [initiativeId, since],
   );
   return rows.map((r) => ({ epoch: r.epoch, inviteSecretLocked: r.invite_secret_locked }));
 }
 
 // A member's own copies of the group key, only those sealed to the public key now on their record.
-export async function myGrants(db: Queryable, initiativeId: string, participantId: string): Promise<Array<{ epoch: number; sealedKey: string }>> {
+export async function myGrants(
+  db: Queryable,
+  initiativeId: string,
+  participantId: string,
+  since: number | null = null,
+): Promise<Array<{ epoch: number; sealedKey: string }>> {
   const { rows } = await db.query<{ epoch: number; sealed_key: string }>(
     `select g.epoch, g.sealed_key
        from group_key_grants g join participants p on p.id = g.participant_id
       where g.initiative_id = $1 and g.participant_id = $2 and g.public_key = p.public_key
+        and ($3::int is null or g.epoch > $3)
       order by g.epoch`,
-    [initiativeId, participantId],
+    [initiativeId, participantId, since],
   );
   return rows.map((r) => ({ epoch: r.epoch, sealedKey: r.sealed_key }));
 }
@@ -142,6 +149,11 @@ export async function renewalDue(db: Queryable, initiativeId: string, asOf: Date
     [initiativeId, asOf],
   );
   return rows.length > 0 || (await newestEpochLost(db, initiativeId));
+}
+
+export async function newestEpoch(db: Queryable, initiativeId: string): Promise<number | null> {
+  const { rows } = await db.query<{ newest: number | null }>('select max(epoch) as newest from group_key_epochs where initiative_id = $1', [initiativeId]);
+  return rows[0]?.newest ?? null;
 }
 
 export async function newestEpochLost(db: Queryable, initiativeId: string): Promise<boolean> {
@@ -486,18 +498,18 @@ export async function waitingRequests(
   return rows.map((r) => ({ id: r.id, publicKey: r.public_key, proof: r.proof, lacks: r.lacks }));
 }
 
-export type AnswerOutcome = 'granted' | 'refused' | 'not_found' | 'incomplete';
+export type AnswerOutcome = 'granted' | 'partial' | 'refused' | 'not_found' | 'incomplete';
 
 // A member's app answers a request once: a refusal, or copies covering every epoch it holds that the asker
-// lacks. A grant may be replaced by one handing over more. No answer closes the request, which stays open
-// until the asker's app keeps a copy.
+// lacks, sent whole or in parts. A later grant from the same app adds to the earlier one. No answer closes
+// the request, which stays open until the asker's app keeps a copy.
 export async function answerRequest(
   pool: Pool,
   initiativeId: string,
   requestId: string,
   granterParticipantId: string,
   asOf: Date | null,
-  answer: { decision: 'grant'; grants: Array<{ epoch: number; sealedKey: string }> } | { decision: 'refuse' },
+  answer: { decision: 'grant'; grants: Array<{ epoch: number; sealedKey: string }>; more?: boolean } | { decision: 'refuse' },
 ): Promise<AnswerOutcome> {
   const client = await pool.connect();
   try {
@@ -535,27 +547,44 @@ export async function answerRequest(
       const { rows: epochs } = await client.query<{ epoch: number }>('select epoch from group_key_epochs where initiative_id = $1', [initiativeId]);
       const exists = new Set(epochs.map((e) => e.epoch));
       const given = new Set(answer.grants.map((g) => g.epoch));
-      if (needed.length === 0 || given.size !== answer.grants.length || [...given].some((e) => !exists.has(e)) || needed.some((e) => !given.has(e))) {
+      const handed = new Set([...(before?.epochs ?? []), ...given]);
+      if (
+        needed.length === 0
+        || given.size !== answer.grants.length
+        || [...given].some((e) => !exists.has(e))
+        || (answer.more !== true && needed.some((e) => !handed.has(e)))
+      ) {
         await client.query('rollback');
         return 'incomplete';
       }
     }
-    if (before) await client.query('delete from group_key_answers where id = $1', [before.id]);
+    const carried = new Map<number, string>();
+    if (before) {
+      if (answer.decision === 'grant') {
+        const { rows: earlierCopies } = await client.query<{ epoch: number; sealed_key: string }>(
+          'select epoch, sealed_key from group_key_hand_overs where answer_id = $1',
+          [before.id],
+        );
+        for (const c of earlierCopies) carried.set(c.epoch, c.sealed_key);
+      }
+      await client.query('delete from group_key_answers where id = $1', [before.id]);
+    }
     const { rows: made } = await client.query<{ id: string }>(
       `insert into group_key_answers (initiative_id, request_id, answered_by_participant_id, decision)
        values ($1, $2, $3, $4) returning id`,
       [initiativeId, requestId, granterParticipantId, answer.decision],
     );
     if (answer.decision === 'grant') {
-      for (const grant of answer.grants) {
+      for (const grant of answer.grants) carried.set(grant.epoch, grant.sealedKey);
+      for (const [epoch, sealedKey] of [...carried].sort((a, b) => a[0] - b[0])) {
         await client.query(
           'insert into group_key_hand_overs (answer_id, initiative_id, epoch, sealed_key) values ($1, $2, $3, $4)',
-          [made[0]!.id, initiativeId, grant.epoch, grant.sealedKey],
+          [made[0]!.id, initiativeId, epoch, sealedKey],
         );
       }
     }
     await client.query('commit');
-    return answer.decision === 'grant' ? 'granted' : 'refused';
+    return answer.decision === 'grant' ? (answer.more === true ? 'partial' : 'granted') : 'refused';
   } catch (err) {
     await client.query('rollback').catch(() => undefined);
     throw err;

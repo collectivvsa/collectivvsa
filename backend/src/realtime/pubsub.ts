@@ -17,6 +17,10 @@ export type RealtimeEvent =
   | { type: 'post_created'; post: unknown }
   | { type: 'post_updated'; post: unknown }
   | { type: 'post_deleted'; postId: string }
+  | { type: 'post_restored'; postId: string; createdAt: string; audience: 'all' | 'leads' | 'verified' }
+  | { type: 'documents_changed'; documentId: string }
+  | { type: 'post_changed'; postId: string; createdAt: string; audience: 'all' | 'leads' | 'verified' }
+  | { type: 'group_keys_renewed' }
   | { type: 'poll_tally_updated'; postId: string; tally: unknown; responded?: number }
   | { type: 'post_agreement_updated'; postId: string; count: number }
   | { type: 'post_organizer_agreement_updated'; postId: string; organizerAgreed: boolean }

@@ -5,8 +5,10 @@ import {
   digestEmailBody,
   EmailSendError,
   INACTIVE_RECIPIENT_ERROR_CODE,
+  operatorNoticeEmail,
   seatRequestEmail,
   type EmailSender,
+  type OperatorNotice,
   type SeatRequestNotice,
 } from './emailSender.js';
 import type { Locale } from '../i18n/locale.js';
@@ -61,8 +63,8 @@ export class PostmarkEmailSender implements EmailSender {
   }
 
   // Sign-in codes, reset and rejoin links and the rejoin notice are written in English. A notification
-  // email has an English subject over a body in the recipient's language. The seat notice is all in
-  // their language.
+  // email has an English subject over a body in the recipient's language. The seat notice and an
+  // operator's notice are all in the recipient's language.
   async sendVerificationCode(params: { to: string; code: string }): Promise<void> {
     await this.send(
       params.to,
@@ -105,6 +107,11 @@ export class PostmarkEmailSender implements EmailSender {
 
   async sendSeatRequestNotice(params: SeatRequestNotice): Promise<void> {
     const { subject, text } = seatRequestEmail(params);
+    await this.send(params.to, subject, text, this.transactionalStream);
+  }
+
+  async sendOperatorNotice(params: OperatorNotice): Promise<void> {
+    const { subject, text } = operatorNoticeEmail(params);
     await this.send(params.to, subject, text, this.transactionalStream);
   }
 }

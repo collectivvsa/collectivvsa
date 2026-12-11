@@ -5,6 +5,7 @@ import { boundToSession, onSessionEnd } from './sessionEnd';
 import { ApiError, type Fetcher } from '../api/client';
 import {
   answerGroupKeyRequest,
+  grantGroupKeyRequest,
   askForGroupKey,
   askForNextGroupKeyInAdvance,
   getGroupKeyAdvanceRequests,
@@ -37,6 +38,16 @@ interface Held {
   createdSealed: boolean | null;
   groupHasKey: boolean;
   unsaved: ReadonlySet<number>;
+  heldThrough: number | null;
+}
+
+export function heldThroughOf(live: readonly number[], keys: ReadonlyMap<number, CryptoKey>): number | null {
+  let through: number | null = null;
+  for (const e of [...live].sort((a, b) => a - b)) {
+    if (!keys.has(e)) break;
+    through = e;
+  }
+  return through;
 }
 
 let held: Held | null = null;
@@ -45,7 +56,8 @@ let epoch = 0;
 function sameHeld(a: Held, b: Held): boolean {
   const sameKeys = a.keys.size === b.keys.size && [...a.keys].every(([e, k]) => b.keys.get(e) === k);
   const sameUnsaved = a.unsaved.size === b.unsaved.size && [...a.unsaved].every((e) => b.unsaved.has(e));
-  return sameKeys && sameUnsaved && a.invite?.text === b.invite?.text && a.createdSealed === b.createdSealed && a.groupHasKey === b.groupHasKey;
+  return sameKeys && sameUnsaved && a.invite?.text === b.invite?.text && a.createdSealed === b.createdSealed && a.groupHasKey === b.groupHasKey
+    && a.heldThrough === b.heldThrough;
 }
 
 export function heldGroupKeys(initiativeId: string, subjectId: string): ReadonlyMap<number, CryptoKey> | null {
@@ -128,7 +140,8 @@ export async function loadGroupKeys(
 }> {
   fetcher = boundToSession(fetcher);
   const mine = epoch;
-  const state = await getGroupKeys(fetcher, params.initiativeId);
+  const already = held && held.initiativeId === params.initiativeId && held.subjectId === params.subjectId ? held.heldThrough : null;
+  const state = await getGroupKeys(fetcher, params.initiativeId, already);
   const before = held && held.initiativeId === params.initiativeId && held.subjectId === params.subjectId ? held : null;
   const keys = new Map<number, CryptoKey>(before?.keys ?? []);
   for (const grant of state.grants) {
@@ -200,7 +213,8 @@ export async function loadGroupKeys(
       if (!(err instanceof ApiError && err.status === 409)) for (const { epoch: e } of toSave) unsaved.add(e);
     }
   }
-  let groupHasKey = state.epochs.length > 0 || keys.size > 0;
+  const newestEpoch = state.newestEpoch !== undefined ? state.newestEpoch : state.epochs.length > 0 ? Math.max(...state.epochs.map((e) => e.epoch)) : null;
+  let groupHasKey = newestEpoch !== null || keys.size > 0;
   if (mine === epoch) {
     const now = held && held.initiativeId === params.initiativeId && held.subjectId === params.subjectId ? held : null;
     for (const [e, key] of now?.keys ?? []) keys.set(e, key);
@@ -214,6 +228,7 @@ export async function loadGroupKeys(
       createdSealed: createdSealed === true || now?.createdSealed === true ? true : (createdSealed ?? now?.createdSealed ?? null),
       groupHasKey,
       unsaved,
+      heldThrough: heldThroughOf(state.liveEpochs ?? state.epochs.map((e) => e.epoch), keys),
     };
     if (!now || !sameHeld(now, next)) {
       held = next;
@@ -234,8 +249,8 @@ export async function loadGroupKeys(
     holdsLatest: newestLive !== undefined && keys.has(newestLive),
     renewDue: state.renewDue === true && newestLive !== undefined && keys.has(newestLive),
     missing: live.filter((e) => !keys.has(e)),
-    nobodyHolds: state.epochs.length > 0 && live.length === 0,
-    canRestart: state.canRestart === true && state.epochs.length > 0 && live.length === 0,
+    nobodyHolds: newestEpoch !== null && live.length === 0,
+    canRestart: state.canRestart === true && newestEpoch !== null && live.length === 0,
     visibleInMs: shown === 'waiting' && typeof request?.visibleInMs === 'number' ? request.visibleInMs : null,
     askInAdvance: state.advanceRequest === false && (invite ?? before?.invite) != null
       && live.length > 0 && live.every((e) => keys.has(e)),
@@ -309,7 +324,7 @@ export async function startFreshGroupKey(fetcher: Fetcher, params: MemberKeys): 
   }
   const proofKey = await inviteProofKey(secret, params.initiativeId);
   if (mine === epoch) {
-    held = { initiativeId: params.initiativeId, subjectId: params.subjectId, keys: new Map([[next, groupKey]]), invite: { text, proofKey }, createdSealed: true, groupHasKey: true, unsaved: new Set() };
+    held = { initiativeId: params.initiativeId, subjectId: params.subjectId, keys: new Map([[next, groupKey]]), invite: { text, proofKey }, createdSealed: true, groupHasKey: true, unsaved: new Set(), heldThrough: null };
     changed();
   }
   return secret;
@@ -386,7 +401,7 @@ export async function makeFirstGroupKey(fetcher: Fetcher, params: MemberKeys, cr
   }
   const proofKey = await inviteProofKey(secret, params.initiativeId);
   if (mine === epoch) {
-    held = { initiativeId: params.initiativeId, subjectId: params.subjectId, keys: new Map([[1, groupKey]]), invite: { text, proofKey }, createdSealed, groupHasKey: true, unsaved: new Set() };
+    held = { initiativeId: params.initiativeId, subjectId: params.subjectId, keys: new Map([[1, groupKey]]), invite: { text, proofKey }, createdSealed, groupHasKey: true, unsaved: new Set(), heldThrough: null };
     changed();
   }
   return secret;
@@ -445,7 +460,7 @@ export async function handOverWaiting(fetcher: Fetcher, initiativeId: string, su
           grants.push({ epoch: e, sealedKey: await handOverGroupKey(key, request.publicKey, initiativeId, e, invite.proofKey) });
         }
         if (grants.length === 0) continue;
-        await answerGroupKeyRequest(fetcher, initiativeId, request.id, { decision: 'grant', grants });
+        await grantGroupKeyRequest(fetcher, initiativeId, request.id, grants);
       } else {
         await answerGroupKeyRequest(fetcher, initiativeId, request.id, { decision: 'refuse' });
       }

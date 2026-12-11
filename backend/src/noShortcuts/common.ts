@@ -1,5 +1,6 @@
 // Shared by the organizing features: totals that move in five-minute steps, and each member's own
 // organizing record, encrypted with the group's content key.
+import { createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { msUntilNextRosterMark, rosterVisibleAsOf } from '../participants/repository.js';
 import { sealedNameOf, type SealedName } from '../participants/username.js';
@@ -68,10 +69,21 @@ export function isLadderLevel(v: unknown): v is LadderLevel {
   return v === 0 || v === 1 || v === 2 || v === 3;
 }
 
+const OPENED_FOR_MS = 5 * 60 * 1000;
+const OPENED_KEPT = 20_000;
+const openedMeta = new Map<string, { meta: OrganizingMeta; at: number }>();
+
 export async function decodeOrganizingMeta(km: Pick<NoShortcutsKeyManager, 'unwrapDek'>, dekRef: string, enc: Buffer | null): Promise<OrganizingMeta> {
   if (!enc) return {};
+  const id = `${dekRef}:${createHash('sha256').update(enc).digest('base64')}`;
+  const now = Date.now();
+  const kept = openedMeta.get(id);
+  if (kept && now - kept.at < OPENED_FOR_MS) return structuredClone(kept.meta);
   const parsed = JSON.parse(await km.unwrapDek(dekRef, enc)) as unknown;
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('organizing meta is not a JSON object');
+  openedMeta.delete(id);
+  if (openedMeta.size >= OPENED_KEPT) openedMeta.delete(openedMeta.keys().next().value!);
+  openedMeta.set(id, { meta: structuredClone(parsed as OrganizingMeta), at: now });
   return parsed as OrganizingMeta;
 }
 

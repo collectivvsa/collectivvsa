@@ -40,7 +40,13 @@ export type NotificationDigestJobData =
       stage: SeatRequestStage;
       eligibleAt: string | null;
     }
-  | { kind: 'member_notice'; initiativeId: string; notice: MemberNotice; ref: string };
+  | { kind: 'member_notice'; initiativeId: string; notice: MemberNotice; ref: string }
+  | { kind: 'operator_alert'; alert: OperatorAlert }
+  | { kind: 'operator_summary_sweep' };
+
+export type OperatorAlert = 'contact_us' | 'report';
+
+export const OPERATOR_SUMMARY_SWEEP_EVERY_MS = 5 * 60 * 1000;
 
 export type MemberNotice = 'team_message' | 'key_arrived';
 
@@ -112,7 +118,17 @@ export async function enqueueSeatRequestNotice(
   });
 }
 
-// A notice to one member, queued once per message or key request.
+// An operator alert carries only its kind: a Contact us conversation waiting, or a post reported.
+export async function enqueueOperatorAlert(queue: Queue<NotificationDigestJobData>, alert: OperatorAlert): Promise<void> {
+  await queue.add('digest', { kind: 'operator_alert', alert });
+}
+
+// The worker looks every five minutes for operators whose daily summary is due. A notice to one member is
+// queued once per message or key request.
+export async function scheduleOperatorSummarySweep(queue: Queue<NotificationDigestJobData>): Promise<void> {
+  await queue.add('digest', { kind: 'operator_summary_sweep' }, { repeat: { every: OPERATOR_SUMMARY_SWEEP_EVERY_MS }, jobId: 'operator-summary-sweep' });
+}
+
 export async function enqueueMemberNotice(
   queue: Queue<NotificationDigestJobData>,
   params: { initiativeId: string; notice: MemberNotice; ref: string },
@@ -144,6 +160,8 @@ export async function drainNotificationJobsForInitiative(
           && job.data.kind !== 'operator_broadcast'
           && job.data.kind !== 'recovery_link'
           && job.data.kind !== 'organizer_return'
+          && job.data.kind !== 'operator_alert'
+          && job.data.kind !== 'operator_summary_sweep'
           && job.data.initiativeId === initiativeId,
       )
       .map((job) => job.remove()),
