@@ -18,6 +18,7 @@ const PARTICIPANTS = /^\/initiatives\/[^/]+\/participants$/;
 const MEMBERS = /^\/initiatives\/[^/]+\/members$/;
 const LEADS = /^\/initiatives\/[^/]+\/leads$/;
 const HISTORY_DONE = /^\/initiatives\/[^/]+\/history\/done$/;
+const CO_ORGANIZER_ACK = /^\/initiatives\/[^/]+\/co-organizers\/ack$/;
 
 const CODE_IS_ENOUGH_ON =
   'The organizer now lets people join with the invite code alone. Anyone who has the code can join and read everything here, including earlier posts.';
@@ -187,8 +188,14 @@ export function groupModule(ctx: DemoContext): DemoModule {
     return ok({ done: true });
   };
 
+  // Closing the note about a co-organizer's answer to an invitation keeps it closed until a reload.
+  const coOrganizerAck: DemoAction = (request, session) => {
+    if (request.method !== 'POST' || !CO_ORGANIZER_ACK.test(bare(request.path)) || session !== 'organizer') return null;
+    return ok({ acknowledged: true });
+  };
+
   return {
-    actions: [description, unitSize, industry, joining, saveAreas, chooseArea, block, unblock, coOrganizers, verify, historyDone],
+    actions: [description, unitSize, industry, joining, saveAreas, chooseArea, block, unblock, coOrganizers, verify, historyDone, coOrganizerAck],
     overlays: [summaryOverlay, areasOverlay, blocklistOverlay, leadsOverlay, verifiedOverlay],
   };
 }

@@ -251,6 +251,9 @@ function YesNo({ on, emphasize = false }: { on: boolean; emphasize?: boolean }) 
 }
 
 const COLLAPSIBLE_CATEGORIES = new Set(['participants', 'posts', 'documents']);
+const COLLAPSIBLE_WHEN_PAGED = new Set(['room', 'verified']);
+const isCollapsible = (category: DataCategory): boolean =>
+  COLLAPSIBLE_CATEGORIES.has(category.key) || (COLLAPSIBLE_WHEN_PAGED.has(category.key) && category.pagination !== undefined);
 
 function CategoryCard({
   category,
@@ -262,7 +265,7 @@ function CategoryCard({
   highlight?: number | null;
 }) {
   const { t } = useTranslation();
-  const collapsible = COLLAPSIBLE_CATEGORIES.has(category.key);
+  const collapsible = isCollapsible(category);
   const [expanded, setExpanded] = useState<Set<number>>(() =>
     category.key === 'participants' ? new Set([0]) : new Set(),
   );

@@ -13,6 +13,9 @@ const BOOKMARK = /^\/posts\/([^/]+)\/bookmark$/;
 const BOOKMARK_DELETE = /^\/posts\/([^/]+)\/bookmark\/delete$/;
 const BOOKMARKS = /^\/initiatives\/[^/]+\/(?:(room|verified)\/)?bookmarks$/;
 const BAR_AUDIENCE: Record<string, string> = { '': 'all', room: 'leads', verified: 'verified' };
+const IDENTITY_DISMISS = /^\/initiatives\/[^/]+\/identity-notice\/dismiss$/;
+const DELETION_DISMISS = /^\/initiatives\/[^/]+\/post-deletions\/(?:[^/]+\/dismiss|dismiss-all)$/;
+const SELF = /^\/participants\/me$/;
 
 interface MarkChange {
   session: DemoSession;
@@ -146,8 +149,29 @@ export function postsModule(ctx: DemoContext): DemoModule {
     return { ...response, bookmarks: list };
   };
 
+  // Closing the note that usernames are not checked, or a note that a message was removed, keeps it closed
+  // until a reload.
+  const identityDismissed = new Map<DemoSession, string>();
+  const dismissIdentity: DemoAction = (request, session) => {
+    if (request.method !== 'POST' || !IDENTITY_DISMISS.test(bare(request.path)) || session === 'anonymous') return null;
+    const at = ctx.now();
+    identityDismissed.set(session, at);
+    return ok({ dismissedAt: at });
+  };
+  const dismissDeletion: DemoAction = (request, session) => {
+    if (request.method !== 'POST' || session === 'anonymous') return null;
+    const p = bare(request.path);
+    if (!DELETION_DISMISS.test(p)) return null;
+    return p.endsWith('/dismiss-all') ? ok({ cleared: 0 }) : ok(null, 204);
+  };
+  const selfOverlay: DemoOverlay = (request, session, response) => {
+    const at = identityDismissed.get(session);
+    if (!at || !SELF.test(bare(request.path)) || !isObject(response)) return response;
+    return { ...response, identityNoticeDismissedAt: at };
+  };
+
   return {
-    actions: [edit, endorse, report, mute, setMark, removeMark],
-    overlays: [postOverlay, rosterOverlay, barOverlay],
+    actions: [edit, endorse, report, mute, setMark, removeMark, dismissIdentity, dismissDeletion],
+    overlays: [postOverlay, rosterOverlay, barOverlay, selfOverlay],
   };
 }

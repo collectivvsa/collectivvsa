@@ -18,6 +18,7 @@ const SUMMARY = /^\/initiatives\/[^/]+$/;
 const LADDER = /^\/initiatives\/[^/]+\/ladder$/;
 const TRUST = /^\/initiatives\/[^/]+\/trust$/;
 const TRUST_ONE = /^\/initiatives\/[^/]+\/trust\/([^/]+)$/;
+const DISPLAY = /^\/initiatives\/[^/]+\/display-settings$/;
 
 const TRUST_MAX = 3;
 
@@ -215,8 +216,23 @@ export function settingsModule(ctx: DemoContext): DemoModule {
     return response;
   };
 
+  // Light or dark, theme and language, kept with the visitor's demo account as with a real one, until a reload.
+  const display = new Map<DemoSession, Json>();
+  const saveDisplay: DemoAction = (request, session) => {
+    if (request.method !== 'PUT' || !DISPLAY.test(bare(request.path)) || session === 'anonymous') return null;
+    const body = parseBody(request);
+    const settings = { language: body.language ?? null, mode: body.mode ?? null, theme: body.theme ?? null };
+    display.set(session, settings);
+    return ok({ settings: structuredClone(settings) });
+  };
+  const displayOverlay: DemoOverlay = (request, session, response) => {
+    const saved = display.get(session);
+    if (!saved || !DISPLAY.test(bare(request.path))) return response;
+    return { settings: structuredClone(saved) };
+  };
+
   return {
-    actions: [rename, nameCopies, emblem, avatar, notify, ladder, nameTrusted, withdrawTrusted],
-    overlays: [lookOverlay, ladderOverlay, trustOverlay],
+    actions: [rename, nameCopies, emblem, avatar, notify, ladder, nameTrusted, withdrawTrusted, saveDisplay],
+    overlays: [lookOverlay, ladderOverlay, trustOverlay, displayOverlay],
   };
 }

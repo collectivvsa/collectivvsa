@@ -2,7 +2,7 @@
 // in, signing up for a shift, agreeing, answering a poll and posting, with each other area's in its module.
 import type { DemoRecording, DemoSession } from './recording';
 import type { DemoAction, DemoOverlay, DemoRequest, DemoSimulation } from './server';
-import { AUDIENCE, bare, eachObject, hasCursor, isObject, parseBody, type Channel, type DemoContext, type DemoModule, type Json } from './acts/kit';
+import { AUDIENCE, bare, eachObject, hasCursor, isObject, newId, ok, parseBody, queryOf, text, type Channel, type DemoContext, type DemoModule, type Json } from './acts/kit';
 import { documentsModule } from './acts/documents';
 import { postsModule } from './acts/posts';
 import { conversationsModule } from './acts/conversations';
@@ -12,6 +12,8 @@ import { eventsModule } from './acts/events';
 
 const COMMIT = /^\/initiatives\/[^/]+\/(strike|meeting|pledge|test)\/(commit|withdraw)$/;
 const SHIFT = /^\/strike\/shifts\/([^/]+)\/(signup|withdraw)$/;
+const SHIFT_REMOVE = /^\/strike\/shifts\/([^/]+)\/remove$/;
+const TOOK_PART = /^\/initiatives\/[^/]+\/test\/took-part$/;
 const AGREE = /^\/posts\/([^/]+)\/(agree|unagree)$/;
 const VOTE = /^\/posts\/([^/]+)\/responses$/;
 const CREATE = /^\/initiatives\/([^/]+)\/(posts|room\/posts|verified\/posts)$/;
@@ -73,6 +75,11 @@ export function demoSimulation(recording: DemoRecording): DemoSimulation {
   const commitDelta: Record<Kind, number> = { strike: 0, meeting: 0, pledge: 0, test: 0 };
   const shiftMine = new Map<string, boolean>();
   const shiftDelta = new Map<string, number>();
+  const addedShifts: { scope: string; shift: Json }[] = [];
+  const removedShifts = new Set<string>();
+  const tookPartMine = new Map<DemoSession, boolean>();
+  let tookPartDelta = 0;
+  let tookPartReset = false;
   const agreed = new Map<string, boolean>();
   const agreeDelta = new Map<string, number>();
   const votes = new Map<string, Json>();
@@ -89,6 +96,11 @@ export function demoSimulation(recording: DemoRecording): DemoSimulation {
     commitBase[kind] = 0;
     commitDelta[kind] = 0;
     for (const key of [...commitMine.keys()]) if (key.endsWith(` ${kind}`)) commitMine.delete(key);
+    if (kind === 'test') {
+      tookPartMine.clear();
+      tookPartDelta = 0;
+      tookPartReset = true;
+    }
   };
   const setCommitted = (session: DemoSession, kind: Kind, value: boolean): boolean => {
     if (isCommitted(session, kind) === value) return false;
@@ -118,8 +130,8 @@ export function demoSimulation(recording: DemoRecording): DemoSimulation {
     const m = request.method === 'POST' ? SHIFT.exec(bare(request.path)) : null;
     if (!m || session === 'anonymous') return null;
     const id = m[1]!;
-    const recorded = recordedShift(session, id);
-    if (!recorded) return null;
+    const recorded = recordedShift(session, id) ?? addedShifts.find((a) => a.shift.id === id)?.shift ?? null;
+    if (!recorded || removedShifts.has(id)) return null;
     const key = `${session} ${id}`;
     const was = shiftMine.get(key) ?? recorded.mine === true;
     const value = m[2] === 'signup';
@@ -129,6 +141,44 @@ export function demoSimulation(recording: DemoRecording): DemoSimulation {
     }
     if (value) return { status: 200, response: { committed: setCommitted(session, 'strike', true) } };
     return { status: 200, response: {} };
+  };
+
+  // The organizing team adding and removing a strike shift, and saying you took part in a structure test,
+  // each shown until a reload.
+  const addShift: DemoAction = (request, session) => {
+    if (request.method !== 'POST' || !SHIFTS.test(bare(request.path)) || session === 'anonymous') return null;
+    const body = parseBody(request);
+    const startsAt = text(body, 'startsAt');
+    const endsAt = text(body, 'endsAt');
+    if (!startsAt || !endsAt) return null;
+    const sealed = text(body, 'noteSealed');
+    const id = newId();
+    addedShifts.push({
+      scope: body.scope === 'verified' ? 'verified' : 'group',
+      shift: { id, startsAt, endsAt, note: sealed ?? text(body, 'note') ?? null, ...(sealed ? { noteSealed: true } : {}), count: 0, mine: false, started: false },
+    });
+    return ok({ id }, 201);
+  };
+  const removeShift: DemoAction = (request, session) => {
+    const m = request.method === 'POST' ? SHIFT_REMOVE.exec(bare(request.path)) : null;
+    if (!m || session === 'anonymous') return null;
+    removedShifts.add(m[1]!);
+    return ok({});
+  };
+  const tookPartCount = (session: DemoSession): number => {
+    const summary = lastAnswer(session, (p) => p === `/initiatives/${recording.initiativeId}`);
+    const recorded = isObject(summary) && typeof summary.testTookPartCount === 'number' ? summary.testTookPartCount : 0;
+    return Math.max(0, (tookPartReset ? 0 : recorded) + tookPartDelta);
+  };
+  const tookPart: DemoAction = (request, session) => {
+    if (request.method !== 'POST' || !TOOK_PART.test(bare(request.path)) || session === 'anonymous') return null;
+    const value = parseBody(request).tookPart === true;
+    const was = tookPartMine.get(session) ?? (tookPartReset ? false : recordedSelf(session).testTookPart === true);
+    if (was !== value) {
+      tookPartMine.set(session, value);
+      tookPartDelta += value ? 1 : -1;
+    }
+    return ok({ tookPart: value, count: tookPartCount(session) });
   };
 
   const agree: DemoAction = (request, session) => {
@@ -434,10 +484,12 @@ export function demoSimulation(recording: DemoRecording): DemoSimulation {
       const value = commitMine.get(`${session} ${kind}`) ?? (resetKinds.has(kind) ? false : undefined);
       if (value !== undefined) response[KINDS[kind].mine] = value;
     }
+    const took = tookPartMine.get(session) ?? (tookPartReset ? false : undefined);
+    if (took !== undefined) response.testTookPart = took;
     return response;
   };
 
-  const summaryOverlay: DemoOverlay = (request, _session, response) => {
+  const summaryOverlay: DemoOverlay = (request, session, response) => {
     if (!SUMMARY.test(bare(request.path)) || !isObject(response)) return response;
     for (const kind of Object.keys(KINDS) as Kind[]) {
       const field = KINDS[kind].count;
@@ -445,19 +497,24 @@ export function demoSimulation(recording: DemoRecording): DemoSimulation {
       if (base !== undefined) response[field] = base + commitDelta[kind];
       else if (typeof response[field] === 'number' && commitDelta[kind] !== 0) response[field] = (response[field] as number) + commitDelta[kind];
     }
+    if (tookPartReset || tookPartDelta !== 0) response.testTookPartCount = tookPartCount(session);
     return response;
   };
 
   const shiftsOverlay: DemoOverlay = (request, session, response) => {
     if (!SHIFTS.test(bare(request.path)) || !isObject(response) || !Array.isArray(response.shifts)) return response;
-    for (const s of response.shifts) {
+    const scope = queryOf(request.path).get('scope') === 'verified' ? 'verified' : 'group';
+    const added = addedShifts.filter((a) => a.scope === scope).map((a) => structuredClone(a.shift));
+    const shifts = [...response.shifts, ...added].filter((s) => !(isObject(s) && removedShifts.has(s.id as string)));
+    for (const s of shifts) {
       if (!isObject(s) || typeof s.id !== 'string') continue;
       const mine = shiftMine.get(`${session} ${s.id}`);
       if (mine !== undefined) s.mine = mine;
       const delta = shiftDelta.get(s.id) ?? 0;
       if (typeof s.count === 'number' && delta !== 0) s.count = s.count + delta;
     }
-    return response;
+    shifts.sort((a, b) => String(isObject(a) ? a.startsAt : '').localeCompare(String(isObject(b) ? b.startsAt : '')));
+    return { ...response, shifts };
   };
 
   const postsOverlay: DemoOverlay = (_request, session, response) => {
@@ -529,7 +586,7 @@ export function demoSimulation(recording: DemoRecording): DemoSimulation {
     resetCommitments,
   };
   const modules: DemoModule[] = [
-    { actions: [commit, shift, agree, vote, create, remove, readPost, readReplies, search, dismissReferences], overlays: [selfOverlay, summaryOverlay, shiftsOverlay, feedOverlay, postsOverlay, referencesOverlay], fallbacks: [page] },
+    { actions: [commit, shift, addShift, removeShift, tookPart, agree, vote, create, remove, readPost, readReplies, search, dismissReferences], overlays: [selfOverlay, summaryOverlay, shiftsOverlay, feedOverlay, postsOverlay, referencesOverlay], fallbacks: [page] },
     postsModule(ctx),
     documentsModule(ctx),
     conversationsModule(ctx),

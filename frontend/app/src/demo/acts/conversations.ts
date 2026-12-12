@@ -16,6 +16,8 @@ const TRUST_SHARE = /^\/initiatives\/[^/]+\/trust\/share$/;
 const TRUST = /^\/initiatives\/[^/]+\/trust$/;
 const SUPPORT = /^\/support\/messages$/;
 const SUPPORT_ACT = /^\/support\/messages\/([^/]+)\/(edit|delete)$/;
+const REPORT_THREAD = /^\/support\/report-threads\/([^/]+)$/;
+const REPORT_SEND = /^\/support\/report-threads\/([^/]+)\/messages$/;
 const PARTICIPATION = /^\/initiatives\/[^/]+\/participation$/;
 const SEARCH = /^\/initiatives\/[^/]+\/search$/;
 
@@ -184,12 +186,25 @@ export function conversationsModule(ctx: DemoContext): DemoModule {
     return ok({ message: { ...before, ...change } });
   };
 
+  // A member's reply in the follow-up to a report they made, shown until a reload and sent nowhere.
+  const writeReport: DemoAction = (request, session) => {
+    const m = request.method === 'POST' ? REPORT_SEND.exec(bare(request.path)) : null;
+    if (!m || session === 'anonymous') return null;
+    const body = text(parseBody(request), 'body')?.trim();
+    if (!body) return ok({ error: 'empty_message' }, 400);
+    const message = supportMessage(body);
+    add(`report:${decodeURIComponent(m[1]!)}`, session, message);
+    return ok({ message: structuredClone(message) }, 201);
+  };
+
   const threadOf = (path: string, session: DemoSession): string | null => {
     const p = bare(path);
     if (MEMBER_THREAD.test(p)) return `team:${ctx.recordedSelf(session).handle}`;
     const lead = LEAD_THREAD.exec(p);
     if (lead) return `team:${decodeURIComponent(lead[1]!)}`;
     if (SUPPORT.test(p)) return `support:${session}`;
+    const report = REPORT_THREAD.exec(p);
+    if (report) return `report:${decodeURIComponent(report[1]!)}`;
     return null;
   };
   const key = (m: Json) => `${new Date(String(m.createdAt)).toISOString()} ${String(m.id)}`;
@@ -256,7 +271,7 @@ export function conversationsModule(ctx: DemoContext): DemoModule {
     if (scope === 'team') [path, thread] = [`${group}/team-thread`, `team:${String(ctx.recordedSelf(session).handle)}`];
     else if (scope === 'teamThread' && handle) [path, thread] = [`${group}/team-threads/${handle}`, `team:${handle}`];
     else if (scope === 'support') [path, thread] = ['/support/messages', `support:${session}`];
-    else if (scope === 'reportThread' && handle) [path, thread] = [`/support/report-threads/${handle}`, null];
+    else if (scope === 'reportThread' && handle) [path, thread] = [`/support/report-threads/${handle}`, `report:${handle}`];
     else return null;
     const read = recordedMessages(session, path);
     if (!read && !(thread && added.has(thread))) return null;
@@ -305,7 +320,7 @@ export function conversationsModule(ctx: DemoContext): DemoModule {
   };
 
   return {
-    actions: [writeAsMember, replyAsLead, inviteToMeeting, actOnTeamMessage, deleteTeamMessage, shareTrust, writeSupport, actOnSupport, search],
+    actions: [writeAsMember, replyAsLead, inviteToMeeting, actOnTeamMessage, deleteTeamMessage, shareTrust, writeSupport, actOnSupport, writeReport, search],
     overlays: [threadOverlay, threadsOverlay, tallyOverlay],
     fallbacks: [threadPage],
   };
