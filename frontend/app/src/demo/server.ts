@@ -1,6 +1,7 @@
 // The demo's server, which runs in the visitor's browser: it answers each request the app makes from the
 // recorded group, keeps the demo session the way a sign-in cookie would, and sends nothing anywhere.
 import type { DemoRecording, DemoSession, RecordedExchange } from './recording';
+import { DEMO_MISS_CODE } from './missEvent';
 
 export interface DemoRequest {
   method: string;
@@ -16,6 +17,7 @@ export type DemoOverlay = (request: DemoRequest, session: DemoSession, response:
 export interface DemoSimulation {
   actions: DemoAction[];
   overlays: DemoOverlay[];
+  fallbacks?: DemoAction[];
 }
 
 const LOGIN = /^\/auth\/(participant|organizer)\/login$/;
@@ -39,7 +41,7 @@ export interface DemoServer {
 }
 
 export function createDemoServer(recording: DemoRecording, simulation: DemoSimulation = { actions: [], overlays: [] }): DemoServer {
-  const { actions, overlays } = simulation;
+  const { actions, overlays, fallbacks = [] } = simulation;
   const exact = new Map<string, RecordedExchange>();
   const byPath = new Map<string, RecordedExchange>();
   const byMasked = new Map<string, RecordedExchange>();
@@ -83,7 +85,11 @@ export function createDemoServer(recording: DemoRecording, simulation: DemoSimul
 
     for (const action of actions) {
       const answer = action(request, session);
-      if (answer) return answer;
+      if (!answer) continue;
+      if (request.method !== 'GET' || answer.status >= 300) return answer;
+      let response = answer.response;
+      for (const overlay of overlays) response = overlay(request, session, response);
+      return { status: answer.status, response };
     }
 
     const order: DemoSession[] =
@@ -97,9 +103,16 @@ export function createDemoServer(recording: DemoRecording, simulation: DemoSimul
       }
       return { status: hit.status, response };
     }
+    for (const fallback of fallbacks) {
+      const answer = fallback(request, session);
+      if (!answer) continue;
+      let response = answer.response;
+      if (request.method === 'GET' && answer.status < 300) for (const overlay of overlays) response = overlay(request, session, response);
+      return { status: answer.status, response };
+    }
     misses.push(request);
     if (import.meta.env.DEV) console.warn('[demo] not recorded:', request.method, request.path);
-    return { status: 404, response: { error: 'demo_not_recorded' } };
+    return { status: 404, response: { error: DEMO_MISS_CODE } };
   }
 
   return { handle, misses };

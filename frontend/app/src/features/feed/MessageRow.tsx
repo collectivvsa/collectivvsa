@@ -300,15 +300,15 @@ export function MessageRow({
         </div>
       )}
       {(onReply || footer) && (
-        <div className="flex flex-wrap items-center gap-2 pt-2">
-          {footer}
+        <div className="pt-2 after:block after:clear-right after:content-['']">
+          {footer && <span className="inline-flex flex-wrap items-center gap-2 align-middle">{footer}</span>}
           {onReply && (
             <button
               type="button"
               onClick={onReply}
               title={t('feed.replyCtaTooltip')}
               aria-label={t('feed.replyCtaTooltip')}
-              className="mark-lift ml-auto inline-flex items-center justify-center bg-transparent border-0 p-1 cursor-pointer"
+              className="mark-lift float-right inline-flex items-center justify-center bg-transparent border-0 p-1 cursor-pointer"
             >
               <Mark name="replyArrow" className="h-5 w-auto" fill="var(--mark-action)" />
             </button>

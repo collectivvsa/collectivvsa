@@ -695,11 +695,11 @@ function FingerprintKeyBadge({ stacked = true }: { stacked?: boolean }) {
       trigger={
         <span className="flex flex-col items-center gap-1">
           {stacked && <KeyGlyph keyNum={1} fill="var(--color-gold)" className="h-9 w-9" />}
-          <NoteMark name="oneWay" fill="var(--mark-quiet)" secondaryFill="var(--color-surface)" size={27} />
+          <NoteMark name="oneWay" fill="var(--color-gold)" secondaryFill="var(--color-surface)" size={27} />
         </span>
       }
       triggerLabel={t('data.unlocked.keyedOneWay.label')}
-      triggerClassName="inline-flex items-center cursor-help leading-none bg-transparent border-0 p-0 text-gold"
+      triggerClassName="inline-flex items-center cursor-help leading-none bg-transparent border-0 p-0 text-border"
       heading={t('data.unlocked.keyedOneWay.label')}
       lines={[t('data.unlocked.keyedOneWay.body')]}
     />
@@ -740,7 +740,7 @@ function UnlockedLegend() {
       icon: (
         <span className="flex flex-col items-center gap-0.5">
           <KeyGlyph keyNum={1} fill="var(--color-gold)" className="h-6 w-6" />
-          <NoteMark name="oneWay" className="text-border" fill="var(--mark-quiet)" secondaryFill="var(--color-surface)" size={22} />
+          <NoteMark name="oneWay" className="text-border" fill="var(--color-gold)" secondaryFill="var(--color-surface)" size={22} />
         </span>
       ),
       label: t('data.unlocked.keyedOneWay.label'),
@@ -923,6 +923,8 @@ function KeyView({
       </div>
       {query.isLoading ? (
         <p className="text-muted text-[13px]">{t('data.loadingMore')}</p>
+      ) : query.isError ? (
+        <p role="alert" className="text-danger-fg text-[13px]">{describeError(t, query.error, 'data.error')}</p>
       ) : rows.length === 0 ? (
         <p className="text-muted text-[13px]">{t('data.keyView.empty')}</p>
       ) : (

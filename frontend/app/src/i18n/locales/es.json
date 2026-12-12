@@ -2903,7 +2903,7 @@
   },
   "demo": {
     "heading": "Prueba CollectivvsA",
-    "intro": "Un grupo inventado de compañeros de trabajo que ya se están organizando. Explóralo como quien lo organiza o como una de las personas integrantes. Nada de lo que hagas aquí se envía a ningún sitio, y al recargar la página empieza de nuevo.",
+    "intro": "Un grupo inventado de compañeros de trabajo que ya se están organizando. Explóralo como quien lo organiza o como una de las personas integrantes. Algunas partes solo funcionan en un grupo real, y al recargar la página empieza de nuevo.",
     "asMember": "Como integrante",
     "asMemberBody": "Lee la conversación del grupo, vota en una encuesta, di que te sumas a la huelga y mira lo que la pestaña Datos muestra sobre ti.",
     "asOrganizer": "Como quien organiza",
@@ -2911,7 +2911,7 @@
     "enter": "Explorar",
     "entering": "Abriendo…",
     "error": "La demostración no se abrió. Recarga la página para intentarlo de nuevo.",
-    "bar": "Demostración: un grupo inventado. Nada de aquí se guarda ni se envía.",
+    "bar": "Demostración: un grupo inventado. Algunas partes solo funcionan en un grupo real, y nada de aquí se guarda ni se envía.",
     "startOver": "Empezar de nuevo",
     "leave": "Volver a CollectivvsA"
   },

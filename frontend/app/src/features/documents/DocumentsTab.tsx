@@ -41,6 +41,7 @@ import { sealingLockedMessage } from '../feed/composerError';
 import { TeamCheckCard } from '../e2ee/TeamKeySync';
 import { DocumentSealNote } from '../e2ee/PostSealNote';
 import { suggestionErrorMessage } from './suggestionError';
+import { describeError } from '../../api/client';
 import {
   editDocumentText,
   ensureTeamKeys,
@@ -421,6 +422,13 @@ function DocumentView({
             onLoadEarlier: suggestionWindow.loadEarlier,
           }}
           busy={applyMutation.isPending || dismissMutation.isPending}
+          error={
+            applyMutation.isError
+              ? describeError(t, applyMutation.error, 'documents.saveError')
+              : dismissMutation.isError
+                ? describeError(t, dismissMutation.error, 'documents.saveError')
+                : undefined
+          }
           onApply={(suggestionId, mergedBody) => applyMutation.mutate({ suggestionId, mergedBody, expectedVersion: doc.version })}
           onDismiss={(suggestionId) => dismissMutation.mutate(suggestionId)}
         />

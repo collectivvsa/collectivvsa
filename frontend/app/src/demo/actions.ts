@@ -1,9 +1,14 @@
 // The visitor's own actions in the demo, shown on the page until a reload and sent nowhere: saying you are
-// in, signing up for a shift, agreeing, answering a poll and posting. Each changes what the demo shows next.
+// in, signing up for a shift, agreeing, answering a poll and posting, with each other area's in its module.
 import type { DemoRecording, DemoSession } from './recording';
 import type { DemoAction, DemoOverlay, DemoRequest, DemoSimulation } from './server';
-
-type Json = Record<string, unknown>;
+import { AUDIENCE, bare, eachObject, hasCursor, isObject, parseBody, type Channel, type DemoContext, type DemoModule, type Json } from './acts/kit';
+import { documentsModule } from './acts/documents';
+import { postsModule } from './acts/posts';
+import { conversationsModule } from './acts/conversations';
+import { groupModule } from './acts/group';
+import { settingsModule } from './acts/settings';
+import { eventsModule } from './acts/events';
 
 const COMMIT = /^\/initiatives\/[^/]+\/(strike|meeting|pledge|test)\/(commit|withdraw)$/;
 const SHIFT = /^\/strike\/shifts\/([^/]+)\/(signup|withdraw)$/;
@@ -12,11 +17,15 @@ const VOTE = /^\/posts\/([^/]+)\/responses$/;
 const CREATE = /^\/initiatives\/([^/]+)\/(posts|room\/posts|verified\/posts)$/;
 const DELETE = /^\/posts\/([^/]+)\/delete$/;
 const ONE_POST = /^\/posts\/([^/]+)$/;
+const REPLIES = /^\/posts\/([^/]+)\/replies$/;
+const SEARCH = /^\/initiatives\/[^/]+\/search$/;
+const REFS = /^\/initiatives\/[^/]+\/references$/;
+const REFS_DISMISS = /^\/initiatives\/[^/]+\/references\/dismiss$/;
 const SUMMARY = /^\/initiatives\/[^/]+$/;
 const SHIFTS = /^\/initiatives\/[^/]+\/strike\/shifts$/;
 const FEED = /^\/initiatives\/[^/]+\/(posts|room\/posts|verified\/posts)$/;
 
-type Kind = 'strike' | 'meeting' | 'pledge' | 'test';
+export type Kind = 'strike' | 'meeting' | 'pledge' | 'test';
 const KINDS: Record<Kind, { mine: string; count: string; answer: string }> = {
   strike: { mine: 'strikeCommitted', count: 'strikeCommitmentCount', answer: 'committed' },
   meeting: { mine: 'meetingCommitted', count: 'meetingCommitmentCount', answer: 'committed' },
@@ -24,38 +33,9 @@ const KINDS: Record<Kind, { mine: string; count: string; answer: string }> = {
   test: { mine: 'testCommitted', count: 'testCommittedCount', answer: 'committed' },
 };
 
-type Channel = 'posts' | 'room/posts' | 'verified/posts';
-const AUDIENCE: Record<Channel, string> = { posts: 'all', 'room/posts': 'leads', 'verified/posts': 'verified' };
-
-function isObject(value: unknown): value is Json {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+export interface CommitmentReset {
+  resetCommitments(kind: Exclude<Kind, 'pledge'>): void;
 }
-
-function parseBody(request: DemoRequest): Json {
-  if (!request.body) return {};
-  try {
-    const parsed: unknown = JSON.parse(request.body);
-    return isObject(parsed) ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function eachObject(value: unknown, visit: (o: Json) => void): void {
-  if (Array.isArray(value)) {
-    for (const item of value) eachObject(item, visit);
-  } else if (isObject(value)) {
-    visit(value);
-    for (const item of Object.values(value)) eachObject(item, visit);
-  }
-}
-
-function hasCursor(path: string): boolean {
-  const q = path.indexOf('?');
-  return q !== -1 && /(?:^|[?&])(before|after)/i.test(path.slice(q));
-}
-
-const bare = (path: string) => path.split('?')[0]!;
 
 export function demoSimulation(recording: DemoRecording): DemoSimulation {
   const lastAnswer = (session: DemoSession, test: (path: string) => boolean): unknown => {
@@ -100,8 +80,16 @@ export function demoSimulation(recording: DemoRecording): DemoSimulation {
   const created: { session: DemoSession; channel: Channel; post: Json }[] = [];
   const replyDelta = new Map<string, number>();
 
+  const commitBase: Partial<Record<Kind, number>> = {};
+  const resetKinds = new Set<Kind>();
   const isCommitted = (session: DemoSession, kind: Kind): boolean =>
-    commitMine.get(`${session} ${kind}`) ?? recordedSelf(session)[KINDS[kind].mine] === true;
+    commitMine.get(`${session} ${kind}`) ?? (resetKinds.has(kind) ? false : recordedSelf(session)[KINDS[kind].mine] === true);
+  const resetCommitments = (kind: Exclude<Kind, 'pledge'>) => {
+    resetKinds.add(kind);
+    commitBase[kind] = 0;
+    commitDelta[kind] = 0;
+    for (const key of [...commitMine.keys()]) if (key.endsWith(` ${kind}`)) commitMine.delete(key);
+  };
   const setCommitted = (session: DemoSession, kind: Kind, value: boolean): boolean => {
     if (isCommitted(session, kind) === value) return false;
     commitMine.set(`${session} ${kind}`, value);
@@ -122,7 +110,7 @@ export function demoSimulation(recording: DemoRecording): DemoSimulation {
     setCommitted(session, kind, value);
     return {
       status: 200,
-      response: { [KINDS[kind].answer]: value, count: recordedCount(session, kind) + commitDelta[kind] },
+      response: { [KINDS[kind].answer]: value, count: (commitBase[kind] ?? recordedCount(session, kind)) + commitDelta[kind] },
     };
   };
 
@@ -204,54 +192,35 @@ export function demoSimulation(recording: DemoRecording): DemoSimulation {
     return found;
   };
 
-  const create: DemoAction = (request, session) => {
-    const m = request.method === 'POST' ? CREATE.exec(bare(request.path)) : null;
-    if (!m || session === 'anonymous') return null;
-    const channel = m[2] as Channel;
+  const newPost = (session: DemoSession, channel: Channel, fields: Json): Json | null => {
     const template = ownTemplate(session);
     if (!template) return null;
-    const body = parseBody(request);
-    if (body.image || body.file || body.meeting) return null;
-    const isPoll = body.type === 'poll';
-    const options = (body.optionsSealed ?? body.options ?? null) as unknown[] | null;
-    const parentId = typeof body.replyToId === 'string' ? body.replyToId : null;
-    const parent = parentId ? (createdPost(parentId) ?? recordedPost(session, parentId)) : null;
-    const post: Json = {
+    return {
       ...template,
       id: crypto.randomUUID(),
       audience: AUDIENCE[channel],
-      type: isPoll ? 'poll' : 'update',
-      content: body.contentSealed ?? body.content ?? null,
-      textSealed: typeof body.contentSealed === 'string' || typeof body.questionSealed === 'string',
-      question: body.questionSealed ?? body.question ?? null,
-      options,
-      pollAnswers: isPoll ? (body.answers ?? 'one') : null,
-      maxChoices: isPoll ? (body.maxChoices ?? null) : null,
-      closesAt: isPoll ? (body.closesAt ?? null) : null,
+      type: 'update',
+      content: null,
+      textSealed: false,
+      question: null,
+      options: null,
+      pollAnswers: null,
+      maxChoices: null,
+      closesAt: null,
       createdAt: new Date().toISOString(),
       editedAt: null,
       editedBy: null,
       editedByName: null,
-      notify: body.notify === true,
-      managementResponse: body.managementResponse === true,
-      postLabel: body.postLabel ?? null,
-      labelSealed: body.labelSealed ?? null,
-      frankingTag: body.frankingTag ?? null,
-      authorKey: body.authorKey ?? template.authorKey ?? null,
+      notify: false,
+      managementResponse: false,
+      postLabel: null,
+      labelSealed: null,
+      frankingTag: null,
+      authorKey: template.authorKey ?? null,
       mentions: [],
       mentionHandles: [],
       mentionNames: [],
-      replyTo: parent
-        ? {
-            id: parent.id,
-            authorType: parent.authorType,
-            authorHandle: parent.authorHandle,
-            fromEarlierOrganizer: parent.fromEarlierOrganizer ?? false,
-            authorUsername: parent.authorUsername ?? null,
-            authorName: parent.authorName ?? null,
-            createdAt: parent.createdAt,
-          }
-        : null,
+      replyTo: null,
       replyCount: 0,
       agreeCount: 0,
       iAgreed: false,
@@ -266,14 +235,67 @@ export function demoSimulation(recording: DemoRecording): DemoSimulation {
       roomMeeting: null,
       documentRef: null,
       automated: false,
-      threshold: isPoll && typeof body.threshold === 'number' ? body.threshold : null,
+      threshold: null,
       finalTotals: null,
       myResponse: null,
       myResponseIndex: null,
       myChoices: null,
       myChoiceIndexes: null,
       myScores: null,
+      ...fields,
     };
+  };
+
+  const create: DemoAction = (request, session) => {
+    const m = request.method === 'POST' ? CREATE.exec(bare(request.path)) : null;
+    if (!m || session === 'anonymous') return null;
+    const channel = m[2] as Channel;
+    const body = parseBody(request);
+    if (body.image || body.file) return null;
+    const isPoll = body.type === 'poll';
+    const options = (body.optionsSealed ?? body.options ?? null) as unknown[] | null;
+    const parentId = typeof body.replyToId === 'string' ? body.replyToId : null;
+    const parent = parentId ? (createdPost(parentId) ?? recordedPost(session, parentId)) : null;
+    const meeting = channel === 'room/posts' && isObject(body.meeting) ? body.meeting : null;
+    const post = newPost(session, channel, {
+      type: isPoll ? 'poll' : 'update',
+      content: body.contentSealed ?? body.content ?? null,
+      textSealed: typeof body.contentSealed === 'string' || typeof body.questionSealed === 'string',
+      question: body.questionSealed ?? body.question ?? null,
+      options,
+      pollAnswers: isPoll ? (body.answers ?? 'one') : null,
+      maxChoices: isPoll ? (body.maxChoices ?? null) : null,
+      closesAt: isPoll ? (body.closesAt ?? null) : null,
+      notify: body.notify === true,
+      managementResponse: body.managementResponse === true,
+      postLabel: body.postLabel ?? null,
+      labelSealed: body.labelSealed ?? null,
+      frankingTag: body.frankingTag ?? null,
+      ...(typeof body.authorKey === 'string' ? { authorKey: body.authorKey } : {}),
+      replyTo: parent
+        ? {
+            id: parent.id,
+            authorType: parent.authorType,
+            authorHandle: parent.authorHandle,
+            fromEarlierOrganizer: parent.fromEarlierOrganizer ?? false,
+            authorUsername: parent.authorUsername ?? null,
+            authorName: parent.authorName ?? null,
+            createdAt: parent.createdAt,
+          }
+        : null,
+      roomMeeting: meeting
+        ? {
+            at: meeting.at,
+            mode: meeting.mode,
+            where: meeting.whereSealed ?? meeting.where ?? '',
+            ...(typeof meeting.whereSealed === 'string' ? { whereSealed: true } : {}),
+            answers: [],
+            mine: null,
+          }
+        : null,
+      threshold: isPoll && typeof body.threshold === 'number' ? body.threshold : null,
+    });
+    if (!post) return null;
     if (isPoll && session === 'organizer' && options) {
       post.tally = options.map((value, i) => ({ optionValue: value, optionIndex: i, count: 0 }));
       post.responded = 0;
@@ -294,16 +316,122 @@ export function demoSimulation(recording: DemoRecording): DemoSimulation {
     return { status: 204, response: null };
   };
 
-  const readCreated: DemoAction = (request) => {
+  const sessionPosts = (session: DemoSession): Map<string, Json> => {
+    const byId = new Map<string, Json>();
+    for (const x of recording.exchanges) {
+      if (x.session !== session || x.method !== 'GET' || x.status >= 300 || !Array.isArray(x.response)) continue;
+      for (const p of x.response) if (isObject(p) && typeof p.id === 'string' && 'agreeCount' in p) byId.set(p.id, p);
+    }
+    for (const c of created) if (c.session === session) byId.set(c.post.id as string, c.post);
+    return byId;
+  };
+  const readPost: DemoAction = (request, session) => {
     const m = request.method === 'GET' ? ONE_POST.exec(bare(request.path)) : null;
-    const post = m ? createdPost(m[1]!) : null;
+    if (!m) return null;
+    const post = sessionPosts(session).get(m[1]!);
     return post ? { status: 200, response: structuredClone(post) } : null;
+  };
+  const readReplies: DemoAction = (request, session) => {
+    const m = request.method === 'GET' ? REPLIES.exec(bare(request.path)) : null;
+    if (!m) return null;
+    const all = sessionPosts(session);
+    if (!all.has(m[1]!)) return null;
+    const replies = [...all.values()]
+      .filter((p) => isObject(p.replyTo) && p.replyTo.id === m[1])
+      .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+    return { status: 200, response: structuredClone(replies) };
+  };
+
+  const SCOPE_CHANNEL: Record<string, Channel> = { feed: 'posts', room: 'room/posts', verified: 'verified/posts' };
+  const search: DemoAction = (request, session) => {
+    if (request.method !== 'POST' || !SEARCH.test(bare(request.path))) return null;
+    const scope = parseBody(request).scope;
+    const channel = typeof scope === 'string' ? SCOPE_CHANNEL[scope] : undefined;
+    if (!channel || session === 'anonymous') return null;
+    const list = new RegExp(`^/initiatives/[^/]+/${channel.replace('/', '\\/')}$`);
+    const byId = new Map<string, Json>();
+    for (const x of recording.exchanges) {
+      if (x.session !== session || x.method !== 'GET' || x.status >= 300 || !list.test(bare(x.path)) || !Array.isArray(x.response)) continue;
+      for (const p of x.response) if (isObject(p) && typeof p.id === 'string') byId.set(p.id, p);
+    }
+    for (const c of created) if (c.session === session && c.channel === channel) byId.set(c.post.id as string, c.post);
+    const posts = [...byId.values()].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    const sealed: Json[] = [];
+    const plain: Json[] = [];
+    for (const p of posts) {
+      const common: Json = {
+        id: p.id,
+        createdAt: p.createdAt,
+        authorType: p.authorType,
+        authorHandle: p.authorHandle ?? null,
+        frankingTag: p.frankingTag ?? null,
+        authorKey: p.authorKey ?? null,
+      };
+      for (const badge of ['strikeEvent', 'meetingEvent', 'testEvent'] as const) if (typeof p[badge] === 'string') common[badge] = p[badge];
+      if (p.textSealed && p.type === 'poll' && typeof p.question === 'string') {
+        sealed.push({ ...common, contentSealed: p.question, field: 'question', ...(Array.isArray(p.options) ? { optionsSealed: p.options } : {}) });
+      } else if (p.textSealed && typeof p.content === 'string') {
+        sealed.push({ ...common, contentSealed: p.content });
+      } else if (typeof p.content === 'string' && p.content) {
+        plain.push({ id: p.id, createdAt: p.createdAt, field: 'content', text: p.content });
+      }
+    }
+    return {
+      status: 200,
+      response: { matches: [], scanned: posts.length, scannedBackTo: posts.at(-1)?.createdAt ?? null, cursor: null, sealed, plain },
+    };
+  };
+
+  const page: DemoAction = (request, session) => {
+    const m = request.method === 'GET' ? FEED.exec(bare(request.path)) : null;
+    if (!m || session === 'anonymous') return null;
+    const q = new URLSearchParams(request.path.split('?')[1] ?? '');
+    const before = q.get('beforeCreatedAt') && q.get('beforeId') ? { createdAt: q.get('beforeCreatedAt')!, id: q.get('beforeId')! } : null;
+    const after = q.get('afterCreatedAt') && q.get('afterId') ? { createdAt: q.get('afterCreatedAt')!, id: q.get('afterId')! } : null;
+    if (q.get('heads') || (!before && !after)) return null;
+    const limit = Math.max(1, Number(q.get('limit')) || 40);
+    const channel = m[1] as Channel;
+    const list = new RegExp(`^/initiatives/[^/]+/${channel.replace('/', '\\/')}$`);
+    const byId = new Map<string, Json>();
+    for (const x of recording.exchanges) {
+      if (x.session !== session || x.method !== 'GET' || x.status >= 300 || !list.test(bare(x.path)) || !Array.isArray(x.response)) continue;
+      for (const p of x.response) if (isObject(p) && typeof p.id === 'string') byId.set(p.id, p);
+    }
+    for (const c of created) if (c.session === session && c.channel === channel) byId.set(c.post.id as string, c.post);
+    const key = (p: { createdAt?: unknown; id?: unknown }) => `${new Date(String(p.createdAt)).toISOString()} ${String(p.id)}`;
+    const posts = [...byId.values()];
+    let chosen: Json[];
+    if (before) {
+      const edge = key(before);
+      chosen = posts.filter((p) => key(p) < edge).sort((a, b) => key(b).localeCompare(key(a))).slice(0, limit);
+    } else {
+      const edge = key(after!);
+      chosen = posts.filter((p) => key(p) > edge).sort((a, b) => key(a).localeCompare(key(b))).slice(0, limit).reverse();
+    }
+    return { status: 200, response: structuredClone(chosen) };
+  };
+
+  const dismissedRefs = new Map<string, string>();
+  const dismissReferences: DemoAction = (request, session) => {
+    if (request.method !== 'POST' || !REFS_DISMISS.test(bare(request.path)) || session === 'anonymous') return null;
+    const channel = parseBody(request).channel;
+    if (typeof channel !== 'string') return null;
+    dismissedRefs.set(`${session} ${channel}`, new Date().toISOString());
+    return { status: 200, response: { entries: [], total: 0 } };
+  };
+  const referencesOverlay: DemoOverlay = (request, session, response) => {
+    if (!REFS.test(bare(request.path)) || !isObject(response)) return response;
+    const channel = new URLSearchParams(request.path.split('?')[1] ?? '').get('channel');
+    const at = channel ? dismissedRefs.get(`${session} ${channel}`) : undefined;
+    if (!at) return response;
+    const entries = (Array.isArray(response.entries) ? response.entries : []).filter((e) => isObject(e) && String(e.createdAt) > at);
+    return { ...response, entries, total: entries.length, dismissedAt: at };
   };
 
   const selfOverlay: DemoOverlay = (request, session, response) => {
     if (bare(request.path) !== '/participants/me' || !isObject(response)) return response;
     for (const kind of Object.keys(KINDS) as Kind[]) {
-      const value = commitMine.get(`${session} ${kind}`);
+      const value = commitMine.get(`${session} ${kind}`) ?? (resetKinds.has(kind) ? false : undefined);
       if (value !== undefined) response[KINDS[kind].mine] = value;
     }
     return response;
@@ -313,7 +441,9 @@ export function demoSimulation(recording: DemoRecording): DemoSimulation {
     if (!SUMMARY.test(bare(request.path)) || !isObject(response)) return response;
     for (const kind of Object.keys(KINDS) as Kind[]) {
       const field = KINDS[kind].count;
-      if (typeof response[field] === 'number' && commitDelta[kind] !== 0) response[field] = (response[field] as number) + commitDelta[kind];
+      const base = commitBase[kind];
+      if (base !== undefined) response[field] = base + commitDelta[kind];
+      else if (typeof response[field] === 'number' && commitDelta[kind] !== 0) response[field] = (response[field] as number) + commitDelta[kind];
     }
     return response;
   };
@@ -374,8 +504,43 @@ export function demoSimulation(recording: DemoRecording): DemoSimulation {
     return mine.length > 0 ? [...mine, ...response] : response;
   };
 
+  const allOverlays: DemoOverlay[] = [];
+  const overlaid = (request: DemoRequest, session: DemoSession, response: unknown): unknown => {
+    let out = response;
+    for (const overlay of allOverlays) out = overlay(request, session, out);
+    return out;
+  };
+  const ctx: DemoContext & CommitmentReset = {
+    recording,
+    lastAnswer,
+    recordedSelf,
+    postNow: (session, id) => {
+      const base = createdPost(id) ?? recordedPost(session, id);
+      if (!base) return null;
+      const read = overlaid({ method: 'GET', path: `/posts/${id}`, token: null, body: null }, session, structuredClone(base));
+      return isObject(read) ? read : null;
+    },
+    newPost,
+    addPost: (session, channel, post) => {
+      created.unshift({ session, channel, post });
+    },
+    overlaid,
+    now: () => new Date().toISOString(),
+    resetCommitments,
+  };
+  const modules: DemoModule[] = [
+    { actions: [commit, shift, agree, vote, create, remove, readPost, readReplies, search, dismissReferences], overlays: [selfOverlay, summaryOverlay, shiftsOverlay, feedOverlay, postsOverlay, referencesOverlay], fallbacks: [page] },
+    postsModule(ctx),
+    documentsModule(ctx),
+    conversationsModule(ctx),
+    groupModule(ctx),
+    settingsModule(ctx),
+    eventsModule(ctx),
+  ];
+  for (const m of modules) allOverlays.push(...(m.overlays ?? []));
   return {
-    actions: [commit, shift, agree, vote, create, remove, readCreated],
-    overlays: [selfOverlay, summaryOverlay, shiftsOverlay, feedOverlay, postsOverlay],
+    actions: modules.flatMap((m) => m.actions ?? []),
+    overlays: allOverlays,
+    fallbacks: modules.flatMap((m) => m.fallbacks ?? []),
   };
 }

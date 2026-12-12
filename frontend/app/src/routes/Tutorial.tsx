@@ -56,7 +56,7 @@ export default function Tutorial() {
       <p className="font-mono text-[12px] uppercase tracking-wide text-teal mb-2">{t('tutorial.eyebrow')}</p>
       <h1 className="font-display text-2xl font-bold mb-5">{t('tutorial.heading')}</h1>
       {demoOffered && (
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-3 mb-6">
+        <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3 mb-6">
           <p className="text-[14px] leading-relaxed text-text/85 flex-1 min-w-[16rem] m-0">{t('tutorial.demoInvite')}</p>
           <a href={DEMO_PAGE} className={`${heroButton} bg-surface text-text inline-flex items-center no-underline shrink-0`}>
             {t('tutorial.demoOpen')}

@@ -3983,7 +3983,7 @@
   },
   "demo": {
     "heading": "Try CollectivvsA",
-    "intro": "A made-up group of coworkers who are already organizing. Look around as the organizer who started it or as one of its members. Nothing you do here is sent anywhere, and reloading the page starts it over.",
+    "intro": "A made-up group of coworkers who are already organizing. Look around as the organizer who started it or as one of its members. Some parts work only in a real group, and reloading the page starts it over.",
     "asMember": "As a member",
     "asMemberBody": "Read the group's conversation, vote in a poll, say you're in for the strike and see what the Data tab shows about you.",
     "asOrganizer": "As the organizer",
@@ -3991,7 +3991,7 @@
     "enter": "Look around",
     "entering": "Opening…",
     "error": "The demo didn't open. Reload the page to try again.",
-    "bar": "Demo: a made-up group. Nothing here is saved or sent.",
+    "bar": "Demo: a made-up group. Some parts work only in a real group, and nothing here is saved or sent.",
     "startOver": "Start over",
     "leave": "Back to CollectivvsA"
   },

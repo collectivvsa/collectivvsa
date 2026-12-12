@@ -8,7 +8,7 @@ export function MeetingCalendar({ date }: { date: string }) {
   return (
     <art.MeetingCalendar
       month={formatDateTime(d, { month: 'long' }).toUpperCase()}
-      day={String(d.getDate())}
+      day={formatDateTime(d, { day: 'numeric' })}
       weekday={formatDateTime(d, { weekday: 'long' }).toUpperCase()}
     />
   );

@@ -42,6 +42,7 @@ export function DocumentWithSuggestions({
   total,
   pager,
   busy,
+  error,
   onApply,
   onDismiss,
 }: {
@@ -60,6 +61,7 @@ export function DocumentWithSuggestions({
     onLoadEarlier: () => void;
   };
   busy: boolean;
+  error?: string;
   onApply: (suggestionId: string, mergedBody: string) => void;
   onDismiss: (suggestionId: string) => void;
 }) {
@@ -104,6 +106,7 @@ export function DocumentWithSuggestions({
           title={title}
           meta={meta}
           busy={busy}
+          error={error}
           onApply={(merged) => onApply(active.id, merged)}
           onDismiss={() => onDismiss(active.id)}
           onStop={() => setActiveId(null)}
@@ -205,6 +208,7 @@ function ActiveReview({
   title,
   meta,
   busy,
+  error,
   onApply,
   onDismiss,
   onStop,
@@ -215,6 +219,7 @@ function ActiveReview({
   title: string;
   meta?: string;
   busy: boolean;
+  error?: string;
   onApply: (mergedBody: string) => void;
   onDismiss: () => void;
   onStop: () => void;
@@ -392,6 +397,11 @@ function ActiveReview({
             </>
           )}
         </span>
+        {error && (
+          <p role="alert" className="basis-full text-sm text-red m-0">
+            {error}
+          </p>
+        )}
     </div>
   );
 

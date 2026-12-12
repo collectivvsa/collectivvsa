@@ -5,6 +5,7 @@ import { startDemoClock } from './clock';
 import { loadRecording, type DemoRecording } from './recording';
 import { createDemoServer, type DemoServer } from './server';
 import { demoSimulation } from './actions';
+import { DEMO_MISS_CODE, DEMO_MISS_EVENT } from './missEvent';
 
 let current: DemoRecording | null = null;
 
@@ -31,6 +32,7 @@ export async function installDemo(lang: string): Promise<DemoServer | null> {
       token: authorization?.startsWith('Bearer ') ? authorization.slice('Bearer '.length) : null,
       body: typeof init?.body === 'string' ? init.body : null,
     });
+    if ((answer.response as { error?: unknown } | null)?.error === DEMO_MISS_CODE) window.dispatchEvent(new Event(DEMO_MISS_EVENT));
     await new Promise((resolve) => setTimeout(resolve, 40));
     if (answer.status === 204 || answer.response === null) return new Response(null, { status: answer.status });
     return new Response(JSON.stringify(answer.response), {

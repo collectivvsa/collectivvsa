@@ -9,6 +9,7 @@ const STICK_THRESHOLD_PX = 80;
 const JUMP_THRESHOLD_PX = 120;
 
 const LOAD_OLDER_THRESHOLD_PX = 120;
+export const LOADING_LINE_DELAY_MS = 300;
 const LOAD_NEWER_THRESHOLD_PX = 240;
 
 export function ChatLog({
@@ -49,6 +50,15 @@ export function ChatLog({
   initialScrollToSelector?: string;
 }) {
   const { t } = useTranslation();
+  const [showLoadingOlder, setShowLoadingOlder] = useState(false);
+  useEffect(() => {
+    if (!isLoadingOlder) {
+      setShowLoadingOlder(false);
+      return;
+    }
+    const timer = setTimeout(() => setShowLoadingOlder(true), LOADING_LINE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [isLoadingOlder]);
   const containerRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
   const didAnchor = useRef(false);
@@ -267,7 +277,7 @@ export function ChatLog({
         <div className="text-muted text-sm m-auto py-10">{emptyLabel}</div>
       ) : (
         <div className="chat-log-notes mt-auto flex flex-col gap-5">
-          {isLoadingOlder && (
+          {showLoadingOlder && (
             <div role="status" className="text-muted text-xs text-center !py-2">
               {t('feed.loadingOlder')}
             </div>

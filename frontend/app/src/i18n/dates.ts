@@ -19,8 +19,18 @@ const DATE_TIME_DEFAULT: Intl.DateTimeFormatOptions = {
   minute: '2-digit',
 };
 
+let displayTimeZone: string | undefined;
+
+// On the demo page only, times are shown in the made-up group's own time zone.
+export function showTimesIn(timeZone: string): void {
+  displayTimeZone = timeZone;
+}
+
+const zoned = (options: Intl.DateTimeFormatOptions | undefined): Intl.DateTimeFormatOptions | undefined =>
+  displayTimeZone ? { ...options, timeZone: displayTimeZone } : options;
+
 export function formatDateTime(when: When, options?: Intl.DateTimeFormatOptions): string {
-  return asDate(when).toLocaleString(localeTags(), options ?? DATE_TIME_DEFAULT);
+  return asDate(when).toLocaleString(localeTags(), zoned(options ?? DATE_TIME_DEFAULT));
 }
 
 export function shortDateTime(when: When): string {
@@ -28,11 +38,11 @@ export function shortDateTime(when: When): string {
 }
 
 export function formatDate(when: When, options?: Intl.DateTimeFormatOptions): string {
-  return asDate(when).toLocaleDateString(localeTags(), options);
+  return asDate(when).toLocaleDateString(localeTags(), zoned(options));
 }
 
 export function formatTime(when: When, options?: Intl.DateTimeFormatOptions): string {
-  return asDate(when).toLocaleTimeString(localeTags(), options);
+  return asDate(when).toLocaleTimeString(localeTags(), zoned(options));
 }
 
 export function formatNumber(value: number, options?: Intl.NumberFormatOptions): string {

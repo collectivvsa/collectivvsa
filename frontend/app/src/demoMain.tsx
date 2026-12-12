@@ -13,13 +13,16 @@ import { routes } from './routes/router';
 import { AuthProvider } from './auth/AuthContext';
 import { AnchorProvider } from './features/chat/anchorMode';
 import { getLanguage } from './i18n/language';
+import { showTimesIn } from './i18n/dates';
 import { installDemo } from './demo/install';
 import { DemoBar } from './demo/DemoBar';
+import { DemoMissNotice } from './demo/DemoMissNotice';
 import { installNotInDemoMessage } from './demo/notInDemoMessage';
+import { DEMO_FRONT_PATH, followLanguage, takeLanguageFromAddress } from './demo/demoLanguage';
 
 installNotInDemoMessage();
 
-const router = createMemoryRouter(routes, { initialEntries: ['/demo'] });
+const router = createMemoryRouter(routes, { initialEntries: [DEMO_FRONT_PATH] });
 
 const draw = () =>
   createRoot(document.getElementById('root')!).render(
@@ -28,6 +31,7 @@ const draw = () =>
         <AuthProvider>
           <AnchorProvider>
             <DemoBar router={router} />
+            <DemoMissNotice />
             <RouterProvider router={router} />
           </AnchorProvider>
         </AuthProvider>
@@ -35,4 +39,10 @@ const draw = () =>
     </StrictMode>,
   );
 
-void installDemo(getLanguage()).finally(draw);
+takeLanguageFromAddress();
+showTimesIn('UTC');
+const loaded = getLanguage();
+void installDemo(loaded).finally(() => {
+  draw();
+  followLanguage(router, loaded);
+});
