@@ -273,6 +273,11 @@ const themes = (): PluginOption => {
   };
 };
 
+// The service worker's list of files is sorted, so the build comes out the same on every operating system.
+export function sortPrecacheEntries<T extends { url: string }>(entries: T[]): { manifest: T[]; warnings: string[] } {
+  return { manifest: [...entries].sort((a, b) => (a.url < b.url ? -1 : a.url > b.url ? 1 : 0)), warnings: [] };
+}
+
 // The demo page registers no service worker: a visitor there never downloads the app's offline copy.
 export function withoutWorkerRegistration(html: string): string {
   const tag = /\s*<script id="vite-plugin-pwa:register-sw" src="\/registerSW\.js"><\/script>/;
@@ -331,6 +336,7 @@ export default defineConfig(({ command, mode }) => {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,wasm}'],
         globIgnores: ['avatars/**', 'tutorial/**', 'admin.html', 'admin-*.png', 'assets/admin-*.js', 'demo.html', 'assets/demo-*.js'],
         buildPlugins: { vite: [serviceWorkerShipsOnlyProduction()] },
+        manifestTransforms: [sortPrecacheEntries],
       },
       devOptions: {
         enabled: true,
