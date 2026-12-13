@@ -9,8 +9,34 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
+/**
+ * Fetches one file. A network error, or an answer of 429 or 5xx, is tried again, up to three tries in all, so a
+ * passing connection problem is not reported as a difference. Returns the status and, when it is OK, the body.
+ */
+export async function download(url, fetchImpl = fetch, { tries = 3, pauseMs = 1000 } = {}) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      const res = await fetchImpl(url, { cache: 'no-store' });
+      const passing = res.status === 429 || res.status >= 500;
+      if (!passing || attempt >= tries) {
+        return { ok: res.ok, status: res.status, body: res.ok ? Buffer.from(await res.arrayBuffer()) : null };
+      }
+    } catch (err) {
+      if (attempt >= tries) throw err;
+    }
+    await new Promise((resolve) => setTimeout(resolve, pauseMs * attempt));
+  }
+}
+
+/** A network error's message, with its cause when there is one ("fetch failed" alone says little). */
+const describe = (err) => {
+  if (!(err instanceof Error)) return String(err);
+  const cause = err.cause && (err.cause.code ?? err.cause.message ?? String(err.cause));
+  return cause ? `${err.message} (${cause})` : err.message;
+};
+
 /** Fetches every listed file and compares it. Returns how many matched and what did not. */
-export async function checkWebsiteFiles(list, fetchImpl = fetch) {
+export async function checkWebsiteFiles(list, fetchImpl = fetch, options = {}) {
   const problems = [];
   let matched = 0;
   const sites = Object.entries(list.sites ?? {});
@@ -22,16 +48,16 @@ export async function checkWebsiteFiles(list, fetchImpl = fetch) {
       for (let next = queue.shift(); next; next = queue.shift()) {
         const [file, expected] = next;
         try {
-          const res = await fetchImpl(new URL(file, origin), { cache: 'no-store' });
-          if (!res.ok) {
-            problems.push(`${origin}${file}: HTTP ${res.status}`);
+          const { ok, status, body } = await download(new URL(file, origin), fetchImpl, options);
+          if (!ok) {
+            problems.push(`${origin}${file}: HTTP ${status}`);
             continue;
           }
-          const got = createHash('sha256').update(Buffer.from(await res.arrayBuffer())).digest('hex');
+          const got = createHash('sha256').update(body).digest('hex');
           if (got === expected) matched += 1;
           else problems.push(`${origin}${file}: different (served sha256 ${got})`);
         } catch (err) {
-          problems.push(`${origin}${file}: ${err instanceof Error ? err.message : String(err)}`);
+          problems.push(`${origin}${file}: ${describe(err)}`);
         }
       }
     };

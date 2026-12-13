@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { download } from './check-website-files.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const APP = path.join(ROOT, 'frontend', 'app');
@@ -32,9 +33,8 @@ for (const [file, address] of Object.entries(list.pictures)) {
     present += 1;
     continue;
   }
-  const res = await fetch(url, { cache: 'no-store' });
-  if (!res.ok) throw new Error(`${address}: HTTP ${res.status}`);
-  const body = Buffer.from(await res.arrayBuffer());
+  const { ok, status, body } = await download(url);
+  if (!ok) throw new Error(`${address}: HTTP ${status}`);
   if (sha256(body) !== expected) throw new Error(`${address} is not the file the list names`);
   mkdirSync(path.dirname(target), { recursive: true });
   writeFileSync(target, body);
