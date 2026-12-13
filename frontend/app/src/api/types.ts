@@ -138,7 +138,7 @@ export interface NotifyChannels {
   notifyLang: string | null;
 }
 
-import type { Copy } from '../i18n/copy';
+import type { Copy } from '../i18n/copyTypes';
 
 // The Data tab: each value is a display string the server prepared, the real value only where the viewer
 // may read it. A sealed value opens only in the viewer's browser.

@@ -2,7 +2,7 @@
 // they call its routes.
 import { createContext, useContext, type ReactNode } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
-import { verifiedEventsKey } from '../../api/verifiedEvents';
+import { verifiedEventsKey, type VerifiedEventKind, type VerifiedEventsView } from '../../api/verifiedEvents';
 
 const VerifiedEventContext = createContext(false);
 
@@ -16,4 +16,9 @@ export function useVerifiedEvent(): boolean {
 
 export function refreshVerifiedEvents(queryClient: QueryClient, initiativeId: string): void {
   void queryClient.invalidateQueries({ queryKey: verifiedEventsKey(initiativeId) });
+}
+
+export function endVerifiedEventHere(queryClient: QueryClient, initiativeId: string, kind: VerifiedEventKind): void {
+  queryClient.setQueryData<VerifiedEventsView>(verifiedEventsKey(initiativeId), (old) => (old ? { ...old, [kind]: null } : old));
+  refreshVerifiedEvents(queryClient, initiativeId);
 }

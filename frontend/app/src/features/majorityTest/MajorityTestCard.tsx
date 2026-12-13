@@ -16,7 +16,8 @@ import { sealingLockedMessage } from '../feed/composerError';
 import { cancelMajorityTest, commitToTest, completeMajorityTest, setTookPart, withdrawFromTest } from '../../api/noShortcuts';
 import { prependPostIfNew } from '../../api/postsCache';
 import { answerVerifiedEvent, endVerifiedEvent } from '../../api/verifiedEvents';
-import { refreshVerifiedEvents, useVerifiedEvent } from '../verified/eventChannel';
+import { endVerifiedEventHere, refreshVerifiedEvents, useVerifiedEvent } from '../verified/eventChannel';
+import { useShowPost } from '../feed/postFocus';
 import type { InitiativeSummary, MajorityTestSummary, ParticipantSelf } from '../../api/types';
 import { formatDateTime } from '../../i18n/dates';
 import { useStackFold } from '../eventStack/eventStack';
@@ -187,6 +188,7 @@ function LeadTestControls({ initiativeId }: { initiativeId: string }) {
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const verified = useVerifiedEvent();
+  const showPost = useShowPost();
   const mutation = useMutation({
     mutationFn: async () =>
       verified
@@ -197,7 +199,8 @@ function LeadTestControls({ initiativeId }: { initiativeId: string }) {
     onSuccess: (result) => {
       if (verified) {
         prependPostIfNew(queryClient, initiativeId, result.post, 'verified');
-        refreshVerifiedEvents(queryClient, initiativeId);
+        endVerifiedEventHere(queryClient, initiativeId, 'test');
+        showPost?.(result.post, 'verified');
         return;
       }
       queryClient.setQueryData<InitiativeSummary>(['initiative', initiativeId], (old) =>
@@ -206,6 +209,7 @@ function LeadTestControls({ initiativeId }: { initiativeId: string }) {
       prependPostIfNew(queryClient, initiativeId, result.post);
       void queryClient.invalidateQueries({ queryKey: ['initiative', initiativeId] });
       void queryClient.invalidateQueries({ queryKey: ['participation', initiativeId] });
+      showPost?.(result.post, 'feed');
     },
     onError: (err) => setError(sealingLockedMessage(t, err) ?? describeError(t, err, 'organizerFeed.errorGeneric')),
   });

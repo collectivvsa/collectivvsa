@@ -5,7 +5,8 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { endVerifiedEvent } from '../../api/verifiedEvents';
-import { refreshVerifiedEvents, useVerifiedEvent } from '../verified/eventChannel';
+import { endVerifiedEventHere, useVerifiedEvent } from '../verified/eventChannel';
+import { useShowPost } from '../feed/postFocus';
 import { Button } from '../../components/ui';
 import { useAuth } from '../../auth/AuthContext';
 import { ApiError } from '../../api/client';
@@ -41,6 +42,7 @@ export function MeetingControls({
   // A verified-only meeting ends on its own route, its words sealed with the Verified chat key, and its
   // post goes to the Verified chat.
   const verified = useVerifiedEvent();
+  const showPost = useShowPost();
   const mutation = useMutation({
     mutationFn: async () =>
       verified
@@ -51,10 +53,12 @@ export function MeetingControls({
     onSuccess: (result) => {
       if (verified) {
         prependPostIfNew(queryClient, initiativeId, result.post, 'verified');
-        refreshVerifiedEvents(queryClient, initiativeId);
+        endVerifiedEventHere(queryClient, initiativeId, 'meeting');
+        showPost?.(result.post, 'verified');
         return;
       }
       onSuccess(result as Parameters<typeof onSuccess>[0]);
+      showPost?.(result.post, 'feed');
     },
     onError: (err) => {
       setError(sealingLockedMessage(t, err) ?? (err instanceof ApiError ? t('meetingControls.errorGeneric', { code: err.code }) : String(err)));

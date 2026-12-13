@@ -115,9 +115,13 @@ export function Feed({
   readAt,
   markerReady,
   onRead,
+  seekRequest = null,
+  onSeekDone,
 }: {
   initiativeId: string;
   posts: Post[];
+  seekRequest?: { id: string; createdAt: string; nonce: number } | null;
+  onSeekDone?: (nonce: number) => void;
   onOpenDocuments?: (documentId: string) => void;
   strikeDate: string | null;
   checkinActive?: boolean;
@@ -156,6 +160,11 @@ export function Feed({
   const refs = useReferences(initiativeId, feedChannel === 'room' ? 'room' : 'feed');
   const leadNames = useLeadNames(initiativeId);
   const { seek, seeking, missing } = useSeekPost({ onLoadOlder, hasMore, loadAround });
+  useEffect(() => {
+    if (!seekRequest) return;
+    seek({ id: seekRequest.id, createdAt: seekRequest.createdAt });
+    onSeekDone?.(seekRequest.nonce);
+  }, [seekRequest?.nonce]);
 
   const [mode, setMode] = useState<ComposerMode>('update');
   const { setComposerOpen, revealPost, anchored } = useAnchor();

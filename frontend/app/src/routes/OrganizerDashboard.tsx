@@ -46,6 +46,7 @@ import { ParticipationCard } from '../features/participation/ParticipationCard';
 import { WorkforceCard } from '../features/workforce/WorkforceCard';
 import { LadderCard } from '../features/ladder/LadderCard';
 import { TeamThreadOpener, type TeamThreadFocus } from '../features/teamThread/teamThreadOpener';
+import { ShowPostProvider, usePostFocus } from '../features/feed/postFocus';
 import { AreasCard, CoverageCard } from '../features/areas/AreasCards';
 import { StandingCard } from '../features/standing/StandingCard';
 import { TrustCard } from '../features/trust/TrustCard';
@@ -121,6 +122,8 @@ export default function OrganizerDashboard() {
     setTab('feed');
     setTeamFocus((prev) => ({ ...member, nonce: (prev?.nonce ?? 0) + 1 }));
   }, []);
+  const openFeed = useCallback(() => setTab('feed'), []);
+  const postFocus = usePostFocus(openFeed);
   useAnchorReset(tab === 'feed' || tab === 'support');
 
   const [nav, setNav] = useState<{ tab: Tab; feedFocus?: 'chat' | 'update' | 'poll' | 'meeting' | 'strike' | 'test'; section?: 'flyer' | 'close' | 'describe' | 'blocklist' | 'ladder' | 'areas'; channel?: 'members' | 'verified'; nonce: number } | null>(null);
@@ -329,6 +332,7 @@ export default function OrganizerDashboard() {
     <LadderLevelsProvider initiativeId={initiativeId}>
     <VerifiedProvider initiativeId={initiativeId}>
     <TeamThreadOpener.Provider value={openTeamThread}>
+    <ShowPostProvider value={postFocus.show}>
     <div>
       <DisplaySettingsSync initiativeId={initiativeId} />
       <div className="contents">
@@ -590,6 +594,8 @@ export default function OrganizerDashboard() {
               initiativeId={initiativeId}
               membersFocus={nav?.channel === 'members' ? nav.nonce : 0}
               verifiedFocus={nav?.channel === 'verified' ? nav.nonce : 0}
+              postFocus={postFocus.focus}
+              onPostFocusDone={postFocus.done}
               generalUnread={feedUnread}
               room={room}
               verified={readsVerified ? verifiedChat : null}
@@ -626,6 +632,8 @@ export default function OrganizerDashboard() {
                   readAt={markers.feed.readAt}
                   markerReady={markers.feed.ready}
                   onRead={markers.feed.markRead}
+                  seekRequest={postFocus.focus?.channel === 'feed' ? postFocus.focus : null}
+                  onSeekDone={postFocus.done}
                 />
               }
             />
@@ -759,6 +767,7 @@ export default function OrganizerDashboard() {
       <SiteFooter className="mt-8" />
       <SupportTheTeam className="mt-8" />
     </div>
+    </ShowPostProvider>
     </TeamThreadOpener.Provider>
     </VerifiedProvider>
     </LadderLevelsProvider>

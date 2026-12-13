@@ -76,6 +76,7 @@ import { ParticipationCard } from '../features/participation/ParticipationCard';
 import { WorkforceCard } from '../features/workforce/WorkforceCard';
 import { LadderCard } from '../features/ladder/LadderCard';
 import { TeamThreadOpener, type TeamThreadFocus } from '../features/teamThread/teamThreadOpener';
+import { ShowPostProvider, usePostFocus } from '../features/feed/postFocus';
 import { AreasCard, CoverageCard } from '../features/areas/AreasCards';
 import { StandingCard } from '../features/standing/StandingCard';
 import { TrustCard } from '../features/trust/TrustCard';
@@ -130,6 +131,8 @@ export default function ParticipantDashboard() {
     setTab('feed');
     setTeamFocus((prev) => ({ ...member, nonce: (prev?.nonce ?? 0) + 1 }));
   }, []);
+  const openFeed = useCallback(() => setTab('feed'), []);
+  const postFocus = usePostFocus(openFeed);
   useAnchorReset(tab === 'feed' || tab === 'support');
 
   const [supportFocusNonce, setSupportFocusNonce] = useState(0);
@@ -404,6 +407,7 @@ export default function ParticipantDashboard() {
     >
     <VerifiedProvider initiativeId={initiativeId} me={selfQuery.data?.handle ?? null}>
     <TeamThreadOpener.Provider value={isLead ? openTeamThread : null}>
+    <ShowPostProvider value={isLead ? postFocus.show : null}>
     <div>
       <DisplaySettingsSync initiativeId={initiativeId} />
       <div className="contents">
@@ -704,6 +708,8 @@ export default function ParticipantDashboard() {
               initiativeId={initiativeId}
               membersFocus={nav?.channel === 'members' ? nav.nonce : 0}
               verifiedFocus={nav?.channel === 'verified' ? nav.nonce : 0}
+              postFocus={postFocus.focus}
+              onPostFocusDone={postFocus.done}
               generalUnread={feedUnread}
               room={room}
               verified={readsVerified ? verifiedChat : null}
@@ -728,6 +734,8 @@ export default function ParticipantDashboard() {
               viewer={{ role: 'coOrganizer', handle: selfQuery.data?.handle ?? null }}
               focusTarget={nav?.tab === 'feed' ? nav.feedFocus : undefined}
               focusNonce={nav?.tab === 'feed' && nav.feedFocus ? nav.nonce : undefined}
+              seekRequest={postFocus.focus?.channel === 'feed' ? postFocus.focus : null}
+              onSeekDone={postFocus.done}
               onOpenDocuments={openDocuments}
               onLoadOlder={feedPagination.loadOlder}
               hasMore={feedPagination.hasMore}
@@ -899,6 +907,7 @@ export default function ParticipantDashboard() {
       <SiteFooter className="mt-8" />
       <SupportTheTeam className="mt-8" />
     </div>
+    </ShowPostProvider>
     </TeamThreadOpener.Provider>
     </VerifiedProvider>
     </LadderLevelsProvider>

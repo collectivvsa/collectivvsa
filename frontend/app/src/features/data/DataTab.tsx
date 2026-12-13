@@ -255,6 +255,11 @@ const COLLAPSIBLE_WHEN_PAGED = new Set(['room', 'verified']);
 const isCollapsible = (category: DataCategory): boolean =>
   COLLAPSIBLE_CATEGORIES.has(category.key) || (COLLAPSIBLE_WHEN_PAGED.has(category.key) && category.pagination !== undefined);
 
+const MESSAGE_SECTIONS = new Set(['team_thread', 'support']);
+const MESSAGE_TITLE_KEY = 'data.inv.titles.message';
+const isMessageTitle = (title: DataCategory['records'][number]['title']): boolean =>
+  typeof title === 'object' && title !== null && !Array.isArray(title) && title.key === MESSAGE_TITLE_KEY;
+
 function CategoryCard({
   category,
   columns,
@@ -265,7 +270,9 @@ function CategoryCard({
   highlight?: number | null;
 }) {
   const { t } = useTranslation();
-  const collapsible = isCollapsible(category);
+  const wholeSection = isCollapsible(category);
+  const messages = MESSAGE_SECTIONS.has(category.key);
+  const collapsibleRecord = (record: DataCategory['records'][number]): boolean => wholeSection || (messages && isMessageTitle(record.title));
   const [expanded, setExpanded] = useState<Set<number>>(() =>
     category.key === 'participants' ? new Set([0]) : new Set(),
   );
@@ -284,6 +291,7 @@ function CategoryCard({
       ) : (
         <div className="flex flex-col gap-3">
           {category.records.map((record, i) => {
+            const collapsible = collapsibleRecord(record);
             const open = !collapsible || !record.title || expanded.has(i);
             return (
               <div

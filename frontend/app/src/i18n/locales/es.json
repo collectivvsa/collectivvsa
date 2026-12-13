@@ -119,7 +119,7 @@
       },
       "posts": {
         "title": "Publicaciones del muro",
-        "withheldTitle": "Una publicación retenida · {{date}}",
+        "withheldTitle": "Una publicación retenida · {{when}}",
         "countNote_one": "{{count}} publicación.",
         "countNote_other": "{{count}} publicaciones.",
         "description": {
@@ -237,14 +237,15 @@
         "othersTitle": "Los reportes de todas las demás personas"
       },
       "support": {
-        "title": "Mensajes de soporte",
+        "title": "Contacto",
         "description": {
           "base": "Tu conversación de «Contacto» con el equipo de CollectivvsA, y cualquier conversación sobre una sola publicación, como un seguimiento de un reporte o un aviso de que se retuvo una publicación tuya. Cada integrante, también quien organiza, tiene la suya, borrada cuando la iniciativa se cierra.",
           "leaveNote": "Si sales, tu conversación se borra de inmediato.",
           "tail": "Ves solo tu propia conversación. El equipo de CollectivvsA ve solo el texto del mensaje y un identificador opaco de la conversación, nunca tu identidad, ni tu nombre de usuario, ni tu empleador, ni tu iniciativa."
         },
         "emptyNote": "Todavía no has enviado ningún mensaje de soporte.",
-        "othersTitle": "Los mensajes de soporte de todas las demás personas",
+        "othersTitle": "Los mensajes de Contacto de todas las demás personas",
+        "ownTitle": "Tu conversación",
         "teamNoteTitle": "Nota privada del equipo de CollectivvsA"
       },
       "push": {
@@ -1102,6 +1103,25 @@
         "memberDescription": "Cada mensaje de tu conversación con quien organiza y el equipo de co-organización, con cifrado de extremo a extremo para que solo tu dispositivo y los del equipo de organización puedan abrirlo, y cifrado otra vez en reposo como las publicaciones. Quien se una más adelante al equipo de co-organización puede leer los mensajes anteriores. Se guarda hasta que salgas o se cierre el grupo, y puedes borrar cualquier mensaje que hayas escrito.",
         "leadDescription": "La conversación de cada integrante con el equipo de organización, con cifrado de extremo a extremo para que solo el dispositivo de esa persona y los del equipo de organización puedan abrirla, y cifrada otra vez en reposo como las publicaciones. Puedes leerlas y responderlas en Mensajes de integrantes. Cada una se guarda hasta que esa persona salga o se cierre el grupo.",
         "emptyNote": "Aún no hay mensajes."
+      },
+      "titles": {
+        "message": "{{who}} · {{kind}}, {{when}}",
+        "who": {
+          "you": "Tú",
+          "organizer": "Organizador/a",
+          "collectivvsaTeam": "Equipo de CollectivvsA"
+        },
+        "kind": {
+          "message": "mensaje",
+          "poll": "encuesta",
+          "announcement": "anuncio",
+          "automaticAnnouncement": "anuncio automático",
+          "strikeAnnouncement": "anuncio de huelga",
+          "meetingAnnouncement": "anuncio de reunión",
+          "structureTestRecord": "registro de la prueba de estructura",
+          "meetingInvitation": "invitación a una reunión",
+          "reply": "respuesta"
+        }
       },
       "trust": {
         "title": "Alguien a quien acudirías",

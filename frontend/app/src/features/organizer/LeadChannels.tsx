@@ -7,6 +7,7 @@ import { Tabs, TabPanel } from '../../components/ui';
 import { tabId } from '../../components/ui/tabIds';
 import { Feed as ChatFeed } from '../participant/Feed';
 import { FeedChannelProvider } from '../feed/feedChannel';
+import type { PostFocus } from '../feed/postFocus';
 import { PanelActive } from '../feed/openMarker';
 import { FeedLoadError } from '../feed/FeedLoadError';
 import { LeadTeamThreads } from '../teamThread/TeamThread';
@@ -35,6 +36,8 @@ export function LeadChannels({
   onOpenDocuments,
   membersFocus = 0,
   verifiedFocus = 0,
+  postFocus = null,
+  onPostFocusDone,
 }: {
   initiativeId: string;
   generalFeed: ReactNode;
@@ -51,9 +54,16 @@ export function LeadChannels({
   onOpenDocuments?: (documentId: string) => void;
   membersFocus?: number;
   verifiedFocus?: number;
+  postFocus?: PostFocus | null;
+  onPostFocusDone?: (nonce: number) => void;
 }) {
   const { t } = useTranslation();
   const [channel, setChannel] = useState<Channel>('channel-feed');
+  const [servedFocus, setServedFocus] = useState(0);
+  if (postFocus && postFocus.nonce !== servedFocus) {
+    setServedFocus(postFocus.nonce);
+    setChannel(postFocus.channel === 'verified' && verified ? 'channel-verified' : 'channel-feed');
+  }
   useEffect(() => {
     if (teamFocus) setChannel('channel-members');
   }, [teamFocus]);
@@ -182,6 +192,8 @@ export function LeadChannels({
                   isLoadingNewer={verified.isLoadingNewer}
                   loadAround={verified.loadAround}
                   onJumpToNewest={verified.loadNewest}
+                  seekRequest={postFocus?.channel === 'verified' ? postFocus : null}
+                  onSeekDone={onPostFocusDone}
                 />
               </FeedChannelProvider>
             )}

@@ -2104,6 +2104,11 @@ async function teamMessageRecord(r: TeamMessageRow, team: boolean, viewerPartici
     ? visible('data.inv.field.from', 'data.inv.fieldValue.you')
     : await memberNameField('data.inv.field.from', r.author_username_enc, author, decryptContent);
   return {
+    title: invCopy.titles.message(
+      mine ? invCopy.titles.who.you : `@${r.author_handle}`,
+      r.meeting_enc ? invCopy.titles.kind.meetingInvitation : invCopy.titles.kind.message,
+      r.created_at.toISOString(),
+    ),
     fields: [
       ...(team
         ? [await memberNameField('data.inv.field.member', r.member_username_enc, { handle: r.member_handle, username_sealed: r.member_username_sealed, username_hash_enc: r.member_username_hash_enc }, decryptContent)]
@@ -2850,22 +2855,29 @@ function postToRecord(
     );
   }
   fields.push(dateField('data.inv.field.posted', row.created_at));
+  const kinds = invCopy.titles.kind;
   const kind = row.strike_event
-    ? 'strike announcement'
+    ? kinds.strikeAnnouncement
     : row.meeting_event
-      ? 'meeting announcement'
+      ? kinds.meetingAnnouncement
       : row.test_event
-        ? 'structure test record'
+        ? kinds.structureTestRecord
       : row.type === 'poll'
-        ? 'poll'
+        ? kinds.poll
         : row.automated
-          ? 'automatic announcement'
+          ? kinds.automaticAnnouncement
           : row.notify
-            ? 'announcement'
-            : 'message';
+            ? kinds.announcement
+            : kinds.message;
+  const who =
+    row.author_type === 'organizer'
+      ? organizerAuthorName
+        ? `${organizerAuthorName} (organizer)`
+        : invCopy.titles.who.organizer
+      : `@${row.author_username ?? row.author_handle ?? '?'}`;
   const title: Copy = hideAuthor
     ? invCopy.posts.withheldTitle(fmt(row.created_at))
-    : `${author} · ${kind}, ${fmt(row.created_at)}`;
+    : invCopy.titles.message(who, kind, fmt(row.created_at));
   return ownedByViewer ? { title, fields, deletedOnLeave: true } : { title, fields };
 }
 
@@ -4813,6 +4825,9 @@ async function pageSupport(
   return {
     records: await Promise.all(
       page.map(async (row) => ({
+        title: row.sender_role === 'admin'
+          ? invCopy.titles.message(invCopy.titles.who.collectivvsaTeam, invCopy.titles.kind.reply, row.created_at.toISOString())
+          : invCopy.titles.message(invCopy.titles.who.you, invCopy.titles.kind.message, row.created_at.toISOString()),
         fields: [
           visible('data.inv.field.from', from(row)),
           visible(
@@ -4890,7 +4905,7 @@ async function buildSupportCategory(
   ]);
   const startedIso = convRow?.created_at_enc ? await decryptContent(convRow.created_at_enc).catch(() => null) : null;
   const startedRecord: DataRecord[] = convRow
-    ? [{ title: 'Your conversation', fields: [encIfPresent(dateField('data.inv.field.started', startedIso ? new Date(startedIso) : null), 1)], deletedOnLeave: viewer.role === 'participant' }]
+    ? [{ title: invCopy.support.ownTitle, fields: [encIfPresent(dateField('data.inv.field.started', startedIso ? new Date(startedIso) : null), 1)], deletedOnLeave: viewer.role === 'participant' }]
     : [];
   const noteRecord: DataRecord = {
     title: invCopy.support.teamNoteTitle,

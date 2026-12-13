@@ -107,9 +107,13 @@ export function Feed({
   readAt,
   markerReady,
   onRead,
+  seekRequest = null,
+  onSeekDone,
 }: {
   initiativeId: string;
   posts: Post[];
+  seekRequest?: { id: string; createdAt: string; nonce: number } | null;
+  onSeekDone?: (nonce: number) => void;
   canPost: boolean;
   postingLimit?: { blocked: boolean; text: string } | null;
   myUsername: string | null;
@@ -142,6 +146,11 @@ export function Feed({
   const refs = useReferences(initiativeId, channel);
   const leadNames = useLeadNames(initiativeId);
   const { seek, seeking, missing } = useSeekPost({ onLoadOlder, hasMore, loadAround });
+  useEffect(() => {
+    if (!seekRequest) return;
+    seek({ id: seekRequest.id, createdAt: seekRequest.createdAt });
+    onSeekDone?.(seekRequest.nonce);
+  }, [seekRequest?.nonce]);
   const [message, setMessage] = useState('');
   const [postLabel, setPostLabel] = useState<ChosenLabel>(null);
   const [imageBase64, setImageBase64] = useState<string | null>(null);

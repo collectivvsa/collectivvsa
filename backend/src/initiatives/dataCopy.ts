@@ -194,7 +194,26 @@ export const invCopy = {
     description: (hasMore: boolean): Copy =>
       hasMore ? ['data.inv.posts.description.base', 'data.inv.posts.description.loadOlder'] : 'data.inv.posts.description.base',
     countNote: (total: number): Copy => ({ key: 'data.inv.posts.countNote', params: { count: total } }),
-    withheldTitle: (date: string): Copy => ({ key: 'data.inv.posts.withheldTitle', params: { date } }),
+    withheldTitle: (when: string): Copy => ({ key: 'data.inv.posts.withheldTitle', params: { when } }),
+  },
+  titles: {
+    message: (who: string, kind: string, when: string): Copy => ({ key: 'data.inv.titles.message', params: { who, kind, when } }),
+    who: {
+      you: 'data.inv.titles.who.you',
+      organizer: 'data.inv.titles.who.organizer',
+      collectivvsaTeam: 'data.inv.titles.who.collectivvsaTeam',
+    },
+    kind: {
+      message: 'data.inv.titles.kind.message',
+      poll: 'data.inv.titles.kind.poll',
+      announcement: 'data.inv.titles.kind.announcement',
+      automaticAnnouncement: 'data.inv.titles.kind.automaticAnnouncement',
+      strikeAnnouncement: 'data.inv.titles.kind.strikeAnnouncement',
+      meetingAnnouncement: 'data.inv.titles.kind.meetingAnnouncement',
+      structureTestRecord: 'data.inv.titles.kind.structureTestRecord',
+      meetingInvitation: 'data.inv.titles.kind.meetingInvitation',
+      reply: 'data.inv.titles.kind.reply',
+    },
   },
   room: {
     title: 'data.inv.room.title',
@@ -237,6 +256,7 @@ export const invCopy = {
   support: {
     emptyNote: 'data.inv.support.emptyNote',
     othersTitle: 'data.inv.support.othersTitle',
+    ownTitle: 'data.inv.support.ownTitle',
     teamNoteTitle: 'data.inv.support.teamNoteTitle',
     title: 'data.inv.support.title',
     description: (isParticipant: boolean): Copy =>

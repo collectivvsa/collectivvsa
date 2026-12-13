@@ -1139,7 +1139,7 @@
           "loadOlder": "Load older items on demand when there are too many to show at once."
         },
         "title": "Feed posts",
-        "withheldTitle": "A withheld post · {{date}}"
+        "withheldTitle": "A withheld post · {{when}}"
       },
       "push": {
         "description": "Push notifications are optional, turned on per device in Settings, for the same events as the notification digest. Each device's details are encrypted for our notification sender alone, so organizers and the CollectivvsA team cannot read them. You see only how many of your own devices have it on.",
@@ -1171,9 +1171,10 @@
           "tail": "You see only your own conversation. The CollectivvsA team sees only the message text and an opaque conversation handle, never your identity, username, employer, or initiative."
         },
         "emptyNote": "You have not sent any support messages yet.",
-        "othersTitle": "Everyone else’s support messages",
+        "othersTitle": "Everyone else’s Contact us messages",
+        "ownTitle": "Your conversation",
         "teamNoteTitle": "The CollectivvsA team’s private note",
-        "title": "Support messages"
+        "title": "Contact us"
       },
       "room": {
         "countNote_one": "{{count}} message.",
@@ -1212,6 +1213,25 @@
         "memberDescription": "Every message in your conversation with the organizer and co-organizers, end-to-end encrypted so only your device and the organizing team's can open it, and encrypted again at rest like posts. Anyone who becomes a co-organizer later can read earlier messages. Kept until you leave or the group closes, and you can delete any message you wrote.",
         "leadDescription": "Each member's conversation with the organizing team, end-to-end encrypted so only that member's device and the organizing team's can open it, and encrypted again at rest like posts. You can read and answer them in Members' messages. Each is kept until that member leaves or the group closes.",
         "emptyNote": "No messages yet."
+      },
+      "titles": {
+        "message": "{{who}} · {{kind}}, {{when}}",
+        "who": {
+          "you": "You",
+          "organizer": "Organizer",
+          "collectivvsaTeam": "CollectivvsA team"
+        },
+        "kind": {
+          "message": "message",
+          "poll": "poll",
+          "announcement": "announcement",
+          "automaticAnnouncement": "automatic announcement",
+          "strikeAnnouncement": "strike announcement",
+          "meetingAnnouncement": "meeting announcement",
+          "structureTestRecord": "structure test record",
+          "meetingInvitation": "meeting invitation",
+          "reply": "reply"
+        }
       },
       "trust": {
         "title": "Someone you would go to",
