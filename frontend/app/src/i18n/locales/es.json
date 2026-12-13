@@ -227,7 +227,7 @@
         "description": {
           "base": "Aquí aparecen las publicaciones que reportaste al equipo de CollectivvsA para su revisión. Se muestran solo tus propios reportes, y la identidad de quien reporta no se revela nunca a nadie.",
           "leaveNote": "Si sales, tus reportes se borran de inmediato.",
-          "tail": "El equipo de CollectivvsA revisa cada reporte a través de un identificador opaco y ve solo el texto reportado y tu motivo, nunca quién lo reportó, ni quién lo escribió, ni a qué iniciativa pertenece. Si el equipo de CollectivvsA te preguntó algo sobre un reporte, esos mensajes aparecen en “Mensajes de soporte” y no aquí."
+          "tail": "El equipo de CollectivvsA revisa cada reporte a través de un identificador opaco y ve solo el texto reportado y tu motivo, nunca quién lo reportó, ni quién lo escribió, ni a qué iniciativa pertenece. Si el equipo de CollectivvsA te preguntó algo sobre un reporte, esos mensajes aparecen en “Contacto” y no aquí."
         },
         "note": {
           "count_one": "{{count}} reporte.",
@@ -243,7 +243,7 @@
           "leaveNote": "Si sales, tu conversación se borra de inmediato.",
           "tail": "Ves solo tu propia conversación. El equipo de CollectivvsA ve solo el texto del mensaje y un identificador opaco de la conversación, nunca tu identidad, ni tu nombre de usuario, ni tu empleador, ni tu iniciativa."
         },
-        "emptyNote": "Todavía no has enviado ningún mensaje de soporte.",
+        "emptyNote": "Todavía no has enviado ningún mensaje de Contacto.",
         "othersTitle": "Los mensajes de Contacto de todas las demás personas",
         "ownTitle": "Tu conversación",
         "teamNoteTitle": "Nota privada del equipo de CollectivvsA"
@@ -625,6 +625,7 @@
         "about-a-copyright-claim-against-your-post": "Sobre una reclamación de derechos de autor contra tu publicación",
         "about-a-report-you-filed": "Sobre un reporte que enviaste",
         "contact-us": "Contacto",
+        "collectivvsa-team-member": "{{name}} (CollectivvsA)",
         "copyright": "Derechos de autor",
         "illegal-activity": "Actividad ilegal",
         "illegal-content-child-safety": "Contenido ilegal: seguridad de la infancia",

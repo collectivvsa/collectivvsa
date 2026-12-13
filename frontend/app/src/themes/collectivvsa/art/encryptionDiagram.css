@@ -1,0 +1,18 @@
+.cva-encryption-diagram {
+  --color-border: #f2eee2;
+  --color-text: #f2eee2;
+  --color-muted: #b0a897;
+  --color-gold: #e8a93a;
+  --color-gold-dim: #c68e2a;
+  --color-plum: #b79ad8;
+  --color-teal: #5fc1a9;
+}
+:root.light .cva-encryption-diagram {
+  --color-border: #16140f;
+  --color-text: #16140f;
+  --color-muted: #6f6858;
+  --color-gold: #e8a93a;
+  --color-gold-dim: #8a5d0a;
+  --color-plum: #6c4a99;
+  --color-teal: #2f6f62;
+}

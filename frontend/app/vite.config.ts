@@ -30,16 +30,24 @@ const stripCopyDocs = (): PluginOption => ({
   },
 });
 
-// Every theme folder present is bundled. A configured list decides which themes a member may choose, the
-// first being the default.
+// Every theme folder present with its pictures is bundled. A configured list decides which themes a member
+// may choose, the first being the default.
 export const THEME_ID = /^[a-z0-9-]+$/;
 
-export function discoverThemes(root: string): string[] {
+function themeFolders(root: string): Array<{ name: string; pictures: boolean }> {
   const dir = join(root, 'src', 'themes');
   if (!existsSync(dir)) return [];
   return readdirSync(dir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && existsSync(join(dir, entry.name, 'index.ts')))
-    .map((entry) => entry.name);
+    .map((entry) => ({ name: entry.name, pictures: existsSync(join(dir, entry.name, 'icons')) }));
+}
+
+export function discoverThemes(root: string): string[] {
+  return themeFolders(root).filter((t) => t.pictures).map((t) => t.name);
+}
+
+export function themesWithoutPictures(root: string): string[] {
+  return themeFolders(root).filter((t) => !t.pictures).map((t) => t.name);
 }
 
 export interface ThemePlan {
@@ -212,6 +220,13 @@ const themes = (): PluginOption => {
         throw new Error('cva-themes: public/admin.webmanifest would shadow the generated one; remove it.');
       }
       generated = new Map([['admin.webmanifest', adminManifest(chrome)]]);
+      const withoutPictures = themesWithoutPictures(root);
+      if (withoutPictures.length) {
+        config.logger.warn(
+          `cva-themes: left out ${withoutPictures.join(', ')}: the folder has its code but not its pictures (no icons/), ` +
+            'as in the public repository. To rebuild collectivvsa.com, run node rebuild-website.mjs at the repository root.',
+        );
+      }
       if (plan.absent.length) {
         config.logger.warn(
           `cva-themes: VITE_THEMES names ${plan.absent.join(', ')}, with no folder in src/themes/; offering ${plan.offered.join(', ')}.`,

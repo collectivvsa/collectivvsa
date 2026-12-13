@@ -1,0 +1,33 @@
+// Where each mark's drawing sits in its box, so the marks on the cards line up.
+import type { CardMarkBands } from '../../components/cardMark';
+
+export const CARD_MARK_BANDS: CardMarkBands = {
+  personHat: 4.5,
+  personHatOff: 4.5,
+  bellDot: 8.8,
+  support: 9.3,
+  shredder: 10.0,
+  lock: 10.8,
+  bell: 11.3,
+  gear: 11.3,
+  userMinusHat: 11.5,
+  flyer: 13.3,
+  book: 18.7,
+  fist: 16.5,
+  groupHat: 16.8,
+  safe: 17.1,
+  userCheckHat: 12.0,
+  doorEnter: 15.6,
+  factory: 7.3,
+  contract: 13.0,
+  printer: 12.2,
+  chart: 12.7,
+  ladder: 0.1,
+  grid: 15.4,
+  tally: 10.1,
+  folder: 19.4,
+  thermometer: 6.8,
+  picture: 19.6,
+  handshake: 20.2,
+  blackboard: 21.7,
+};

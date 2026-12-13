@@ -4816,12 +4816,12 @@ async function pageSupport(
   const hasMore = rows.length > opts.limit;
   const page = hasMore ? rows.slice(0, opts.limit) : rows;
   const deletedOnLeave = viewer.role === 'participant';
-  const from = (row: { sender_role: string; admin_display_name: string | null }): string =>
+  const from = (row: { sender_role: string; admin_display_name: string | null }): Copy =>
     row.sender_role === 'admin'
       ? row.admin_display_name
-        ? `${row.admin_display_name} (the team)`
-        : 'The team'
-      : 'You';
+        ? { key: 'data.inv.fieldValue.collectivvsa-team-member', params: { name: row.admin_display_name } }
+        : invCopy.titles.who.collectivvsaTeam
+      : 'data.inv.fieldValue.you';
   return {
     records: await Promise.all(
       page.map(async (row) => ({

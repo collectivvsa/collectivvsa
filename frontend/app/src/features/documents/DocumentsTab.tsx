@@ -192,7 +192,11 @@ function DocumentView({
   const selfQuery = useQuery({ queryKey: ['participant-self'], queryFn: () => getSelf(authFetch) });
   const docQuery = useQuery({
     queryKey: ['document', documentId],
-    queryFn: async () => openDocument(initiativeId, await getDocument(authFetch, documentId)),
+    queryFn: async () => {
+      const wire = await getDocument(authFetch, documentId);
+      if (!wire || typeof wire.body !== 'string') throw new Error('document_without_body');
+      return openDocument(initiativeId, wire);
+    },
     refetchInterval: DOCUMENT_LOOK_EVERY_MS,
   });
   const openedDoc = docQuery.data;

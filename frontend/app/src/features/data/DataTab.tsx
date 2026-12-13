@@ -10,7 +10,7 @@ import { NoteMark } from '../../components/noteMarks';
 import { cardMark } from '../../components/cardMark';
 import { Card, TabPanel, Tip, withGlossary } from '../../components/ui';
 import { Dialog } from '../../components/ui/Dialog';
-import { FolderDrawer, useFolderColor } from './FolderDrawer';
+import { FolderDrawer, dataSectionTabKey, useFolderColor } from './FolderDrawer';
 import { useShelfGrid, type ShelfGrid } from './shelfGrid';
 import { OpenFolder } from './OpenFolder';
 import { KeyGlyph } from './KeyGlyph';
@@ -189,7 +189,7 @@ export function DataTab({ initiativeId }: { initiativeId: string }) {
             />
           ) : (
             active && (
-              <TabPanel tabKey={active.key}>
+              <TabPanel tabKey={dataSectionTabKey(active.key)}>
                 <OpenFolder color={folderColor(activeIndex, categories.length, shelf)} title={renderCopy(t, active.title)}>
                   {active.pagination ? (
                     <PaginatedCategoryCard

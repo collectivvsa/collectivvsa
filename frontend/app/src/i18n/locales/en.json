@@ -185,6 +185,7 @@
         "about-a-copyright-claim-against-your-post": "About a copyright claim against your post",
         "about-a-report-you-filed": "About a report you filed",
         "contact-us": "Contact us",
+        "collectivvsa-team-member": "{{name}} (CollectivvsA)",
         "copyright": "Copyright",
         "illegal-activity": "Illegal activity",
         "illegal-content-child-safety": "Illegal content: child safety",
@@ -1150,7 +1151,7 @@
         "description": {
           "base": "Posts you reported to the CollectivvsA team for review appear here. Only your own reports are shown, and the reporter’s identity is never revealed to anyone.",
           "leaveNote": "If you leave, your reports are erased immediately.",
-          "tail": "The CollectivvsA team reviews each report through an opaque handle and sees only the reported text and your reason, never who reported it, who wrote it, or which initiative it belongs to. If the CollectivvsA team asked you about a report, those messages are listed under “Support messages” rather than here."
+          "tail": "The CollectivvsA team reviews each report through an opaque handle and sees only the reported text and your reason, never who reported it, who wrote it, or which initiative it belongs to. If the CollectivvsA team asked you about a report, those messages are listed under “Contact us” rather than here."
         },
         "note": {
           "count_one": "{{count}} report.",
@@ -1170,7 +1171,7 @@
           "leaveNote": "If you leave, your conversation is erased immediately.",
           "tail": "You see only your own conversation. The CollectivvsA team sees only the message text and an opaque conversation handle, never your identity, username, employer, or initiative."
         },
-        "emptyNote": "You have not sent any support messages yet.",
+        "emptyNote": "You have not sent any Contact us messages yet.",
         "othersTitle": "Everyone else’s Contact us messages",
         "ownTitle": "Your conversation",
         "teamNoteTitle": "The CollectivvsA team’s private note",

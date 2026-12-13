@@ -6,7 +6,9 @@ not grant any right to use them.
 These are not covered by the code licence and may not be reused:
 
 - the CollectivvsA name and logos;
-- the CollectivvsA look: its drawings, illustrations and avatars, which are not in this repository;
+- the CollectivvsA look: its drawings, illustrations and avatars. The code that draws them is in
+  `frontend/app/src/themes/collectivvsa/`, published only so that the site can be rebuilt and checked, under the
+  notice in that folder. The avatars and the other pictures are not in this repository;
 - the text of the Terms of Service, the Privacy Policy, the Acceptable Use Policy and the Community Standards, under
   `legal` in `frontend/app/src/countries/us/en.json` and `es.json`.
 

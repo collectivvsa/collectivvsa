@@ -1,0 +1,40 @@
+:root[data-theme='collectivvsa'] .chat-paper-sheet {
+  padding-left: 2.75rem;
+  --note-clip-left: -53px;
+  background-image:
+    radial-gradient(circle, var(--nb-hole) 0 4px, transparent 4.5px),
+    linear-gradient(90deg, transparent 0 34px, var(--nb-margin) 34px 35px, transparent 35px),
+    repeating-linear-gradient(180deg, transparent 0 29px, var(--nb-rule) 29px 30px);
+  background-size: 28px 30px, 100% 30px, auto;
+  background-position: left 16px, left top, left top;
+  background-repeat: repeat-y, repeat-y, repeat;
+  background-attachment: local;
+}
+
+:root[data-theme='collectivvsa'] .chat-log-notes > :nth-child(odd) {
+  rotate: -0.4deg;
+}
+
+:root[data-theme='collectivvsa'] .chat-log-notes > :nth-child(even) {
+  rotate: 0.4deg;
+}
+
+:root[data-theme='collectivvsa'] .event-stack-strip {
+  z-index: var(--stack-z, 10);
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+:root[data-theme='collectivvsa'] .event-stack-strip:hover,
+:root[data-theme='collectivvsa'] .event-stack-strip:focus-visible {
+  z-index: 60;
+  transform: translateY(-10px);
+  filter: brightness(1.12);
+}
+:root[data-theme='collectivvsa'] .event-stack-strip:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme='collectivvsa'] .event-stack-strip {
+    transition: none;
+  }
+}
