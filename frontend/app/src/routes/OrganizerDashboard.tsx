@@ -2,6 +2,7 @@
 // the roster, the Data tab, Contact us, settings, and the Manage tab with the flyer, joining settings,
 // handover and closing.
 import { useCallback, useEffect, useState } from 'react';
+import { useHoldPlaceBelow } from './useHoldPlaceBelow';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -47,6 +48,7 @@ import { WorkforceCard } from '../features/workforce/WorkforceCard';
 import { LadderCard } from '../features/ladder/LadderCard';
 import { TeamThreadOpener, type TeamThreadFocus } from '../features/teamThread/teamThreadOpener';
 import { ShowPostProvider, usePostFocus } from '../features/feed/postFocus';
+import { AnnouncementLinksProvider, type AnnouncementTarget } from '../features/feed/announcementLinks';
 import { AreasCard, CoverageCard } from '../features/areas/AreasCards';
 import { StandingCard } from '../features/standing/StandingCard';
 import { TrustCard } from '../features/trust/TrustCard';
@@ -124,6 +126,7 @@ export default function OrganizerDashboard() {
   }, []);
   const openFeed = useCallback(() => setTab('feed'), []);
   const postFocus = usePostFocus(openFeed);
+  const { pageRef, stripRef } = useHoldPlaceBelow();
   useAnchorReset(tab === 'feed' || tab === 'support');
 
   const [nav, setNav] = useState<{ tab: Tab; feedFocus?: 'chat' | 'update' | 'poll' | 'meeting' | 'strike' | 'test'; section?: 'flyer' | 'close' | 'describe' | 'blocklist' | 'ladder' | 'areas'; channel?: 'members' | 'verified'; nonce: number } | null>(null);
@@ -137,6 +140,12 @@ export default function OrganizerDashboard() {
     setDocumentsFocus((prev) => ({ id, nonce: (prev?.nonce ?? 0) + 1 }));
   };
   const [documentsResetNonce, setDocumentsResetNonce] = useState(0);
+  const [presentCards, setPresentCards] = useState<ReadonlySet<string>>(() => new Set());
+  const [cardReveal, setCardReveal] = useState<{ id: string; nonce: number } | null>(null);
+  const showAnnounced = (target: AnnouncementTarget) => {
+    if (target === 'drive') handleGuide('union');
+    else setCardReveal((prev) => ({ id: target, nonce: (prev?.nonce ?? 0) + 1 }));
+  };
 
   function handleGuide(step: GuideStep) {
     const target: Record<GuideStep, { tab: Tab; feedFocus?: 'chat' | 'update' | 'poll' | 'meeting' | 'strike' | 'test'; section?: 'flyer' | 'close' | 'describe' | 'blocklist' | 'ladder' | 'areas'; channel?: 'members' | 'verified' }> = {
@@ -332,8 +341,9 @@ export default function OrganizerDashboard() {
     <LadderLevelsProvider initiativeId={initiativeId}>
     <VerifiedProvider initiativeId={initiativeId}>
     <TeamThreadOpener.Provider value={openTeamThread}>
-    <ShowPostProvider value={postFocus.show}>
-    <div>
+    <ShowPostProvider value={mustAcceptPolicy ? null : postFocus.show}>
+    <AnnouncementLinksProvider value={mustAcceptPolicy ? null : { present: presentCards, show: showAnnounced }}>
+    <div ref={pageRef}>
       <DisplaySettingsSync initiativeId={initiativeId} />
       <div className="contents">
         <GroupKeySync initiativeId={initiativeId} onOpenSettings={() => {
@@ -445,7 +455,7 @@ export default function OrganizerDashboard() {
           {t('organizerDashboard.burstNotice')}
         </div>
       )}
-      <EventStack>
+      <EventStack reveal={cardReveal} onPresent={setPresentCards}>
       {initiative.hasExistingUnion ? (
         <div role="note" className="mb-5 bg-note-bg border border-gold/40 text-note-fg rounded-md px-4 py-3 text-sm">
           {t('existingUnion.dashboardNote')}
@@ -546,6 +556,7 @@ export default function OrganizerDashboard() {
       <ReturnRequestsNotice initiativeId={initiativeId} enabled />
       <OrganizerNameSealCard initiativeId={initiativeId} />
 
+      <div ref={stripRef}>
       <Tabs
         className={activeTab === 'feed' || activeTab === 'participants' || (activeTab === 'support' && hasReportThreads) ? 'mb-0 rounded-t-md shadow-[3px_3px_0_var(--color-border)]' : undefined}
         tab={activeTab}
@@ -567,6 +578,7 @@ export default function OrganizerDashboard() {
         }
         badges={{ feed: feedUnread + room.unread + (readsVerified ? verifiedChat.unread : 0) + markers.team.unread, support: supportUnread, documents: documentsUnread }}
       />
+      </div>
 
       {activeTab === 'union' && !initiative.hasExistingUnion && (
         <TabPanel tabKey="union">
@@ -767,6 +779,7 @@ export default function OrganizerDashboard() {
       <SiteFooter className="mt-8" />
       <SupportTheTeam className="mt-8" />
     </div>
+    </AnnouncementLinksProvider>
     </ShowPostProvider>
     </TeamThreadOpener.Provider>
     </VerifiedProvider>

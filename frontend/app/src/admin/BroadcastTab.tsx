@@ -1,6 +1,6 @@
 // The operator console's broadcast tab: write a message for every member of every group, and retract or
 // restore past ones. The operator chooses no recipients.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../components/marks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -8,8 +8,11 @@ import { Button, Card, Field } from '../components/ui';
 import { ApiError, describeError } from '../api/client';
 import { createBroadcast, listBroadcasts, setBroadcastActive } from '../api/admin';
 import type { Broadcast, BroadcastLevel } from '../api/types';
+import { jumpToPost } from '../features/feed/threadView';
 import { useAdminAuth } from './AdminAuthContext';
 import { formatDateTime } from '../i18n/dates';
+
+const ROW_ANCHOR = 'broadcast';
 
 const BROADCASTS_PAGE = 100;
 
@@ -21,15 +24,18 @@ function BroadcastListRow({
   broadcast,
   onToggle,
   busy,
+  error,
 }: {
   broadcast: Broadcast;
   onToggle: (active: boolean) => void;
   busy: boolean;
+  error?: string;
 }) {
   const { t } = useTranslation();
   const warning = broadcast.level === 'warning';
   return (
     <div
+      id={`${ROW_ANCHOR}-${broadcast.id}`}
       className={`border-2 rounded-md px-3 py-2 ${
         broadcast.active ? 'border-border bg-bg' : 'border-border/50 bg-surface opacity-70'
       }`}
@@ -58,6 +64,11 @@ function BroadcastListRow({
           </>
         )}
       </div>
+      {error && (
+        <div role="alert" className="bg-danger-bg border border-red/40 text-danger-fg rounded-md px-3 py-2 mt-2 text-sm">
+          {error}
+        </div>
+      )}
     </div>
   );
 }
@@ -71,6 +82,9 @@ export function BroadcastTab() {
   const [expiry, setExpiry] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState('');
+  const [rowError, setRowError] = useState<{ id: string; message: string } | null>(null);
+  const [arrivingId, setArrivingId] = useState<string | null>(null);
+  const [sentNote, setSentNote] = useState(false);
 
   const listQuery = useQuery({
     queryKey: ['admin', 'broadcasts'],
@@ -88,12 +102,14 @@ export function BroadcastTab() {
         level,
         expiresAt: expiry ? new Date(expiry).toISOString() : null,
       }),
-    onSuccess: () => {
+    onSuccess: (sent) => {
       setBody('');
       setExpiry('');
       setLevel('info');
       setConfirming(false);
       setError('');
+      setSentNote(true);
+      setArrivingId(sent.id);
       void queryClient.invalidateQueries({ queryKey: ['admin', 'broadcasts'] });
     },
     onError: (err) => setError(describeError(t, err, 'admin.dashboard.error')),
@@ -103,13 +119,28 @@ export function BroadcastTab() {
   const toggle = useMutation({
     mutationFn: ({ id, active }: { id: string; active: boolean }) => setBroadcastActive(adminFetch, id, active),
     onSuccess: () => {
-      setError('');
+      setRowError(null);
       void queryClient.invalidateQueries({ queryKey: ['admin', 'broadcasts'] });
     },
-    onError: (err) => setError(describeError(t, err, 'admin.dashboard.error')),
+    onError: (err, { id }) => setRowError({ id, message: describeError(t, err, 'admin.dashboard.error') }),
   });
 
   const broadcasts = listQuery.data?.broadcasts ?? [];
+
+  const arrived = arrivingId !== null && broadcasts.some((b) => b.id === arrivingId);
+  useEffect(() => {
+    if (!arrived || !arrivingId) return;
+    const id = arrivingId;
+    setArrivingId(null);
+    let done = false;
+    const land = () => {
+      if (done) return;
+      done = true;
+      jumpToPost(id, ROW_ANCHOR);
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(land);
+    window.setTimeout(land, 60);
+  }, [arrived, arrivingId]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -128,6 +159,7 @@ export function BroadcastTab() {
               onChange={(e) => {
                 setBody(e.target.value);
                 setConfirming(false);
+                setSentNote(false);
               }}
               rows={4}
               maxLength={4000}
@@ -190,6 +222,11 @@ export function BroadcastTab() {
               </Button>
             </div>
           )}
+          {sentNote && (
+            <p role="status" className="text-success-fg text-[13px] font-semibold">
+              {t('broadcast.admin.sentNote')}
+            </p>
+          )}
         </div>
       </Card>
 
@@ -211,8 +248,12 @@ export function BroadcastTab() {
             <BroadcastListRow
               key={b.id}
               broadcast={b}
-              onToggle={(active) => toggle.mutate({ id: b.id, active })}
+              onToggle={(active) => {
+                setRowError(null);
+                toggle.mutate({ id: b.id, active });
+              }}
               busy={toggle.isPending}
+              error={rowError?.id === b.id ? rowError.message : undefined}
             />
           ))}
         </div>

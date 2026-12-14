@@ -1,7 +1,7 @@
 // On the organizer's Manage tab: offering the organizer seat to an accepted co-organizer, listed by name,
 // or withdrawing the offer. The organizer chooses a member password here, so they can still sign in after
 // the seat moves.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, Dialog, Field, TextInput } from '../../components/ui';
@@ -25,6 +25,7 @@ import { useSealOwnName } from '../e2ee/useMyName';
 
 const USERNAME_RULE = /^[a-zA-Z0-9_.-]{3,32}$/;
 const POLL_MS = 5 * 60 * 1000;
+export const HANDOVER_CARD_ID = 'handover-card';
 
 export function HandoverCard({ initiativeId }: { initiativeId: string }) {
   const { t } = useTranslation();
@@ -55,6 +56,7 @@ export function HandoverCard({ initiativeId }: { initiativeId: string }) {
   const askKey = needsKey.data === true;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const cardRef = useRef<HTMLDivElement>(null);
 
   const data = state.data;
   const candidates = data?.candidates ?? [];
@@ -127,7 +129,14 @@ export function HandoverCard({ initiativeId }: { initiativeId: string }) {
       setPassword('');
       setPasswordAgain('');
       setConfirming(false);
-      refresh();
+      await queryClient.invalidateQueries({ queryKey: ['organizer-handover', initiativeId] });
+      void queryClient.invalidateQueries({ queryKey: ['initiative', initiativeId] });
+      requestAnimationFrame(() => {
+        try {
+          cardRef.current?.scrollIntoView({ block: 'nearest' });
+        } catch {
+        }
+      });
     } catch (err) {
       setConfirming(false);
       setError(describe(err));
@@ -153,7 +162,7 @@ export function HandoverCard({ initiativeId }: { initiativeId: string }) {
   }
 
   return (
-    <Card>
+    <Card id={HANDOVER_CARD_ID} ref={cardRef}>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
         <div>
           <div className="font-display text-base font-semibold mb-1">{t('handover.heading')}</div>

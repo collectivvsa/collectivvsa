@@ -103,7 +103,7 @@ export function useSupportThread<T extends ThreadMessage = SupportMessage>(
 
   const messages = query.data ?? [];
 
-  const loadOlder = useCallback(() => {
+  const loadOlder = useCallback((): Promise<void> | undefined => {
     if (inFlight.current || !hasMore) return;
     const current = queryClient.getQueryData<T[]>(queryKey) ?? [];
     const oldest = current[0];
@@ -111,7 +111,7 @@ export function useSupportThread<T extends ThreadMessage = SupportMessage>(
     inFlight.current = true;
     setIsLoadingOlder(true);
     const write = beginWrite();
-    void fetchPage({ limit: PAGE_SIZE, before: { createdAt: oldest.createdAt, id: oldest.id } })
+    return fetchPage({ limit: PAGE_SIZE, before: { createdAt: oldest.createdAt, id: oldest.id } })
       .then((older) => {
         if (!write.live()) return;
         if (older.length < PAGE_SIZE) setHasMore(false);
@@ -176,5 +176,9 @@ export function useSupportThread<T extends ThreadMessage = SupportMessage>(
     }
   }, [beginWrite, fetchPage]);
 
-  return { messages, loadOlder, loadNewer, loadNewest, beginWrite, hasMore, hasNewer, isLoadingOlder, isLoadingNewer, query };
+  const toPresent = useCallback(async () => {
+    if (hasNewer) await loadNewest();
+  }, [hasNewer, loadNewest]);
+
+  return { messages, loadOlder, loadNewer, loadNewest, toPresent, beginWrite, hasMore, hasNewer, isLoadingOlder, isLoadingNewer, query };
 }

@@ -65,7 +65,14 @@ export function LeadChannels({
     setChannel(postFocus.channel === 'verified' && verified ? 'channel-verified' : 'channel-feed');
   }
   useEffect(() => {
-    if (teamFocus) setChannel('channel-members');
+    if (!teamFocus) return;
+    setChannel('channel-members');
+    requestAnimationFrame(() => {
+      try {
+        document.getElementById(tabId('channel-members'))?.scrollIntoView({ block: 'start' });
+      } catch {
+      }
+    });
   }, [teamFocus]);
   useEffect(() => {
     if (membersFocus <= 0) return;

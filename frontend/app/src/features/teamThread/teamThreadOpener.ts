@@ -2,7 +2,7 @@
 // handle.
 import { createContext, useContext } from 'react';
 
-export type OpenTeamThread = (member: { handle: string; name: string }) => void;
+export type OpenTeamThread = (member: { handle: string; name: string; messageId?: string }) => void;
 
 export const TeamThreadOpener = createContext<OpenTeamThread | null>(null);
 
@@ -14,4 +14,5 @@ export interface TeamThreadFocus {
   handle: string;
   name: string;
   nonce: number;
+  messageId?: string;
 }

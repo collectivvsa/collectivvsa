@@ -3,7 +3,7 @@
 // server in the request body, and sealed messages are matched in this browser.
 import { pollShown } from '../feed/sealedPoll';
 import { tallyAt } from '../feed/pollPositions';
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useOpenedTexts } from '../../crypto/openedTexts';
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../../components/marks';
@@ -69,6 +69,7 @@ import { PollAnswersField } from '../feed/PollAnswersField';
 import { formatPostAuthor } from '../feed/formatAuthor';
 import { postDisplayText } from '../feed/automatedAnnouncement';
 import { Linkify } from '../../components/Linkify';
+import { AnnouncementText, linkedAnnouncements, useAnnouncementLinks, type AnnouncementTarget } from '../feed/announcementLinks';
 import { PostAdminActions } from './PostAdminActions';
 import { WriteToAuthorAction } from '../feed/WriteToAuthorAction';
 import { formatDateTime } from '../../i18n/dates';
@@ -158,6 +159,12 @@ export function Feed({
   const bm = useBookmarks(initiativeId);
   const feedChannel = useFeedChannel();
   const refs = useReferences(initiativeId, feedChannel === 'room' ? 'room' : 'feed');
+  const announcementLinks = useAnnouncementLinks();
+  const presentCards = announcementLinks?.present;
+  const linkedPosts = useMemo(
+    () => (presentCards ? linkedAnnouncements(posts, presentCards, !hasNewer) : new Map<string, AnnouncementTarget>()),
+    [posts, presentCards, hasNewer],
+  );
   const leadNames = useLeadNames(initiativeId);
   const { seek, seeking, missing } = useSeekPost({ onLoadOlder, hasMore, loadAround });
   useEffect(() => {
@@ -172,6 +179,24 @@ export function Feed({
   useEffect(() => {
     if (postedNonce > 0 && anchored) setComposerOpen(false);
   }, [postedNonce, anchored, setComposerOpen]);
+  const landOwnPost = async ({ post, toLog = false }: { post?: Post; toLog?: boolean }) => {
+    try {
+      if (hasNewer && onJumpToNewest) await onJumpToNewest();
+      else if (!post) await queryClient.invalidateQueries({ queryKey: postsQueryKey(initiativeId) });
+    } catch {
+    }
+    if (post) prependPostIfNew(queryClient, initiativeId, post);
+    if (toLog) setMode('update');
+    setPostedNonce((n) => n + 1);
+    if (toLog && !anchored) {
+      requestAnimationFrame(() => {
+        try {
+          document.getElementById('feed-log')?.scrollIntoView({ block: 'end' });
+        } catch {
+        }
+      });
+    }
+  };
   const testRunning = useMajorityTest(initiativeId) !== null;
 
   useEffect(() => {
@@ -238,14 +263,13 @@ export function Feed({
         ...(MEDIA_UPLOADS_ENABLED && updatePdf ? { file: updatePdf } : {}),
       }),
     onSuccess: (post) => {
-      prependPostIfNew(queryClient, initiativeId, post);
       setContent('');
       setNotify(false);
       setPostLabel(null);
       setUpdateImage(null);
       setUpdatePdf(null);
       setUpdateError('');
-      setPostedNonce((n) => n + 1);
+      void landOwnPost({ post });
     },
     onError: (err) => {
       setUpdateError(composerError(err, 'organizerFeed.errorGeneric'));
@@ -274,12 +298,11 @@ export function Feed({
       });
     },
     onSuccess: (post) => {
-      prependPostIfNew(queryClient, initiativeId, post);
       setReplyTarget(null);
       setReplyContent('');
       setReplyError('');
       setMode('update');
-      setPostedNonce((n) => n + 1);
+      void landOwnPost({ post });
     },
     onError: (err) => setReplyError(composerError(err, 'organizerFeed.errorGeneric')),
   });
@@ -365,7 +388,6 @@ export function Feed({
         ...(!strikeVote && pollAnswers !== 'one' ? { answers: pollAnswers, ...(pollAnswers === 'several' ? { maxChoices } : {}) } : {}),
       }),
     onSuccess: (post) => {
-      prependPostIfNew(queryClient, initiativeId, post);
       setQuestion('');
       setOptions(defaultOptions());
       setPollAnswers('one');
@@ -375,7 +397,7 @@ export function Feed({
       setClosesAtInput('');
       closesAtPickerRef.current?.reset();
       setPollError('');
-      setPostedNonce((n) => n + 1);
+      void landOwnPost({ post, toLog: true });
     },
     onError: (err) => {
       setPollError(composerError(err, 'organizerPolls.errorGeneric'));
@@ -542,7 +564,7 @@ export function Feed({
           replyCount={post.replyCount}
           initiativeId={initiativeId}
         >
-          <Linkify text={postDisplayText(post, t)} mentions={post.mentions} />
+          <AnnouncementText post={post} target={linkedPosts.get(post.id) ?? null} mentions={post.mentions} />
           {post.documentRef && <DocumentLinkButton documentRef={post.documentRef} audience={post.audience} onOpen={onOpenDocuments} />}
           {post.documentRef && <DocumentTitleSealNote documentRef={post.documentRef} audience={post.audience} writtenAt={post.createdAt} />}
         </MessageRow>
@@ -975,13 +997,13 @@ export function Feed({
             checkinActive={checkinActive}
             hasExistingUnion={hasExistingUnion}
             composerError={composerError}
-            onScheduled={() => setPostedNonce((n) => n + 1)}
+            onScheduled={() => void landOwnPost({ toLog: true })}
           />
         )}
 
-        {mode === 'test' && <MajorityTestComposer initiativeId={initiativeId} composerError={composerError} onStarted={() => setPostedNonce((n) => n + 1)} />}
+        {mode === 'test' && <MajorityTestComposer initiativeId={initiativeId} composerError={composerError} onStarted={(post) => void landOwnPost({ post, toLog: true })} />}
 
-        {mode === 'meeting' && <MeetingScheduleForm initiativeId={initiativeId} meetingDate={meetingDate} composerError={composerError} onScheduled={() => setPostedNonce((n) => n + 1)} />}
+        {mode === 'meeting' && <MeetingScheduleForm initiativeId={initiativeId} meetingDate={meetingDate} composerError={composerError} onScheduled={() => void landOwnPost({ toLog: true })} />}
       </Card>
       }
     />

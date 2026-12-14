@@ -18,7 +18,7 @@ function fieldLabel(t: TFunction, field: SearchMatch['field']): string | undefin
   return undefined;
 }
 
-export function scrollToChatRow(id: string): void {
+export function scrollToChatRow(id: string): boolean {
   const el = [...document.querySelectorAll<HTMLElement>(`[data-post-id="${id}"]`)].find(
     (row) => !row.closest('[hidden]') && !row.parentElement?.closest('[data-post-id]'),
   );
@@ -26,6 +26,7 @@ export function scrollToChatRow(id: string): void {
     el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   } catch {
   }
+  return el !== undefined;
 }
 
 export function toChatBatch(t: TFunction, page: SearchPage): SearchBatch<ChatMatch, SearchCursor> {

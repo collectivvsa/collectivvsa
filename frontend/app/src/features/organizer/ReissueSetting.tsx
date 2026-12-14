@@ -8,6 +8,7 @@ import { NoteMark } from '../../components/noteMarks';
 import { cardMark } from '../../components/cardMark';
 import { useAuth } from '../../auth/AuthContext';
 import { getOrganizerReissue, requestOrganizerReissue } from '../../api/initiatives';
+import { REISSUE_NOTICE_ID } from './ReissueNotice';
 
 export function ReissueSetting({ initiativeId }: { initiativeId: string }) {
   const { t } = useTranslation();
@@ -21,7 +22,15 @@ export function ReissueSetting({ initiativeId }: { initiativeId: string }) {
   });
   const ask = useMutation({
     mutationFn: () => requestOrganizerReissue(authFetch, initiativeId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['organizer-reissue', initiativeId] }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['organizer-reissue', initiativeId] });
+      requestAnimationFrame(() => {
+        try {
+          document.getElementById(REISSUE_NOTICE_ID)?.scrollIntoView({ block: 'start' });
+        } catch {
+        }
+      });
+    },
   });
 
   const data = state.data;

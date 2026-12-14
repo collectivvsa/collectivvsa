@@ -18,7 +18,7 @@ export function MeetingInvites({
   initiativeId: string;
   enabled: boolean;
   refreshKey?: number;
-  onOpen: () => void;
+  onOpen: (messageId?: string) => void;
 }) {
   const { t } = useTranslation();
   const { authFetch } = useAuth();
@@ -32,16 +32,23 @@ export function MeetingInvites({
   useEffect(() => {
     if (enabled && refreshKey > 0) void refetch();
   }, [enabled, refreshKey, refetch]);
-  if (!enabled || !query.data || !awaitsAnswer(query.data, Date.now())) return null;
+  const waiting = enabled && query.data ? waitingInvitation(query.data, Date.now()) : undefined;
+  if (!waiting) return null;
   return (
     <Card className="mb-4" role="status" data-testid="meeting-invite">
       <div className="font-display text-[15px] font-semibold mb-2">{t('meetingInvite.heading')}</div>
       <p className="mb-3 text-[13px] leading-relaxed text-muted">{t('meetingInvite.body')}</p>
-      <Button onClick={onOpen}>{t('meetingReminder.cta')}</Button>
+      <Button onClick={() => onOpen(waiting.id)}>{t('meetingReminder.cta')}</Button>
     </Card>
   );
 }
 
+const isWaiting = (m: TeamMessage, now: number) => m.meeting != null && m.meeting.rsvp == null && !m.meeting.heldAt && Date.parse(m.meeting.at) > now;
+
+export function waitingInvitation(messages: readonly TeamMessage[], now: number): TeamMessage | undefined {
+  return messages.find((m) => isWaiting(m, now));
+}
+
 export function awaitsAnswer(messages: readonly TeamMessage[], now: number): boolean {
-  return messages.some((m) => m.meeting != null && m.meeting.rsvp == null && !m.meeting.heldAt && Date.parse(m.meeting.at) > now);
+  return messages.some((m) => isWaiting(m, now));
 }

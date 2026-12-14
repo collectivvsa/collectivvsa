@@ -26,7 +26,8 @@ import { useOpenMarker } from '../feed/openMarker';
 import { SupportMessageRow } from './SupportMessageRow';
 import { useSupportThread } from './useSupportThread';
 import { SearchPanel } from '../search/SearchPanel';
-import { scrollToChatRow, toChatBatch } from '../search/chatMatches';
+import { toChatBatch } from '../search/chatMatches';
+import { useChatSeek } from '../search/useChatSeek';
 import { searchInitiative } from '../../api/search';
 import { EmojiPickerButton, useCursorInsert } from '../../components/EmojiPicker';
 
@@ -56,8 +57,9 @@ export function SupportTab({
     (opts: SupportThreadPageOpts) => getSupportThread(authFetch, opts),
     [authFetch],
   );
-  const { messages, loadOlder, loadNewer, loadNewest, beginWrite, hasMore, hasNewer, isLoadingOlder, isLoadingNewer, query } =
+  const { messages, loadOlder, loadNewer, loadNewest, toPresent, beginWrite, hasMore, hasNewer, isLoadingOlder, isLoadingNewer, query } =
     useSupportThread(queryKey, fetchPage);
+  const goToMessage = useChatSeek({ loadOlder, hasMore });
 
   const openMarker = useOpenMarker(readAt, markerReady);
   const firstUnreadId =
@@ -90,10 +92,11 @@ export function SupportTab({
   const send = useMutation({
     onMutate: () => ({ write: beginWrite() }),
     mutationFn: () => sendSupportMessage(authFetch, message.trim()),
-    onSuccess: (sent, _v, ctx) => {
+    onSuccess: async (sent, _v, ctx) => {
       if (!ctx.write.set((old) => (old?.some((m) => m.id === sent.id) ? old : [...(old ?? []), sent]))) return;
       setMessage('');
       setError('');
+      await toPresent();
       setPostedNonce((n) => n + 1);
     },
     onError: (err) => {
@@ -140,7 +143,7 @@ export function SupportTab({
         fetchBatch={(query, cursor) =>
           searchInitiative(authFetch, initiativeId, { scope: 'support', query, cursor }).then((p) => toChatBatch(t, p))
         }
-        onOpen={(match) => scrollToChatRow(match.id)}
+        onOpen={(match) => goToMessage(match.id)}
       />
         }
         log={

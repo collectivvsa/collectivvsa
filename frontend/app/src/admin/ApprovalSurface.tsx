@@ -1,12 +1,13 @@
 // The approval screen for an approver account: enter a reference, read what the request asks for, and
 // approve it under the signed-in account. It shows the group's ID, not its name, which the approver's
 // database role cannot read.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button, Card, Field, TextInput, Tabs } from '../components/ui';
 import { useAdminAuth } from './AdminAuthContext';
 import { OperatorSettings } from './OperatorSettings';
+import { revealIfOffScreen } from './revealOnScreen';
 import { ApiError, describeError } from '../api/client';
 import {
   approveApprovalRequest,
@@ -40,6 +41,8 @@ export function ApprovalSurface() {
   const [tab, setTab] = useState<ApproverTab>('approve');
   const [found, setFound] = useState<ApprovalRequestView | null>(null);
   const [error, setError] = useState('');
+  const [approveError, setApproveError] = useState('');
+  const summaryRef = useRef<HTMLDivElement>(null);
 
   const identity = useQuery({
     queryKey: ['admin', 'approver-identity'],
@@ -53,6 +56,9 @@ export function ApprovalSurface() {
     onSuccess: (view) => {
       setFound(view);
       setError('');
+      setApproveError('');
+      approve.reset();
+      revealIfOffScreen(summaryRef);
     },
     onError: (err) => {
       setFound(null);
@@ -69,11 +75,11 @@ export function ApprovalSurface() {
   const approve = useMutation({
     mutationFn: (ref: string) => approveApprovalRequest(adminFetch, ref),
     onSuccess: (res) => {
-      setError('');
+      setApproveError('');
       setFound((prev) => (prev ? { ...prev, approvalsSoFar: res.approvalsSoFar } : prev));
     },
     onError: (err) => {
-      setError(
+      setApproveError(
         err instanceof ApiError && err.code === 'not_an_active_approver'
           ? t('approvals.notAnApprover')
           : describeError(t, err, 'approvals.errorGeneric'),
@@ -148,6 +154,7 @@ export function ApprovalSurface() {
       </Card>
 
       {found && (
+        <div ref={summaryRef} className="scroll-mt-4">
         <Card>
           <div className="font-display text-base font-semibold mb-3">{t('approvals.summaryHeading')}</div>
           <dl className="text-sm flex flex-col gap-2 mb-4">
@@ -195,6 +202,11 @@ export function ApprovalSurface() {
           ) : (
             <>
               <p className="text-sm mb-3">{t('approvals.confirmBody')}</p>
+              {approveError && (
+                <div role="alert" className="bg-danger-bg border border-red/40 text-danger-fg rounded-md px-4 py-3 mb-3 text-sm">
+                  {approveError}
+                </div>
+              )}
               <Button
                 onClick={() => approve.mutate(found.reference)}
                 disabled={approve.isPending}
@@ -204,6 +216,7 @@ export function ApprovalSurface() {
             </>
           )}
         </Card>
+        </div>
       )}
 
       <div>

@@ -1,7 +1,7 @@
 // The operator console's report queue. All reports of one post form one case under an opaque reference,
 // with the reported text, the reasons and the reporters' notes, and opaque clusters by author and by
 // group.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../components/marks';
 import type { TFunction } from 'i18next';
@@ -42,6 +42,7 @@ import { TakedownExchange } from './TakedownExchange';
 import { useFollowupSeen } from './followupSeen';
 import { formatDate, formatDateTime } from '../i18n/dates';
 import { restoreWindow } from './restoreWindow';
+import { revealOpenedItem } from './revealOnScreen';
 
 const REFETCH_MS = 15_000;
 const REPORTS_PAGE = 100;
@@ -214,7 +215,7 @@ function RestoreWindowNote({ recordedAt }: { recordedAt: string }) {
 
 // One case and its actions. Each action sends the case reference and the operator's choices only, and the
 // server finds the post, its author and the group from that reference.
-function ReportDetail({ report }: { report: AdminReportGroup }) {
+function ReportDetail({ report, onOpenNext }: { report: AdminReportGroup; onOpenNext?: () => void }) {
   const { t } = useTranslation();
   const { hasNew, markSeen } = useFollowupSeen();
   const followupIsNew = hasNew(report.ref, report.followup?.lastReplyAt ?? null);
@@ -255,6 +256,7 @@ function ReportDetail({ report }: { report: AdminReportGroup }) {
     void queryClient.invalidateQueries({ queryKey: ['admin', 'reports'] });
     void queryClient.invalidateQueries({ queryKey: ['admin', 'queue-counts'] });
     void queryClient.invalidateQueries({ queryKey: ['admin', 'report-status', report.ref] });
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'report', report.ref] });
   };
   const afterEnforce = (message: string) => {
     refresh();
@@ -672,6 +674,13 @@ function ReportDetail({ report }: { report: AdminReportGroup }) {
             {status}
           </div>
         )}
+        {onOpenNext && (
+          <div className="mt-2">
+            <Button variant="ghost" onClick={onOpenNext}>
+              {t('reports.admin.openNextCase')}
+            </Button>
+          </div>
+        )}
       </div>
 
       {st?.authorMutable && (
@@ -1017,14 +1026,41 @@ function RefLookup({ onOpen, notFound }: { onOpen: (ref: string) => void; notFou
   );
 }
 
+function oldestWaitingCase(reports: AdminReportGroup[]): AdminReportGroup | null {
+  let oldest: AdminReportGroup | null = null;
+  let oldestSince = '';
+  for (const r of reports) {
+    const since = r.status === 'open' ? r.firstReportedAt : r.status === 'recheck' ? r.lastReportedAt : null;
+    if (since && (!oldest || since < oldestSince)) {
+      oldest = r;
+      oldestSince = since;
+    }
+  }
+  return oldest;
+}
+
 export function ReportsInbox({
   deepLink,
 }: {
-  deepLink?: { ref?: string; cluster?: 'author' | 'initiative' | 'organizer'; authorRef?: string; initiativeRef?: string };
+  deepLink?: {
+    ref?: string;
+    cluster?: 'author' | 'initiative' | 'organizer';
+    authorRef?: string;
+    initiativeRef?: string;
+    view?: 'frozen';
+    openOldestWaiting?: boolean;
+  };
 }) {
   const { t } = useTranslation();
   const { adminFetch } = useAdminAuth();
   const [selected, setSelected] = useState<string | null>(null);
+  const [revealTick, setRevealTick] = useState(0);
+  const listColumnRef = useRef<HTMLDivElement>(null);
+  const detailColumnRef = useRef<HTMLDivElement>(null);
+  const openCase = (ref: string) => {
+    setSelected(ref);
+    setRevealTick((n) => n + 1);
+  };
   const [statusSel, setStatusSel] = useState<Set<ReportGroupStatus>>(new Set(['open', 'recheck']));
   const [awaitingAuthor, setAwaitingAuthor] = useState(false);
   const [reasonSel, setReasonSel] = useState<Set<ReportReason>>(new Set());
@@ -1046,11 +1082,23 @@ export function ReportsInbox({
     setStatusBeforeFocus(null);
     setFocused(null);
   };
+  const showFrozen = () => {
+    if (focused) closeCluster();
+    setGroupBy('none');
+    setAwaitingAuthor(false);
+    setReasonSel(new Set());
+    setPostSel(new Set());
+    setAuthorSel(new Set());
+    setStatusSel(new Set(STATUS_OPTIONS));
+    setInitSel(new Set<InitFlag>(['frozen']));
+  };
 
   const dlRef = deepLink?.ref;
   const dlCluster = deepLink?.cluster;
   const dlAuthorRef = deepLink?.authorRef;
   const dlInitiativeRef = deepLink?.initiativeRef;
+  const dlView = deepLink?.view;
+  const dlOldest = deepLink?.openOldestWaiting ?? false;
   useEffect(() => {
     if (dlCluster === 'author' && dlAuthorRef) {
       openCluster({ kind: 'author', authorRef: dlAuthorRef, tag: clusterTag(dlAuthorRef) });
@@ -1059,8 +1107,11 @@ export function ReportsInbox({
     } else if (dlCluster === 'organizer' && dlInitiativeRef) {
       openCluster({ kind: 'organizer', initiativeRef: dlInitiativeRef, tag: clusterTag(dlInitiativeRef) });
     }
-    if (dlRef) setSelected(dlRef);
+    if (dlRef) openCase(dlRef);
   }, [dlRef, dlCluster, dlAuthorRef, dlInitiativeRef]);
+  useEffect(() => {
+    if (dlView === 'frozen') showFrozen();
+  }, [dlView]);
 
   const statusKey = [...statusSel].sort().join(',');
   const reasonKey = [...reasonSel].sort().join(',');
@@ -1102,7 +1153,38 @@ export function ReportsInbox({
     refetchInterval: REFETCH_MS,
     retry: false,
   });
-  const selectedReport = selectedInList ?? byRefQuery.data ?? null;
+  const liveReport = selectedInList ?? byRefQuery.data ?? null;
+  const [heldReport, setHeldReport] = useState<AdminReportGroup | null>(null);
+  useEffect(() => {
+    if (liveReport) setHeldReport(liveReport);
+  }, [liveReport]);
+  const selectedReport =
+    liveReport ?? (heldReport && heldReport.ref === selected && !byRefQuery.isError ? heldReport : null);
+
+  const [seenInList, setSeenInList] = useState<string | null>(null);
+  if (selectedInList && seenInList !== selectedInList.ref) setSeenInList(selectedInList.ref);
+  const leftQueue = flatEnabled && selected !== null && !selectedInList && seenInList === selected;
+  const nextCase = leftQueue ? oldestWaitingCase(visibleReports.filter((r) => r.ref !== selected)) : null;
+
+  const listSettled = !flatEnabled || !listQuery.isLoading;
+  const revealedTick = useRef(0);
+  useEffect(() => {
+    if (revealTick === revealedTick.current || !listSettled) return;
+    revealedTick.current = revealTick;
+    revealOpenedItem(detailColumnRef, listColumnRef);
+  }, [revealTick, listSettled]);
+
+  const pickedOldest = useRef(false);
+  useEffect(() => {
+    if (!dlOldest) {
+      pickedOldest.current = false;
+      return;
+    }
+    if (pickedOldest.current || !listQuery.data) return;
+    pickedOldest.current = true;
+    const oldest = oldestWaitingCase(listQuery.data.pages.flatMap((p) => p.reports));
+    if (oldest) openCase(oldest.ref);
+  }, [dlOldest, listQuery.data]);
 
   const countsQuery = useQuery({
     queryKey: ['admin', 'queue-counts'],
@@ -1118,7 +1200,7 @@ export function ReportsInbox({
       key={r.ref}
       r={r}
       selected={r.ref === selected}
-      onSelect={() => setSelected(r.ref)}
+      onSelect={() => openCase(r.ref)}
       onOpenCluster={openCluster}
     />
   );
@@ -1130,9 +1212,13 @@ export function ReportsInbox({
       </div>
 
       {frozenCount > 0 && (
-        <div role="status" className="bg-danger-bg border-2 border-red text-danger-fg rounded-md px-4 py-2.5 text-[13px]">
+        <button
+          type="button"
+          onClick={showFrozen}
+          className="text-left bg-danger-bg border-2 border-red text-danger-fg rounded-md px-4 py-2.5 text-[13px] hover:-translate-y-px transition-transform"
+        >
           {t('reports.admin.frozenWarning', { count: frozenCount })}
-        </div>
+        </button>
       )}
 
       {awaitingAuthorCount > 0 && !awaitingAuthor && (
@@ -1156,10 +1242,10 @@ export function ReportsInbox({
         </div>
       )}
 
-      <RefLookup onOpen={setSelected} notFound={byRefQuery.isError} />
+      <RefLookup onOpen={openCase} notFound={byRefQuery.isError} />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="md:col-span-1">
+        <div ref={listColumnRef} className="md:col-span-1">
           <h2 className="font-display text-lg font-semibold mb-2">{t('reports.admin.listHeading')}</h2>
 
           {focused ? (
@@ -1271,9 +1357,13 @@ export function ReportsInbox({
           )}
         </div>
 
-        <div className="md:col-span-2">
+        <div ref={detailColumnRef} data-opened-item="" className="md:col-span-2 scroll-mt-4">
           {selectedReport ? (
-            <ReportDetail key={selectedReport.ref} report={selectedReport} />
+            <ReportDetail
+              key={selectedReport.ref}
+              report={selectedReport}
+              onOpenNext={nextCase ? () => openCase(nextCase.ref) : undefined}
+            />
           ) : (
             <Card>
               <p className="text-muted text-sm">{t('reports.admin.selectPrompt')}</p>

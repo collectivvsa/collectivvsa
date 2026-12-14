@@ -22,7 +22,8 @@ import { SearchPanel } from '../features/search/SearchPanel';
 import { AnchoredChat } from '../features/chat/AnchoredChat';
 import { AnchorToggle } from '../features/chat/AnchorToggle';
 import { ComposerBubble } from '../features/chat/ComposerBubble';
-import { scrollToChatRow, toChatBatch } from '../features/search/chatMatches';
+import { toChatBatch } from '../features/search/chatMatches';
+import { useChatSeek } from '../features/search/useChatSeek';
 import { CopyLinkButton } from './CopyLinkButton';
 import { supportConversationLink } from './deepLinks';
 import type { SupportThreadPageOpts } from '../api/support';
@@ -33,6 +34,7 @@ import { useSupportThread } from '../features/support/useSupportThread';
 import { useReadMarker } from '../features/feed/useReadMarker';
 import { useAdminAuth } from './AdminAuthContext';
 import { formatDateTime } from '../i18n/dates';
+import { revealOpenedItem } from './revealOnScreen';
 
 const REFETCH_MS = 15_000;
 const CONVERSATIONS_PAGE = 100;
@@ -83,7 +85,7 @@ function ConversationRow({
 
 // One thread. Operators reply, and edit or delete only their own replies. Search covers this thread only.
 // A read mark per thread is kept in this browser's local storage to show where new member messages begin.
-function Thread({ handle }: { handle: string }) {
+function Thread({ handle, onOpenNext }: { handle: string; onOpenNext?: () => void }) {
   const { t } = useTranslation();
   const { adminFetch } = useAdminAuth();
   const queryClient = useQueryClient();
@@ -97,8 +99,10 @@ function Thread({ handle }: { handle: string }) {
     (opts: SupportThreadPageOpts) => getSupportThread(adminFetch, handle, opts),
     [adminFetch, handle],
   );
-  const { messages, loadOlder, loadNewer, loadNewest, beginWrite, hasMore, hasNewer, isLoadingOlder, isLoadingNewer, query } =
+  const { messages, loadOlder, loadNewer, loadNewest, toPresent, beginWrite, hasMore, hasNewer, isLoadingOlder, isLoadingNewer, query } =
     useSupportThread(queryKey, fetchPage);
+
+  const goToMessage = useChatSeek({ loadOlder, hasMore });
 
   const noteQuery = useQuery({
     queryKey: ['admin', 'support-note', handle],
@@ -115,12 +119,13 @@ function Thread({ handle }: { handle: string }) {
   const reply = useMutation({
     onMutate: () => ({ write: beginWrite() }),
     mutationFn: () => postSupportReply(adminFetch, handle, body.trim()),
-    onSuccess: (sent, _v, ctx) => {
+    onSuccess: async (sent, _v, ctx) => {
       ctx.write.set((old) => (old?.some((m) => m.id === sent.id) ? old : [...(old ?? []), sent]));
       void queryClient.invalidateQueries({ queryKey: ['admin', 'support'], exact: true });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'queue-counts'] });
       setBody('');
       setError('');
+      await toPresent();
       setPostedNonce((n) => n + 1);
     },
     onError: (err) => {
@@ -172,7 +177,7 @@ function Thread({ handle }: { handle: string }) {
             fetchBatch={(needle, cursor) =>
               searchSupportThread(adminFetch, handle, { query: needle, cursor }).then((p) => toChatBatch(t, p))
             }
-            onOpen={(match) => scrollToChatRow(match.id)}
+            onOpen={(match) => goToMessage(match.id)}
           />
         }
         log={
@@ -245,6 +250,13 @@ function Thread({ handle }: { handle: string }) {
                 {reply.isPending ? t('support.admin.replyCtaBusy') : t('support.admin.replyCta')}
               </Button>
             </div>
+            {postedNonce > 0 && onOpenNext && (
+              <div className="mt-3">
+                <Button variant="ghost" onClick={onOpenNext}>
+                  {t('support.admin.openNextWaiting')}
+                </Button>
+              </div>
+            )}
           </Card>
         }
       />
@@ -263,16 +275,38 @@ function Thread({ handle }: { handle: string }) {
   );
 }
 
+function oldestWaiting(conversations: AdminSupportConversation[], except: string | null = null): AdminSupportConversation | null {
+  let oldest: AdminSupportConversation | null = null;
+  for (const c of conversations) {
+    if (c.awaitingReply && c.handle !== except && (!oldest || c.lastAt < oldest.lastAt)) oldest = c;
+  }
+  return oldest;
+}
+
 // The list shows threads awaiting a reply first, with a message count and the last time, polled every 15
 // seconds. A link pasted in the team chat opens a thread by its handle.
-export function SupportInbox({ deepLink }: { deepLink?: { handle?: string } }) {
+export function SupportInbox({
+  deepLink,
+}: {
+  deepLink?: {
+    handle?: string;
+    openOldestWaiting?: boolean;
+  };
+}) {
   const { t } = useTranslation();
   const { adminFetch } = useAdminAuth();
   const [selected, setSelected] = useState<string | null>(null);
+  const [revealTick, setRevealTick] = useState(0);
+  const listColumnRef = useRef<HTMLDivElement>(null);
+  const detailColumnRef = useRef<HTMLDivElement>(null);
+  const openThread = (handle: string) => {
+    setSelected(handle);
+    setRevealTick((n) => n + 1);
+  };
 
   const deepHandle = deepLink?.handle;
   useEffect(() => {
-    if (deepHandle) setSelected(deepHandle);
+    if (deepHandle) openThread(deepHandle);
   }, [deepHandle]);
 
   const listQuery = useInfiniteQuery({
@@ -289,6 +323,29 @@ export function SupportInbox({ deepLink }: { deepLink?: { handle?: string } }) {
 
   const conversations = listQuery.data?.pages.flatMap((p) => p.conversations) ?? [];
 
+  const listSettled = !listQuery.isLoading;
+  const revealedTick = useRef(0);
+  useEffect(() => {
+    if (revealTick === revealedTick.current || !listSettled) return;
+    revealedTick.current = revealTick;
+    revealOpenedItem(detailColumnRef, listColumnRef);
+  }, [revealTick, listSettled]);
+
+  const dlOldest = deepLink?.openOldestWaiting ?? false;
+  const pickedOldest = useRef(false);
+  useEffect(() => {
+    if (!dlOldest) {
+      pickedOldest.current = false;
+      return;
+    }
+    if (pickedOldest.current || !listQuery.data) return;
+    pickedOldest.current = true;
+    const oldest = oldestWaiting(listQuery.data.pages.flatMap((p) => p.conversations));
+    if (oldest) openThread(oldest.handle);
+  }, [dlOldest, listQuery.data]);
+
+  const nextWaiting = oldestWaiting(conversations, selected);
+
   return (
     <div className="flex flex-col gap-4">
       <div className="bg-note-bg border border-note-fg/30 text-note-fg rounded-md px-4 py-2.5 text-[13px]">
@@ -296,7 +353,7 @@ export function SupportInbox({ deepLink }: { deepLink?: { handle?: string } }) {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="md:col-span-1">
+        <div ref={listColumnRef} className="md:col-span-1">
           <h2 className="font-display text-lg font-semibold mb-2">{t('support.admin.listHeading')}</h2>
           {listQuery.isLoading && <p className="text-muted text-sm">{t('admin.dashboard.loading')}</p>}
           {listQuery.isError && (
@@ -322,7 +379,7 @@ export function SupportInbox({ deepLink }: { deepLink?: { handle?: string } }) {
                 key={c.handle}
                 convo={c}
                 selected={c.handle === selected}
-                onSelect={() => setSelected(c.handle)}
+                onSelect={() => openThread(c.handle)}
               />
             ))}
             {listQuery.hasNextPage && (
@@ -337,10 +394,14 @@ export function SupportInbox({ deepLink }: { deepLink?: { handle?: string } }) {
           </div>
         </div>
 
-        <div className="md:col-span-2">
+        <div ref={detailColumnRef} data-opened-item="" className="md:col-span-2 scroll-mt-4">
           <div>
             {selected ? (
-              <Thread key={selected} handle={selected} />
+              <Thread
+                key={selected}
+                handle={selected}
+                onOpenNext={nextWaiting ? () => openThread(nextWaiting.handle) : undefined}
+              />
             ) : (
               <p className="text-muted text-sm">{t('support.admin.selectPrompt')}</p>
             )}

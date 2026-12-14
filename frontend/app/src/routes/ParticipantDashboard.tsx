@@ -2,6 +2,7 @@
 // members, the Data tab, Contact us, and settings with Leave. A co-organizer also gets the organizers'
 // room and a Manage tab, without closing.
 import { useCallback, useEffect, useState } from 'react';
+import { useHoldPlaceBelow } from './useHoldPlaceBelow';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -77,6 +78,7 @@ import { WorkforceCard } from '../features/workforce/WorkforceCard';
 import { LadderCard } from '../features/ladder/LadderCard';
 import { TeamThreadOpener, type TeamThreadFocus } from '../features/teamThread/teamThreadOpener';
 import { ShowPostProvider, usePostFocus } from '../features/feed/postFocus';
+import { AnnouncementLinksProvider, type AnnouncementTarget } from '../features/feed/announcementLinks';
 import { AreasCard, CoverageCard } from '../features/areas/AreasCards';
 import { StandingCard } from '../features/standing/StandingCard';
 import { TrustCard } from '../features/trust/TrustCard';
@@ -133,6 +135,7 @@ export default function ParticipantDashboard() {
   }, []);
   const openFeed = useCallback(() => setTab('feed'), []);
   const postFocus = usePostFocus(openFeed);
+  const { pageRef, stripRef } = useHoldPlaceBelow();
   useAnchorReset(tab === 'feed' || tab === 'support');
 
   const [supportFocusNonce, setSupportFocusNonce] = useState(0);
@@ -206,10 +209,10 @@ export default function ParticipantDashboard() {
     setTab('feed');
     setVerifiedKeyFocus({ nonce: Date.now() });
   };
-  const [ownTeamFocus, setOwnTeamFocus] = useState<{ nonce: number } | null>(null);
-  const openTeamConversation = () => {
+  const [ownTeamFocus, setOwnTeamFocus] = useState<{ nonce: number; messageId?: string } | null>(null);
+  const openTeamConversation = (messageId?: string) => {
     setTab('feed');
-    setOwnTeamFocus({ nonce: Date.now() });
+    setOwnTeamFocus({ nonce: Date.now(), messageId });
   };
   const [settingsFocusNonce, setSettingsFocusNonce] = useState(0);
   useEffect(() => {
@@ -266,7 +269,9 @@ export default function ParticipantDashboard() {
   const tabAllowed = (key: Tab) => !mustAcceptPolicy || WIND_DOWN_TABS.includes(key);
   const documentsGone =
     documentsQuery.isSuccess && !hasDocuments && selfQuery.isSuccess && selfQuery.data?.coOrganizerState !== 'accepted';
-  const activeTab: Tab = !tabAllowed(tab) ? 'data' : tab === 'documents' && documentsGone ? 'feed' : tab;
+  const manageGone = selfQuery.isSuccess && selfQuery.data?.coOrganizerState !== 'accepted';
+  const activeTab: Tab =
+    !tabAllowed(tab) ? 'data' : (tab === 'documents' && documentsGone) || (tab === 'manage' && manageGone) ? 'feed' : tab;
 
   const feedPagination = useFeedPagination(initiativeId);
 
@@ -288,6 +293,15 @@ export default function ParticipantDashboard() {
     channel?: 'members' | 'verified';
     nonce: number;
   } | null>(null);
+
+  const [presentCards, setPresentCards] = useState<ReadonlySet<string>>(() => new Set());
+  const [cardReveal, setCardReveal] = useState<{ id: string; nonce: number } | null>(null);
+  const showAnnounced = (target: AnnouncementTarget) => {
+    if (target === 'drive') {
+      setTab('union');
+      setNav((prev) => ({ tab: 'union', nonce: (prev?.nonce ?? 0) + 1 }));
+    } else setCardReveal((prev) => ({ id: target, nonce: (prev?.nonce ?? 0) + 1 }));
+  };
 
   function handleGuide(step: GuideStep) {
     const target: Partial<Record<GuideStep, { tab: Tab; feedFocus?: 'chat' | 'update' | 'poll' | 'meeting' | 'strike' | 'test'; section?: 'describe' | 'blocklist' | 'flyer' | 'ladder' | 'areas'; channel?: 'members' | 'verified' }>> = {
@@ -407,8 +421,9 @@ export default function ParticipantDashboard() {
     >
     <VerifiedProvider initiativeId={initiativeId} me={selfQuery.data?.handle ?? null}>
     <TeamThreadOpener.Provider value={isLead ? openTeamThread : null}>
-    <ShowPostProvider value={isLead ? postFocus.show : null}>
-    <div>
+    <ShowPostProvider value={isLead && !mustAcceptPolicy ? postFocus.show : null}>
+    <AnnouncementLinksProvider value={mustAcceptPolicy ? null : { present: presentCards, show: showAnnounced }}>
+    <div ref={pageRef}>
       <DisplaySettingsSync initiativeId={initiativeId} />
       <div className="contents">
         <GroupKeySync initiativeId={initiativeId} onOpenSettings={() => {
@@ -543,6 +558,7 @@ export default function ParticipantDashboard() {
         <OrganizerGuide
           viewer="lead"
           startOpen={acceptedHere}
+          bringIntoView={acceptedHere}
           onNavigate={handleGuide}
           hasExistingUnion={initiative.hasExistingUnion}
           blocklistAvailable={initiative.verificationMethod === 'email_code'}
@@ -550,7 +566,7 @@ export default function ParticipantDashboard() {
         />
       )}
 
-      <EventStack>
+      <EventStack reveal={cardReveal} onPresent={setPresentCards}>
       {initiative.hasExistingUnion ? (
         <div role="note" className="mb-5 bg-note-bg border border-gold/40 text-note-fg rounded-md px-4 py-3 text-sm">
           {t('existingUnion.dashboardNote')}
@@ -662,6 +678,7 @@ export default function ParticipantDashboard() {
 
       {initiative.checkinActive && !initiative.strikeDate && !mustAcceptPolicy && <Checkin session={initiative.checkinStartedAt ?? undefined} />}
 
+      <div ref={stripRef}>
       <Tabs
         className={activeTab === 'feed' || activeTab === 'participants' || (activeTab === 'support' && hasReportThreads) ?'mb-0 rounded-t-md shadow-[3px_3px_0_var(--color-border)]' : undefined}
         tab={activeTab}
@@ -683,19 +700,22 @@ export default function ParticipantDashboard() {
         }
         badges={{ feed: feedUnread + room.unread + (readsVerified ? verifiedChat.unread : 0) + markers.team.unread, support: supportUnread }}
       />
+      </div>
 
       {activeTab === 'union' && !initiative.hasExistingUnion && (
         <TabPanel tabKey="union">
-          <UnionTab
-            initiativeId={initiativeId}
-            initiative={initiative}
-            canEdit={isLead}
-            pledgeControl={
-              selfQuery.data && initiative.unionDriveStartedAt ? (
-                <PledgeSupport initiativeId={initiativeId} pledged={selfQuery.data.pledged} windingDown={mustAcceptPolicy} />
-              ) : undefined
-            }
-          />
+          <div id="guide-union">
+            <UnionTab
+              initiativeId={initiativeId}
+              initiative={initiative}
+              canEdit={isLead}
+              pledgeControl={
+                selfQuery.data && initiative.unionDriveStartedAt ? (
+                  <PledgeSupport initiativeId={initiativeId} pledged={selfQuery.data.pledged} windingDown={mustAcceptPolicy} />
+                ) : undefined
+              }
+            />
+          </div>
         </TabPanel>
       )}
 
@@ -907,6 +927,7 @@ export default function ParticipantDashboard() {
       <SiteFooter className="mt-8" />
       <SupportTheTeam className="mt-8" />
     </div>
+    </AnnouncementLinksProvider>
     </ShowPostProvider>
     </TeamThreadOpener.Provider>
     </VerifiedProvider>

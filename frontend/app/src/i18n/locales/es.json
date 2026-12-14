@@ -2543,7 +2543,8 @@
       "savingIdentity": "Guardando…",
       "savedIdentity": "Guardado.",
       "loadError": "No se pudieron cargar las conversaciones de soporte.",
-      "notFound": "Esta conversación ya no existe. Puede haberse borrado cuando la persona salió o cuando la iniciativa se cerró."
+      "notFound": "Esta conversación ya no existe. Puede haberse borrado cuando la persona salió o cuando la iniciativa se cerró.",
+      "openNextWaiting": "Abrir la siguiente conversación pendiente de respuesta"
     }
   },
   "report": {
@@ -2774,7 +2775,8 @@
       "retracted": "Retirado",
       "retractCta": "Retirar",
       "restoreCta": "Restaurar",
-      "expiresLabel": "se oculta"
+      "expiresLabel": "se oculta",
+      "sentNote": "Anuncio enviado."
     }
   },
   "operatorChat": {
@@ -3231,7 +3233,11 @@
     "documentSharedLocked": "Nuevo documento compartido. Su título está bloqueado hasta que llegue tu clave.",
     "codeIsEnoughOn": "Quien organiza ahora permite unirse solo con el código de invitación. Cualquiera que tenga el código puede unirse y leer todo lo que hay aquí, incluidas las publicaciones anteriores.",
     "codeIsEnoughOff": "Unirse solo con el código de invitación vuelve a estar desactivado. Las nuevas personas integrantes deben confirmar su acceso al trabajo. Quienes se unieron con el código se quedan.",
-    "majorityTestStarted": "Ha empezado una prueba de estructura. Mírala arriba y di en privado si participas."
+    "majorityTestStarted": "Ha empezado una prueba de estructura. Mírala arriba y di en privado si participas.",
+    "unionTabLink": "pestaña Sindicato",
+    "strikeCardLink": "tarjeta de la huelga",
+    "meetingCardLink": "tarjeta de la reunión",
+    "testCardLink": "Mírala arriba"
   },
   "initiativeDescription": {
     "label": "Descripción breve",
@@ -4062,7 +4068,8 @@
       "lookupPlaceholder": "Pega la referencia",
       "lookupOpen": "Abrir el caso",
       "lookupNoRef": "Ese texto no contiene ninguna referencia de caso. Una referencia tiene 8-4-4-4-12 caracteres hexadecimales. Un enlace de grupo no es una referencia de caso: copia el enlace desde el caso en sí.",
-      "lookupNotFound": "Ninguna referencia coincide con esa. Compárala carácter por carácter con lo que recibiste; si la iniciativa se cerró desde entonces, sus registros se destruyeron con ella y nada de aquí puede alcanzarlos."
+      "lookupNotFound": "Ninguna referencia coincide con esa. Compárala carácter por carácter con lo que recibiste; si la iniciativa se cerró desde entonces, sus registros se destruyeron con ella y nada de aquí puede alcanzarlos.",
+      "openNextCase": "Abrir el siguiente caso"
     }
   },
   "admin": {

@@ -2,7 +2,7 @@
 // on both dashboards, with messages, replies, polls, agreeing, bookmarks, reports and search.
 import { pollShown } from '../feed/sealedPoll';
 import { tallyAt } from '../feed/pollPositions';
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useOpenedTexts } from '../../crypto/openedTexts';
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../../components/marks';
@@ -64,6 +64,7 @@ import { PollAnswerControls, respondedCount, withOwnAnswer } from '../feed/PollA
 import { formatPostAuthor } from '../feed/formatAuthor';
 import { postDisplayText } from '../feed/automatedAnnouncement';
 import { Linkify } from '../../components/Linkify';
+import { AnnouncementText, linkedAnnouncements, useAnnouncementLinks, type AnnouncementTarget } from '../feed/announcementLinks';
 import { DocumentLinkButton } from '../documents/DocumentLinkButton';
 import { EmojiPickerButton, useCursorInsert } from '../../components/EmojiPicker';
 import { labelBody, PostLabelChoice, type ChosenLabel } from '../feed/PostLabelChoice';
@@ -144,6 +145,12 @@ export function Feed({
   const roomAuthor = writerAuthor(session?.role === 'organizer' ? { role: 'organizer' } : { role: 'member', handle: myHandle });
   const bm = useBookmarks(initiativeId);
   const refs = useReferences(initiativeId, channel);
+  const announcementLinks = useAnnouncementLinks();
+  const presentCards = announcementLinks?.present;
+  const linkedPosts = useMemo(
+    () => (presentCards ? linkedAnnouncements(posts, presentCards, !hasNewer) : new Map<string, AnnouncementTarget>()),
+    [posts, presentCards, hasNewer],
+  );
   const leadNames = useLeadNames(initiativeId);
   const { seek, seeking, missing } = useSeekPost({ onLoadOlder, hasMore, loadAround });
   useEffect(() => {
@@ -163,6 +170,15 @@ export function Feed({
     revealPost(replyTarget?.id ?? null);
   }, [replyTarget, revealPost]);
   const [postedNonce, setPostedNonce] = useState(0);
+  const landOwnPost = async (post: Post | null, postChannel: typeof channel) => {
+    try {
+      if (hasNewer && onJumpToNewest) await onJumpToNewest();
+      else if (!post) await queryClient.invalidateQueries({ queryKey: postsQueryKey(initiativeId, postChannel) });
+    } catch {
+    }
+    if (post) prependPostIfNew(queryClient, initiativeId, post, postChannel);
+    setPostedNonce((n) => n + 1);
+  };
   useEffect(() => {
     if (postedNonce > 0 && anchored) setComposerOpen(false);
   }, [postedNonce, anchored, setComposerOpen]);
@@ -217,14 +233,13 @@ export function Feed({
             ...(MEDIA_UPLOADS_ENABLED && pdf ? { file: pdf } : {}),
           }))(),
     onSuccess: (post) => {
-      prependPostIfNew(queryClient, initiativeId, post, channel);
       setMessage('');
       setPostLabel(null);
       setImageBase64(null);
       setPdf(null);
       setComposerError('');
       setReplyTarget(null);
-      setPostedNonce((n) => n + 1);
+      void landOwnPost(post, channel);
     },
     onError: (err) => {
       if (err instanceof ApiError && err.code === 'chat_disabled') {
@@ -254,8 +269,7 @@ export function Feed({
   const eventError = (err: unknown, genericKey: string) => composerErrorMessage(t, err, genericKey);
   const backToMessage = () => {
     setVerifiedMode('message');
-    void queryClient.invalidateQueries({ queryKey: postsQueryKey(initiativeId, 'verified') });
-    setPostedNonce((n) => n + 1);
+    void landOwnPost(null, 'verified');
   };
   const [roomMode, setRoomMode] = useState<'message' | 'meeting'>('message');
   const [roomMeetingError, setRoomMeetingError] = useState('');
@@ -268,10 +282,9 @@ export function Feed({
           await roomMeetingBody(initiativeId, { note: draft.note ?? '', at: draft.at, mode: draft.mode, where: draft.where }, roomAuthor),
         ))(),
     onSuccess: (post) => {
-      prependPostIfNew(queryClient, initiativeId, post, 'room');
       setRoomMode('message');
       setRoomMeetingError('');
-      setPostedNonce((n) => n + 1);
+      void landOwnPost(post, 'room');
     },
     onError: (err) => setRoomMeetingError(composerErrorMessage(t, err, 'participantFeed.errorGeneric')),
   });
@@ -366,7 +379,11 @@ export function Feed({
           onDismissReplyAlert={() => dismissReplyAlert(post.id)}
           {...replyProps(post)}
         >
-          <Linkify text={postDisplayText(post, t)} mentions={shownMentions(post)} />
+          {post.automated ? (
+            <AnnouncementText post={post} target={linkedPosts.get(post.id) ?? null} mentions={shownMentions(post)} />
+          ) : (
+            <Linkify text={postDisplayText(post, t)} mentions={shownMentions(post)} />
+          )}
           <PostSealNote initiativeId={initiativeId} post={post} />
           {post.roomMeeting && <RoomMeetingCard initiativeId={initiativeId} post={post} meeting={post.roomMeeting} />}
           <FinalTotalsLine post={post} />
@@ -509,9 +526,9 @@ export function Feed({
             <VerifiedPollForm
               initiativeId={initiativeId}
               author={roomAuthor}
-              onPosted={() => {
+              onPosted={(post) => {
                 setVerifiedMode('message');
-                setPostedNonce((n) => n + 1);
+                void landOwnPost(post, 'verified');
               }}
             />
           ) : showVerifiedModes && verifiedMode === 'meeting' ? (

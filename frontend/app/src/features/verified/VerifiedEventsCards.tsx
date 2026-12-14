@@ -54,7 +54,10 @@ export function VerifiedEventsCards({
   return (
     <VerifiedEventProvider>
       {events.strike && (
-        <StackItem id="verified-strike" urgent={isEventWindowOpen(events.strike.at, events.strike.end)}>
+        <StackItem
+          id="verified-strike"
+          urgent={(events.strike.checkinActive ?? false) || isEventWindowOpen(events.strike.at, events.strike.end)}
+        >
         <div data-testid="verified-strike">
           <StrikeCard
             strikeDate={events.strike.at}

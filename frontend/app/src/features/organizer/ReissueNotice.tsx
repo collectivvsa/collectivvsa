@@ -22,6 +22,8 @@ import { ON_RECORD, shownName, useOpenedNames } from '../../crypto/openedNames';
 
 const POLL_MS = 5 * 60 * 1000;
 
+export const REISSUE_NOTICE_ID = 'reissue-notice';
+
 export function ReissueNotice({
   initiativeId,
   viewer,
@@ -129,6 +131,7 @@ export function ReissueNotice({
   return (
     <div
       role="alert"
+      id={REISSUE_NOTICE_ID}
       className="mb-4 rounded-md border-2 border-red/60 bg-danger-bg px-4 py-3 text-danger-fg shadow-[3px_3px_0_var(--color-border)]"
     >
       <div className="flex items-start gap-3">

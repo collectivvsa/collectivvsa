@@ -187,13 +187,16 @@ export function AdminDashboard() {
     setSearchParams(next === 'overview' ? {} : { tab: next });
   };
 
+  const pickOldest = searchParams.get('pick') === 'oldest';
   const reportsDeepLink = {
     ref: searchParams.get('ref') ?? undefined,
     cluster: (searchParams.get('cluster') as 'author' | 'initiative' | 'organizer' | null) ?? undefined,
     authorRef: searchParams.get('authorRef') ?? undefined,
     initiativeRef: searchParams.get('initiativeRef') ?? undefined,
+    view: searchParams.get('view') === 'frozen' ? ('frozen' as const) : undefined,
+    openOldestWaiting: pickOldest,
   };
-  const supportDeepLink = { handle: searchParams.get('handle') ?? undefined };
+  const supportDeepLink = { handle: searchParams.get('handle') ?? undefined, openOldestWaiting: pickOldest };
 
   const counts = useQuery({
     queryKey: ['admin', 'queue-counts'],
@@ -365,18 +368,18 @@ function OverviewTab() {
             <AttentionTile
               label={t('admin.dashboard.attention.openReports')}
               value={counts.data.openReports}
-              onClick={() => setSearchParams({ tab: 'reports' })}
+              onClick={() => setSearchParams({ tab: 'reports', pick: 'oldest' })}
             />
             <AttentionTile
               label={t('admin.dashboard.attention.awaitingSupport')}
               value={counts.data.awaitingSupport}
-              onClick={() => setSearchParams({ tab: 'support' })}
+              onClick={() => setSearchParams({ tab: 'support', pick: 'oldest' })}
             />
             <AttentionTile
               label={t('admin.dashboard.attention.frozen')}
               value={counts.data.frozenInitiatives}
               alert
-              onClick={() => setSearchParams({ tab: 'reports' })}
+              onClick={() => setSearchParams({ tab: 'reports', view: 'frozen' })}
             />
           </div>
         </Card>

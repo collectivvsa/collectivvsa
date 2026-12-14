@@ -438,7 +438,8 @@ export function demoSimulation(recording: DemoRecording): DemoSimulation {
     const q = new URLSearchParams(request.path.split('?')[1] ?? '');
     const before = q.get('beforeCreatedAt') && q.get('beforeId') ? { createdAt: q.get('beforeCreatedAt')!, id: q.get('beforeId')! } : null;
     const after = q.get('afterCreatedAt') && q.get('afterId') ? { createdAt: q.get('afterCreatedAt')!, id: q.get('afterId')! } : null;
-    if (q.get('heads') || (!before && !after)) return null;
+    const newest = !before && !after && q.has('limit');
+    if (q.get('heads') || (!before && !after && !newest)) return null;
     const limit = Math.max(1, Number(q.get('limit')) || 40);
     const channel = m[1] as Channel;
     const list = new RegExp(`^/initiatives/[^/]+/${channel.replace('/', '\\/')}$`);
@@ -454,9 +455,11 @@ export function demoSimulation(recording: DemoRecording): DemoSimulation {
     if (before) {
       const edge = key(before);
       chosen = posts.filter((p) => key(p) < edge).sort((a, b) => key(b).localeCompare(key(a))).slice(0, limit);
-    } else {
-      const edge = key(after!);
+    } else if (after) {
+      const edge = key(after);
       chosen = posts.filter((p) => key(p) > edge).sort((a, b) => key(a).localeCompare(key(b))).slice(0, limit).reverse();
+    } else {
+      chosen = posts.sort((a, b) => key(b).localeCompare(key(a))).slice(0, limit);
     }
     return { status: 200, response: structuredClone(chosen) };
   };

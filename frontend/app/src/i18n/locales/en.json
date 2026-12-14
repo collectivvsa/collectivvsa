@@ -3719,7 +3719,8 @@
       "savingIdentity": "Saving…",
       "savedIdentity": "Saved.",
       "loadError": "Couldn't load support conversations.",
-      "notFound": "This conversation no longer exists. It may have been erased when the member left or the initiative closed."
+      "notFound": "This conversation no longer exists. It may have been erased when the member left or the initiative closed.",
+      "openNextWaiting": "Open the next conversation awaiting a reply"
     }
   },
   "report": {
@@ -3959,7 +3960,8 @@
       "lookupPlaceholder": "Paste the reference",
       "lookupOpen": "Open case",
       "lookupNoRef": "No case reference in that text. One looks like 8-4-4-4-12 hexadecimal characters. A cluster link is not a case reference — copy the link from the case itself.",
-      "lookupNotFound": "No case carries that reference. Check it character by character against what you were sent; if the initiative has closed since, its records were destroyed with it and nothing here can reach them."
+      "lookupNotFound": "No case carries that reference. Check it character by character against what you were sent; if the initiative has closed since, its records were destroyed with it and nothing here can reach them.",
+      "openNextCase": "Open the next case"
     }
   },
   "operatorChat": {
@@ -4085,7 +4087,8 @@
       "retracted": "Retracted",
       "retractCta": "Retract",
       "restoreCta": "Restore",
-      "expiresLabel": "hides"
+      "expiresLabel": "hides",
+      "sentNote": "Broadcast sent."
     }
   },
   "supportTeam": {
@@ -4175,7 +4178,11 @@
     "documentSharedLocked": "New document shared. Its title is locked until your key arrives.",
     "codeIsEnoughOn": "The organizer now lets people join with the invite code alone. Anyone who has the code can join and read everything here, including earlier posts.",
     "codeIsEnoughOff": "Joining with the invite code alone is off again. New members need to confirm workplace access. Members who joined with the code stay.",
-    "majorityTestStarted": "A structure test has started. See it above, and say privately whether you're in."
+    "majorityTestStarted": "A structure test has started. See it above, and say privately whether you're in.",
+    "unionTabLink": "Union tab",
+    "strikeCardLink": "strike card",
+    "meetingCardLink": "meeting card",
+    "testCardLink": "See it above"
   },
   "initiative": {
     "joinedCount_one": "{{count}} employee joined the initiative",

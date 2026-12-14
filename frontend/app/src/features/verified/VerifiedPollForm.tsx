@@ -11,11 +11,11 @@ import type { DateTimePickerHandle } from '../../components/ui';
 import { composerErrorMessage } from '../feed/composerError';
 import { feedPollText, hasDuplicateOptions, TEXT_LIMITS } from '../feed/sealedComposer';
 import { PollAnswersField } from '../feed/PollAnswersField';
-import type { PollAnswers } from '../../api/types';
+import type { PollAnswers, Post } from '../../api/types';
 
 const MIN_OPTIONS = 2;
 
-export function VerifiedPollForm({ initiativeId, author, onPosted }: { initiativeId: string; author: string | null; onPosted: () => void }) {
+export function VerifiedPollForm({ initiativeId, author, onPosted }: { initiativeId: string; author: string | null; onPosted: (post: Post) => void }) {
   const { t, i18n } = useTranslation();
   const { authFetch } = useAuth();
   const queryClient = useQueryClient();
@@ -51,7 +51,7 @@ export function VerifiedPollForm({ initiativeId, author, onPosted }: { initiativ
       setClosesAtInput('');
       closesAtPickerRef.current?.reset();
       setError('');
-      onPosted();
+      onPosted(post);
     },
     onError: (err) => setError(composerErrorMessage(t, err, 'organizerPolls.errorGeneric')),
   });

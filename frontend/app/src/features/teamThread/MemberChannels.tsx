@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tabs, TabPanel } from '../../components/ui';
+import { tabId } from '../../components/ui/tabIds';
 import { PanelActive } from '../feed/openMarker';
 import { MemberTeamThread } from './TeamThread';
 import { Feed as ChatFeed } from '../participant/Feed';
@@ -36,7 +37,7 @@ export function MemberChannels({
   myHandle?: string | null;
   onOpenDocuments?: (documentId: string) => void;
   verifiedKeyFocus?: VerifiedKeyFocus | null;
-  teamFocus?: { nonce: number } | null;
+  teamFocus?: { nonce: number; messageId?: string } | null;
 }) {
   const { t } = useTranslation();
   const [channel, setChannel] = useState<Channel>('channel-feed');
@@ -52,7 +53,14 @@ export function MemberChannels({
     });
   }, [verifiedKeyFocus, hasVerified]);
   useEffect(() => {
-    if (teamFocus) setChannel('channel-team');
+    if (!teamFocus) return;
+    setChannel('channel-team');
+    requestAnimationFrame(() => {
+      try {
+        document.getElementById(tabId('channel-team'))?.scrollIntoView({ block: 'start' });
+      } catch {
+      }
+    });
   }, [teamFocus]);
 
   return (
@@ -126,6 +134,7 @@ export function MemberChannels({
             markerReady={team.ready}
             onRead={team.markRead}
             myHandle={myHandle}
+            seekMessage={teamFocus?.messageId ? { id: teamFocus.messageId, nonce: teamFocus.nonce } : null}
           />
         </PanelActive>
       </TabPanel>

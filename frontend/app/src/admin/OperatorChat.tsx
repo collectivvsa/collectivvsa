@@ -35,7 +35,9 @@ import { MessageRow } from '../features/feed/MessageRow';
 import { DELETE_MARK, EDIT_MARK, PostActionButton } from '../features/feed/PostActionButton';
 import { NewMessagesDivider, NEW_DIVIDER_SELECTOR } from '../features/feed/NewMessagesDivider';
 import { useReadMarker } from '../features/feed/useReadMarker';
-import { useSeekPost } from '../features/feed/useSeekPost';
+import { SeekPostContext, useSeekPost } from '../features/feed/useSeekPost';
+import { jumpToPost } from '../features/feed/threadView';
+import { useAnchor } from '../features/chat/anchorMode';
 import { ReferencesNote } from '../features/feed/ReferencesNote';
 import { MentionList, useMentionPicker } from '../features/feed/useMentionPicker';
 import { useOperatorReferences } from './useOperatorReferences';
@@ -315,9 +317,22 @@ export function OperatorChat() {
     onError: (err) => setError(err instanceof ApiError ? t('admin.dashboard.error', { code: err.code }) : String(err)),
   });
 
+  const { anchored, setComposerOpen } = useAnchor();
   const startReply = (m: OperatorChatMessage) => {
     setReplyingTo(m);
-    composerRef.current?.focus();
+    if (!anchored) {
+      composerRef.current?.focus();
+      return;
+    }
+    setComposerOpen(true);
+    let focused = false;
+    const focus = () => {
+      if (focused) return;
+      focused = true;
+      composerRef.current?.focus();
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(focus);
+    window.setTimeout(focus, 60);
   };
 
   const onMutateError = (err: unknown) => setError(err instanceof ApiError ? t('admin.dashboard.error', { code: err.code }) : String(err));
@@ -392,15 +407,7 @@ export function OperatorChat() {
   const { seek, seeking, missing } = useSeekPost({
     onLoadOlder: () => loadOlderPage(),
     hasMore: chat.hasNextPage ?? false,
-    jump: (id) => {
-      const el = document.getElementById(`opmsg-${id}`);
-      if (!el) return false;
-      try {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      } catch {
-      }
-      return true;
-    },
+    jump: (id) => jumpToPost(id, 'opmsg'),
   });
   const invalidateBookmarks = () => void queryClient.invalidateQueries({ queryKey: ['admin', 'operator-chat', 'bookmarks'] });
   const saveBookmark = useMutation({
@@ -458,6 +465,7 @@ export function OperatorChat() {
                   {t('admin.dashboard.error', { code: chat.error instanceof ApiError ? chat.error.code : 'unknown' })}
                 </p>
         ) : (
+              <SeekPostContext.Provider value={seek}>
               <ChatLog
                 bottomSlot={<ComposerBubble />}
                 topNote={
@@ -519,6 +527,7 @@ export function OperatorChat() {
                   );
                 })}
               </ChatLog>
+              </SeekPostContext.Provider>
         )
       }
       composer={

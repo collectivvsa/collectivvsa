@@ -12,7 +12,7 @@ import { testActionBody, TEXT_LIMITS } from '../feed/sealedComposer';
 import { startVerifiedTest } from '../../api/verifiedEvents';
 import { refreshVerifiedEvents } from '../verified/eventChannel';
 import { prependPostIfNew } from '../../api/postsCache';
-import type { InitiativeSummary } from '../../api/types';
+import type { InitiativeSummary, Post } from '../../api/types';
 import { useWorkforceSize } from '../workforce/useWorkforceSize';
 
 export const MAX_TEST_ACTION = TEXT_LIMITS.action;
@@ -26,7 +26,7 @@ export function MajorityTestComposer({
 }: {
   initiativeId: string;
   verifiedOnly?: boolean;
-  onStarted?: () => void;
+  onStarted?: (post?: Post) => void;
   composerError: (err: unknown, genericKey: string) => string;
 }) {
   const { t } = useTranslation();
@@ -68,7 +68,7 @@ export function MajorityTestComposer({
       setTarget('50');
       pickerRef.current?.reset();
       setError('');
-      onStarted?.();
+      onStarted?.(result.post);
     },
     onError: (err) => setError(composerError(err, 'organizerFeed.errorGeneric')),
   });

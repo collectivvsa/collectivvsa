@@ -31,7 +31,7 @@ export function MeetingReminders({ initiativeId, enabled }: { initiativeId: stri
           <Card key={r.messageId} className="mb-4" role="status" data-testid="meeting-reminder">
             <div className="font-display text-[15px] font-semibold mb-2">{t('meetingReminder.heading', { name })}</div>
             <p className="mb-3 text-[13px] leading-relaxed text-muted">{t('meetingReminder.body')}</p>
-            <Button onClick={() => open({ handle: r.memberHandle, name })}>{t('meetingReminder.cta')}</Button>
+            <Button onClick={() => open({ handle: r.memberHandle, name, messageId: r.messageId })}>{t('meetingReminder.cta')}</Button>
           </Card>
         );
       })}

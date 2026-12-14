@@ -1,6 +1,6 @@
 // A member's conversation with the organizing team, from either side. Messages, edits and a meeting's
 // place and note are sealed on this device to the team key and the member's own key.
-import { Fragment, useCallback, useEffect, useId, useState } from 'react';
+import { Fragment, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { Button, Card, Field } from '../../components/ui';
@@ -40,7 +40,8 @@ import { composerModeButtonClass } from '../chat/composerModes';
 import { NewMessagesDivider, NEW_DIVIDER_SELECTOR } from '../feed/NewMessagesDivider';
 import { useOpenMarker } from '../feed/openMarker';
 import { SearchPanel } from '../search/SearchPanel';
-import { scrollToChatRow, toChatBatch } from '../search/chatMatches';
+import { toChatBatch } from '../search/chatMatches';
+import { useChatSeek } from '../search/useChatSeek';
 import { useSupportThread } from '../support/useSupportThread';
 import { EmojiPickerButton, useCursorInsert } from '../../components/EmojiPicker';
 import { formatDateTime } from '../../i18n/dates';
@@ -72,6 +73,7 @@ function TeamChat({
   memberName,
   memberHandle,
   invite,
+  seekMessage = null,
 }: {
   initiativeId: string;
   queryKey: QueryKey;
@@ -90,6 +92,7 @@ function TeamChat({
   memberName?: string;
   memberHandle?: string;
   invite?: (body: TeamMeetingBody) => Promise<TeamMessage>;
+  seekMessage?: { id: string; nonce: number } | null;
 }) {
   const { t } = useTranslation();
   const { authFetch, session } = useAuth();
@@ -119,8 +122,16 @@ function TeamChat({
   const [mode, setMode] = useState<'message' | 'meeting'>('message');
   const { ref: messageRef, insert: insertEmoji } = useCursorInsert(message, setMessage);
 
-  const { messages, loadOlder, loadNewer, loadNewest, beginWrite, hasMore, hasNewer, isLoadingOlder, isLoadingNewer, query } =
+  const { messages, loadOlder, loadNewer, loadNewest, toPresent, beginWrite, hasMore, hasNewer, isLoadingOlder, isLoadingNewer, query } =
     useSupportThread<TeamMessage>(queryKey, fetchPage, { enabled: active });
+  const goToMessage = useChatSeek({ loadOlder, hasMore });
+  const servedSeek = useRef(0);
+  useEffect(() => {
+    if (!seekMessage || !active || !query.isSuccess || servedSeek.current === seekMessage.nonce) return;
+    servedSeek.current = seekMessage.nonce;
+    const frame = requestAnimationFrame(() => goToMessage(seekMessage.id));
+    return () => cancelAnimationFrame(frame);
+  }, [seekMessage, active, query.isSuccess, goToMessage]);
 
   const openMarker = useOpenMarker(readAt ?? EPOCH, Boolean(readAt) && Boolean(markerReady));
   const firstUnreadId = openMarker === null ? null : (messages.find((m) => m.createdAt > openMarker && !m.mine)?.id ?? null);
@@ -153,12 +164,13 @@ function TeamChat({
   const post = useMutation({
     onMutate: () => ({ write: beginWrite() }),
     mutationFn: async () => send(await teamMessageText(seal, message.trim())),
-    onSuccess: (sent, _v, ctx) => {
+    onSuccess: async (sent, _v, ctx) => {
       if (!ctx.write.set((old) => (old?.some((m) => m.id === sent.id) ? old : [...(old ?? []), sent]))) return;
       setMessage('');
       setError('');
-      setPostedNonce((n) => n + 1);
       refreshCounts();
+      await toPresent();
+      setPostedNonce((n) => n + 1);
     },
     onError: (err) => setError(sealingLockedMessage(t, err) ?? describeError(t, err, 'organizerFeed.errorGeneric')),
   });
@@ -169,12 +181,13 @@ function TeamChat({
   const sendInvite = useMutation({
     onMutate: () => ({ write: beginWrite() }),
     mutationFn: async (draft: MeetingDraft) => invite!(await teamMeetingBody(seal, draft)),
-    onSuccess: (sent, _v, ctx) => {
+    onSuccess: async (sent, _v, ctx) => {
       if (!ctx.write.set((old) => (old?.some((m) => m.id === sent.id) ? old : [...(old ?? []), sent]))) return;
       setMode('message');
       setError('');
-      setPostedNonce((n) => n + 1);
       refreshCounts();
+      await toPresent();
+      setPostedNonce((n) => n + 1);
     },
     onError: meetingError,
   });
@@ -222,7 +235,7 @@ function TeamChat({
               .then((p) => withSealedTeamMatches(seal, p, q))
               .then((p) => toChatBatch(t, p))
           }
-          onOpen={(match) => scrollToChatRow(match.id)}
+          onOpen={(match) => goToMessage(match.id)}
         />
       }
       log={
@@ -355,6 +368,7 @@ export function MemberTeamThread({
   markerReady,
   onRead,
   myHandle = null,
+  seekMessage = null,
 }: {
   initiativeId: string;
   active: boolean;
@@ -362,6 +376,7 @@ export function MemberTeamThread({
   markerReady: boolean;
   onRead: (iso: string) => void;
   myHandle?: string | null;
+  seekMessage?: { id: string; nonce: number } | null;
 }) {
   const { t } = useTranslation();
   const { authFetch, session } = useAuth();
@@ -389,6 +404,7 @@ export function MemberTeamThread({
         readAt={readAt}
         markerReady={markerReady}
         onRead={onRead}
+        seekMessage={seekMessage}
       />
     </div>
   );
@@ -481,6 +497,7 @@ export function LeadTeamThreads({
           composeLabel={t('teamThread.leadComposeLabel', { username: open.name })}
           placeholder={t('teamThread.leadPlaceholder', { username: open.name })}
           active={active}
+          seekMessage={focus?.messageId && focus.handle === open.handle ? { id: focus.messageId, nonce: focus.nonce } : null}
         />
       </div>
     );

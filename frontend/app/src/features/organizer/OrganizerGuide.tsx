@@ -54,10 +54,12 @@ export function OrganizerGuide({
   blocklistAvailable = true,
   codeOnlyJoins = false,
   startOpen = false,
+  bringIntoView = false,
   viewer = 'organizer',
 }: {
   onNavigate: (step: GuideStep) => void;
   startOpen?: boolean;
+  bringIntoView?: boolean;
   viewer?: GuideViewer;
   hasExistingUnion?: boolean;
   blocklistAvailable?: boolean;
@@ -92,6 +94,17 @@ export function OrganizerGuide({
   function handleNavigate(step: GuideStep) {
     onNavigate(step);
   }
+
+  useEffect(() => {
+    if (!bringIntoView || collapsed) return;
+    const frame = requestAnimationFrame(() => {
+      try {
+        panelRef.current?.scrollIntoView({ block: 'start' });
+      } catch {
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   useEffect(() => {
     if (collapsed) return;
