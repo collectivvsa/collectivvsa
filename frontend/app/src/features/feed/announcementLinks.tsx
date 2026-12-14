@@ -22,7 +22,7 @@ export function useAnnouncementLinks(): AnnouncementLinks | null {
   return useContext(AnnouncementLinksContext);
 }
 
-type EventKind = 'strike' | 'meeting' | 'test';
+export type EventKind = 'strike' | 'meeting' | 'test';
 type Announced = { target: AnnouncementTarget; kind: EventKind | null };
 type LinkablePost = Pick<Post, 'id' | 'createdAt' | 'automated' | 'content' | 'audience' | 'strikeEvent' | 'meetingEvent'> & {
   testEvent?: Post['testEvent'];
@@ -45,6 +45,10 @@ function announced(post: LinkablePost): Announced | null {
     default:
       return null;
   }
+}
+
+export function announcementKind(post: LinkablePost): EventKind | null {
+  return announced(post)?.kind ?? null;
 }
 
 function recordKind(post: LinkablePost): EventKind | null {

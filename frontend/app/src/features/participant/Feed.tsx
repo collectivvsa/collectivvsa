@@ -64,7 +64,8 @@ import { PollAnswerControls, respondedCount, withOwnAnswer } from '../feed/PollA
 import { formatPostAuthor } from '../feed/formatAuthor';
 import { postDisplayText } from '../feed/automatedAnnouncement';
 import { Linkify } from '../../components/Linkify';
-import { AnnouncementText, linkedAnnouncements, useAnnouncementLinks, type AnnouncementTarget } from '../feed/announcementLinks';
+import { AnnouncementText, linkedAnnouncements, useAnnouncementLinks, type AnnouncementTarget, type EventKind } from '../feed/announcementLinks';
+import { useAnnouncementLanding } from '../feed/announcementLanding';
 import { DocumentLinkButton } from '../documents/DocumentLinkButton';
 import { EmojiPickerButton, useCursorInsert } from '../../components/EmojiPicker';
 import { labelBody, PostLabelChoice, type ChosenLabel } from '../feed/PostLabelChoice';
@@ -267,9 +268,15 @@ export function Feed({
     enabled: showVerifiedModes,
   });
   const eventError = (err: unknown, genericKey: string) => composerErrorMessage(t, err, genericKey);
-  const backToMessage = () => {
+  const landing = useAnnouncementLanding({ posts, seek });
+  const { arm: armLanding } = landing;
+  useEffect(() => {
+    if (verifiedMode === 'meeting' || verifiedMode === 'test' || verifiedMode === 'strike') armLanding();
+  }, [verifiedMode, armLanding]);
+  const backToMessage = (kind: EventKind) => () => {
     setVerifiedMode('message');
     void landOwnPost(null, 'verified');
+    landing.land(kind);
   };
   const [roomMode, setRoomMode] = useState<'message' | 'meeting'>('message');
   const [roomMeetingError, setRoomMeetingError] = useState('');
@@ -529,19 +536,20 @@ export function Feed({
               onPosted={(post) => {
                 setVerifiedMode('message');
                 void landOwnPost(post, 'verified');
+                landing.land(null, post);
               }}
             />
           ) : showVerifiedModes && verifiedMode === 'meeting' ? (
-            <MeetingScheduleForm initiativeId={initiativeId} verifiedOnly composerError={eventError} onScheduled={backToMessage} />
+            <MeetingScheduleForm initiativeId={initiativeId} verifiedOnly composerError={eventError} onScheduled={backToMessage('meeting')} />
           ) : showVerifiedModes && verifiedMode === 'test' ? (
-            <MajorityTestComposer initiativeId={initiativeId} verifiedOnly composerError={eventError} onStarted={backToMessage} />
+            <MajorityTestComposer initiativeId={initiativeId} verifiedOnly composerError={eventError} onStarted={backToMessage('test')} />
           ) : showVerifiedModes && verifiedMode === 'strike' ? (
             <StrikeScheduleForm
               initiativeId={initiativeId}
               verifiedOnly
               hasExistingUnion={summary.data?.hasExistingUnion ?? false}
               composerError={eventError}
-              onScheduled={backToMessage}
+              onScheduled={backToMessage('strike')}
             />
           ) : showRoomModes && roomMode === 'meeting' ? (
             <MeetingForm onSend={(draft) => sendRoomMeeting.mutateAsync(draft)} busy={sendRoomMeeting.isPending} error={roomMeetingError} />

@@ -99,7 +99,7 @@ export function OrganizerGuide({
     if (!bringIntoView || collapsed) return;
     const frame = requestAnimationFrame(() => {
       try {
-        panelRef.current?.scrollIntoView({ block: 'start' });
+        panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } catch {
       }
     });

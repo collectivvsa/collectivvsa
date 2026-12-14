@@ -26,7 +26,7 @@ export function ReissueSetting({ initiativeId }: { initiativeId: string }) {
       await queryClient.invalidateQueries({ queryKey: ['organizer-reissue', initiativeId] });
       requestAnimationFrame(() => {
         try {
-          document.getElementById(REISSUE_NOTICE_ID)?.scrollIntoView({ block: 'start' });
+          document.getElementById(REISSUE_NOTICE_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         } catch {
         }
       });

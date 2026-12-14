@@ -69,7 +69,7 @@ export function LeadChannels({
     setChannel('channel-members');
     requestAnimationFrame(() => {
       try {
-        document.getElementById(tabId('channel-members'))?.scrollIntoView({ block: 'start' });
+        document.getElementById(tabId('channel-members'))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } catch {
       }
     });
@@ -99,7 +99,7 @@ export function LeadChannels({
     setChannel('channel-room');
     requestAnimationFrame(() => {
       try {
-        document.getElementById('room-key-panel')?.scrollIntoView({ block: 'start' });
+        document.getElementById('room-key-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } catch {
       }
     });

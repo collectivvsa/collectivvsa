@@ -133,7 +133,7 @@ export function HandoverCard({ initiativeId }: { initiativeId: string }) {
       void queryClient.invalidateQueries({ queryKey: ['initiative', initiativeId] });
       requestAnimationFrame(() => {
         try {
-          cardRef.current?.scrollIntoView({ block: 'nearest' });
+          cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         } catch {
         }
       });

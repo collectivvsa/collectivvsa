@@ -69,7 +69,8 @@ import { PollAnswersField } from '../feed/PollAnswersField';
 import { formatPostAuthor } from '../feed/formatAuthor';
 import { postDisplayText } from '../feed/automatedAnnouncement';
 import { Linkify } from '../../components/Linkify';
-import { AnnouncementText, linkedAnnouncements, useAnnouncementLinks, type AnnouncementTarget } from '../feed/announcementLinks';
+import { AnnouncementText, linkedAnnouncements, useAnnouncementLinks, type AnnouncementTarget, type EventKind } from '../feed/announcementLinks';
+import { useAnnouncementLanding } from '../feed/announcementLanding';
 import { PostAdminActions } from './PostAdminActions';
 import { WriteToAuthorAction } from '../feed/WriteToAuthorAction';
 import { formatDateTime } from '../../i18n/dates';
@@ -179,7 +180,21 @@ export function Feed({
   useEffect(() => {
     if (postedNonce > 0 && anchored) setComposerOpen(false);
   }, [postedNonce, anchored, setComposerOpen]);
-  const landOwnPost = async ({ post, toLog = false }: { post?: Post; toLog?: boolean }) => {
+  const toLogEnd = () => {
+    if (anchored) return;
+    requestAnimationFrame(() => {
+      try {
+        document.getElementById('feed-log')?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+      } catch {
+      }
+    });
+  };
+  const landing = useAnnouncementLanding({ posts, seek, onMissed: toLogEnd });
+  const { arm: armLanding } = landing;
+  useEffect(() => {
+    if (mode === 'strike' || mode === 'meeting' || mode === 'test') armLanding();
+  }, [mode, armLanding]);
+  const landOwnPost = async ({ post, toLog = false, announcement, goTo = false }: { post?: Post; toLog?: boolean; announcement?: EventKind; goTo?: boolean }) => {
     try {
       if (hasNewer && onJumpToNewest) await onJumpToNewest();
       else if (!post) await queryClient.invalidateQueries({ queryKey: postsQueryKey(initiativeId) });
@@ -188,14 +203,9 @@ export function Feed({
     if (post) prependPostIfNew(queryClient, initiativeId, post);
     if (toLog) setMode('update');
     setPostedNonce((n) => n + 1);
-    if (toLog && !anchored) {
-      requestAnimationFrame(() => {
-        try {
-          document.getElementById('feed-log')?.scrollIntoView({ block: 'end' });
-        } catch {
-        }
-      });
-    }
+    if (announcement) landing.land(announcement, post ?? null);
+    else if (goTo && post) landing.land(null, post);
+    else if (toLog) toLogEnd();
   };
   const testRunning = useMajorityTest(initiativeId) !== null;
 
@@ -397,7 +407,7 @@ export function Feed({
       setClosesAtInput('');
       closesAtPickerRef.current?.reset();
       setPollError('');
-      void landOwnPost({ post, toLog: true });
+      void landOwnPost({ post, toLog: true, goTo: true });
     },
     onError: (err) => {
       setPollError(composerError(err, 'organizerPolls.errorGeneric'));
@@ -997,13 +1007,13 @@ export function Feed({
             checkinActive={checkinActive}
             hasExistingUnion={hasExistingUnion}
             composerError={composerError}
-            onScheduled={() => void landOwnPost({ toLog: true })}
+            onScheduled={() => void landOwnPost({ toLog: true, announcement: 'strike' })}
           />
         )}
 
-        {mode === 'test' && <MajorityTestComposer initiativeId={initiativeId} composerError={composerError} onStarted={(post) => void landOwnPost({ post, toLog: true })} />}
+        {mode === 'test' && <MajorityTestComposer initiativeId={initiativeId} composerError={composerError} onStarted={(post) => void landOwnPost({ post, toLog: true, announcement: 'test' })} />}
 
-        {mode === 'meeting' && <MeetingScheduleForm initiativeId={initiativeId} meetingDate={meetingDate} composerError={composerError} onScheduled={() => void landOwnPost({ toLog: true })} />}
+        {mode === 'meeting' && <MeetingScheduleForm initiativeId={initiativeId} meetingDate={meetingDate} composerError={composerError} onScheduled={() => void landOwnPost({ toLog: true, announcement: 'meeting' })} />}
       </Card>
       }
     />

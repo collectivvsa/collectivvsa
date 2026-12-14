@@ -80,7 +80,7 @@ export function EventStack({
         (node) => node.dataset.stackItem === goTo.id,
       );
       try {
-        card?.scrollIntoView({ block: 'start' });
+        card?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } catch {
       }
     };

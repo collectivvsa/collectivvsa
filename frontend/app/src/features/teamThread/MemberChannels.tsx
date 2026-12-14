@@ -47,7 +47,7 @@ export function MemberChannels({
     setChannel('channel-verified');
     requestAnimationFrame(() => {
       try {
-        document.getElementById('verified-key-panel')?.scrollIntoView({ block: 'start' });
+        document.getElementById('verified-key-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } catch {
       }
     });
@@ -57,7 +57,7 @@ export function MemberChannels({
     setChannel('channel-team');
     requestAnimationFrame(() => {
       try {
-        document.getElementById(tabId('channel-team'))?.scrollIntoView({ block: 'start' });
+        document.getElementById(tabId('channel-team'))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } catch {
       }
     });

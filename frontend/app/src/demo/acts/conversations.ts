@@ -3,7 +3,7 @@
 // be searched, as in the app.
 import type { DemoAction, DemoOverlay } from '../server';
 import type { DemoSession } from '../recording';
-import { bare, eachObject, isObject, newId, ok, parseBody, queryOf, text, type DemoContext, type DemoModule, type Json } from './kit';
+import { bare, eachObject, hasCursor, isObject, newId, ok, parseBody, queryOf, text, type DemoContext, type DemoModule, type Json } from './kit';
 import { matchesNeedle, snippetAround } from '../../lib/searchMatch';
 
 const MEMBER_THREAD = /^\/initiatives\/[^/]+\/team-thread$/;
@@ -20,6 +20,7 @@ const REPORT_THREAD = /^\/support\/report-threads\/([^/]+)$/;
 const REPORT_SEND = /^\/support\/report-threads\/([^/]+)\/messages$/;
 const PARTICIPATION = /^\/initiatives\/[^/]+\/participation$/;
 const SEARCH = /^\/initiatives\/[^/]+\/search$/;
+const READ_MARKERS = /^\/initiatives\/[^/]+\/read-markers$/;
 
 interface Added {
   by: DemoSession;
@@ -303,15 +304,44 @@ export function conversationsModule(ctx: DemoContext): DemoModule {
     return ok({ matches: [], scanned: newestFirst.length, scannedBackTo, cursor: null, ...(sealed.length ? { sealed } : {}), ...(plain.length ? { plain } : {}) });
   };
 
+  // How many conversations wait on the organizing team, counted as the server counts them: one stops
+  // counting once its newest messages are opened or the team has answered it.
+  const openedAt = new Map<string, string>();
+  const threadNow = (t: Json): Json => {
+    const handle = String(t.memberHandle);
+    const mine = (added.get(`team:${handle}`) ?? []).filter((a) => !deleted.has(a.message.id as string));
+    const last = mine.at(-1);
+    const lastAt = last ? String(last.message.createdAt) : String(t.lastAt);
+    const lastFromMember = last ? last.message.fromMember === true : t.lastFromMember === true;
+    const opened = openedAt.get(handle);
+    return { ...t, lastAt, lastFromMember, unread: lastFromMember && !(opened !== undefined && Date.parse(opened) >= Date.parse(lastAt)) };
+  };
+  const openedOverlay: DemoOverlay = (request, session, response) => {
+    const m = session === 'organizer' && request.method === 'GET' && !hasCursor(request.path) ? LEAD_THREAD.exec(bare(request.path)) : null;
+    if (m) openedAt.set(decodeURIComponent(m[1]!), ctx.now());
+    return response;
+  };
   const threadsOverlay: DemoOverlay = (request, _session, response) => {
     if (!THREADS.test(bare(request.path)) || !isObject(response) || !Array.isArray(response.threads)) return response;
-    const threads = response.threads.filter(isObject).map((t) => {
-      const mine = (added.get(`team:${String(t.memberHandle)}`) ?? []).filter((a) => !deleted.has(a.message.id as string));
-      const last = mine.at(-1);
-      return last ? { ...t, lastAt: last.message.createdAt, lastFromMember: last.message.fromMember === true, unread: false } : t;
-    });
+    const threads = response.threads.filter(isObject).map(threadNow);
     threads.sort((a, b) => String(b.lastAt).localeCompare(String(a.lastAt)));
     return { ...response, threads };
+  };
+  const leadWaiting = (): number | null => {
+    const list = ctx.lastAnswer('organizer', (p) => THREADS.test(p));
+    if (!isObject(list) || !Array.isArray(list.threads)) return null;
+    return list.threads.filter(isObject).map(threadNow).filter((t) => t.unread === true).length;
+  };
+  const countsOverlay: DemoOverlay = (request, session, response) => {
+    if (session !== 'organizer' || !READ_MARKERS.test(bare(request.path)) || !isObject(response) || !isObject(response.unread)) return response;
+    const waiting = leadWaiting();
+    return waiting === null ? response : { ...response, unread: { ...response.unread, team: waiting } };
+  };
+  const reading: DemoAction = (request, session) => {
+    if (request.method !== 'POST' || session === 'anonymous' || !READ_MARKERS.test(bare(request.path))) return null;
+    const now = ctx.lastAnswer(session, (p) => READ_MARKERS.test(p));
+    if (!isObject(now)) return null;
+    return ok(ctx.overlaid({ method: 'GET', path: bare(request.path), token: request.token, body: null }, session, structuredClone(now)));
   };
 
   const tallyOverlay: DemoOverlay = (request, _session, response) => {
@@ -320,8 +350,8 @@ export function conversationsModule(ctx: DemoContext): DemoModule {
   };
 
   return {
-    actions: [writeAsMember, replyAsLead, inviteToMeeting, actOnTeamMessage, deleteTeamMessage, shareTrust, writeSupport, actOnSupport, writeReport, search],
-    overlays: [threadOverlay, threadsOverlay, tallyOverlay],
+    actions: [writeAsMember, replyAsLead, inviteToMeeting, actOnTeamMessage, deleteTeamMessage, shareTrust, writeSupport, actOnSupport, writeReport, search, reading],
+    overlays: [openedOverlay, threadOverlay, threadsOverlay, countsOverlay, tallyOverlay],
     fallbacks: [threadPage],
   };
 }
