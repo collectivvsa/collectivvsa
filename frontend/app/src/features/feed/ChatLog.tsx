@@ -1,12 +1,20 @@
 // The scrolling log every chat is shown in, which loads older or newer posts at its edges and reports the
 // newest message that has actually been on screen.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../../components/marks';
 
 const STICK_THRESHOLD_PX = 80;
 
 const JUMP_THRESHOLD_PX = 120;
+
+export const GLIDE_MS = 1500;
+export const GLIDE_WAIT_MS = 800;
+
+function travelToEnd(el: HTMLElement) {
+  if (typeof el.scrollTo === 'function') el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+  else el.scrollTop = el.scrollHeight;
+}
 
 const LOAD_OLDER_THRESHOLD_PX = 120;
 export const LOADING_LINE_DELAY_MS = 300;
@@ -69,6 +77,11 @@ export function ChatLog({
   const prevScrollTop = useRef(0);
   const lastContentHeight = useRef(0);
   const lastPostSignal = useRef(scrollToBottomSignal);
+  const glideUntil = useRef(0);
+  const lastKey = useRef(scrollKey);
+  const postArrived = useRef(false);
+  const glidePending = useRef(false);
+  const pendingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [sizedAt, setSizedAt] = useState(0);
   const wasSized = useRef(false);
   const reportedSeen = useRef('');
@@ -140,6 +153,10 @@ export function ChatLog({
     const el = containerRef.current;
     if (!el) return;
     const fromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    if (Date.now() < glideUntil.current) {
+      stickToBottom.current = true;
+      return;
+    }
     stickToBottom.current = fromBottom < STICK_THRESHOLD_PX;
 
     if (fromBottom <= JUMP_THRESHOLD_PX) {
@@ -190,16 +207,43 @@ export function ChatLog({
     setJump(null);
   }
 
+  const startGlide = useCallback((el: HTMLElement) => {
+    glideUntil.current = Date.now() + GLIDE_MS;
+    stickToBottom.current = true;
+    if (jumpKind.current !== null) {
+      jumpKind.current = null;
+      setJump(null);
+    }
+    travelToEnd(el);
+    lastContentHeight.current = el.scrollHeight;
+  }, []);
+
   useLayoutEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const before = lastContentHeight.current;
     lastContentHeight.current = el.scrollHeight;
+    const arrived = scrollKey !== lastKey.current;
+    lastKey.current = scrollKey;
+    if (scrollToBottomSignal !== undefined && scrollToBottomSignal !== lastPostSignal.current) {
+      if (arrived) postArrived.current = true;
+      return;
+    }
+    if (arrived && glidePending.current) {
+      glidePending.current = false;
+      if (pendingTimer.current) clearTimeout(pendingTimer.current);
+      startGlide(el);
+      return;
+    }
     if (!stickToBottom.current) return;
     if (initialScrollToSelector && !didAnchor.current) return;
+    if (Date.now() < glideUntil.current) {
+      travelToEnd(el);
+      return;
+    }
     const grew = el.scrollHeight - before;
     el.scrollTop = before > 0 && grew > el.clientHeight ? before : el.scrollHeight;
-  }, [scrollKey, initialScrollToSelector]);
+  }, [scrollKey, initialScrollToSelector, scrollToBottomSignal, startGlide]);
 
   useLayoutEffect(() => {
     if (didAnchor.current || !initialScrollToSelector) return;
@@ -235,9 +279,43 @@ export function ChatLog({
     const el = containerRef.current;
     if (!el) return;
     stickToBottom.current = true;
-    el.scrollTop = el.scrollHeight;
-    lastContentHeight.current = el.scrollHeight;
-  }, [scrollToBottomSignal]);
+    if (jumpKind.current !== null) {
+      jumpKind.current = null;
+      setJump(null);
+    }
+    if (postArrived.current) {
+      postArrived.current = false;
+      startGlide(el);
+      return;
+    }
+    glidePending.current = true;
+    if (pendingTimer.current) clearTimeout(pendingTimer.current);
+    pendingTimer.current = setTimeout(() => {
+      pendingTimer.current = null;
+      if (!glidePending.current) return;
+      glidePending.current = false;
+      const box = containerRef.current;
+      if (box) startGlide(box);
+    }, GLIDE_WAIT_MS);
+  }, [scrollToBottomSignal, startGlide]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const endGlide = () => {
+      glideUntil.current = 0;
+      if (glidePending.current) {
+        glidePending.current = false;
+        stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < STICK_THRESHOLD_PX;
+      }
+    };
+    const reaching = ['pointerdown', 'touchstart', 'wheel', 'keydown'] as const;
+    for (const type of reaching) el.addEventListener(type, endGlide, { passive: true });
+    return () => {
+      for (const type of reaching) el.removeEventListener(type, endGlide);
+      if (pendingTimer.current) clearTimeout(pendingTimer.current);
+    };
+  }, []);
 
   useLayoutEffect(() => {
     const el = containerRef.current;

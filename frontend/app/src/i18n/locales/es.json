@@ -2935,6 +2935,7 @@
     "entering": "Abriendo…",
     "error": "La demostración no se abrió. Recarga la página para intentarlo de nuevo.",
     "bar": "Demostración: un grupo inventado. Algunas partes solo funcionan en un grupo real, y nada de aquí se guarda ni se envía.",
+    "asOf": "El grupo se muestra como estaba el {{date}}, con las horas en UTC.",
     "startOver": "Empezar de nuevo",
     "leave": "Volver a CollectivvsA"
   },

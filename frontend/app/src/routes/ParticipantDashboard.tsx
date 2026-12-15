@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, TabPanel, Tabs } from '../components/ui';
-import { useAnchorReset } from '../features/chat/anchorMode';
+import { useAnchor, useAnchorReset } from '../features/chat/anchorMode';
 import { InitiativeState } from '../components/InitiativeState';
 import { PrivacyLink } from '../components/PrivacyLink';
 import { SELF_LEVEL_TILE, SelfBadge } from '../components/SelfBadge';
@@ -296,11 +296,15 @@ export default function ParticipantDashboard() {
 
   const [presentCards, setPresentCards] = useState<ReadonlySet<string>>(() => new Set());
   const [cardReveal, setCardReveal] = useState<{ id: string; nonce: number } | null>(null);
+  const { anchored, setAnchored } = useAnchor();
   const showAnnounced = (target: AnnouncementTarget) => {
     if (target === 'drive') {
       setTab('union');
       setNav((prev) => ({ tab: 'union', nonce: (prev?.nonce ?? 0) + 1 }));
-    } else setCardReveal((prev) => ({ id: target, nonce: (prev?.nonce ?? 0) + 1 }));
+      return;
+    }
+    if (anchored) setAnchored(false);
+    setCardReveal((prev) => ({ id: target, nonce: (prev?.nonce ?? 0) + 1 }));
   };
 
   function handleGuide(step: GuideStep) {

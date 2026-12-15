@@ -4015,6 +4015,7 @@
     "entering": "Opening…",
     "error": "The demo didn't open. Reload the page to try again.",
     "bar": "Demo: a made-up group. Some parts work only in a real group, and nothing here is saved or sent.",
+    "asOf": "The group is shown as it was on {{date}}, with times in UTC.",
     "startOver": "Start over",
     "leave": "Back to CollectivvsA"
   },

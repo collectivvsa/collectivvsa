@@ -1,9 +1,12 @@
 // The thin bar over every screen of the demo, its front page included: it says the group is made up and
-// nothing is kept, and offers to leave for the real site, and once inside to start over.
+// nothing is kept, and offers to leave for the real site. Once inside, it names the day the group is shown
+// as and offers to start over.
 import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getLanguage } from '../i18n/language';
+import { formatDate } from '../i18n/dates';
 import { DEMO_FRONT_PATH, demoPageIn, type DemoRouterView } from './demoLanguage';
+import { demoRecording } from './install';
 
 export type DemoBarRouter = DemoRouterView;
 
@@ -14,10 +17,12 @@ export function DemoBar({ router }: { router: DemoBarRouter }) {
     () => router.state.location.pathname,
   );
   const inside = pathname !== DEMO_FRONT_PATH;
+  const recordedOn = demoRecording()?.capturedAt;
+  const asOf = inside && recordedOn ? ` ${t('demo.asOf', { date: formatDate(recordedOn, { year: 'numeric', month: 'long', day: 'numeric' }) })}` : '';
   return (
     <div className="bg-note-bg text-note-fg border-b-2 border-border font-mono text-[12px]">
       <div className="max-w-3xl mx-auto px-4 py-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-        <p className="m-0 basis-full sm:basis-auto sm:flex-1 min-w-0">{t('demo.bar')}</p>
+        <p className="m-0 basis-full sm:basis-auto sm:flex-1 min-w-0">{t('demo.bar')}{asOf}</p>
         {inside && (
           <button
             type="button"

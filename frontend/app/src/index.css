@@ -77,6 +77,12 @@
   --nav-fg: #e8eaed;
 }
 
+@media (hover: none) and (pointer: coarse) {
+  html {
+    scroll-padding-top: calc(max(env(safe-area-inset-top, 0px), 56px) + 16px);
+  }
+}
+
 html.light {
   --color-bg: #f5f6f8;
   --color-surface: #ffffff;

@@ -1,8 +1,8 @@
 // Turns a chat search page into the search panel's rows, and opens a hit by scrolling to its message in
-// the chat being read and marking it. A message the sender just sent is marked where it is.
+// the chat being read and marking it. A message the sender just sent is marked once fully in view.
 import type { TFunction } from 'i18next';
 import type { SearchCursor, SearchMatch, SearchPage } from '../../api/search';
-import { flashWhenSettled } from '../feed/threadView';
+import { flashWhenSettled, revealOwnMessage } from '../feed/threadView';
 import type { PanelMatch } from './SearchPanel';
 import type { SearchBatch } from './useSearch';
 
@@ -32,11 +32,7 @@ export function scrollToChatRow(id: string): boolean {
 export function showOwnChatMessage(id: string): boolean {
   const el = chatRow(id);
   if (!el) return false;
-  try {
-    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  } catch {
-  }
-  flashWhenSettled(el);
+  revealOwnMessage(el);
   return true;
 }
 

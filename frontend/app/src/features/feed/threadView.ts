@@ -55,12 +55,26 @@ export function jumpToPost(postId: string, anchorPrefix = 'post'): boolean {
 export function showOwnPost(postId: string): boolean {
   const el = typeof document !== 'undefined' ? document.getElementById(`post-${postId}`) : null;
   if (!el) return false;
-  try {
-    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  } catch {
-  }
-  flashWhenSettled(el);
+  revealOwnMessage(el);
   return true;
+}
+
+export const OWN_MESSAGE_ROOM = { top: '16px', bottom: '16px' };
+
+export function revealOwnMessage(el: HTMLElement): void {
+  el.style.scrollMarginTop = OWN_MESSAGE_ROOM.top;
+  el.style.scrollMarginBottom = OWN_MESSAGE_ROOM.bottom;
+  const reveal = () => {
+    try {
+      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } catch {
+    }
+  };
+  reveal();
+  whenSettled(el, () => {
+    reveal();
+    whenSettled(el, () => flashPost(el));
+  });
 }
 
 export function flashWhenSettled(el: HTMLElement): void {
@@ -78,10 +92,20 @@ function whenSettled(el: HTMLElement, then: () => void): void {
     once();
     return;
   }
-  setTimeout(once, 500);
   let last = Number.NaN;
   let still = 0;
   let frames = 0;
+  let framesAtDeadline = 0;
+  const deadline = () => {
+    if (fired) return;
+    if (frames > framesAtDeadline) {
+      framesAtDeadline = frames;
+      setTimeout(deadline, 500);
+      return;
+    }
+    once();
+  };
+  setTimeout(deadline, 500);
   const tick = () => {
     if (!el.isConnected) return;
     const top = el.getBoundingClientRect().top;
