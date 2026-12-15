@@ -194,7 +194,7 @@ export function Feed({
   useEffect(() => {
     if (mode === 'strike' || mode === 'meeting' || mode === 'test') armLanding();
   }, [mode, armLanding]);
-  const landOwnPost = async ({ post, toLog = false, announcement, goTo = false }: { post?: Post; toLog?: boolean; announcement?: EventKind; goTo?: boolean }) => {
+  const landOwnPost = async ({ post, toLog = false, announcement, goTo = false, own = false }: { post?: Post; toLog?: boolean; announcement?: EventKind; goTo?: boolean; own?: boolean }) => {
     try {
       if (hasNewer && onJumpToNewest) await onJumpToNewest();
       else if (!post) await queryClient.invalidateQueries({ queryKey: postsQueryKey(initiativeId) });
@@ -205,6 +205,7 @@ export function Feed({
     setPostedNonce((n) => n + 1);
     if (announcement) landing.land(announcement, post ?? null);
     else if (goTo && post) landing.land(null, post);
+    else if (own && post) landing.land(null, post, true);
     else if (toLog) toLogEnd();
   };
   const testRunning = useMajorityTest(initiativeId) !== null;
@@ -279,7 +280,7 @@ export function Feed({
       setUpdateImage(null);
       setUpdatePdf(null);
       setUpdateError('');
-      void landOwnPost({ post });
+      void landOwnPost({ post, own: true });
     },
     onError: (err) => {
       setUpdateError(composerError(err, 'organizerFeed.errorGeneric'));
@@ -312,7 +313,7 @@ export function Feed({
       setReplyContent('');
       setReplyError('');
       setMode('update');
-      void landOwnPost({ post });
+      void landOwnPost({ post, own: true });
     },
     onError: (err) => setReplyError(composerError(err, 'organizerFeed.errorGeneric')),
   });

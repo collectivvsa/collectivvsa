@@ -3,7 +3,7 @@
 // be searched, as in the app.
 import type { DemoAction, DemoOverlay } from '../server';
 import type { DemoSession } from '../recording';
-import { bare, eachObject, hasCursor, isObject, newId, ok, parseBody, queryOf, text, type DemoContext, type DemoModule, type Json } from './kit';
+import { QUIET_READ, bare, eachObject, hasCursor, isObject, newId, ok, parseBody, queryOf, text, type DemoContext, type DemoModule, type Json } from './kit';
 import { matchesNeedle, snippetAround } from '../../lib/searchMatch';
 
 const MEMBER_THREAD = /^\/initiatives\/[^/]+\/team-thread$/;
@@ -306,7 +306,7 @@ export function conversationsModule(ctx: DemoContext): DemoModule {
 
   // How many conversations wait on the organizing team, counted as the server counts them: one stops
   // counting once its newest messages are opened or the team has answered it.
-  const openedAt = new Map<string, string>();
+  const openedAt = ctx.opened;
   const threadNow = (t: Json): Json => {
     const handle = String(t.memberHandle);
     const mine = (added.get(`team:${handle}`) ?? []).filter((a) => !deleted.has(a.message.id as string));
@@ -317,7 +317,8 @@ export function conversationsModule(ctx: DemoContext): DemoModule {
     return { ...t, lastAt, lastFromMember, unread: lastFromMember && !(opened !== undefined && Date.parse(opened) >= Date.parse(lastAt)) };
   };
   const openedOverlay: DemoOverlay = (request, session, response) => {
-    const m = session === 'organizer' && request.method === 'GET' && !hasCursor(request.path) ? LEAD_THREAD.exec(bare(request.path)) : null;
+    const quiet = request.token === QUIET_READ;
+    const m = session === 'organizer' && request.method === 'GET' && !quiet && !hasCursor(request.path) ? LEAD_THREAD.exec(bare(request.path)) : null;
     if (m) openedAt.set(decodeURIComponent(m[1]!), ctx.now());
     return response;
   };

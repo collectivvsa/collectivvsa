@@ -52,6 +52,21 @@ export function jumpToPost(postId: string, anchorPrefix = 'post'): boolean {
   return true;
 }
 
+export function showOwnPost(postId: string): boolean {
+  const el = typeof document !== 'undefined' ? document.getElementById(`post-${postId}`) : null;
+  if (!el) return false;
+  try {
+    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } catch {
+  }
+  flashWhenSettled(el);
+  return true;
+}
+
+export function flashWhenSettled(el: HTMLElement): void {
+  whenSettled(el, () => flashPost(el));
+}
+
 function whenSettled(el: HTMLElement, then: () => void): void {
   let fired = false;
   const once = () => {

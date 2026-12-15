@@ -1,14 +1,16 @@
 // After a lead schedules a strike or a meeting, starts a structure test or posts a poll, the chat goes to
-// that post and marks it, the way it goes to an ended event's record.
+// that post and marks it, the way it goes to an ended event's record. A message the writer sends is marked
+// where it is, the chat moving only as far as it takes to show it.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Post } from '../../api/types';
 import { announcementKind, type EventKind } from './announcementLinks';
+import { showOwnPost } from './threadView';
 import type { Seek } from './useSeekPost';
 
 export const LANDING_WAIT_MS = 8000;
 
 type Target = Pick<Post, 'id' | 'createdAt'>;
-type Landing = { kind: EventKind | null; post: Target | null; nonce: number };
+type Landing = { kind: EventKind | null; post: Target | null; nonce: number; near: boolean };
 
 export function newAnnouncement(posts: readonly Post[], kind: EventKind, before: ReadonlySet<string> | null): Post | null {
   if (!before) return null;
@@ -30,7 +32,7 @@ export function useAnnouncementLanding({
   onMissed?: () => void;
 }): {
   arm: () => void;
-  land: (kind: EventKind | null, post?: Target | null) => void;
+  land: (kind: EventKind | null, post?: Target | null, near?: boolean) => void;
 } {
   const latest = useRef(posts);
   latest.current = posts;
@@ -43,10 +45,10 @@ export function useAnnouncementLanding({
   const arm = useCallback(() => {
     before.current = new Set(latest.current.filter((post) => announcementKind(post) !== null).map((post) => post.id));
   }, []);
-  const land = useCallback((kind: EventKind | null, post: Target | null = null) => {
+  const land = useCallback((kind: EventKind | null, post: Target | null = null, near = false) => {
     if (kind === null && post === null) return;
     counter.current += 1;
-    setLanding({ kind, post, nonce: counter.current });
+    setLanding({ kind, post, nonce: counter.current, near });
   }, []);
 
   useEffect(() => {
@@ -58,6 +60,7 @@ export function useAnnouncementLanding({
         : null;
     if (!target) return;
     setLanding(null);
+    if (landing.near && showOwnPost(target.id)) return;
     seek({ id: target.id, createdAt: target.createdAt });
   }, [landing, posts, seek]);
 

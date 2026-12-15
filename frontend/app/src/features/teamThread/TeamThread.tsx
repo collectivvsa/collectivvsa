@@ -43,6 +43,7 @@ import { SearchPanel } from '../search/SearchPanel';
 import { toChatBatch } from '../search/chatMatches';
 import { useChatSeek } from '../search/useChatSeek';
 import { useSupportThread } from '../support/useSupportThread';
+import { useOwnMessageFlash } from '../chat/useOwnMessageFlash';
 import { EmojiPickerButton, useCursorInsert } from '../../components/EmojiPicker';
 import { formatDateTime } from '../../i18n/dates';
 import { TeamMessageRow } from './TeamMessageRow';
@@ -124,6 +125,7 @@ function TeamChat({
 
   const { messages, loadOlder, loadNewer, loadNewest, toPresent, beginWrite, hasMore, hasNewer, isLoadingOlder, isLoadingNewer, query } =
     useSupportThread<TeamMessage>(queryKey, fetchPage, { enabled: active });
+  const flashOwnMessage = useOwnMessageFlash(messages);
   const goToMessage = useChatSeek({ loadOlder, hasMore });
   const servedSeek = useRef(0);
   useEffect(() => {
@@ -171,6 +173,7 @@ function TeamChat({
       refreshCounts();
       await toPresent();
       setPostedNonce((n) => n + 1);
+      flashOwnMessage(sent.id);
     },
     onError: (err) => setError(sealingLockedMessage(t, err) ?? describeError(t, err, 'organizerFeed.errorGeneric')),
   });
@@ -188,6 +191,7 @@ function TeamChat({
       refreshCounts();
       await toPresent();
       setPostedNonce((n) => n + 1);
+      flashOwnMessage(sent.id);
     },
     onError: meetingError,
   });

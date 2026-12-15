@@ -56,7 +56,11 @@ export interface DemoContext {
   addPost(session: DemoSession, channel: Channel, post: Json): void;
   overlaid(request: DemoRequest, session: DemoSession, response: unknown): unknown;
   now(): string;
+  read(session: DemoSession, path: string): unknown;
+  opened: Map<string, string>;
 }
+
+export const QUIET_READ = 'demo-quiet-read';
 
 export const newId = () => crypto.randomUUID();
 

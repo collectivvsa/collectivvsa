@@ -19,6 +19,7 @@ import { REPORT_THREADS_KEY, useReportThreadList } from './reportThreadsQuery';
 import { formatDateTime } from '../../i18n/dates';
 import { SupportMessageRow } from './SupportMessageRow';
 import { useSupportThread } from './useSupportThread';
+import { useOwnMessageFlash } from '../chat/useOwnMessageFlash';
 import { ChatLog } from '../feed/ChatLog';
 import { AnchoredChat } from '../chat/AnchoredChat';
 import { AnchorToggle } from '../chat/AnchorToggle';
@@ -205,6 +206,7 @@ function ReportConversation({
   );
   const { messages, loadOlder, loadNewer, loadNewest, toPresent, beginWrite, hasMore, hasNewer, isLoadingOlder, isLoadingNewer, query } =
     useSupportThread(queryKey, fetchPage);
+  const flashOwnMessage = useOwnMessageFlash(messages);
   const goToMessage = useChatSeek({ loadOlder, hasMore });
 
   const openMarker = useOpenMarker(thread.readAt ?? EPOCH, true);
@@ -231,6 +233,7 @@ function ReportConversation({
       void queryClient.invalidateQueries({ queryKey: REPORT_THREADS_KEY });
       await toPresent();
       setPostedNonce((n) => n + 1);
+      flashOwnMessage(sent.id);
     },
     onError: (err) => setError(describeError(t, err, 'support.errorGeneric')),
   });

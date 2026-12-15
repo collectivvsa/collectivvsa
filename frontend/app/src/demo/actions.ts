@@ -2,13 +2,14 @@
 // in, signing up for a shift, agreeing, answering a poll and posting, with each other area's in its module.
 import type { DemoRecording, DemoSession } from './recording';
 import type { DemoAction, DemoOverlay, DemoRequest, DemoSimulation } from './server';
-import { AUDIENCE, bare, eachObject, hasCursor, isObject, newId, ok, parseBody, queryOf, text, type Channel, type DemoContext, type DemoModule, type Json } from './acts/kit';
+import { AUDIENCE, QUIET_READ, bare, eachObject, hasCursor, isObject, newId, ok, parseBody, queryOf, text, type Channel, type DemoContext, type DemoModule, type Json } from './acts/kit';
 import { documentsModule } from './acts/documents';
 import { postsModule } from './acts/posts';
 import { conversationsModule } from './acts/conversations';
 import { groupModule } from './acts/group';
 import { settingsModule } from './acts/settings';
 import { eventsModule } from './acts/events';
+import { dataTabModule, type DataTabContext, type DemoWrite } from './acts/dataTab';
 
 const COMMIT = /^\/initiatives\/[^/]+\/(strike|meeting|pledge|test)\/(commit|withdraw)$/;
 const SHIFT = /^\/strike\/shifts\/([^/]+)\/(signup|withdraw)$/;
@@ -570,7 +571,43 @@ export function demoSimulation(recording: DemoRecording): DemoSimulation {
     for (const overlay of allOverlays) out = overlay(request, session, out);
     return out;
   };
-  const ctx: DemoContext & CommitmentReset = {
+  const writeLog: Array<{ session: DemoSession; write: DemoWrite }> = [];
+  const logged = (action: DemoAction): DemoAction => (request, session) => {
+    const answer = action(request, session);
+    if (answer && request.method !== 'GET' && answer.status < 300) {
+      writeLog.push({ session, write: { method: request.method, path: request.path, body: parseBody(request), at: new Date().toISOString() } });
+    }
+    return answer;
+  };
+  let readActions: DemoAction[] = [];
+  let readFallbacks: DemoAction[] = [];
+  const recordedAnswer = (session: DemoSession, path: string): unknown => {
+    let exact: unknown;
+    let near: unknown;
+    for (const x of recording.exchanges) {
+      if (x.session !== session || x.method !== 'GET' || x.status >= 300) continue;
+      if (x.path === path) exact = x.response;
+      else if (bare(x.path) === bare(path) && !hasCursor(x.path) && !queryOf(x.path).has('heads')) near = x.response;
+    }
+    return exact !== undefined ? exact : near;
+  };
+  const ctx: DemoContext & CommitmentReset & DataTabContext = {
+    writes: (session) => writeLog.filter((w) => w.session === session).map((w) => w.write),
+    opened: new Map<string, string>(),
+    read: (session, path) => {
+      const request: DemoRequest = { method: 'GET', path, token: QUIET_READ, body: null };
+      for (const action of readActions) {
+        const answer = action(request, session);
+        if (answer) return answer.status < 300 ? overlaid(request, session, structuredClone(answer.response)) : null;
+      }
+      const recorded = recordedAnswer(session, path);
+      if (recorded !== undefined) return overlaid(request, session, structuredClone(recorded));
+      for (const fallback of readFallbacks) {
+        const answer = fallback(request, session);
+        if (answer) return answer.status < 300 ? overlaid(request, session, structuredClone(answer.response)) : null;
+      }
+      return null;
+    },
     recording,
     lastAnswer,
     recordedSelf,
@@ -596,10 +633,13 @@ export function demoSimulation(recording: DemoRecording): DemoSimulation {
     groupModule(ctx),
     settingsModule(ctx),
     eventsModule(ctx),
+    dataTabModule(ctx),
   ];
   for (const m of modules) allOverlays.push(...(m.overlays ?? []));
+  readActions = modules.flatMap((m) => m.actions ?? []);
+  readFallbacks = modules.flatMap((m) => m.fallbacks ?? []);
   return {
-    actions: modules.flatMap((m) => m.actions ?? []),
+    actions: modules.flatMap((m) => m.actions ?? []).map(logged),
     overlays: allOverlays,
     fallbacks: modules.flatMap((m) => m.fallbacks ?? []),
   };

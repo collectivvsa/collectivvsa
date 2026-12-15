@@ -31,6 +31,7 @@ import { ChatLog } from '../features/feed/ChatLog';
 import { NewMessagesDivider, NEW_DIVIDER_SELECTOR } from '../features/feed/NewMessagesDivider';
 import { SupportMessageRow } from '../features/support/SupportMessageRow';
 import { useSupportThread } from '../features/support/useSupportThread';
+import { useOwnMessageFlash } from '../features/chat/useOwnMessageFlash';
 import { useReadMarker } from '../features/feed/useReadMarker';
 import { useAdminAuth } from './AdminAuthContext';
 import { formatDateTime } from '../i18n/dates';
@@ -101,6 +102,7 @@ function Thread({ handle, onOpenNext }: { handle: string; onOpenNext?: () => voi
   );
   const { messages, loadOlder, loadNewer, loadNewest, toPresent, beginWrite, hasMore, hasNewer, isLoadingOlder, isLoadingNewer, query } =
     useSupportThread(queryKey, fetchPage);
+  const flashOwnMessage = useOwnMessageFlash(messages);
 
   const goToMessage = useChatSeek({ loadOlder, hasMore });
 
@@ -127,6 +129,7 @@ function Thread({ handle, onOpenNext }: { handle: string; onOpenNext?: () => voi
       setError('');
       await toPresent();
       setPostedNonce((n) => n + 1);
+      flashOwnMessage(sent.id);
     },
     onError: (err) => {
       setError(

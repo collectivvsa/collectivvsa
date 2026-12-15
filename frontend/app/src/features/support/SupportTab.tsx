@@ -25,6 +25,7 @@ import { NewMessagesDivider, NEW_DIVIDER_SELECTOR } from '../feed/NewMessagesDiv
 import { useOpenMarker } from '../feed/openMarker';
 import { SupportMessageRow } from './SupportMessageRow';
 import { useSupportThread } from './useSupportThread';
+import { useOwnMessageFlash } from '../chat/useOwnMessageFlash';
 import { SearchPanel } from '../search/SearchPanel';
 import { toChatBatch } from '../search/chatMatches';
 import { useChatSeek } from '../search/useChatSeek';
@@ -59,6 +60,7 @@ export function SupportTab({
   );
   const { messages, loadOlder, loadNewer, loadNewest, toPresent, beginWrite, hasMore, hasNewer, isLoadingOlder, isLoadingNewer, query } =
     useSupportThread(queryKey, fetchPage);
+  const flashOwnMessage = useOwnMessageFlash(messages);
   const goToMessage = useChatSeek({ loadOlder, hasMore });
 
   const openMarker = useOpenMarker(readAt, markerReady);
@@ -98,6 +100,7 @@ export function SupportTab({
       setError('');
       await toPresent();
       setPostedNonce((n) => n + 1);
+      flashOwnMessage(sent.id);
     },
     onError: (err) => {
       setError(describeError(t, err, 'support.errorGeneric'));

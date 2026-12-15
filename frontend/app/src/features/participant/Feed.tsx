@@ -154,6 +154,7 @@ export function Feed({
   );
   const leadNames = useLeadNames(initiativeId);
   const { seek, seeking, missing } = useSeekPost({ onLoadOlder, hasMore, loadAround });
+  const landing = useAnnouncementLanding({ posts, seek });
   useEffect(() => {
     if (!seekRequest) return;
     seek({ id: seekRequest.id, createdAt: seekRequest.createdAt });
@@ -241,6 +242,7 @@ export function Feed({
       setComposerError('');
       setReplyTarget(null);
       void landOwnPost(post, channel);
+      landing.land(null, post, true);
     },
     onError: (err) => {
       if (err instanceof ApiError && err.code === 'chat_disabled') {
@@ -268,7 +270,6 @@ export function Feed({
     enabled: showVerifiedModes,
   });
   const eventError = (err: unknown, genericKey: string) => composerErrorMessage(t, err, genericKey);
-  const landing = useAnnouncementLanding({ posts, seek });
   const { arm: armLanding } = landing;
   useEffect(() => {
     if (verifiedMode === 'meeting' || verifiedMode === 'test' || verifiedMode === 'strike') armLanding();
@@ -292,6 +293,7 @@ export function Feed({
       setRoomMode('message');
       setRoomMeetingError('');
       void landOwnPost(post, 'room');
+      landing.land(null, post);
     },
     onError: (err) => setRoomMeetingError(composerErrorMessage(t, err, 'participantFeed.errorGeneric')),
   });
