@@ -149,8 +149,8 @@ export function postsModule(ctx: DemoContext): DemoModule {
     return { ...response, bookmarks: list };
   };
 
-  // Closing the note that usernames are not checked, or a note that a message was removed, keeps it closed
-  // until a reload.
+  // Closing the note that anyone can choose any username, or a note that a message was removed, keeps it
+  // closed until a reload.
   const identityDismissed = new Map<DemoSession, string>();
   const dismissIdentity: DemoAction = (request, session) => {
     if (request.method !== 'POST' || !IDENTITY_DISMISS.test(bare(request.path)) || session === 'anonymous') return null;

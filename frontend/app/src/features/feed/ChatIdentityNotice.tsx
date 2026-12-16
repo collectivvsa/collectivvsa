@@ -1,5 +1,5 @@
-// The safety note at the top of a chat that usernames are not checked, so a real name is a claim. Once
-// dismissed, it stays away for seven days.
+// The safety note at the top of a chat that anyone can choose any username, so a real name is a claim.
+// Once dismissed, it stays away for seven days.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
