@@ -2,8 +2,9 @@ The CollectivvsA look
 
 Copyright (C) 2026 CollectivvsA LLC. All rights reserved.
 
-The files in this folder draw the CollectivvsA look: its marks, drawings and illustrations. They are published so
-that anyone can rebuild collectivvsa.com from this repository and check that the site serves exactly what was built.
+The files in this folder and its subfolders draw the CollectivvsA look: its marks, drawings and illustrations. They
+are published so that anyone can rebuild collectivvsa.com from this repository and check that the site serves
+exactly what was built.
 
 They are not covered by the licence of the rest of this repository (GNU AGPL, version 3). You may read them, and
 build them together with this repository to compare the result with what collectivvsa.com serves. Any other use,
