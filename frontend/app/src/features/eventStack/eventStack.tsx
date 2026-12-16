@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EventStackItemFrame } from './EventStackItemFrame';
+import { ItemContext } from './stackFold';
 import { useFoldWhenAway } from './useFoldWhenAway';
 
 interface Registered {
@@ -22,11 +23,8 @@ interface StackApi {
 
 const StackContext = createContext<StackApi | null>(null);
 const LINK = 'bg-transparent border-none px-0 text-[13px] font-semibold text-muted underline underline-offset-2 hover:text-text cursor-pointer';
-const ItemContext = createContext<{ folded: boolean } | null>(null);
 
-export function useStackFold(): { folded: boolean } | null {
-  return useContext(ItemContext);
-}
+export { useStackFold, StackFoldShown } from './stackFold';
 
 function inPageOrder(items: readonly Registered[]): Registered[] {
   return [...items].sort((a, b) => {

@@ -38,3 +38,32 @@
     transition: none;
   }
 }
+
+:root[data-theme='collectivvsa'] {
+  --roll-light: #322c22;
+  --roll-shade: #17140e;
+  --roll-end: #1c1913;
+}
+:root[data-theme='collectivvsa'].light {
+  --roll-light: #f9f4e8;
+  --roll-shade: #dcd2ba;
+  --roll-end: #e2d8bf;
+}
+:root[data-theme='collectivvsa'] .event-stack-roll,
+:root[data-theme='collectivvsa'] .event-stack-roll-moving {
+  position: absolute;
+  transform: translateY(-50%);
+  pointer-events: none;
+  filter: drop-shadow(5px 5px 0 var(--color-border));
+}
+:root[data-theme='collectivvsa'] .event-stack-roll {
+  left: -2px;
+  right: -2px;
+  top: calc(100% + 2px);
+  z-index: 2;
+}
+:root[data-theme='collectivvsa'] .event-stack-roll-moving {
+  left: 0;
+  right: 0;
+  z-index: 70;
+}
