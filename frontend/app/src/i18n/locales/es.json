@@ -1991,7 +1991,7 @@
     "replyQuotedPoll": "Encuesta: {{question}}",
     "loadingOlder": "Cargando mensajes anteriores…",
     "newDivider": "Nuevo",
-    "identityNotice": "Cualquiera puede elegir un nombre de usuario, incluso un nombre real, pero los nombres de usuario no se comprueban. Si la identidad te importa, confírmala en persona o a través de alguien que ambos conozcan.",
+    "identityNotice": "Los nombres de usuario no se comprueban: cualquiera puede usar cualquier nombre, incluso uno real.",
     "dismissNotice": "Descartar",
     "frozenNotice": "Publicar está pausado temporalmente para todo el mundo mientras el equipo de CollectivvsA revisa un reporte. Se reanuda cuando se levante la pausa.",
     "loadError": "No se pudo cargar el muro. Revisa tu conexión y vuelve a intentarlo.",

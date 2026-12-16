@@ -54,7 +54,6 @@
   position: absolute;
   transform: translateY(-50%);
   pointer-events: none;
-  filter: drop-shadow(5px 5px 0 var(--color-border));
 }
 :root[data-theme='collectivvsa'] .event-stack-roll {
   left: -2px;

@@ -3382,7 +3382,7 @@
     "replyQuotedPoll": "Poll: {{question}}",
     "loadingOlder": "Loading earlier messages…",
     "newDivider": "New",
-    "identityNotice": "Anyone can choose a username, including a real name, but usernames aren't checked. If identity matters to you, confirm it in person or through someone you both know.",
+    "identityNotice": "Usernames aren't checked: anyone can use any name, even a real one.",
     "dismissNotice": "Dismiss",
     "frozenNotice": "Posting is temporarily paused for everyone while the CollectivvsA team reviews a report. It resumes when the pause is lifted.",
     "loadError": "Couldn't load the feed. Check your connection and try again.",

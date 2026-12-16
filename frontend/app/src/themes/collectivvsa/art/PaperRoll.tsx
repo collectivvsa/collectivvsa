@@ -5,6 +5,8 @@ import { flushSync } from 'react-dom';
 
 const TURNS = 1.75;
 const SPIN_DEG = 540;
+const PAD = 12;
+const SHADOW = 5;
 
 function spiral(r: number, turns: number, r0: number): string {
   const end = Math.PI;
@@ -64,26 +66,38 @@ export function PaperRoll({
     );
     const r = Math.max(0, ry - 2.4);
     const angle = (1 - d / full) * SPIN_DEG;
+    const ink = 'var(--color-border)';
     drawing = (
-      <svg className="absolute left-0 top-0 h-full w-full overflow-visible" xmlns="http://www.w3.org/2000/svg">
+      <svg
+        className="absolute"
+        style={{ left: -PAD, top: -PAD, width: `calc(100% + ${2 * PAD}px)`, height: `calc(100% + ${2 * PAD}px)` }}
+        xmlns="http://www.w3.org/2000/svg"
+      >
         <defs>
           <clipPath id={clipId}>
             <path d={`${outline} Z`} />
           </clipPath>
         </defs>
-        <g clipPath={`url(#${clipId})`}>
-          {band(0, 0.24, 'var(--roll-light)')}
-          {band(0.24, 0.62, 'var(--color-surface)')}
-          {band(0.62, 1, 'var(--roll-shade)')}
-        </g>
-        <path d={outline} style={{ fill: 'none', stroke: 'var(--color-border)', strokeWidth: 2, strokeLinejoin: 'round' }} />
-        <ellipse cx={xr} cy={d / 2} rx={rx} ry={ry} style={{ fill: 'var(--roll-end)', stroke: 'var(--color-border)', strokeWidth: 2 }} />
-        <g transform={`translate(${xr} ${d / 2}) scale(${(rx / ry).toFixed(4)} 1) rotate(${angle.toFixed(1)})`}>
-          <path
-            d={spiral(r, TURNS, 0.18 * r)}
-            vectorEffect="non-scaling-stroke"
-            style={{ fill: 'none', stroke: 'var(--color-border)', strokeWidth: 1.5, strokeLinecap: 'round' }}
-          />
+        <g transform={`translate(${PAD} ${PAD})`}>
+          <g transform={`translate(${SHADOW} ${SHADOW})`} style={{ fill: ink, stroke: ink }}>
+            <path d={`${outline} Z`} style={{ stroke: 'none' }} />
+            <path d={outline} style={{ fill: 'none', strokeWidth: 2, strokeLinejoin: 'round' }} />
+            <ellipse cx={xr} cy={d / 2} rx={rx} ry={ry} style={{ strokeWidth: 2 }} />
+          </g>
+          <g clipPath={`url(#${clipId})`}>
+            {band(0, 0.24, 'var(--roll-light)')}
+            {band(0.24, 0.62, 'var(--color-surface)')}
+            {band(0.62, 1, 'var(--roll-shade)')}
+          </g>
+          <path d={outline} style={{ fill: 'none', stroke: ink, strokeWidth: 2, strokeLinejoin: 'round' }} />
+          <ellipse cx={xr} cy={d / 2} rx={rx} ry={ry} style={{ fill: 'var(--roll-end)', stroke: ink, strokeWidth: 2 }} />
+          <g transform={`translate(${xr} ${d / 2}) scale(${(rx / ry).toFixed(4)} 1) rotate(${angle.toFixed(1)})`}>
+            <path
+              d={spiral(r, TURNS, 0.18 * r)}
+              vectorEffect="non-scaling-stroke"
+              style={{ fill: 'none', stroke: ink, strokeWidth: 1.5, strokeLinecap: 'round' }}
+            />
+          </g>
         </g>
       </svg>
     );
