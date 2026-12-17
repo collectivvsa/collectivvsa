@@ -22,6 +22,7 @@ import { lookupEntraTenant } from './entraDiscovery.js';
 import { SsoCodeRefusedError, exchangeCodeForIdToken } from './tokenExchange.js';
 import { verifySsoIdToken } from './verifyIdToken.js';
 import { ssoClaimLogFields } from './claimLog.js';
+import { countHourly } from '../../lib/requestLogKind.js';
 import { isAcceptedEpoch } from '../../vouch/epoch.js';
 import { decodeBlinded, membershipAlreadyVerified, membershipVerifyOpen, verifyMembershipAndSign } from '../../vouch/membership.js';
 
@@ -160,6 +161,7 @@ export async function registerSsoRoutes(app: FastifyInstance, config: Config): P
     { schema: startQuerySchema, preHandler: ssoStartRateLimit },
     async (request, reply) => {
       const { provider, initiativeId, draftToken, returnRef, intent, epoch, blindedMessage } = request.query;
+      if (returnRef || intent === 'membership') countHourly(request);
 
       const oauthCredentials = credentialsFor(config, provider);
       if (!oauthCredentials) {

@@ -1,5 +1,5 @@
-// The operator console after sign-in: the overview, support inbox, reports, broadcasts, team chat, Team
-// tab and settings. The open tab and any case a pasted link opens are kept in the address bar.
+// The operator console after sign-in: the overview, request log, support inbox, reports, broadcasts, team
+// chat, Team tab and settings. The open tab and any case a pasted link opens are kept in the address bar.
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../components/marks';
@@ -26,6 +26,7 @@ import { ReportsInbox } from './ReportsInbox';
 import { OperatorChat, OPERATOR_CHAT_READ_KEY } from './OperatorChat';
 import { OperatorSettings } from './OperatorSettings';
 import { TeamTab } from './TeamTab';
+import { RequestsTab } from './RequestsTab';
 import { AppearancePicks } from './AppearancePicks';
 import { countUnread, peekReadMarker } from '../features/feed/useReadMarker';
 import { useAdminAuth } from './AdminAuthContext';
@@ -170,8 +171,8 @@ function QueueRow({ queue }: { queue: AdminQueueHealth }) {
   );
 }
 
-type AdminTab = 'overview' | 'support' | 'broadcast' | 'reports' | 'chat' | 'team' | 'settings';
-const ADMIN_TABS: AdminTab[] = ['overview', 'support', 'reports', 'broadcast', 'chat', 'team', 'settings'];
+type AdminTab = 'overview' | 'requests' | 'support' | 'broadcast' | 'reports' | 'chat' | 'team' | 'settings';
+const ADMIN_TABS: AdminTab[] = ['overview', 'requests', 'support', 'reports', 'broadcast', 'chat', 'team', 'settings'];
 
 // Tab badges are polled every 15 seconds: open reports, threads awaiting a reply, and teammates' messages
 // newer than this browser's read mark.
@@ -250,6 +251,7 @@ export function AdminDashboard() {
         tabs={
           [
             ['overview', t('admin.dashboard.tabOverview')],
+            ['requests', t('admin.dashboard.tabRequests')],
             ['support', t('admin.dashboard.tabSupport')],
             ['reports', t('admin.dashboard.tabReports')],
             ['broadcast', t('admin.dashboard.tabBroadcast')],
@@ -263,6 +265,11 @@ export function AdminDashboard() {
       {tab === 'overview' && (
         <TabPanel tabKey="overview">
           <OverviewTab />
+        </TabPanel>
+      )}
+      {tab === 'requests' && (
+        <TabPanel tabKey="requests">
+          <RequestsTab />
         </TabPanel>
       )}
       {tab === 'support' && (

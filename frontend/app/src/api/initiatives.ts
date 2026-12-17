@@ -83,9 +83,10 @@ export function createInitiativeDraft(params: {
   return apiFetch<{ draftToken: string }>('/initiatives/draft', { body: params });
 }
 
-// The policy version in force and the SHA-256 of each language's text, asked for with no access token.
-export function getPolicyVersion() {
-  return apiFetch<{
+// The policy version in force and the SHA-256 of each language's text. A signed-in app asks with its access
+// token, so the server's request log counts the call per hour instead of listing when it was made.
+export function getPolicyVersion(fetcher: Fetcher = apiFetch) {
+  return fetcher<{
     version: string;
     textSha256: string;
     texts?: Record<string, string>;

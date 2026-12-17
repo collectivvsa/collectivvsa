@@ -2907,6 +2907,25 @@
       "tooManyAttempts": "Demasiados intentos con estas palabras. Empieza de nuevo para obtener otras."
     }
   },
+  "requestLog": {
+    "intro": "Llamadas al servidor en los últimos 7 días. Las páginas públicas, los inicios de sesión y los errores se muestran uno por uno. Lo que hacen integrantes y quien organiza con la sesión iniciada se cuenta por hora, para que ninguna hora exacta muestre cuándo alguien usó la aplicación.",
+    "colTime": "Hora",
+    "colCall": "Llamada",
+    "colAnswer": "Respuesta",
+    "colTook": "Duración",
+    "answerAll": "Todas",
+    "answerErrors": "Solo errores",
+    "answer4xx": "Errores del cliente (4xx)",
+    "answer5xx": "Errores del servidor (5xx)",
+    "includeConsole": "Incluir las llamadas de esta consola",
+    "burst_one": "{{n}} llamada, de {{from}} a {{to}}",
+    "burst_other": "{{n}} llamadas, de {{from}} a {{to}}",
+    "unmatched": "Dirección inexistente",
+    "loadOlder": "Cargar anteriores",
+    "hourlyHeading": "Actividad con la sesión iniciada, por hora",
+    "empty": "No hay llamadas en este intervalo.",
+    "readFailed": "No se pudo leer el registro. Vuelve a intentarlo en un minuto."
+  },
   "team": {
     "note": "Aquí aparece todo el equipo operador. Los nombres y los correos de contacto son visibles solo para el resto del equipo operador, nunca para las personas del grupo. Añade tus datos en la pestaña de Ajustes.",
     "empty": "Todavía no hay cuentas de operador.",
@@ -4113,6 +4132,7 @@
       "error": "No se pudo cargar el panel ({{code}}). Vuelve a intentarlo.",
       "aggregateNote": "Solo datos agregados, por diseño. Aquí no hay ningún desglose por empleador ni por persona, ni siquiera para el equipo operador.",
       "tabOverview": "Resumen",
+      "tabRequests": "Solicitudes",
       "tabSupport": "Soporte",
       "tabReports": "Reportes",
       "tabBroadcast": "Anuncios",
@@ -4275,6 +4295,8 @@
       "get_admin_notification_settings": "Carga el correo de avisos propio de la persona del equipo operador que inició sesión y los correos que eligió. Las personas aprobadoras no tienen acceso.",
       "put_admin_notification_settings": "Una persona del equipo operador guarda su propio correo de avisos, si quiere un correo por cada conversación de Contacto que empieza a esperar respuesta y por cada nueva publicación denunciada, y la hora y la zona horaria de un resumen diario. Las personas aprobadoras no tienen acceso.",
       "get_admin_queue_counts": "Devuelve los totales de los contadores que la consola consulta cada 15 segundos: reportes abiertos, conversaciones de soporte pendientes de respuesta, iniciativas bajo retención legal y personas autoras de publicaciones retenidas que esperan respuesta. Solo devuelve totales y no queda en el registro de accesos.",
+      "get_admin_request_log": "Muestra una por una, de la más reciente a la más antigua y por páginas, las llamadas del registro del servidor: solo páginas públicas, inicios de sesión y errores.",
+      "get_admin_request_log_hourly": "Cuenta lo que hacen integrantes y quien organiza con la sesión iniciada, por hora y por tipo de llamada, en los últimos 7 días. Sin horas exactas.",
       "post_admin_refresh": "Cambia la cookie de renovación de la consola por un nuevo token de acceso y rota la cookie, tanto para el equipo operador como para las personas aprobadoras. Una sesión inactiva durante más de 30 minutos se rechaza y se revoca.",
       "get_admin_reports": "Una persona del equipo operador ve la cola de reportes, una fila por publicación reportada, y puede filtrarla por estado, por motivo o por una agrupación anónima de autoría o de iniciativa. Cada fila trae el texto reportado, las notas de quienes reportaron y las medidas en vigor, pero nunca quién lo escribió o lo reportó ni en qué iniciativa está.",
       "get_admin_reports_ref": "Carga un caso de reporte por su referencia, con todo lo que muestra su fila en la cola. El equipo operador llega aquí desde un enlace directo o desde la referencia citada en una contranotificación.",

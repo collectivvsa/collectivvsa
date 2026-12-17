@@ -4,6 +4,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { getPolicyVersion } from './initiatives';
+import { useOptionalAuth } from '../auth/AuthContext';
 import { POLICY_VERSION } from '../config/policy';
 import { displayedPolicyLanguage, policyTextSha256 } from '../config/policyText';
 import type { PolicyTextLanguage } from '../config/policyText';
@@ -23,9 +24,11 @@ export interface PolicyGate {
 export function usePolicyGate(): PolicyGate {
   const { i18n } = useTranslation();
   const displayedLanguage = displayedPolicyLanguage(i18n.resolvedLanguage ?? i18n.language);
+  const auth = useOptionalAuth();
+  const fetcher = auth?.session ? auth.authFetch : undefined;
   const { data } = useQuery({
     queryKey: ['policy-version'],
-    queryFn: getPolicyVersion,
+    queryFn: () => getPolicyVersion(fetcher),
     staleTime: 5 * 60 * 1000,
   });
   const { data: displayedTextSha256 } = useQuery({

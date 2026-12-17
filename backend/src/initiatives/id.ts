@@ -2,8 +2,9 @@
 // lowercase letters and digits, leaving out the ones that look alike.
 import { customAlphabet } from 'nanoid';
 
-const alphabet = '23456789abcdefghjkmnpqrstuvwxyz';
-const generate = customAlphabet(alphabet, 8);
+export const INITIATIVE_ID_ALPHABET = '23456789abcdefghjkmnpqrstuvwxyz';
+export const INITIATIVE_ID_LENGTH = 8;
+const generate = customAlphabet(INITIATIVE_ID_ALPHABET, INITIATIVE_ID_LENGTH);
 
 export function generateInitiativeId(): string {
   return generate();

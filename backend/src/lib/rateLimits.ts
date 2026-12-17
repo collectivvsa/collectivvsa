@@ -24,6 +24,10 @@ export const SIGNUP_IDENTITY_LIMITS: TokenBucketLimits = { capacity: 20, refillP
 
 export const WRITE_LIMITS: TokenBucketLimits = { capacity: 120, refillPerSecond: 120 / 60 };
 
+// The operator console's request log, per operator: 20 reads, then one every three seconds, so one
+// operator cannot spend the whole project's allowance of log reads.
+export const REQUEST_LOG_LIMITS: TokenBucketLimits = { capacity: 20, refillPerSecond: 20 / 60 };
+
 export const ORGANIZER_BROADCAST_LIMITS: TokenBucketLimits = { capacity: 15, refillPerSecond: 15 / 300 };
 
 export const OPERATOR_BROADCAST_LIMITS: TokenBucketLimits = { capacity: 10, refillPerSecond: 10 / 3600 };

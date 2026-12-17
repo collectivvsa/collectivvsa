@@ -148,6 +148,43 @@ export function fetchAdminSystem(fetcher: Fetcher): Promise<AdminSystemHealth> {
   return fetcher('/admin/system');
 }
 
+// The request log's two reads: one page of the calls listed one by one, newest first, and the hourly
+// counts of what signed-in members and organizers called.
+export type RequestLogAnswer = 'all' | 'errors' | '4xx' | '5xx';
+
+export interface RequestLogRow {
+  time: string;
+  call: string;
+  status: number;
+  tookMs: number | null;
+  operator: boolean;
+  unmatched: boolean;
+}
+
+export interface RequestLogPage {
+  rows: RequestLogRow[];
+  nextPageToken: string | null;
+}
+
+export interface RequestHour {
+  hour: string;
+  rows: { call: string; answer: string; count: number }[];
+}
+
+export function fetchRequestLog(
+  fetcher: Fetcher,
+  opts: { answer: RequestLogAnswer; operator: boolean; pageToken?: string | null },
+): Promise<RequestLogPage> {
+  const params = new URLSearchParams({ answer: opts.answer });
+  if (opts.operator) params.set('operator', '1');
+  if (opts.pageToken) params.set('pageToken', opts.pageToken);
+  return fetcher<RequestLogPage>(`/admin/request-log?${params.toString()}`);
+}
+
+export function fetchRequestHours(fetcher: Fetcher): Promise<RequestHour[]> {
+  return fetcher<{ hours: RequestHour[] }>('/admin/request-log/hourly').then((r) => r.hours);
+}
+
 // How often each avatar and emblem was chosen: counts that name nobody, which the server updates every
 // five minutes.
 export interface AppearancePickCounts {

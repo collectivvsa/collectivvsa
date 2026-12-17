@@ -8,8 +8,8 @@ export type ErrorTags = Record<string, string | number | boolean>;
 let capture: ((err: unknown, tags?: ErrorTags) => void) | null = null;
 let flushFn: (() => Promise<void>) | null = null;
 
-// Turns off every kind of data the Sentry SDK could gather, and removes the request and the user from
-// each event before it is sent.
+// Turns off every kind of data the Sentry SDK could gather, removes the request and the user from each
+// event before it is sent, and leaves route errors to the error handler, which sends only server errors.
 export async function initErrorReporter(config: Config, component: string): Promise<void> {
   const dsn = process.env.SENTRY_DSN;
   if (!dsn || capture) return;
@@ -19,6 +19,7 @@ export async function initErrorReporter(config: Config, component: string): Prom
     environment: config.nodeEnv,
     release: process.env.SENTRY_RELEASE,
     tracesSampleRate: 0,
+    integrations: (defaults) => defaults.filter((integration) => integration.name !== 'Fastify'),
     dataCollection: {
       userInfo: false,
       cookies: false,

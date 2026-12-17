@@ -2040,6 +2040,7 @@
       "error": "Couldn't load the dashboard ({{code}}). Try again.",
       "aggregateNote": "Aggregate data only, by design. No breakdown by employer or person is available here, even to operators.",
       "tabOverview": "Overview",
+      "tabRequests": "Requests",
       "tabSupport": "Support",
       "tabReports": "Reports",
       "tabBroadcast": "Broadcast",
@@ -2207,6 +2208,8 @@
       "get_admin_notification_settings": "Loads the signed-in operator's own notification email and the emails they chose. Approvers are refused.",
       "put_admin_notification_settings": "An operator saves their own notification email, whether they want an email for each Contact us conversation that starts waiting and for each newly reported post, and the hour and time zone of a daily summary. Approvers are refused.",
       "get_admin_queue_counts": "Returns the badge totals the console polls every 15 seconds: open reports, support conversations awaiting a reply, initiatives under legal hold, and authors of withheld posts waiting for an answer. It returns totals only and is not access-logged.",
+      "get_admin_request_log": "Lists the server's calls one by one from its log, newest first, a page at a time: public pages, sign-in starts and errors only.",
+      "get_admin_request_log_hourly": "Counts what signed-in members and organizers do, per hour and per kind of call, for the last 7 days. No exact times.",
       "post_admin_refresh": "Trades the console's refresh cookie for a new access token and rotates the cookie, for operators and approvers alike. A session idle for more than 30 minutes is refused and revoked.",
       "get_admin_reports": "An operator lists the report queue, one row per reported post, and can filter it by status, by reason or by an anonymous author or initiative cluster. Each row carries the reported text, the reporters' notes and the enforcement in effect, but never who wrote or reported it or which initiative it is in.",
       "get_admin_reports_ref": "Loads one report case by its reference, with everything its queue row shows. Operators reach it from a deep link or from the reference quoted in a counter-notification.",
@@ -3986,6 +3989,25 @@
       "organizer": "Organizer cluster",
       "support": "Support conversation"
     }
+  },
+  "requestLog": {
+    "intro": "Calls to the server in the last 7 days. Public pages, sign-in starts and errors are listed one by one. What signed-in members and organizers do is counted per hour, so no exact time shows when someone used the app.",
+    "colTime": "Time",
+    "colCall": "Call",
+    "colAnswer": "Answer",
+    "colTook": "Took",
+    "answerAll": "All",
+    "answerErrors": "Errors only",
+    "answer4xx": "Client errors (4xx)",
+    "answer5xx": "Server errors (5xx)",
+    "includeConsole": "Include my console's calls",
+    "burst_one": "{{n}} call, {{from}} to {{to}}",
+    "burst_other": "{{n}} calls, {{from}} to {{to}}",
+    "unmatched": "No such address",
+    "loadOlder": "Load older",
+    "hourlyHeading": "Signed-in activity, per hour",
+    "empty": "No calls in this range.",
+    "readFailed": "The log couldn't be read. Try again in a minute."
   },
   "team": {
     "note": "Everyone on the operator team appears here. Names and contact emails are visible only to other operators, never to members. Add your details in the Settings tab.",

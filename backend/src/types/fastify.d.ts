@@ -13,6 +13,7 @@ import type { NotificationDigestJobData } from '../notifications/queue.js';
 import type { CloseInitiativeJobData } from '../deletion/queue.js';
 import type { PollCollapseJobData } from '../posts/pollCollapseQueue.js';
 import type { ErrorCounter } from '../admin/errorCounter.js';
+import type { RequestHours } from '../admin/requestHours.js';
 import type { AdminAccessTokenClaims } from '../admin/jwt.js';
 import type { ContentScanner } from '../posts/contentScanner.js';
 
@@ -22,6 +23,7 @@ declare module 'fastify' {
     adminDb?: Pool;
     approverDb?: Pool;
     errorCounter: ErrorCounter;
+    requestHours: RequestHours;
     redis: Redis;
     // The web server's key manager: it may encrypt, decrypt and derive under a group's keys, and never
     // destroy one.

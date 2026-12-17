@@ -55,9 +55,13 @@ import { registerApproverDb } from './plugins/approverDb.js';
 import { registerApproverRoutes } from './admin/approverRoutes.js';
 import { registerAdminRoutes } from './admin/routes.js';
 import { createErrorCounter } from './admin/errorCounter.js';
+import { createRequestHours } from './admin/requestHours.js';
+import { cloudRequestLogReader, type RequestLogReader } from './admin/requestLogReader.js';
+import { lazyRequestLogReader, registerRequestLogRoutes } from './admin/requestLogRoutes.js';
+import { requestLogKind } from './lib/requestLogKind.js';
 import { touchOrganizerActivity } from './initiatives/repository.js';
 import { countsAsLeadActivity } from './lib/leadActivity.js';
-import { serializeRequestForLog } from './lib/requestLogSerializer.js';
+import { labelRequestLog, serializeReplyForLog, serializeRequestForLog } from './lib/requestLogSerializer.js';
 import { serializeErrorForLog } from './lib/errorLogSerializer.js';
 import { configureIpHashKey } from './lib/hashClientIp.js';
 import { registerGroupKeyRoutes } from './groupKeys/routes.js';
@@ -80,7 +84,11 @@ export const INPUT_REFUSED_BY_DATABASE = new Set(['22P02', '22021', '22003', '22
 
 // Refuses to start without the token-signing secret, and keys the hashing of client IP addresses with it,
 // so rate-limit keys hold a keyed hash of an address, never the address.
-export async function buildApp(config: Config): Promise<FastifyInstance> {
+export interface BuildAppOptions {
+  requestLogReader?: RequestLogReader | null;
+}
+
+export async function buildApp(config: Config, options: BuildAppOptions = {}): Promise<FastifyInstance> {
   if (!config.jwtSigningSecret) {
     throw new Error('buildApp requires config.jwtSigningSecret — it must be built with the api (or all) workload, not a worker.');
   }
@@ -100,7 +108,11 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
       },
       serializers: {
         req: serializeRequestForLog,
+        res: serializeReplyForLog,
         err: serializeErrorForLog,
+      },
+      formatters: {
+        log: labelRequestLog,
       },
     },
   });
@@ -210,6 +222,14 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
   // the web server's operations, and the mail sender.
   await registerDb(app, config.databaseUrl);
   await registerRedis(app, config.redisUrl);
+  // The hourly counts behind the console's request log, written to Redis once a minute and once more as
+  // the server stops.
+  app.decorate('requestHours', createRequestHours(app.redis));
+  if (!config.isTest) app.requestHours.start();
+  app.addHook('onClose', async () => {
+    app.requestHours.stop();
+    await app.requestHours.flush().catch(() => undefined);
+  });
   await registerKeyManager(app, config);
   app.decorate('contentScanner', createContentScanner(config));
   await registerEmailSender(app, config);
@@ -272,6 +292,16 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
   if (config.admin) {
     await registerAdminDb(app, config.admin.databaseUrl);
     await registerAdminRoutes(app, config);
+    const view = config.admin.requestLogView;
+    await registerRequestLogRoutes(
+      app,
+      config,
+      options.requestLogReader !== undefined
+        ? options.requestLogReader
+        : view
+          ? lazyRequestLogReader(() => cloudRequestLogReader(view))
+          : null,
+    );
     if (config.complianceApproverDatabaseUrl) {
       await registerApproverDb(app, config.complianceApproverDatabaseUrl);
       await registerApproverRoutes(app, config);
@@ -282,8 +312,14 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
   await registerReportRoutes(app, config);
 
   // Counts responses by method, route pattern and status class only, for the operator console.
+  // And what signed-in members and organizers call is counted per hour for the console's request log, the
+  // only way those calls appear there.
   app.addHook('onResponse', async (request, reply) => {
     app.errorCounter.record(request.method, request.routeOptions?.url, reply.statusCode);
+    const route = request.routeOptions?.url;
+    if (route !== undefined && requestLogKind(request, reply.statusCode) === 'hourly') {
+      app.requestHours.record(request.method, route, reply.statusCode);
+    }
   });
 
   // After a change to the organizer's seat or to the organizing team succeeds, the team's apps are told.

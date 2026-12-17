@@ -395,3 +395,8 @@ export function useAuth(): AuthContextValue {
   }
   return ctx;
 }
+
+// The session when there is one, for a public read that a signed-in app still sends with its token.
+export function useOptionalAuth(): AuthContextValue | null {
+  return useContext(AuthContext);
+}
