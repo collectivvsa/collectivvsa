@@ -13,6 +13,7 @@ import { EMAIL_CONFIRM_LIMITS, EMAIL_START_LIMITS, EMAIL_START_RECIPIENT_LIMITS 
 import { normalizeEmail } from './normalizeEmail.js';
 import { confirmEmailChallenge, createEmailChallenge, generateVerificationCode } from './emailChallenge.js';
 import { openChallengeIdentity, sealChallengeIdentity } from './challengeIdentity.js';
+import { EmailSendError } from '../notifications/emailSender.js';
 
 const startSchema = {
   body: {
@@ -103,7 +104,15 @@ export async function registerOrganizerEmailRoutes(app: FastifyInstance, config:
         },
       });
 
-      await app.emailSender.sendVerificationCode({ to: normalizedEmail, code });
+      // A send the mail provider refuses is answered code_not_sent, so the organizer is told the code did not
+      // go and can pick another way to confirm. Their answers stay in the draft.
+      try {
+        await app.emailSender.sendVerificationCode({ to: normalizedEmail, code });
+      } catch (err) {
+        request.log.warn({ err }, 'organizer verification code send failed');
+        reply.code(err instanceof EmailSendError && err.recipientInactive ? 422 : 502);
+        return { error: 'code_not_sent' };
+      }
 
       reply.code(201);
       return { challengeId };

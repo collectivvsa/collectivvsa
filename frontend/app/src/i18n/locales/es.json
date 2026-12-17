@@ -1892,6 +1892,7 @@
     "errorDomainShape": "Escribe solo el dominio, como empresa.com. Es la parte de tu correo de trabajo después de la @.",
     "errorMissingEmail": "Escribe tu correo del trabajo en este dominio para que podamos enviarte un código.",
     "errorDomainMismatch": "Ese correo no pertenece al dominio que estás organizando. Usa tu correo del trabajo en esa empresa.",
+    "errorCodeNotSent": "No pudimos enviar un código a esa dirección. Revisa que esté bien escrita o elige abajo otra forma de confirmar.",
     "errorGeneric": "Algo salió mal ({{code}}). Vuelve a intentarlo.",
     "methodInPersonLabel": "Código de invitación + aval en persona",
     "methodInPersonHint": "Para lugares de trabajo donde la gente no tiene correo ni cuenta del trabajo. Cualquiera con el código puede unirse, y tú avalas en persona a tus colegas.",
@@ -4590,7 +4591,7 @@
     "eyebrow": "Un recorrido guiado",
     "heading": "Cómo funciona CollectivvsA",
     "tracksLabel": "Elige tu punto de vista",
-    "demoInvite": "¿Quieres probarlo por tu cuenta? Explora el mismo grupo inventado de las capturas de abajo, como integrante o como quien organiza. No necesitas una cuenta.",
+    "demoInvite": "Recorre cada paso aquí abajo, como quien organiza o como integrante, o explora el mismo grupo inventado en la demostración. No necesitas una cuenta.",
     "demoOpen": "Abrir la demostración",
     "tracks": {
       "organizer": "Como quien organiza",

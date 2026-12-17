@@ -9,6 +9,13 @@ export interface ExchangeCodeParams {
   codeVerifier: string;
 }
 
+export class SsoCodeRefusedError extends Error {
+  constructor(readonly providerStatus: number) {
+    super(`SSO token exchange refused with status ${providerStatus}`);
+    this.name = 'SsoCodeRefusedError';
+  }
+}
+
 export async function exchangeCodeForIdToken(params: ExchangeCodeParams): Promise<string> {
   const body = new URLSearchParams({
     grant_type: 'authorization_code',
@@ -26,6 +33,9 @@ export async function exchangeCodeForIdToken(params: ExchangeCodeParams): Promis
     signal: AbortSignal.timeout(10_000),
   });
 
+  if (res.status >= 400 && res.status < 500) {
+    throw new SsoCodeRefusedError(res.status);
+  }
   if (!res.ok) {
     throw new Error(`SSO token exchange failed with status ${res.status}`);
   }

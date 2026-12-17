@@ -76,6 +76,8 @@ import { registerOwnBookmarkHistoryRoutes } from './history/ownBookmarkRoutes.js
 import { registerOwnLabelHistoryRoutes } from './history/ownLabelRoutes.js';
 import { registerBlocklistLabelHistoryRoutes } from './history/blocklistLabelRoutes.js';
 
+export const INPUT_REFUSED_BY_DATABASE = new Set(['22P02', '22021', '22003', '22007', '22008', '22001']);
+
 // Refuses to start without the token-signing secret, and keys the hashing of client IP addresses with it,
 // so rate-limit keys hold a keyed hash of an address, never the address.
 export async function buildApp(config: Config): Promise<FastifyInstance> {
@@ -103,9 +105,16 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
     },
   });
 
-  // An unexpected error is answered only with internal_error. Its details go to the server log, and to the
-  // error reporter when one is configured.
+  // An unexpected error is answered only with internal_error, and its details go to the server log and to
+  // the error reporter when one is configured. A value the database refuses for its form (an ID that is
+  // not one, a NUL character, a number or date out of range, overlong text) is answered as invalid_input.
   app.setErrorHandler((error: FastifyError, request, reply) => {
+    const pgCode = (error as { code?: unknown }).code;
+    if (typeof pgCode === 'string' && INPUT_REFUSED_BY_DATABASE.has(pgCode)) {
+      request.log.warn({ err: error, pgCode }, 'malformed_input_reached_database');
+      reply.code(400).send({ error: 'invalid_input' });
+      return;
+    }
     const statusCode =
       typeof error.statusCode === 'number' && error.statusCode >= 400 && error.statusCode < 600
         ? error.statusCode

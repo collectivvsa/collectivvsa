@@ -1437,7 +1437,7 @@
     "eyebrow": "A guided look",
     "heading": "How CollectivvsA works",
     "tracksLabel": "Choose your view",
-    "demoInvite": "Want to try it yourself? Look around the same made-up group as in the pictures below, as a member or as the organizer. No account needed.",
+    "demoInvite": "Go through each step below, as the organizer or as a member, or look around the same made-up group in the demo. No account needed.",
     "demoOpen": "Open the demo",
     "tracks": {
       "organizer": "As the organizer",
@@ -2556,6 +2556,7 @@
     "errorDomainShape": "Enter just the domain, like company.com. That is the part of your work email after the @.",
     "errorMissingEmail": "Enter your work email at this domain so we can send you a code.",
     "errorDomainMismatch": "That email isn't at the domain you're organizing. Use your work email at that company.",
+    "errorCodeNotSent": "We couldn't send a code to that address. Check it for typos, or pick another way to confirm below.",
     "errorGeneric": "Something went wrong ({{code}}). Try again.",
     "methodInPersonLabel": "Invite code + in-person vouch",
     "methodInPersonHint": "For workplaces where people have no work email or work account. Anyone with the code can join, and you vouch for coworkers in person.",

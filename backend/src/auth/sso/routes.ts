@@ -19,13 +19,15 @@ import { generatePkcePair } from './pkce.js';
 import { getProviderEndpoints, type SsoProvider } from './providerEndpoints.js';
 import { createSsoState, consumeSsoState } from './state.js';
 import { lookupEntraTenant } from './entraDiscovery.js';
-import { exchangeCodeForIdToken } from './tokenExchange.js';
+import { SsoCodeRefusedError, exchangeCodeForIdToken } from './tokenExchange.js';
 import { verifySsoIdToken } from './verifyIdToken.js';
 import { ssoClaimLogFields } from './claimLog.js';
 import { isAcceptedEpoch } from '../../vouch/epoch.js';
 import { decodeBlinded, membershipAlreadyVerified, membershipVerifyOpen, verifyMembershipAndSign } from '../../vouch/membership.js';
 
 const CONSUMER_TENANT_GUID = '9188040d-6c67-4c5b-b112-36a304b66dad';
+
+const RETURN_REF = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const startQuerySchema = {
   querystring: {
@@ -176,7 +178,9 @@ export async function registerSsoRoutes(app: FastifyInstance, config: Config): P
       let state: string;
 
       if (returnRef) {
-        const pending = await findAwaitingWorkProof(app.db, returnRef);
+        // A reference that is not a request ID is refused before the database sees it, as the email route
+        // refuses it.
+        const pending = RETURN_REF.test(returnRef) ? await findAwaitingWorkProof(app.db, returnRef) : null;
         if (!pending) {
           reply.code(400);
           return { error: 'invalid_or_expired_return' };
@@ -298,7 +302,8 @@ export async function registerSsoRoutes(app: FastifyInstance, config: Config): P
   );
 
   // The callback trades the code for an ID token and checks its signature, audience, issuer and nonce. It
-  // logs only the claim names and the employer's domain or tenant.
+  // logs only the claim names and the employer's domain or tenant, and for a refused code the provider's
+  // name and status.
   const callbackHandler = async (
     request: FastifyRequest,
     reply: FastifyReply,
@@ -324,14 +329,28 @@ export async function registerSsoRoutes(app: FastifyInstance, config: Config): P
       }
 
       const endpoints = getProviderEndpoints(provider, config.isProduction);
-      const idToken = await exchangeCodeForIdToken({
-        tokenEndpoint: endpoints.tokenEndpoint,
-        code,
-        clientId: oauthCredentials.clientId,
-        clientSecret: oauthCredentials.clientSecret,
-        redirectUri: stateEntry.redirectUri ?? ssoRedirectUri(config),
-        codeVerifier: stateEntry.verifier,
-      });
+      let idToken: string;
+      try {
+        idToken = await exchangeCodeForIdToken({
+          tokenEndpoint: endpoints.tokenEndpoint,
+          code,
+          clientId: oauthCredentials.clientId,
+          clientSecret: oauthCredentials.clientSecret,
+          redirectUri: stateEntry.redirectUri ?? ssoRedirectUri(config),
+          codeVerifier: stateEntry.verifier,
+        });
+      } catch (err) {
+        // A code the provider refuses (made up, already used, or expired) is a failed sign-in, answered as
+        // one. The state is already spent, so the person starts again.
+        if (!(err instanceof SsoCodeRefusedError)) throw err;
+        request.log.info({ provider, providerStatus: err.providerStatus }, 'sso code refused by provider');
+        reply.code(400);
+        if (stateEntry.purpose === 'organizer_return') return { error: 'sso_code_refused', flow: 'organizer_return' };
+        if (stateEntry.purpose === 'membership_verify') {
+          return { error: 'sso_code_refused', flow: 'membership', initiativeId: stateEntry.initiativeId };
+        }
+        return { error: 'sso_code_refused' };
+      }
 
       const claims = await verifySsoIdToken({
         idToken,

@@ -316,6 +316,8 @@ export default function CreateInitiative() {
     } catch (err) {
       if (err instanceof ApiError && err.code === 'domain_mismatch') {
         setError(t('createInitiative.errorDomainMismatch'));
+      } else if (err instanceof ApiError && err.code === 'code_not_sent') {
+        setError(t('createInitiative.errorCodeNotSent'));
       } else if (err instanceof ApiError
         && (err.code === 'policy_version_mismatch' || err.code === 'policy_assent_incomplete')) {
         void queryClient.invalidateQueries({ queryKey: ['policy-version'] });
