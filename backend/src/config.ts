@@ -8,15 +8,31 @@ export interface OAuthCredentials {
   clientSecret: string;
 }
 
-// The operator console's settings: its own token-signing key, the key that encrypts each operator's
-// two-factor secret with AES-256-GCM, its database connection, the origins allowed to call it, and the log
-// view its request log reads.
+// The operator console's settings: its token-signing key, the AES-256-GCM key for operators' two-factor
+// secrets, its database connection, the origins allowed to call it, the log view its request log reads and
+// the hosting site whose downloads it shows.
 export interface AdminConfig {
   jwtSigningSecret: Buffer;
   totpEncKey: Buffer;
   databaseUrl: string;
   frontendOrigins: string[];
   requestLogView: string | null;
+  hostingSite: HostingSite | null;
+}
+
+export interface HostingSite {
+  project: string;
+  site: string;
+}
+
+// The hosting site whose hourly downloads the operator console shows, named as
+// projects/<project>/sites/<site>. Any other shape stops the server from starting.
+export function parseHostingSite(raw: string | undefined): HostingSite | null {
+  const value = raw?.trim();
+  if (!value) return null;
+  const m = /^projects\/([a-z][a-z0-9-]{4,28}[a-z0-9])\/sites\/([a-z0-9-]{1,63})$/.exec(value);
+  if (!m) throw new Error('HOSTING_SITE must name a hosting site as projects/<project>/sites/<site>.');
+  return { project: m[1]!, site: m[2]! };
 }
 
 // The log view the operator console's request log reads, when one is set. A value not shaped like a log
@@ -454,6 +470,7 @@ export function loadConfig(workload: Workload = 'all'): Config {
       totpEncKey: adminTotpKey,
       databaseUrl: adminDatabaseUrl,
       requestLogView: parseRequestLogView(process.env.REQUEST_LOG_VIEW),
+      hostingSite: parseHostingSite(process.env.HOSTING_SITE),
     };
   }
 

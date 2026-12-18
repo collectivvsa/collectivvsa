@@ -40,7 +40,7 @@ function carriesToken(request: FastifyRequest): boolean {
 export function requestLogKind(request: FastifyRequest, statusCode: number): RequestLogKind {
   if (statusCode >= 500) return 'exact';
   const route = request.routeOptions?.url;
-  const path = route ?? request.url.split('?')[0]!;
+  const path = route === undefined || route === '*' ? request.url.split('?')[0]! : route;
   const token = carriesToken(request);
   if (path === '/admin' || path.startsWith('/admin/')) {
     return route !== undefined || token ? 'operator' : 'exact';

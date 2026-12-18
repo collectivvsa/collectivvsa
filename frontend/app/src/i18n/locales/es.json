@@ -2924,7 +2924,14 @@
     "loadOlder": "Cargar anteriores",
     "hourlyHeading": "Actividad con la sesión iniciada, por hora",
     "empty": "No hay llamadas en este intervalo.",
-    "readFailed": "No se pudo leer el registro. Vuelve a intentarlo en un minuto."
+    "readFailed": "No se pudo leer el registro. Vuelve a intentarlo en un minuto.",
+    "downloadsHeading": "Descargas del sitio web, por hora",
+    "downloadsNote": "Una primera visita descarga unos 2 MB, así que las visitas son una estimación aproximada: quien vuelve casi no descarga nada, y la demostración no se distingue de la página de inicio.",
+    "colDownloaded": "Descargado",
+    "colVisits": "Primeras visitas, aproximadamente",
+    "span": "de {{from}} a {{to}}",
+    "downloadsEmpty": "No se descargó nada en los últimos 7 días.",
+    "downloadsFailed": "No se pudieron leer las descargas. Vuelve a intentarlo en un minuto."
   },
   "team": {
     "note": "Aquí aparece todo el equipo operador. Los nombres y los correos de contacto son visibles solo para el resto del equipo operador, nunca para las personas del grupo. Añade tus datos en la pestaña de Ajustes.",
@@ -4297,6 +4304,7 @@
       "get_admin_queue_counts": "Devuelve los totales de los contadores que la consola consulta cada 15 segundos: reportes abiertos, conversaciones de soporte pendientes de respuesta, iniciativas bajo retención legal y personas autoras de publicaciones retenidas que esperan respuesta. Solo devuelve totales y no queda en el registro de accesos.",
       "get_admin_request_log": "Muestra una por una, de la más reciente a la más antigua y por páginas, las llamadas del registro del servidor: solo páginas públicas, inicios de sesión y errores.",
       "get_admin_request_log_hourly": "Cuenta lo que hacen integrantes y quien organiza con la sesión iniciada, por hora y por tipo de llamada, en los últimos 7 días. Sin horas exactas.",
+      "get_admin_request_log_downloads": "Suma lo que envió el sitio web, por hora, en los últimos 7 días, según el recuento de bytes servidos que lleva Google. Nunca con más detalle que la hora.",
       "post_admin_refresh": "Cambia la cookie de renovación de la consola por un nuevo token de acceso y rota la cookie, tanto para el equipo operador como para las personas aprobadoras. Una sesión inactiva durante más de 30 minutos se rechaza y se revoca.",
       "get_admin_reports": "Una persona del equipo operador ve la cola de reportes, una fila por publicación reportada, y puede filtrarla por estado, por motivo o por una agrupación anónima de autoría o de iniciativa. Cada fila trae el texto reportado, las notas de quienes reportaron y las medidas en vigor, pero nunca quién lo escribió o lo reportó ni en qué iniciativa está.",
       "get_admin_reports_ref": "Carga un caso de reporte por su referencia, con todo lo que muestra su fila en la cola. El equipo operador llega aquí desde un enlace directo o desde la referencia citada en una contranotificación.",

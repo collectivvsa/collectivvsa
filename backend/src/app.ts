@@ -57,7 +57,8 @@ import { registerAdminRoutes } from './admin/routes.js';
 import { createErrorCounter } from './admin/errorCounter.js';
 import { createRequestHours } from './admin/requestHours.js';
 import { cloudRequestLogReader, type RequestLogReader } from './admin/requestLogReader.js';
-import { lazyRequestLogReader, registerRequestLogRoutes } from './admin/requestLogRoutes.js';
+import { lazyRequestLogReader, lazySiteDownloadsReader, registerRequestLogRoutes } from './admin/requestLogRoutes.js';
+import { cloudSiteDownloadsReader, type SiteDownloadsReader } from './admin/siteDownloads.js';
 import { requestLogKind } from './lib/requestLogKind.js';
 import { touchOrganizerActivity } from './initiatives/repository.js';
 import { countsAsLeadActivity } from './lib/leadActivity.js';
@@ -86,6 +87,7 @@ export const INPUT_REFUSED_BY_DATABASE = new Set(['22P02', '22021', '22003', '22
 // so rate-limit keys hold a keyed hash of an address, never the address.
 export interface BuildAppOptions {
   requestLogReader?: RequestLogReader | null;
+  siteDownloadsReader?: SiteDownloadsReader | null;
 }
 
 export async function buildApp(config: Config, options: BuildAppOptions = {}): Promise<FastifyInstance> {
@@ -293,6 +295,7 @@ export async function buildApp(config: Config, options: BuildAppOptions = {}): P
     await registerAdminDb(app, config.admin.databaseUrl);
     await registerAdminRoutes(app, config);
     const view = config.admin.requestLogView;
+    const site = config.admin.hostingSite;
     await registerRequestLogRoutes(
       app,
       config,
@@ -300,6 +303,11 @@ export async function buildApp(config: Config, options: BuildAppOptions = {}): P
         ? options.requestLogReader
         : view
           ? lazyRequestLogReader(() => cloudRequestLogReader(view))
+          : null,
+      options.siteDownloadsReader !== undefined
+        ? options.siteDownloadsReader
+        : site
+          ? lazySiteDownloadsReader(() => cloudSiteDownloadsReader(site))
           : null,
     );
     if (config.complianceApproverDatabaseUrl) {

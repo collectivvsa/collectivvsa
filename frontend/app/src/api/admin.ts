@@ -185,6 +185,17 @@ export function fetchRequestHours(fetcher: Fetcher): Promise<RequestHour[]> {
   return fetcher<{ hours: RequestHour[] }>('/admin/request-log/hourly').then((r) => r.hours);
 }
 
+export interface SiteDownloadHour {
+  hour: string;
+  bytes: number;
+  partial: boolean;
+}
+
+// How much the website sent, per hour, for the last 7 days: never finer than the hour.
+export function fetchSiteDownloads(fetcher: Fetcher): Promise<SiteDownloadHour[]> {
+  return fetcher<{ hours: SiteDownloadHour[] }>('/admin/request-log/downloads').then((r) => r.hours);
+}
+
 // How often each avatar and emblem was chosen: counts that name nobody, which the server updates every
 // five minutes.
 export interface AppearancePickCounts {

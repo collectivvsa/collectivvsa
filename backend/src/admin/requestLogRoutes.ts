@@ -1,5 +1,6 @@
-// The operator console's request log: the calls listed one by one, a page at a time, and what signed-in
-// members and organizers call, counted per hour. Each opening is recorded in the operator access log.
+// The operator console's request log: the calls listed one by one, a page at a time, what signed-in members
+// and organizers call, counted per hour, and how much the website sent each hour. Each opening is recorded
+// in the operator access log.
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.js';
 import { requireAdmin } from './authenticate.js';
@@ -8,6 +9,7 @@ import { rateLimit } from '../lib/rateLimitHook.js';
 import { REQUEST_LOG_LIMITS } from '../lib/rateLimits.js';
 import { RequestLogQueryError, type RequestLogAnswer, type RequestLogReader } from './requestLogReader.js';
 import { readRequestHours } from './requestHours.js';
+import type { SiteDownloadsReader } from './siteDownloads.js';
 
 interface LogQuery {
   pageToken?: string;
@@ -29,6 +31,7 @@ export async function registerRequestLogRoutes(
   app: FastifyInstance,
   config: Config,
   reader: RequestLogReader | null,
+  downloads: SiteDownloadsReader | null = null,
 ): Promise<void> {
   if (!config.admin) return;
   const authGate = requireAdmin(config.admin);
@@ -119,6 +122,38 @@ export async function registerRequestLogRoutes(
       return { hours };
     },
   );
+
+  // How much the website sent, per hour, for the last 7 days, newest hour first. It takes no period: the
+  // hour is the finest grain it ever asks Google for.
+  app.get('/admin/request-log/downloads', { preHandler: [authGate, readLimit] }, async (request, reply) => {
+    if (!downloads) {
+      reply.code(503);
+      return { error: 'site_downloads_unavailable' };
+    }
+    try {
+      const hours = await downloads();
+      if (app.adminDb) {
+        await logAdminAccess(app.adminDb, request.admin!.adminId, '/admin/request-log/downloads', 200).catch(() => undefined);
+      }
+      return { hours };
+    } catch (err) {
+      const status = (err as { response?: { status?: unknown } }).response?.status;
+      request.log.warn({ googleStatus: typeof status === 'number' ? status : null }, 'site downloads read failed');
+      reply.code(502);
+      return { error: 'site_downloads_unreadable' };
+    }
+  });
+}
+
+export function lazySiteDownloadsReader(make: () => Promise<SiteDownloadsReader>): SiteDownloadsReader {
+  let made: Promise<SiteDownloadsReader> | null = null;
+  return async (now) => {
+    made ??= make().catch((err) => {
+      made = null;
+      throw err;
+    });
+    return (await made)(now);
+  };
 }
 
 export function lazyRequestLogReader(make: () => Promise<RequestLogReader>): RequestLogReader {
