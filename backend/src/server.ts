@@ -7,11 +7,12 @@ import { buildApp } from './app.js';
 import { initErrorReporter, reportError, flushErrorReporter } from './lib/errorReporter.js';
 import { describeJobFailure } from './lib/jobFailure.js';
 import { createBullMqRedisClient } from './lib/redis.js';
+import { logConnectionErrors } from './lib/connectionErrors.js';
+import { SHUTDOWN_TIMEOUT_MS } from './lib/shutdownTimeout.js';
 import { collapseAllClosedPolls } from './posts/repository.js';
 import { POLL_COLLAPSE_QUEUE_NAME, type PollCollapseJobData } from './posts/pollCollapseQueue.js';
 import { processPollCollapseJob } from './posts/pollCollapseWorker.js';
-
-const SHUTDOWN_TIMEOUT_MS = 15_000;
+import { startPollSweep } from './posts/pollSweep.js';
 
 async function main(): Promise<void> {
   const config = loadConfig('api');
@@ -28,24 +29,19 @@ async function main(): Promise<void> {
 
   // On start and then every 15 minutes by default, collapses each closed poll into its totals and deletes
   // its per-voter answers, except while the group is frozen or under a legal hold.
-  const runPollSweep = (): void => {
-    void collapseAllClosedPolls(app.db, app.keyManager)
-      .then((n) => {
-        if (n > 0) app.log.info({ count: n }, 'collapsed closed polls (scheduled sweep)');
-      })
-      .catch((err) => app.log.warn({ err }, 'scheduled poll-collapse sweep failed'));
-  };
-  const pollSweepTimer = setInterval(runPollSweep, config.pollCollapseSweepIntervalMs);
-  pollSweepTimer.unref();
-  runPollSweep();
+  const pollSweep = startPollSweep(
+    () => collapseAllClosedPolls(app.db, app.keyManager),
+    app.log,
+    config.pollCollapseSweepIntervalMs,
+  );
 
   const pollCollapseConnection = createBullMqRedisClient(config.redisUrl);
   // Runs each poll's collapse job at its closing time, with retries.
-  const pollCollapseWorker = new Worker<PollCollapseJobData>(
+  const pollCollapseWorker = logConnectionErrors(new Worker<PollCollapseJobData>(
     POLL_COLLAPSE_QUEUE_NAME,
     (job, token) => processPollCollapseJob(app.db, app.keyManager, job, token),
     { connection: pollCollapseConnection, prefix: config.queuePrefix },
-  );
+  ), 'poll-collapse worker', app.log);
   // A failed job is logged without its ID, which names a post.
   pollCollapseWorker.on('failed', (job, err) => {
     const { tags } = describeJobFailure(POLL_COLLAPSE_QUEUE_NAME, job);
@@ -64,7 +60,7 @@ async function main(): Promise<void> {
     }, SHUTDOWN_TIMEOUT_MS);
     timer.unref();
     try {
-      clearInterval(pollSweepTimer);
+      pollSweep.stop();
       await pollCollapseWorker.close();
       pollCollapseConnection.disconnect();
       await app.close();

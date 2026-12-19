@@ -4,6 +4,7 @@ import { Redis } from 'ioredis';
 import type { WebSocket } from 'ws';
 import type { SubjectRole } from '../auth/jwt.js';
 import { reportError } from '../lib/errorReporter.js';
+import { logConnectionErrors } from '../lib/connectionErrors.js';
 
 export function initiativeChannel(initiativeId: string): string {
   return `initiative:${initiativeId}:events`;
@@ -69,7 +70,7 @@ export class RealtimeHub {
   private closed = false;
 
   constructor(redisUrl: string) {
-    this.subscriber = new Redis(redisUrl);
+    this.subscriber = logConnectionErrors(new Redis(redisUrl), 'realtime subscriber');
     this.subscriber.subscribe(DISCONNECT_SUBJECT_CHANNEL, SUBJECT_EVENT_CHANNEL).catch((err: unknown) => {
       if (this.closed) return;
       reportError(err);

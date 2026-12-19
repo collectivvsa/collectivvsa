@@ -2,6 +2,7 @@
 // inspection rather than dropped.
 import { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
+import { logConnectionErrors } from '../lib/connectionErrors.js';
 
 export const CLOSE_INITIATIVE_QUEUE_NAME = 'close-initiative';
 
@@ -14,7 +15,7 @@ export interface CloseInitiativeJobData {
 }
 
 export function createCloseInitiativeQueue(connection: Redis, prefix: string): Queue<CloseInitiativeJobData> {
-  return new Queue<CloseInitiativeJobData>(CLOSE_INITIATIVE_QUEUE_NAME, {
+  return logConnectionErrors(new Queue<CloseInitiativeJobData>(CLOSE_INITIATIVE_QUEUE_NAME, {
     connection,
     prefix,
     defaultJobOptions: {
@@ -23,7 +24,7 @@ export function createCloseInitiativeQueue(connection: Redis, prefix: string): Q
       removeOnComplete: 500,
       removeOnFail: false,
     },
-  });
+  }), 'close queue');
 }
 
 // Close jobs carry no fixed job ID, so a later group reusing an ID is never matched to an earlier,

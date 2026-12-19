@@ -2,6 +2,7 @@
 // a date, never an address, a name or any message text. The sender reads what it needs when it runs.
 import { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
+import { logConnectionErrors } from '../lib/connectionErrors.js';
 
 export const NOTIFICATION_QUEUE_NAME = 'notification-digest';
 
@@ -55,14 +56,14 @@ export type SeatRequestStage = 'requested' | 'approved';
 // No job is retried, since a retry would send again to everyone already reached. A recipient who
 // misses one notice gets the next. Records of finished and failed jobs are trimmed.
 export function createNotificationQueue(connection: Redis, prefix: string): Queue<NotificationDigestJobData> {
-  return new Queue<NotificationDigestJobData>(NOTIFICATION_QUEUE_NAME, {
+  return logConnectionErrors(new Queue<NotificationDigestJobData>(NOTIFICATION_QUEUE_NAME, {
     connection,
     prefix,
     defaultJobOptions: {
       removeOnComplete: 1000,
       removeOnFail: 2000,
     },
-  });
+  }), 'notification queue');
 }
 
 export async function enqueueNotificationDigest(

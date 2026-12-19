@@ -6,6 +6,8 @@ import { failToBoot } from './lib/bootFailure.js';
 import { loadConfig } from './config.js';
 import { createPool } from './db/pool.js';
 import { createBullMqRedisClient } from './lib/redis.js';
+import { logConnectionErrors } from './lib/connectionErrors.js';
+import { SHUTDOWN_TIMEOUT_MS } from './lib/shutdownTimeout.js';
 import { createWorkerLogger } from './lib/logger.js';
 import { initErrorReporter, reportError, flushErrorReporter } from './lib/errorReporter.js';
 import { handleJobFailure } from './lib/jobFailure.js';
@@ -17,7 +19,6 @@ import { NOTIFICATION_QUEUE_NAME, createNotificationQueue, scheduleOperatorSumma
 import { processNotificationDigest } from './notifications/processDigest.js';
 import { resolveWorkerHealthPort, startWorkerHealthServer } from './lib/workerHealthServer.js';
 
-const SHUTDOWN_TIMEOUT_MS = 15_000;
 const HEALTH_PORT = resolveWorkerHealthPort(process.env, {
   overrideVar: 'NOTIFY_WORKER_HEALTH_PORT',
   fallback: 3001,
@@ -36,7 +37,7 @@ async function main(): Promise<void> {
   const pushSender = createPushSender(config);
 
   // Takes jobs only from this deployment's queue namespace.
-  const worker = new Worker(
+  const worker = logConnectionErrors(new Worker(
     NOTIFICATION_QUEUE_NAME,
     async (job) => {
       await processNotificationDigest(
@@ -49,7 +50,7 @@ async function main(): Promise<void> {
       );
     },
     { connection, prefix: config.queuePrefix },
-  );
+  ), 'notification worker', log);
 
   const operatorQueue = createNotificationQueue(connection, config.queuePrefix);
   await scheduleOperatorSummarySweep(operatorQueue);

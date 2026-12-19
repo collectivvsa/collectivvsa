@@ -5,7 +5,9 @@ import { failToBoot } from './lib/bootFailure.js';
 import { loadConfig } from './config.js';
 import { createPool } from './db/pool.js';
 import { createBullMqRedisClient, createRedisClient } from './lib/redis.js';
+import { logConnectionErrors } from './lib/connectionErrors.js';
 import { closeQueueGracefully } from './lib/queueShutdown.js';
+import { SHUTDOWN_TIMEOUT_MS } from './lib/shutdownTimeout.js';
 import { processCloseJob } from './deletion/closeJob.js';
 import { createWorkerLogger } from './lib/logger.js';
 import { initErrorReporter, reportError, flushErrorReporter } from './lib/errorReporter.js';
@@ -30,7 +32,6 @@ import { countOverdueLegalHolds } from './compliance/legalHold.js';
 import { ADS_EVENTS_RETENTION_DAYS, purgeExpiredAdsEvents } from './ads/repository.js';
 import { resolveWorkerHealthPort, startWorkerHealthServer } from './lib/workerHealthServer.js';
 
-const SHUTDOWN_TIMEOUT_MS = 15_000;
 const HEALTH_PORT = resolveWorkerHealthPort(process.env, {
   overrideVar: 'CLOSE_WORKER_HEALTH_PORT',
   fallback: 3002,
@@ -41,17 +42,21 @@ async function main(): Promise<void> {
   const config = loadConfig('close');
   await initErrorReporter(config, 'close-worker');
   const db = createPool(config.databaseUrl);
-  const redis = createRedisClient(config.redisUrl);
+  const redis = createRedisClient(config.redisUrl, 'close worker redis');
   const bullConnection = createBullMqRedisClient(config.redisUrl);
 
   const keyManager = await createKeyManager(db, config, 'close');
-  const notificationQueue = new Queue<NotificationDigestJobData>(NOTIFICATION_QUEUE_NAME, {
-    connection: bullConnection,
-    prefix: config.queuePrefix,
-  });
+  const notificationQueue = logConnectionErrors(
+    new Queue<NotificationDigestJobData>(NOTIFICATION_QUEUE_NAME, {
+      connection: bullConnection,
+      prefix: config.queuePrefix,
+    }),
+    'close worker notification queue',
+    log,
+  );
 
   // Each close job waits briefly if the group's closure notice is still going out, then closes the group.
-  const worker = new Worker(
+  const worker = logConnectionErrors(new Worker(
     CLOSE_INITIATIVE_QUEUE_NAME,
     async (job, token) => {
       log.info({ jobId: job.id, reason: job.data.reason ?? 'closed' }, 'closing initiative');
@@ -66,7 +71,7 @@ async function main(): Promise<void> {
       });
     },
     { connection: bullConnection, prefix: config.queuePrefix },
-  );
+  ), 'close worker', log);
 
   // A failed close job is logged and reported on every attempt, with only the queue name, the attempt
   // count and whether retries are used up.
@@ -77,10 +82,14 @@ async function main(): Promise<void> {
   // Every sweep interval, and once at start: inactive groups are queued for closing, then the other
   // clean-ups below run in turn.
   const closeQueue = createCloseInitiativeQueue(bullConnection, config.queuePrefix);
-  const sweepQueue = new Queue(INACTIVITY_SWEEP_QUEUE_NAME, { connection: bullConnection, prefix: config.queuePrefix });
+  const sweepQueue = logConnectionErrors(
+    new Queue(INACTIVITY_SWEEP_QUEUE_NAME, { connection: bullConnection, prefix: config.queuePrefix }),
+    'close worker sweep queue',
+    log,
+  );
   await sweepQueue.add('sweep', {}, { repeat: { every: config.inactivitySweepIntervalMs }, jobId: 'inactivity-sweep' });
   await sweepQueue.add('sweep', {});
-  const sweepWorker = new Worker(
+  const sweepWorker = logConnectionErrors(new Worker(
     INACTIVITY_SWEEP_QUEUE_NAME,
     async () => {
       const count = await sweepInactiveInitiatives(db, closeQueue, config.inactivityAutoDeleteDays);
@@ -149,7 +158,7 @@ async function main(): Promise<void> {
       }
     },
     { connection: bullConnection, prefix: config.queuePrefix },
-  );
+  ), 'close worker sweep', log);
   sweepWorker.on('failed', (job, err) => {
     handleJobFailure(log, INACTIVITY_SWEEP_QUEUE_NAME, job, err, 'sweep job failed');
   });
