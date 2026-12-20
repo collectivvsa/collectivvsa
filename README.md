@@ -91,5 +91,8 @@ name, logo and look, and the text of its policy documents, are not covered by it
 
 ## Contributions and security
 
+The app has not yet been audited by an independent security firm. Until it is, this code is the way to check it, and
+SECURITY.md says how to report what you find.
+
 This repository does not accept outside contributions for now. To report a security problem, see
 [SECURITY.md](SECURITY.md).

@@ -12,6 +12,12 @@ export const foldWord = (word: string): string => word.normalize('NFKD').replace
 const EN_INDEX = new Map(INVITE_WORDS_EN.map((w, i) => [foldWord(w), i] as const));
 const ES_INDEX = new Map(INVITE_WORDS_ES.map((w, i) => [foldWord(w), i] as const));
 export const OVERLAP: ReadonlySet<string> = new Set([...EN_INDEX.keys()].filter((k) => ES_INDEX.has(k)));
+
+// Whether a typed text holds any word from either list, so the join page can stop the words before they are
+// sent anywhere: they are never meant to reach a server.
+export function namesAnInviteWord(text: string): boolean {
+  return text.split(/[\s,.\-_+]+/).filter(Boolean).map(foldWord).some((w) => EN_INDEX.has(w) || ES_INDEX.has(w));
+}
 const drawable = (i: number) => !OVERLAP.has(foldWord(INVITE_WORDS_EN[i]!)) && !OVERLAP.has(foldWord(INVITE_WORDS_ES[i]!));
 
 // The secret is five positions in a 2,048-word list (55 bits), drawn uniformly. English and Spanish flyers

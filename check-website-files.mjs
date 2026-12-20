@@ -28,6 +28,9 @@ export async function download(url, fetchImpl = fetch, { tries = 3, pauseMs = 10
   }
 }
 
+/** Printed under a difference from the list, because the likeliest cause is a release newer than the list. */
+export const STALE_LIST_HINT = 'the site may have been updated since this list; use the newest release.';
+
 /** A network error's message, with its cause when there is one ("fetch failed" alone says little). */
 const describe = (err) => {
   if (!(err instanceof Error)) return String(err);
@@ -72,5 +75,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const { matched, problems } = await checkWebsiteFiles(list);
   for (const problem of problems) console.log(problem);
   console.log(`${matched} files identical to the list of ${list.date}, ${problems.length} not.`);
+  if (problems.length > 0) console.log(STALE_LIST_HINT);
   process.exitCode = problems.length === 0 ? 0 : 1;
 }

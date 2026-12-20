@@ -117,6 +117,14 @@
     "reloadCta": "Reload",
     "dismissCta": "Not now"
   },
+  "inviteCard": {
+    "firstHeading": "Invite your first coworkers",
+    "firstBody": "A coworker next to you can scan this code from your screen. You can also send the link, or print the flyer.",
+    "heading": "Invite coworkers",
+    "body": "A coworker next to you can scan this code from your screen, or you can send the link.",
+    "copyLink": "Copy the link",
+    "openFlyer": "Open the flyer"
+  },
   "organizerGuide": {
     "heading": "How CollectivvsA works",
     "intro": "CollectivvsA is for the early, private stage, alongside the conversations you have in person. Tap a step to go there.",
@@ -569,7 +577,7 @@
         "signing-key-locked": "Signing key, locked",
         "random-value-used-with-the-password": "Random value used with the password",
         "session-unlock-values": "Session unlock values",
-        "invite-words": "Invite words",
+        "invite-words": "Unlock words",
         "your-copy-of-the-group-key": "Your copy of the group key",
         "your-copy-of-the-room-key": "Your copy of the room key",
         "a-copy-of-the-room-key-left-for-you": "A copy of the room key left for you",
@@ -913,9 +921,9 @@
         "the-newest-a-copy-is-kept-for-each-of-the-rooms": "The newest. A copy is kept for each of the room's keys you hold.",
         "how-many-of-the-groups-keys-your-app-made": "How many of the group's keys your app made, the first one or a new one after someone left.",
         "kept-with-each-key-and-shown-to-nobody-since": "Kept with each key and shown to nobody, since it says when a member's app was open.",
-        "a-members-app-hands-it-to-you-once-you": "A member's app hands it to you once you enter the invite words.",
-        "your-public-key-and-proof-that-you-saw-the-one-minute": "Your public key and proof that you saw the invite words, which members' apps read at the next one-minute mark. Also the words themselves, locked so only your device can open them.",
-        "your-public-key-and-a-proof-made-from-the-invite-words-so": "Your public key and a proof made from the invite words, so the app that next renews the group's key leaves you a copy at once. Replaced when your key changes.",
+        "a-members-app-hands-it-to-you-once-you": "A member's app hands it to you once you enter the unlock words.",
+        "your-public-key-and-proof-that-you-saw-the-one-minute": "Your public key and proof that you saw the unlock words, which members' apps read at the next one-minute mark. Also the words themselves, locked so only your device can open them.",
+        "your-public-key-and-a-proof-made-from-the-invite-words-so": "Your public key and a proof made from the unlock words, so the app that next renews the group's key leaves you a copy at once. Replaced when your key changes.",
         "your-app-makes-it-once-it-holds-the-groups-key": "Your app makes it once it holds the group's key.",
         "the-new-key-left-by-the-app-that-renewed-it": "The new key, left by the app that renewed it, sealed so only your device can open it. Deleted once your app keeps its own copy.",
         "you-have-not-asked-for-it": "You have not asked for it.",
@@ -942,8 +950,8 @@
         "kept-by-your-app-so-it-can-tell-when": "Kept by your app so it can tell when a handle starts writing with another key, and who on the organizing team you checked, with a safety check or a flyer's QR code. On the organizing team's apps, it also says that the group's history was sealed. Sealed to your own key, so only your device can open it.",
         "made-by-your-app-the-first-time-it-opens": "Made by your app the first time it opens another member's sealed message.",
         "each-members-app-keeps-its-own-sealed-to": "Each member's app keeps its own, sealed to their own key.",
-        "each-holds-that-members-public-key-and-proof-that-one-minute": "Each holds that member's public key and proof that they know the group's invite words. Members' apps that hold the key read the waiting ones at the next one-minute mark, to answer them.",
-        "each-holds-that-members-public-key-and-a-proof-made-from": "Each holds that member's public key and a proof made from the invite words. Only the app that renews the group's key reads them, to leave each a copy.",
+        "each-holds-that-members-public-key-and-proof-that-one-minute": "Each holds that member's public key and proof that they know the group's unlock words. Members' apps that hold the key read the waiting ones at the next one-minute mark, to answer them.",
+        "each-holds-that-members-public-key-and-a-proof-made-from": "Each holds that member's public key and a proof made from the unlock words. Only the app that renews the group's key reads them, to leave each a copy.",
         "each-holds-the-askers-public-key-and-proof-room": "Each holds the asker's public key and proof that their app holds an earlier room key. The organizing team's apps read the waiting ones at the next five-minute mark.",
         "each-holds-the-askers-public-key-and-proof-verified": "Each holds the asker's public key and proof that their app holds an earlier key. The organizing team's apps holding the newest one read the waiting ones at the next five-minute mark.",
         "the-public-half-of-your-key-pair-members-apps": "The public half of your key pair. Members' apps use it to seal the group's keys and replies to you.",
@@ -1006,7 +1014,7 @@
         "title": "Deleted-post markers"
       },
       "deviceStorage": {
-        "description": "Your browser keeps a few things on this device, not us. We cannot read them, and they leave the device only when you send them or when a vouch or a confirmation is added to your membership. An offline check-in keeps its code and the account that queued it until you reconnect. A scanned vouch keeps the vouch, its random time and a one-time pass for a full group, until the vouch is sent at your first sign-in here after that time. A confirmation with your work account or email keeps the same, without a pass, and this tab keeps it unfinished while you are away signing in with Google or Microsoft. Unused, these go after 30 days. The words for a confirmation email you send stay in this tab until it is confirmed, the tries run out or the tab closes, 30 minutes at most. While you are signed in, a copy of your private key that opens only during this session spares you your password after a reload. Signing out deletes it, and a copy left by an app closed without signing out can never be opened and is deleted the next time a group opens here. While you join by link or QR code, this tab keeps the invite words and, from a flyer, the key fingerprint of whoever on the organizing team made it, for an hour at most. After a password reset by email, it keeps a mark saying why the words are asked again, until shown. The browser also remembers which posts you read, which notices you dismissed, whether an organizer collapsed the guide, and your display settings: light or dark, language and theme.",
+        "description": "Your browser keeps a few things on this device, not us. We cannot read them, and they leave the device only when you send them or when a vouch or a confirmation is added to your membership. An offline check-in keeps its code and the account that queued it until you reconnect. A scanned vouch keeps the vouch, its random time and a one-time pass for a full group, until the vouch is sent at your first sign-in here after that time. A confirmation with your work account or email keeps the same, without a pass, and this tab keeps it unfinished while you are away signing in with Google or Microsoft. Unused, these go after 30 days. The words for a confirmation email you send stay in this tab until it is confirmed, the tries run out or the tab closes, 30 minutes at most. While you are signed in, a copy of your private key that opens only during this session spares you your password after a reload. Signing out deletes it, and a copy left by an app closed without signing out can never be opened and is deleted the next time a group opens here. While you join by link or QR code, this tab keeps the unlock words and, from a flyer, the key fingerprint of whoever on the organizing team made it, for an hour at most. After a password reset by email, it keeps a mark saying why the words are asked again, until shown. The browser also remembers which posts you read, which notices you dismissed, whether an organizer collapsed the guide, and your display settings: light or dark, language and theme.",
         "note": "Signing out clears all of it, display settings included, so a shared or work computer does not show this initiative was used there. The exception is a vouch or a confirmation still waiting: signing out asks whether to keep it, and the automatic sign-out after 30 minutes idle keeps it. Closing the initiative cannot reach your device. If someone takes it while you are signed in, treat what the app shows as exposed.",
         "title": "On this device"
       },
@@ -1521,7 +1529,7 @@
       },
       "memberFlyer": {
         "title": "Hearing about it",
-        "body": "A flyer on a wall, or a coworker on a break, can bring you in. Scan the QR code, or type the invite code and the invite words printed with it. Nobody needs your name, and the flyer records nothing about who responds.",
+        "body": "A flyer on a wall, or a coworker on a break, can bring you in. Scan the QR code, or type the invite code printed with it and then the unlock words. Nobody needs your name, and the flyer records nothing about who responds.",
         "alt": "A printed recruitment flyer carrying the initiative's message, a QR code and the invite code."
       },
       "memberJoin": {
@@ -1693,6 +1701,7 @@
     "intro": "CollectivvsA gives coworkers room to talk before anyone steps into the spotlight. It keeps as little about you as it can, and shows you exactly what it holds. What your group writes is <e>end-to-end encrypted</e>, so nobody outside the group can read it, including us. Here is what we store, what we leave out, and where the limits are.",
     "notice": "This is a plain-language guide to how the app handles your information. It does not replace the Privacy Policy or the Terms of Service, which are the documents that apply.",
     "employerLink": "What your employer can see",
+    "repoLink": "the public repository on GitHub",
     "tocLabel": "On this page",
     "detailsLabel": "See the details",
     "sections": [
@@ -1763,7 +1772,7 @@
         ],
         "bullets": [
           "Before we store your group's content, we encrypt it a second time with your initiative's own <k>key</k>, so a stolen database or backup reveals none of it.",
-          "The group's key passes only from one member's device to another, and only to a device that knows the group's invite words, which are never sent to us. That is what keeps the group's words within the group.",
+          "The group's key passes only from one member's device to another, and only to a device that knows the group's unlock words, which are never sent to us. That is what keeps the group's words within the group.",
           "Your optional notification email is encrypted with a separate contact <k>key</k>. Organizers and the CollectivvsA team cannot read it.",
           "The two <k>keys</k> we hold, the content key and the contact key, are kept in a locked vault, separate from the app's database."
         ],
@@ -1869,13 +1878,15 @@
           "Each item says whether it is stored, whether anyone authorized can read it, and whether you can see it, so you know what exists even when it is not yours to see.",
           "Open any <k>key</k> to see everything it protects in one list, so you know exactly what becomes unreadable when that key is destroyed.",
           "Everything that would be erased if you left the initiative is clearly marked.",
-          "Our rule is simple: if the app's database holds something about you, the Data tab lists it, even when the value itself has to stay hidden."
+          "Our rule is simple: if the app's database holds something about you, the Data tab lists it, even when the value itself has to stay hidden.",
+          "The app's code is public, and each release publishes a fingerprint of every file the website sends, which changes if the file is altered in any way. The fingerprints are a way to check that your browser gets exactly the publicly auditable code."
         ],
         "details": {
           "paras": [
             "Every row shows how its data is protected: a key for encrypted values, a one-way arrow for fingerprints that cannot be reversed, and a cog for the app's working data.",
             "If a value is not yours to see, the server never sends it to your browser. It is left out, not hidden in the page, so developer tools cannot uncover it.",
-            "You can page through any list to its last record, and every section shows its true total. The Data tab also describes what sits outside the initiative's own records, such as request logs, short-lived safety counters and platform-wide totals, and flags the records that follow their own retention rules after an initiative closes."
+            "You can page through any list to its last record, and every section shows its true total. The Data tab also describes what sits outside the initiative's own records, such as request logs, short-lived safety counters and platform-wide totals, and flags the records that follow their own retention rules after an initiative closes.",
+            "The fingerprints are SHA-256 hashes. The list of files and their fingerprints is in the public repository on GitHub, with a script that compares it with what the site sends your computer, and another that rebuilds the website from the public code and compares every file. A check covers what the site sends to the computer that runs it, at that moment."
           ]
         }
       },
@@ -2476,11 +2487,11 @@
       "post_initiatives_id_members_handle_verified": "The organizer or a co-organizer marks a member's identity verified in person, after a private meeting with them was marked held, or removes the mark. Only the mark and its time are kept, never who made it, and removing it takes the Verified chat away at once.",
       "get_initiatives_id_organizer_keys": "The organizer's browser fetches the organizer's own key, locked under the organizer key, so it can lock it again when making a new recovery code. Only the organizer's own session, and nothing in it opens without the organizer key.",
       "get_initiatives_id_me_keys": "A member's browser fetches the member's own key, locked under their password, so it can lock it again when making a new recovery code. Only the member's own session, and nothing in it opens without the password.",
-      "get_initiatives_id_group_keys": "A member's browser fetches its own copies of the group key, sealed to its own key, and the invite words locked under the group key. We cannot open any of it.",
-      "post_initiatives_id_group_keys": "The first app to open a group makes its key and the invite words, sealed to that member's own key. The server keeps only the first one made.",
-      "post_initiatives_id_group_keys_epochs": "Once a new group key is due, after someone leaves or is removed, an app that holds the current key makes the next one, with the same invite words locked under it and its own copy. The server keeps the first one made and never sees the key.",
-      "post_initiatives_id_group_keys_request": "A member without the group key asks for it, with their public key and a proof that they saw the invite words. The words themselves are never sent.",
-      "post_initiatives_id_group_keys_restart": "When nobody who can still sign in holds the group key, someone on the organizing team makes a new one, with new invite words locked under it and its own copy. The server checks that nobody holds the key, and never sees the new one.",
+      "get_initiatives_id_group_keys": "A member's browser fetches its own copies of the group key, sealed to its own key, and the unlock words locked under the group key. We cannot open any of it.",
+      "post_initiatives_id_group_keys": "The first app to open a group makes its key and the unlock words, sealed to that member's own key. The server keeps only the first one made.",
+      "post_initiatives_id_group_keys_epochs": "Once a new group key is due, after someone leaves or is removed, an app that holds the current key makes the next one, with the same unlock words locked under it and its own copy. The server keeps the first one made and never sees the key.",
+      "post_initiatives_id_group_keys_request": "A member without the group key asks for it, with their public key and a proof that they saw the unlock words. The words themselves are never sent.",
+      "post_initiatives_id_group_keys_restart": "When nobody who can still sign in holds the group key, someone on the organizing team makes a new one, with new unlock words locked under it and its own copy. The server checks that nobody holds the key, and never sees the new one.",
       "get_initiatives_id_room_keys": "The app of someone on the organizing team reads its own copies of the organizers' room key, the copies left for it, and whether the room has a key yet. The organizing team only.",
       "post_initiatives_id_room_keys": "The app of someone on the organizing team makes the organizers' room key the first time, sealed to its own key. The server keeps only the first one made and never sees the key.",
       "get_initiatives_id_room_keys_public_key_handle": "The app of someone on the organizing team that holds the room key reads an invitee's or another organizing team member's public key, to seal a copy to it and to show the eight words the two compare.",
@@ -2518,7 +2529,7 @@
       "post_auth_participant_recover_link_begin": "The first step of an emailed reset on end-to-end encryption: it checks the link and returns the random value the new password is derived with. Nothing is spent.",
       "post_auth_sso_callback": "The same work-account sign-in return as the GET, sent as a request body, so an organizer creating a group can include the credential their browser made without it ever being part of a web address.",
       "put_initiatives_id_group_keys_mine": "A member's app stores its own copies of the group key, locked so only that member's device can open them, once it has checked where each came from. Only the member's own row.",
-      "put_initiatives_id_group_keys_advance_request": "A member's app that holds the group key asks in advance for the next one, with the same proof of the invite words it would send after a renewal, so the app that renews the key can leave it a copy at once. Only the member's own row.",
+      "put_initiatives_id_group_keys_advance_request": "A member's app that holds the group key asks in advance for the next one, with the same proof of the unlock words it would send after a renewal, so the app that renews the key can leave it a copy at once. Only the member's own row.",
       "get_initiatives_id_group_keys_advance_requests": "When a new group key is due, the app about to make it reads the other members' requests made in advance, checks each proof itself, and leaves a copy of the new key for each one that checks. Shown only to an app holding the current key while the renewal is due.",
       "put_initiatives_id_team_write_state": "A member's app reports whether it can write to the organizing team yet, yes or no, kept under the content key without a time. The organizing team sees it in that member's conversation. Refused while the initiative is frozen, under a legal hold or closing."
     }
@@ -2652,11 +2663,15 @@
   },
   "organizerCreatedNotice": {
     "heading": "One last step",
-    "body": "These appear only once, and we cannot show them again. Store both securely: the key is how you sign in, and the recovery code is how you get a new key if the first one is lost.",
-    "inviteCodeLabel": "Share this invite code with coworkers",
-    "organizerKeyLabel": "Keep your organizer key private",
-    "recoveryCodeNote": "If the key is ever lost, this code issues a new one. It works once, and nobody can look it up for you, so store it apart from the key.",
-    "continueCta": "I've saved both, continue",
+    "shareHeading": "Share with coworkers",
+    "shareBody": "Once you're signed in, you can see these again on the flyer in Manage.",
+    "inviteCodeLabel": "Invite code",
+    "inviteWordsNote": "Coworkers enter these after the invite code. The flyer's QR code carries both.",
+    "privateHeading": "Keep private",
+    "privateBody": "You sign in with the invite code and this organizer key. The key appears only once, and we cannot show it again.",
+    "organizerKeyLabel": "Organizer key",
+    "recoveryCodeNote": "Keep the recovery code somewhere separate from the key, so losing one does not lose both.",
+    "continueCta": "I've saved the invite code, my key and recovery code, continue",
     "copy": "Copy",
     "copied": "Copied"
   },
@@ -2665,10 +2680,12 @@
     "intro": "Enter the code from a coworker or a flyer. Some groups then confirm your workplace access, and others let you join with the code alone. Neither way asks for your name.",
     "codeHint": "Ask a coworker, or find it beside the QR code on the flyer.",
     "codeLabel": "Invite code",
-    "codePlaceholder": "abc123",
+    "codePlaceholder": "k7m2x9qp",
     "submitCta": "Continue",
     "backCta": "← Back",
     "errorMissingCode": "Enter the invite code.",
+    "errorWords": "That looks like the unlock words. The app asks for them after the invite code, so enter the code first. It is 8 characters long.",
+    "errorShape": "That does not look like an invite code. Invite codes are 8 characters long.",
     "unverifiedTitle": "This workplace is not confirmed",
     "unverifiedBody": "Anyone can start an initiative like this and give it any name. You can join and read before you decide whether to post or take part.",
     "codeOnlyBody": "You count in the group's totals, though not in its confirmed ones. The organizer can choose to let only confirmed members post, and only confirmed members can become co-organizers. You can confirm later in Settings.",
@@ -2810,7 +2827,7 @@
   "organizerLogin": {
     "heading": "Organizer sign-in",
     "inviteCodeLabel": "Invite code",
-    "inviteCodePlaceholder": "ABC123",
+    "inviteCodePlaceholder": "k7m2x9qp",
     "organizerKeyLabel": "Organizer key",
     "submitCta": "Sign in",
     "submitCtaBusy": "Checking…",
@@ -2861,7 +2878,7 @@
     "contactSent": "If that initiative has an organizer notification email, a link is on its way. It works once and expires within the hour. We cannot tell you whether one was sent, because that would reveal whether this initiative exists.",
     "contactWorkWarning": "One thing worth knowing: if the address you saved is your work email, whoever runs that mailbox can read the link and take the initiative over. Use your recovery code instead if that is the case.",
     "linkHeading": "Your new organizer key",
-    "linkBody": "This link works once and expires within the hour. Press below to issue a new key. A reset link cannot open the key that unlocks your messages, so this makes you a new one too. The group's messages unlock again once you enter the invite words."
+    "linkBody": "This link works once and expires within the hour. Press below to issue a new key. A reset link cannot open the key that unlocks your messages, so this makes you a new one too. The group's messages open again once you enter the unlock words."
   },
   "signInSetting": {
     "heading": "Signing in again",
@@ -2871,12 +2888,12 @@
   },
   "participantLogin": {
     "managerHint": "Tip: in your password manager, save the username as your invite code, a slash, and then your username. It fills both boxes at once. For example:",
-    "managerHintExample": "ABC123/username",
+    "managerHintExample": "k7m2x9qp/username",
     "heading": "Member sign-in",
     "noticeAlreadyJoined": "Looks like you've already joined this initiative. Sign in below.",
     "noticeSignedUp": "Account created. Sign in to continue.",
     "inviteCodeLabel": "Invite code",
-    "inviteCodePlaceholder": "ABC123",
+    "inviteCodePlaceholder": "k7m2x9qp",
     "usernameLabel": "Username",
     "passwordLabel": "Password",
     "submitCta": "Sign in",
@@ -2959,7 +2976,7 @@
     "contactSent": "If that account has a notification email, a reset link is on its way. It works once and expires within the hour. We cannot tell you whether one was sent, because that would reveal who is in this initiative.",
     "contactWorkWarning": "One thing worth knowing: if the address you saved is your work email, whoever runs that mailbox can read the link. Use your recovery code instead if that is the case.",
     "linkHeading": "Choose a new password",
-    "linkBody": "This link works once and expires within the hour. Choose a new password to finish. A reset link cannot open your old key, so this makes you a new one. The group's messages unlock again once you enter the invite words.",
+    "linkBody": "This link works once and expires within the hour. Choose a new password to finish. A reset link cannot open your old key, so this makes you a new one. The group's messages open again once you enter the unlock words.",
     "linkError": "That link is no longer valid. It may have expired, or already been used. Ask for a new one.",
     "recoverErrorMissing": "Enter your recovery code and a new password.",
     "errorPasswordShort": "The password needs at least 8 characters.",
@@ -2967,7 +2984,7 @@
     "recoverErrorGeneric": "The code could not be used ({{code}}). Try again.",
     "forgotViaContact": "Send a reset link to your notification email",
     "forgotViaCode": "Use the recovery code you saved",
-    "forgotViaContactNote": "Only if you added a notification email in Settings. We never store a work email, so we cannot write to one. Your recovery code keeps your key. A reset link makes a new one, and the group's messages unlock again once you enter the invite words."
+    "forgotViaContactNote": "Only if you added a notification email in Settings. We never store a work email, so we cannot write to one. Your recovery code keeps your key. A reset link makes a new one, and the group's messages open again once you enter the unlock words."
   },
   "compareInfo": {
     "handOver1": "The key goes from one phone to the other sealed, so only the phone it is sealed to can open it. The safety check makes sure it is the right phone. That is why it is done in person or on a call.",
@@ -3097,9 +3114,9 @@
     "mismatch": "That is not this account's display name. Check the spelling and try again."
   },
   "inviteWords": {
-    "label": "Invite words",
-    "heading": "Enter the invite words",
-    "body": "They are printed under the invite code on the flyer, and a coworker who has them can tell you. They are not for joining: they let the other members' apps give yours the key to the group's messages. They are never sent to us.",
+    "label": "Unlock words",
+    "heading": "Enter the unlock words",
+    "body": "They are printed under the invite code on the flyer, and a coworker who has them can tell you. They let the other members' apps give yours the key to the group's messages, and they are never sent to us.",
     "typeHint": "Type them in the order they are printed, separated by spaces, commas or hyphens.",
     "cta": "Unlock the messages",
     "waitingHeading": "Your end-to-end encryption key to the group's messages is on its way",
@@ -3112,16 +3129,16 @@
     "meanwhileSettings": "Notifications, language and theme",
     "arrivedHeading": "Your key has arrived",
     "arrivedBody": "The group's messages are unlocked.",
-    "refused": "The invite words you entered do not match this group's. Enter them again.",
-    "afterReset": "Your password was reset by email, which cannot open your old key. Enter the invite words to unlock the group's messages again.",
+    "refused": "The unlock words you entered do not match this group's. Enter them again.",
+    "afterReset": "Your password was reset by email, which cannot open your old key. Enter the unlock words to open the group's messages again.",
     "passwordHeading": "Enter your password to open your messages",
     "passwordBody": "Your key is kept on this device only while you are signed in, so it needs your password again.",
     "lockedMessage": "Locked until your key arrives",
     "restartHeading": "Nobody holds the group's key",
-    "restartBody": "Nobody in the group holds its key any more, so the messages sealed with it can no longer be opened by anyone. Start a new key so the group can send sealed messages again. It comes with new invite words, and the old ones stop working, so print the flyer again and share the new words with members who are waiting.",
+    "restartBody": "Nobody in the group holds its key any more, so the messages sealed with it can no longer be opened by anyone. Start a new key so the group can send sealed messages again. It comes with new unlock words, and the old ones stop working, so print the flyer again and share the new words with members who are waiting.",
     "restartCta": "Start a new key",
     "restartedHeading": "The group has a new key",
-    "restartedBody": "These are the group's new invite words. The flyer and its QR code carry them now. Members waiting for the key need them to unlock the messages.",
+    "restartedBody": "These are the group's new unlock words. The flyer and its QR code carry them now. Members waiting for the key need them to open the messages.",
     "restartedDone": "Done",
     "nobodyHolds": "Nobody in the group holds its key at the moment, so nobody can hand it to you yet. Someone on the organizing team can start a new one.",
     "resetWarning": "If you are the only one in the group who holds its key, a reset by email means the messages sealed with it can no longer be opened, and the organizing team will need to start a new key. If you still have your recovery code, use it instead."
@@ -4551,6 +4568,7 @@
   "flyer": {
     "heading": "Recruitment flyer",
     "body": "Create a flyer ready to post at work or share by email. Your message, join link, invite code, and QR code are all included.",
+    "bodyWords": "Create a flyer ready to post at work or share by email. Your message, join link, invite code, unlock words, and QR code are all included.",
     "textLabel": "Flyer message",
     "mdHint": "Supports Markdown: # for headings, ## for subheadings, **bold**, *italic*, and - for bullet lists.",
     "defaultText": "# Let's organize at {{domain}}\n\nWe're creating a group where everyone at {{domain}} can discuss what is happening and coordinate a collective response with privacy tools designed to limit identity exposure.\n\n**Join us** using the link and code below.",

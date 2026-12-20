@@ -1,11 +1,14 @@
 // The join page: one invite code typed in, which opens that group's join page with the code in its
-// address. Nothing is sent from here.
+// address. Nothing is sent from here, and only something with the exact shape of a code goes on: never the
+// unlock words, even one of them.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { Button, Field, TextInput } from '../components/ui';
 import { NoteMark } from '../components/noteMarks';
 import { cardMark } from '../components/cardMark';
+import { isInviteCode } from '../auth/signInIdentifier';
+import { namesAnInviteWord } from '../crypto/inviteWords';
 
 export default function JoinInitiative() {
   const { t } = useTranslation();
@@ -17,6 +20,14 @@ export default function JoinInitiative() {
     const clean = code.trim().toLowerCase();
     if (!clean) {
       setError(t('joinInitiative.errorMissingCode'));
+      return;
+    }
+    if (namesAnInviteWord(clean)) {
+      setError(t('joinInitiative.errorWords'));
+      return;
+    }
+    if (!isInviteCode(clean)) {
+      setError(t('joinInitiative.errorShape'));
       return;
     }
     navigate(`/verify/${clean}`);

@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { download } from './check-website-files.mjs';
+import { download, STALE_LIST_HINT } from './check-website-files.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const APP = path.join(ROOT, 'frontend', 'app');
@@ -20,7 +20,9 @@ const list = JSON.parse(readFileSync(path.join(ROOT, 'website-files.json'), 'utf
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 if (!list.build?.env || !list.pictures) throw new Error('website-files.json has no build settings or pictures to rebuild with');
 
-// 1. The pictures, each checked against the hash the list gives for the address it is fetched from.
+// 1. The pictures, each checked against the hash the list gives for the address it is fetched from. A picture the site
+// no longer serves as listed most likely means a release newer than this list. The build and step 3 never ask the site.
+const staleList = (problem) => new Error(`${problem}\n${STALE_LIST_HINT}`);
 let downloaded = 0;
 let present = 0;
 for (const [file, address] of Object.entries(list.pictures)) {
@@ -34,8 +36,8 @@ for (const [file, address] of Object.entries(list.pictures)) {
     continue;
   }
   const { ok, status, body } = await download(url);
-  if (!ok) throw new Error(`${address}: HTTP ${status}`);
-  if (sha256(body) !== expected) throw new Error(`${address} is not the file the list names`);
+  if (!ok) throw staleList(`${address}: HTTP ${status}`);
+  if (sha256(body) !== expected) throw staleList(`${address} is not the file the list names`);
   mkdirSync(path.dirname(target), { recursive: true });
   writeFileSync(target, body);
   downloaded += 1;

@@ -269,7 +269,7 @@
       },
       "deviceStorage": {
         "title": "En este dispositivo",
-        "description": "Tu navegador guarda algunas cosas en este dispositivo, no nosotros. No podemos leerlas, y salen del dispositivo solo cuando las envías o cuando un aval o una confirmación se añade a tu pertenencia. Un registro de asistencia sin conexión guarda su código y la cuenta que lo dejó en espera hasta que vuelves a tener conexión. Un aval escaneado guarda el aval, su momento al azar y un pase de un solo uso para un grupo lleno, hasta que el aval se envía la primera vez que inicias sesión aquí después de ese momento. Una confirmación con tu cuenta o tu correo del trabajo guarda lo mismo, sin pase, y esta pestaña la guarda sin terminar mientras inicias sesión con Google o Microsoft. Si no se usan, se eliminan a los 30 días. Las palabras de un correo de confirmación que envías se quedan en esta pestaña hasta que se confirma, se acaban los intentos o se cierra la pestaña, 30 minutos como máximo. Mientras tu sesión está abierta, una copia de tu clave privada que solo se abre durante esta sesión te evita la contraseña al recargar. Cerrar la sesión la borra, y una copia que deje una aplicación cerrada sin cerrar la sesión ya no puede abrirse y se borra la próxima vez que se abra aquí un grupo. Mientras te unes con un enlace o un código QR, esta pestaña guarda las palabras de invitación y, si vienen de un cartel, la huella de la clave de quien lo hizo en el equipo de organización, una hora como máximo. Tras restablecer tu contraseña por correo, guarda una marca que explica por qué se te vuelven a pedir las palabras, hasta que se muestra. El navegador también recuerda qué publicaciones leíste, qué avisos descartaste, si quien organiza plegó la guía, y tus ajustes de visualización: modo claro u oscuro, idioma y tema.",
+        "description": "Tu navegador guarda algunas cosas en este dispositivo, no nosotros. No podemos leerlas, y salen del dispositivo solo cuando las envías o cuando un aval o una confirmación se añade a tu pertenencia. Un registro de asistencia sin conexión guarda su código y la cuenta que lo dejó en espera hasta que vuelves a tener conexión. Un aval escaneado guarda el aval, su momento al azar y un pase de un solo uso para un grupo lleno, hasta que el aval se envía la primera vez que inicias sesión aquí después de ese momento. Una confirmación con tu cuenta o tu correo del trabajo guarda lo mismo, sin pase, y esta pestaña la guarda sin terminar mientras inicias sesión con Google o Microsoft. Si no se usan, se eliminan a los 30 días. Las palabras de un correo de confirmación que envías se quedan en esta pestaña hasta que se confirma, se acaban los intentos o se cierra la pestaña, 30 minutos como máximo. Mientras tu sesión está abierta, una copia de tu clave privada que solo se abre durante esta sesión te evita la contraseña al recargar. Cerrar la sesión la borra, y una copia que deje una aplicación cerrada sin cerrar la sesión ya no puede abrirse y se borra la próxima vez que se abra aquí un grupo. Mientras te unes con un enlace o un código QR, esta pestaña guarda las palabras de desbloqueo y, si vienen de un cartel, la huella de la clave de quien lo hizo en el equipo de organización, una hora como máximo. Tras restablecer tu contraseña por correo, guarda una marca que explica por qué se te vuelven a pedir las palabras, hasta que se muestra. El navegador también recuerda qué publicaciones leíste, qué avisos descartaste, si quien organiza plegó la guía, y tus ajustes de visualización: modo claro u oscuro, idioma y tema.",
         "note": "Cerrar la sesión lo borra todo, también los ajustes de visualización, para que un ordenador compartido o del trabajo no muestre que esta iniciativa se usó en él. La excepción es un aval o una confirmación en espera: al cerrar la sesión se te pregunta si conservarlo, y el cierre automático tras 30 minutos de inactividad lo conserva. Cerrar la iniciativa no llega a tu dispositivo. Si alguien se lo queda con tu sesión abierta, da por expuesto lo que muestra la aplicación."
       },
       "platformTotals": {
@@ -565,7 +565,7 @@
         "signing-key-locked": "Clave de firma, bloqueada",
         "random-value-used-with-the-password": "Valor aleatorio que se usa con la contraseña",
         "session-unlock-values": "Valores de desbloqueo de las sesiones",
-        "invite-words": "Palabras de invitación",
+        "invite-words": "Palabras de desbloqueo",
         "your-copy-of-the-group-key": "Tu copia de la clave del grupo",
         "your-copy-of-the-room-key": "Tu copia de la clave de la sala",
         "a-copy-of-the-room-key-left-for-you": "Una copia de la clave de la sala dejada para ti",
@@ -1022,9 +1022,9 @@
         "the-newest-a-copy-is-kept-for-each-of-the-rooms": "La más reciente. Se guarda una copia por cada clave de la sala que tienes.",
         "how-many-of-the-groups-keys-your-app-made": "Cuántas claves del grupo hizo tu aplicación: la primera o una nueva después de que alguien se fuera.",
         "kept-with-each-key-and-shown-to-nobody-since": "Se guarda con cada clave y no se muestra a nadie, porque dice cuándo estaba abierta la aplicación de una persona del grupo.",
-        "a-members-app-hands-it-to-you-once-you": "La aplicación de otra persona del grupo te la entrega cuando escribes las palabras de invitación.",
-        "your-public-key-and-proof-that-you-saw-the-one-minute": "Tu clave pública y la prueba de que viste las palabras de invitación, que las aplicaciones de las personas del grupo leen en la siguiente marca de un minuto. También las palabras, cifradas para que solo tu dispositivo pueda abrirlas.",
-        "your-public-key-and-a-proof-made-from-the-invite-words-so": "Tu clave pública y una prueba generada a partir de las palabras de invitación, para que la aplicación que renueve la clave del grupo te deje una copia en ese mismo momento. Se sustituye cuando cambia tu clave.",
+        "a-members-app-hands-it-to-you-once-you": "La aplicación de otra persona del grupo te la entrega cuando escribes las palabras de desbloqueo.",
+        "your-public-key-and-proof-that-you-saw-the-one-minute": "Tu clave pública y la prueba de que viste las palabras de desbloqueo, que las aplicaciones de las personas del grupo leen en la siguiente marca de un minuto. También las palabras, cifradas para que solo tu dispositivo pueda abrirlas.",
+        "your-public-key-and-a-proof-made-from-the-invite-words-so": "Tu clave pública y una prueba generada a partir de las palabras de desbloqueo, para que la aplicación que renueve la clave del grupo te deje una copia en ese mismo momento. Se sustituye cuando cambia tu clave.",
         "your-app-makes-it-once-it-holds-the-groups-key": "Tu aplicación la hace cuando tiene la clave del grupo.",
         "the-new-key-left-by-the-app-that-renewed-it": "La nueva clave, que dejó la aplicación que la renovó, sellada para que solo tu dispositivo pueda abrirla. Se borra cuando tu aplicación guarda su propia copia.",
         "you-have-not-asked-for-it": "No la has pedido.",
@@ -1051,8 +1051,8 @@
         "kept-by-your-app-so-it-can-tell-when": "Lo guarda tu aplicación para notar cuándo un identificador empieza a escribir con otra clave, y a quién del equipo de organización comprobaste, con una comprobación de seguridad o con el código QR de un cartel. En las aplicaciones del equipo de organización, también dice que el historial del grupo ya se selló. Está sellado con tu propia clave, así que solo tu dispositivo puede abrirlo.",
         "made-by-your-app-the-first-time-it-opens": "Tu aplicación lo crea la primera vez que abre un mensaje sellado de otra persona.",
         "each-members-app-keeps-its-own-sealed-to": "La aplicación de cada persona guarda el suyo, sellado con su propia clave.",
-        "each-holds-that-members-public-key-and-proof-that-one-minute": "Cada una guarda la clave pública de esa persona y la prueba de que conoce las palabras de invitación del grupo. Las aplicaciones de las personas que tienen la clave leen las que esperan en la siguiente marca de un minuto, para responderlas.",
-        "each-holds-that-members-public-key-and-a-proof-made-from": "Cada una guarda la clave pública de esa persona y una prueba generada a partir de las palabras de invitación. Solo las lee la aplicación que renueva la clave del grupo, para dejar una copia a cada una.",
+        "each-holds-that-members-public-key-and-proof-that-one-minute": "Cada una guarda la clave pública de esa persona y la prueba de que conoce las palabras de desbloqueo del grupo. Las aplicaciones de las personas que tienen la clave leen las que esperan en la siguiente marca de un minuto, para responderlas.",
+        "each-holds-that-members-public-key-and-a-proof-made-from": "Cada una guarda la clave pública de esa persona y una prueba generada a partir de las palabras de desbloqueo. Solo las lee la aplicación que renueva la clave del grupo, para dejar una copia a cada una.",
         "each-holds-the-askers-public-key-and-proof-room": "Cada una guarda la clave pública de quien la pide y la prueba de que su aplicación tiene una clave anterior de la sala. Las aplicaciones del equipo de organización leen las que esperan en la siguiente marca de cinco minutos.",
         "each-holds-the-askers-public-key-and-proof-verified": "Cada una guarda la clave pública de quien la pide y la prueba de que su aplicación tiene una clave anterior. Las aplicaciones del equipo de organización que tienen la más nueva leen las que esperan en la siguiente marca de cinco minutos.",
         "the-public-half-of-your-key-pair-members-apps": "La mitad pública de tu par de claves. Las aplicaciones de las personas del grupo la usan para sellar las claves del grupo y las respuestas para ti.",
@@ -1374,6 +1374,7 @@
   "privacyPage": {
     "notice": "Esta es una guía en lenguaje claro sobre cómo la aplicación maneja tu información. No reemplaza la Política de Privacidad ni los Términos de Servicio, que son los documentos que se aplican.",
     "employerLink": "Qué puede ver tu empleador",
+    "repoLink": "el repositorio público en GitHub",
     "tocLabel": "En esta página",
     "detailsLabel": "Ver los detalles",
     "hosting": "@country",
@@ -1451,7 +1452,7 @@
         ],
         "bullets": [
           "Antes de guardar el contenido de tu grupo, lo ciframos por segunda vez con la propia <k>clave</k> de tu iniciativa, así que una base de datos o una copia de respaldo robadas no revelan nada de él.",
-          "La clave del grupo pasa solo del dispositivo de una persona del grupo al de otra, y solo a un dispositivo que conoce las palabras de invitación del grupo, que nunca se nos envían. Eso es lo que mantiene las palabras del grupo dentro del grupo.",
+          "La clave del grupo pasa solo del dispositivo de una persona del grupo al de otra, y solo a un dispositivo que conoce las palabras de desbloqueo del grupo, que nunca se nos envían. Eso es lo que mantiene las palabras del grupo dentro del grupo.",
           "Tu correo opcional para notificaciones se cifra con una <k>clave</k> de contacto aparte. Ni quienes organizan ni el equipo de CollectivvsA pueden leerlo.",
           "Las dos <k>claves</k> que guardamos, la de contenido y la de contacto, se guardan en una bóveda cerrada, separada de la base de datos de la aplicación."
         ],
@@ -1557,13 +1558,15 @@
           "Cada punto dice si se guarda, si alguien con autorización puede leerlo y si puedes verlo tú, así que sabes qué existe aunque no te corresponda verlo.",
           "Abre cualquier <k>clave</k> para ver en una sola lista todo lo que protege, y así sabrás exactamente qué queda ilegible cuando esa clave se destruye.",
           "Todo lo que se borraría si salieras de la iniciativa está claramente marcado.",
-          "Nuestra regla es simple: si la base de datos de la aplicación guarda algo sobre ti, la pestaña de Datos lo enumera, aunque el valor en sí tenga que quedar oculto."
+          "Nuestra regla es simple: si la base de datos de la aplicación guarda algo sobre ti, la pestaña de Datos lo enumera, aunque el valor en sí tenga que quedar oculto.",
+          "El código de la aplicación es público, y cada versión publica una huella de cada archivo que envía el sitio web, que cambia si el archivo se altera de cualquier forma. Las huellas son una forma de comprobar que tu navegador recibe exactamente el código que se puede auditar públicamente."
         ],
         "details": {
           "paras": [
             "Cada fila muestra cómo está protegido su dato: una clave para los valores cifrados, una flecha de un solo sentido para las huellas que no se pueden revertir, y un engranaje para los datos de trabajo de la aplicación.",
             "Si un valor no te corresponde verlo, el servidor nunca lo envía a tu navegador. Se deja fuera, no se esconde en la página, así que las herramientas de desarrollo no pueden sacarlo a la luz.",
-            "Puedes recorrer cualquier lista hasta su último registro, y cada sección muestra su total real. La pestaña de Datos también describe lo que queda fuera de los registros propios de la iniciativa, como los registros de solicitudes, los contadores de seguridad de corta duración y los totales de toda la plataforma, y señala los registros que siguen sus propias reglas de retención después de que una iniciativa se cierra."
+            "Puedes recorrer cualquier lista hasta su último registro, y cada sección muestra su total real. La pestaña de Datos también describe lo que queda fuera de los registros propios de la iniciativa, como los registros de solicitudes, los contadores de seguridad de corta duración y los totales de toda la plataforma, y señala los registros que siguen sus propias reglas de retención después de que una iniciativa se cierra.",
+            "Las huellas son hashes SHA-256. La lista de archivos y sus huellas está en el repositorio público en GitHub, con un script que la compara con lo que el sitio envía a tu computadora y otro que reconstruye el sitio web a partir del código público y compara cada archivo. Una comprobación abarca lo que el sitio envía a la computadora que la ejecuta, en ese momento."
           ]
         }
       },
@@ -2107,6 +2110,7 @@
   "flyer": {
     "heading": "Cartel de difusión",
     "body": "Crea un cartel listo para poner en el trabajo o compartir por correo. Incluye tu mensaje, el enlace para unirse, el código de invitación y el código QR.",
+    "bodyWords": "Crea un cartel listo para poner en el trabajo o compartir por correo. Incluye tu mensaje, el enlace para unirse, el código de invitación, las palabras de desbloqueo y el código QR.",
     "textLabel": "Mensaje del cartel",
     "mdHint": "Admite Markdown: # para títulos, ## para subtítulos, **negrita**, *cursiva* y - para listas.",
     "defaultText": "# Organicémonos en {{domain}}\n\nEstamos creando un grupo donde todas las personas de {{domain}} puedan hablar de lo que está pasando y coordinar una respuesta colectiva, con herramientas de privacidad pensadas para limitar la exposición de la identidad.\n\n**Únete** con el enlace y el código de abajo.",
@@ -2294,6 +2298,14 @@
     "bucketThisMonth": "este mes",
     "bucketEarlier": "hace más tiempo",
     "empty": "Todavía no se ha unido nadie. Comparte el código de invitación."
+  },
+  "inviteCard": {
+    "firstHeading": "Invita a tus primeros colegas",
+    "firstBody": "Una persona del trabajo que esté a tu lado puede escanear este código desde tu pantalla. También puedes enviar el enlace o imprimir el cartel.",
+    "heading": "Invita a tus colegas",
+    "body": "Una persona del trabajo que esté a tu lado puede escanear este código desde tu pantalla, o puedes enviar el enlace.",
+    "copyLink": "Copiar el enlace",
+    "openFlyer": "Abrir el cartel"
   },
   "organizerGuide": {
     "heading": "Cómo funciona CollectivvsA",
@@ -3286,12 +3298,12 @@
   },
   "participantLogin": {
     "managerHint": "Consejo: en tu gestor de contraseñas, guarda como usuario el código de invitación, una barra y tu nombre de usuario. Así se llenan las dos casillas a la vez. Por ejemplo:",
-    "managerHintExample": "ABC123/usuario",
+    "managerHintExample": "k7m2x9qp/usuario",
     "heading": "Inicio de sesión de integrantes",
     "noticeAlreadyJoined": "Parece que ya te uniste a esta iniciativa. Inicia sesión abajo.",
     "noticeSignedUp": "Cuenta creada. Inicia sesión para continuar.",
     "inviteCodeLabel": "Código de invitación",
-    "inviteCodePlaceholder": "ABC123",
+    "inviteCodePlaceholder": "k7m2x9qp",
     "usernameLabel": "Nombre de usuario",
     "passwordLabel": "Contraseña",
     "submitCta": "Iniciar sesión",
@@ -3378,11 +3390,11 @@
     "contactSent": "Si esa cuenta tiene un correo de notificaciones, el enlace va en camino. Funciona una sola vez y caduca en menos de una hora. No podemos decirte si se envió, porque eso revelaría quién está en esta iniciativa.",
     "contactWorkWarning": "Algo que conviene saber: si la dirección que guardaste es tu correo del trabajo, quien administra ese buzón puede leer el enlace. En ese caso usa mejor tu código de recuperación.",
     "linkHeading": "Elige una contraseña nueva",
-    "linkBody": "Este enlace funciona una sola vez y caduca en menos de una hora. Elige una contraseña nueva para terminar. Un enlace de restablecimiento no puede abrir tu clave anterior, así que esto te crea una nueva. Los mensajes del grupo se desbloquean de nuevo cuando escribes las palabras de invitación.",
+    "linkBody": "Este enlace funciona una sola vez y caduca en menos de una hora. Elige una contraseña nueva para terminar. Un enlace de restablecimiento no puede abrir tu clave anterior, así que esto te crea una nueva. Los mensajes del grupo se abren de nuevo cuando escribes las palabras de desbloqueo.",
     "linkError": "Ese enlace ya no es válido. Puede haber caducado, o ya se usó. Pide uno nuevo.",
     "forgotViaContact": "Envía un enlace de restablecimiento a tu correo de notificaciones",
     "forgotViaCode": "Usa el código de recuperación que guardaste",
-    "forgotViaContactNote": "Solo si agregaste un correo de notificaciones en los ajustes. Nunca guardamos un correo del trabajo, así que no podemos escribirte ahí. Tu código de recuperación conserva tu clave. Un enlace de restablecimiento crea una nueva, y los mensajes del grupo se desbloquean de nuevo cuando escribes las palabras de invitación."
+    "forgotViaContactNote": "Solo si agregaste un correo de notificaciones en los ajustes. Nunca guardamos un correo del trabajo, así que no podemos escribirte ahí. Tu código de recuperación conserva tu clave. Un enlace de restablecimiento crea una nueva, y los mensajes del grupo se abren de nuevo cuando escribes las palabras de desbloqueo."
   },
   "compareInfo": {
     "handOver1": "La clave pasa de un teléfono al otro sellada, así que solo puede abrirla el teléfono para el que se selló. La comprobación de seguridad asegura que es el teléfono correcto. Por eso se hace en persona o en una llamada.",
@@ -3512,9 +3524,9 @@
     "mismatch": "Ese no es el nombre visible de esta cuenta. Revisa cómo está escrito e inténtalo de nuevo."
   },
   "inviteWords": {
-    "label": "Palabras de invitación",
-    "heading": "Escribe las palabras de invitación",
-    "body": "Están impresas debajo del código de invitación en el cartel, y alguien del trabajo que las tenga puede decírtelas. No sirven para unirte: permiten que las aplicaciones de las demás personas del grupo le den a la tuya la clave de los mensajes. Nunca nos llegan.",
+    "label": "Palabras de desbloqueo",
+    "heading": "Escribe las palabras de desbloqueo",
+    "body": "Están impresas debajo del código de invitación en el cartel, y alguien del trabajo que las tenga puede decírtelas. Permiten que las aplicaciones de las demás personas del grupo le den a la tuya la clave de los mensajes, y nunca nos llegan.",
     "typeHint": "Escríbelas en el orden en que están impresas, separadas por espacios, comas o guiones.",
     "cta": "Desbloquear los mensajes",
     "waitingHeading": "Tu clave de cifrado de extremo a extremo para los mensajes del grupo está en camino",
@@ -3527,16 +3539,16 @@
     "meanwhileSettings": "Notificaciones, idioma y tema",
     "arrivedHeading": "Tu clave llegó",
     "arrivedBody": "Los mensajes del grupo ya están desbloqueados.",
-    "refused": "Las palabras de invitación que escribiste no coinciden con las de este grupo. Escríbelas de nuevo.",
-    "afterReset": "Tu contraseña se restableció por correo, y eso no puede abrir tu clave anterior. Escribe las palabras de invitación para volver a desbloquear los mensajes del grupo.",
+    "refused": "Las palabras de desbloqueo que escribiste no coinciden con las de este grupo. Escríbelas de nuevo.",
+    "afterReset": "Tu contraseña se restableció por correo, y eso no puede abrir tu clave anterior. Escribe las palabras de desbloqueo para volver a abrir los mensajes del grupo.",
     "passwordHeading": "Escribe tu contraseña para abrir tus mensajes",
     "passwordBody": "Tu clave se guarda en este dispositivo solo mientras tienes la sesión iniciada, así que necesita tu contraseña otra vez.",
     "lockedMessage": "Bloqueado hasta que llegue tu clave",
     "restartHeading": "Nadie tiene la clave del grupo",
-    "restartBody": "Ya nadie en el grupo tiene su clave, así que nadie puede abrir los mensajes sellados con ella. Crea una clave nueva para que el grupo pueda volver a enviar mensajes sellados. Viene con palabras de invitación nuevas, y las anteriores dejan de funcionar, así que imprime el cartel otra vez y comparte las palabras nuevas con las personas que están esperando.",
+    "restartBody": "Ya nadie en el grupo tiene su clave, así que nadie puede abrir los mensajes sellados con ella. Crea una clave nueva para que el grupo pueda volver a enviar mensajes sellados. Viene con palabras de desbloqueo nuevas, y las anteriores dejan de funcionar, así que imprime el cartel otra vez y comparte las palabras nuevas con las personas que están esperando.",
     "restartCta": "Crear una clave nueva",
     "restartedHeading": "El grupo tiene una clave nueva",
-    "restartedBody": "Estas son las palabras de invitación nuevas del grupo. El cartel y su código QR ya las llevan. Las personas que esperan la clave las necesitan para desbloquear los mensajes.",
+    "restartedBody": "Estas son las palabras de desbloqueo nuevas del grupo. El cartel y su código QR ya las llevan. Las personas que esperan la clave las necesitan para abrir los mensajes.",
     "restartedDone": "Listo",
     "nobodyHolds": "Ahora mismo nadie en el grupo tiene su clave, así que nadie puede entregártela todavía. Alguien del equipo de organización puede crear una nueva.",
     "resetWarning": "Si eres la única persona del grupo que tiene su clave, restablecer por correo hace que los mensajes sellados con ella ya no se puedan abrir, y el equipo de organización tendrá que crear una clave nueva. Si todavía tienes tu código de recuperación, úsalo en su lugar."
@@ -3555,10 +3567,12 @@
     "intro": "Escribe el código que te dio un colega o que viste en un cartel. Algunos grupos confirman después tu acceso al trabajo, y otros te dejan unirte solo con el código. Ninguna de las dos formas pide tu nombre.",
     "codeHint": "Pídeselo a un colega, o búscalo junto al código QR del cartel.",
     "codeLabel": "Código de invitación",
-    "codePlaceholder": "abc123",
+    "codePlaceholder": "k7m2x9qp",
     "submitCta": "Continuar",
     "backCta": "← Volver",
     "errorMissingCode": "Escribe el código de invitación.",
+    "errorWords": "Esto se parece a las palabras de desbloqueo. La aplicación las pide después del código de invitación, así que escribe primero el código. Tiene 8 caracteres.",
+    "errorShape": "Eso no parece un código de invitación. Los códigos de invitación tienen 8 caracteres.",
     "unverifiedTitle": "Este lugar de trabajo no está confirmado",
     "unverifiedBody": "Cualquiera puede crear una iniciativa así y ponerle cualquier nombre. Puedes unirte y leer antes de decidir si publicas o participas.",
     "codeOnlyBody": "Cuentas en los totales del grupo, aunque no en los totales con confirmación. Quien organiza puede elegir que solo publiquen integrantes con confirmación, y solo integrantes con confirmación pueden co-organizar. Puedes confirmar más tarde en Ajustes.",
@@ -3590,11 +3604,15 @@
   },
   "organizerCreatedNotice": {
     "heading": "Un último paso",
-    "body": "Estos aparecen una sola vez, y no podemos volver a mostrarlos. Guarda los dos en un lugar seguro: la clave es con lo que inicias sesión, y el código de recuperación es con lo que obtienes una clave nueva si pierdes la primera.",
-    "inviteCodeLabel": "Comparte este código de invitación con tus colegas",
-    "organizerKeyLabel": "Mantén tu clave de organización en privado",
-    "recoveryCodeNote": "Si alguna vez pierdes la clave, este código genera una nueva. Funciona una sola vez, y nadie puede consultarlo por ti, así que guárdalo aparte de la clave.",
-    "continueCta": "Ya guardé los dos, continuar",
+    "shareHeading": "Comparte con tus colegas",
+    "shareBody": "Una vez que inicies sesión, puedes volver a verlos en el cartel, dentro de Gestión.",
+    "inviteCodeLabel": "Código de invitación",
+    "inviteWordsNote": "Tus colegas las escriben después del código de invitación. El código QR del cartel lleva los dos.",
+    "privateHeading": "Guárdalos en privado",
+    "privateBody": "Inicias sesión con el código de invitación y esta clave de organización. La clave aparece una sola vez, y no podemos volver a mostrarla.",
+    "organizerKeyLabel": "Clave de organización",
+    "recoveryCodeNote": "Guarda el código de recuperación aparte de la clave, para que perder una cosa no signifique perder las dos.",
+    "continueCta": "Ya guardé el código de invitación, mi clave y mi código de recuperación, continuar",
     "copy": "Copiar",
     "copied": "Copiado"
   },
@@ -3653,7 +3671,7 @@
   "organizerLogin": {
     "heading": "Inicio de sesión de la organización",
     "inviteCodeLabel": "Código de invitación",
-    "inviteCodePlaceholder": "ABC123",
+    "inviteCodePlaceholder": "k7m2x9qp",
     "organizerKeyLabel": "Clave de organización",
     "submitCta": "Iniciar sesión",
     "submitCtaBusy": "Comprobando…",
@@ -3702,7 +3720,7 @@
     "contactSent": "Si esa iniciativa tiene un correo de notificaciones de organización, el enlace va en camino. Funciona una sola vez y caduca en menos de una hora. No podemos decirte si se envió, porque eso revelaría si esta iniciativa existe.",
     "contactWorkWarning": "Algo que conviene saber: si la dirección que guardaste es tu correo del trabajo, quien administra ese buzón puede leer el enlace y tomar el control de la iniciativa. En ese caso usa mejor tu código de recuperación.",
     "linkHeading": "Tu clave de organización nueva",
-    "linkBody": "Este enlace funciona una sola vez y caduca en menos de una hora. Pulsa abajo para generar una clave nueva. Un enlace de restablecimiento no puede abrir la clave que desbloquea tus mensajes, así que esto también te crea una nueva. Los mensajes del grupo se desbloquean de nuevo cuando escribes las palabras de invitación."
+    "linkBody": "Este enlace funciona una sola vez y caduca en menos de una hora. Pulsa abajo para generar una clave nueva. Un enlace de restablecimiento no puede abrir la clave que desbloquea tus mensajes, así que esto también te crea una nueva. Los mensajes del grupo se abren de nuevo cuando escribes las palabras de desbloqueo."
   },
   "strikeCommit": {
     "commitCta": "Me comprometo",
@@ -4570,11 +4588,11 @@
       "post_initiatives_id_members_handle_verified": "Quien organiza o una persona de la co-organización marca la identidad de una persona integrante como verificada en persona, después de que una reunión privada con ella se marcara como realizada, o retira la marca. Solo se guardan la marca y su hora, nunca quién la puso, y al retirarla la persona pierde el chat verificado de inmediato.",
       "get_initiatives_id_organizer_keys": "El navegador de quien organiza obtiene su propia clave, cifrada con la clave de organización, para volver a cifrarla al crear un código de recuperación nuevo. Solo la sesión de quien organiza, y nada de esto se abre sin la clave de organización.",
       "get_initiatives_id_me_keys": "El navegador de una persona integrante obtiene su propia clave, cifrada con su contraseña, para volver a cifrarla al crear un código de recuperación nuevo. Solo su propia sesión, y nada de esto se abre sin la contraseña.",
-      "get_initiatives_id_group_keys": "El navegador de una persona integrante obtiene sus copias de la clave del grupo, selladas con su propia clave, y las palabras de invitación cifradas con la clave del grupo. No podemos abrir nada de esto.",
-      "post_initiatives_id_group_keys": "La primera aplicación que abre un grupo crea su clave y las palabras de invitación, selladas con la clave de esa persona. El servidor guarda solo la primera que se crea.",
-      "post_initiatives_id_group_keys_epochs": "Cuando toca una clave nueva del grupo, tras una baja en el grupo, una aplicación que tiene la clave actual crea la siguiente, con las mismas palabras de invitación cifradas con ella y su propia copia. El servidor guarda la primera que se crea y nunca ve la clave.",
-      "post_initiatives_id_group_keys_request": "Una persona integrante sin la clave del grupo la pide, con su clave pública y una prueba de que vio las palabras de invitación. Las palabras nunca se envían.",
-      "post_initiatives_id_group_keys_restart": "Cuando ya nadie que pueda iniciar sesión tiene la clave del grupo, alguien del equipo de organización crea una nueva, con palabras de invitación nuevas cifradas con ella y su propia copia. El servidor comprueba que nadie tiene la clave y nunca ve la nueva.",
+      "get_initiatives_id_group_keys": "El navegador de una persona integrante obtiene sus copias de la clave del grupo, selladas con su propia clave, y las palabras de desbloqueo cifradas con la clave del grupo. No podemos abrir nada de esto.",
+      "post_initiatives_id_group_keys": "La primera aplicación que abre un grupo crea su clave y las palabras de desbloqueo, selladas con la clave de esa persona. El servidor guarda solo la primera que se crea.",
+      "post_initiatives_id_group_keys_epochs": "Cuando toca una clave nueva del grupo, tras una baja en el grupo, una aplicación que tiene la clave actual crea la siguiente, con las mismas palabras de desbloqueo cifradas con ella y su propia copia. El servidor guarda la primera que se crea y nunca ve la clave.",
+      "post_initiatives_id_group_keys_request": "Una persona integrante sin la clave del grupo la pide, con su clave pública y una prueba de que vio las palabras de desbloqueo. Las palabras nunca se envían.",
+      "post_initiatives_id_group_keys_restart": "Cuando ya nadie que pueda iniciar sesión tiene la clave del grupo, alguien del equipo de organización crea una nueva, con palabras de desbloqueo nuevas cifradas con ella y su propia copia. El servidor comprueba que nadie tiene la clave y nunca ve la nueva.",
       "get_initiatives_id_room_keys": "La aplicación de alguien del equipo de organización lee sus copias de la clave de la sala, las copias dejadas para ella y si la sala ya tiene clave. Solo para el equipo de organización.",
       "post_initiatives_id_room_keys": "La aplicación de alguien del equipo de organización crea la clave de la sala la primera vez, sellada con su propia clave. El servidor guarda solo la primera que se crea y nunca ve la clave.",
       "get_initiatives_id_room_keys_public_key_handle": "La aplicación de alguien del equipo de organización que tiene la clave de la sala lee la clave pública de una persona invitada o de otra del equipo de organización, para sellar una copia con ella y mostrar las ocho palabras que comparan.",
@@ -4612,7 +4630,7 @@
       "post_auth_participant_recover_link_begin": "El primer paso de un restablecimiento por correo con cifrado de extremo a extremo: comprueba el enlace y devuelve el valor aleatorio con el que se deriva la contraseña nueva. No se gasta nada.",
       "post_auth_sso_callback": "El mismo regreso del inicio de sesión con la cuenta del trabajo que el GET, enviado en el cuerpo de la solicitud, para que quien organiza y crea un grupo pueda incluir la credencial que hizo su navegador sin que forme parte de una dirección web.",
       "put_initiatives_id_group_keys_mine": "La aplicación de una persona integrante guarda sus propias copias de la clave del grupo, cifradas para que solo su dispositivo pueda abrirlas, después de comprobar de dónde vino cada una. Solo su propia fila.",
-      "put_initiatives_id_group_keys_advance_request": "La aplicación de una persona integrante que tiene la clave del grupo solicita por adelantado la siguiente, con la misma prueba de las palabras de invitación que enviaría tras una renovación, para que la aplicación que renueve la clave pueda dejarle una copia en ese mismo momento. Solo su propia fila.",
+      "put_initiatives_id_group_keys_advance_request": "La aplicación de una persona integrante que tiene la clave del grupo solicita por adelantado la siguiente, con la misma prueba de las palabras de desbloqueo que enviaría tras una renovación, para que la aplicación que renueve la clave pueda dejarle una copia en ese mismo momento. Solo su propia fila.",
       "get_initiatives_id_group_keys_advance_requests": "Cuando toca una clave nueva del grupo, la aplicación que va a crearla lee las solicitudes hechas por adelantado de las demás personas integrantes, comprueba ella misma cada prueba y deja una copia de la nueva clave para cada una que coincida. Solo se muestran a una aplicación que tiene la clave actual mientras toca la renovación.",
       "put_initiatives_id_team_write_state": "La aplicación de una persona indica si ya puede escribir al equipo de organización, sí o no, guardado con la clave de contenido y sin hora. El equipo de organización lo ve en la conversación de esa persona. Se rechaza si la iniciativa está congelada, bajo retención legal o en proceso de cierre."
     }
@@ -4705,7 +4723,7 @@
       },
       "memberFlyer": {
         "title": "Enterarte",
-        "body": "Un cartel en la pared, o una persona del trabajo en un descanso, puede traerte. Escanea el código QR, o escribe el código de invitación y las palabras de invitación impresas junto a él. Nadie necesita tu nombre, y el cartel no registra nada sobre quién responde.",
+        "body": "Un cartel en la pared, o una persona del trabajo en un descanso, puede traerte. Escanea el código QR, o escribe el código de invitación impreso junto a él y después las palabras de desbloqueo. Nadie necesita tu nombre, y el cartel no registra nada sobre quién responde.",
         "alt": "Un cartel de difusión impreso, con el mensaje de la iniciativa, un código QR y el código de invitación."
       },
       "memberJoin": {

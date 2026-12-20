@@ -86,6 +86,7 @@ import { FrozenBanner } from '../features/moderation/FrozenBanner';
 import { SiteFooter } from '../components/SiteFooter';
 import { SupportTheTeam } from '../components/SupportTheTeam';
 import { OrganizerGuide, type GuideStep } from '../features/organizer/OrganizerGuide';
+import { InviteCard } from '../features/organizer/InviteCard';
 import { EditInitiativeDescription, InitiativeDescriptionText } from '../features/organizer/EditInitiativeDescription';
 import { StrikeCard } from '../features/strike/StrikeCard';
 import { ON_RECORD, useShownName } from '../crypto/openedNames';
@@ -447,12 +448,13 @@ export default function OrganizerDashboard() {
         )}
       </div>
 
+      {initiative.participantCount <= 1 && <InviteCard variant="first" initiativeId={initiativeId} onOpenFlyer={() => handleGuide('flyer')} />}
+
       <OrganizerGuide
         onNavigate={handleGuide}
         hasExistingUnion={initiative.hasExistingUnion}
         blocklistAvailable={initiative.verificationMethod === 'email_code'}
         codeOnlyJoins={initiative.codeIsEnough === true || initiative.verificationMethod === 'in_person'}
-        startOpen={initiative.participantCount <= 1}
       />
 
       {initiative.codeJoinBurst && (

@@ -11,6 +11,7 @@ import { SignUpInviteBar } from '../components/SignUpInviteBar';
 import { SupportTheTeam } from '../components/SupportTheTeam';
 import { withGlossary, withPageLinks } from '../components/ui';
 import { PrivacyDiagram } from '../features/privacy/EncryptionDiagram';
+import { SOURCE_CODE_URL } from '../config/contact';
 import type { EncryptionDiagramName } from '../themes/art';
 
 const DIAGRAMS: Readonly<Record<string, readonly { which: EncryptionDiagramName; after: 'paras' | 'bullets' }[]>> = {
@@ -47,7 +48,7 @@ const BULLET_MARKS: Record<string, readonly MarkName[]> = {
   encryption: ['lock', 'keyQuatrefoil', 'eyeOff', 'key1'],
   deletion: ['hourglass', 'hourglass', 'userMinusHat'],
   logs: ['close', 'clock', 'share'],
-  transparency: ['file', 'key1', 'userMinusHat', 'shieldCheck'],
+  transparency: ['file', 'key1', 'userMinusHat', 'shieldCheck', 'fingerprint'],
 };
 
 const BULLET_FALLBACK: MarkName = 'info';
@@ -173,7 +174,7 @@ export default function Privacy() {
                 <div className="px-4 pb-4 pt-1">
                   {s.details.paras?.map((p, j) => (
                     <p key={j} className="text-[14.5px] leading-relaxed text-text/80 mb-3 last:mb-0">
-                      {withGlossary(p)}
+                      {withPageLinks(p, [{ label: t('privacyPage.repoLink'), href: SOURCE_CODE_URL }])}
                     </p>
                   ))}
                   {s.details.bullets && (

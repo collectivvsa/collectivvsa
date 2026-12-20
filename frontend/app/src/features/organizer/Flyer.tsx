@@ -1,25 +1,18 @@
 // For the organizers: the flyer that invites coworkers, with its message, the join link and code, a QR
 // code and, when this browser holds them, the invite words. The message typed here is only printed, never
 // sent.
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useQuery } from '@tanstack/react-query';
 import { Button, Card, Field } from '../../components/ui';
 import { Mark } from '../../components/marks';
 import { NoteMark } from '../../components/noteMarks';
 import { cardMark } from '../../components/cardMark';
-import { useAuth } from '../../auth/AuthContext';
-import { getJoinQr } from '../../api/initiatives';
 import { markdownToHtml } from '../documents/markdown';
 import { FlyerPost } from './FlyerPost';
 import { writeAndPrint } from '../../lib/printWindow';
 import { PRINT_LOGO } from '../../themes/brand';
-import { decodeTokenClaims } from '../../api/accessTokenClaims';
-import { heldInviteSecret } from '../../crypto/groupKeyStore';
-import { inviteSecretFromText, inviteSecretText, inviteWords, type InviteLanguage } from '../../crypto/inviteWords';
-import { flyerQrSrc, joinLinkHere } from './flyerQr';
-import { heldSigningKey, useTeamKeys } from '../../crypto/teamKeyStore';
-import { keyFingerprint } from '../../crypto/postBinding';
+import { useJoinQr } from './useJoinQr';
+import { InviteCard } from './InviteCard';
 
 function escapeHtml(value: string): string {
   return value.replace(
@@ -88,26 +81,12 @@ export function workplaceLabel(domain: string): string {
   return withoutSuffix || domain;
 }
 
-function useFingerprint(publicKey: string | null): string | null {
-  const [fingerprint, setFingerprint] = useState<string | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    setFingerprint(null);
-    if (publicKey) void keyFingerprint(publicKey).then((f) => !cancelled && setFingerprint(f));
-    return () => {
-      cancelled = true;
-    };
-  }, [publicKey]);
-  return fingerprint;
-}
-
 // The invite words and this app's signing key come from what this browser holds. Only the server's QR
 // image of the bare join link is fetched, and used when no words are held.
 export function Flyer({ initiativeId, domain, inPerson = false }: { initiativeId: string; domain: string; inPerson?: boolean }) {
-  const { t, i18n } = useTranslation();
-  const { authFetch, session } = useAuth();
+  const { t } = useTranslation();
   const printLogo = PRINT_LOGO;
-  const qrQuery = useQuery({ queryKey: ['join-qr', initiativeId], queryFn: () => getJoinQr(authFetch, initiativeId) });
+  const { query: qrQuery, qrSrc, printedUrl, words: flyerWords } = useJoinQr(initiativeId);
   const [text, setText] = useState(() =>
     inPerson ? t('flyer.defaultTextInPerson', { title: domain }) : t('flyer.defaultText', { domain: workplaceLabel(domain) }),
   );
@@ -119,26 +98,12 @@ export function Flyer({ initiativeId, domain, inPerson = false }: { initiativeId
     appName: t('app.name'),
     words: t('inviteWords.label'),
   };
-  const subject = session ? (decodeTokenClaims(session.accessToken)?.sub ?? null) : null;
-  const secret = subject ? heldInviteSecret(initiativeId, subject) : null;
-  const language: InviteLanguage = i18n.language.startsWith('es') ? 'es' : 'en';
-  const flyerWords = secret ? inviteWords(secret, language).join(' ') : null;
-  const secretText = secret ? inviteSecretText(secret) : null;
-  useTeamKeys();
-  const signing = subject ? heldSigningKey(initiativeId, subject) : null;
-  const signerFingerprint = useFingerprint(signing?.publicKey ?? null);
-  const qrSrc = useMemo(
-    () => (qrQuery.data
-      ? flyerQrSrc(qrQuery.data, { origin: window.location.origin, initiativeId }, secretText ? inviteSecretFromText(secretText) : null, language, signerFingerprint)
-      : null),
-    [qrQuery.data, secretText, language, initiativeId, signerFingerprint],
-  );
   const logoSrc = printLogo ? new URL(printLogo, window.location.origin).href : null;
-  const html = qrQuery.data && qrSrc
+  const html = qrQuery.data && qrSrc && printedUrl
     ? buildFlyerHtml({
         text,
         code: initiativeId,
-        joinUrl: secretText ? joinLinkHere(window.location.origin, initiativeId) : qrQuery.data.joinUrl,
+        joinUrl: printedUrl,
         qrSrc,
         logoSrc,
         labels,
@@ -164,11 +129,12 @@ export function Flyer({ initiativeId, domain, inPerson = false }: { initiativeId
 
   return (
     <div className="flex flex-col gap-4">
+      <InviteCard variant="manage" initiativeId={initiativeId} />
       <Card>
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
           <div>
             <div className="font-display text-base font-semibold mb-1">{t('flyer.heading')}</div>
-            <p className="text-muted text-xs mb-4">{t('flyer.body')}</p>
+            <p className="text-muted text-xs mb-4">{t(flyerWords ? 'flyer.bodyWords' : 'flyer.body')}</p>
           </div>
         <NoteMark
             name="flyer"

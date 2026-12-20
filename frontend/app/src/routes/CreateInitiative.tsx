@@ -953,30 +953,40 @@ function OrganizerSentVerify({
   );
 }
 
+// The screen shown once after a group is created, in two parts: the invite code and unlock words to share
+// with coworkers, and the organizer key and recovery code to keep private.
 function OrganizerCreatedNotice({ notice, onContinue }: { notice: CreatedNotice; onContinue: () => void }) {
   const { t } = useTranslation();
   return (
     <Card>
-      <div className="flex items-center gap-2 mb-1">
+      <div className="flex items-center gap-2 mb-4">
         <Mark name="lock" className="h-6 w-auto shrink-0" />
         <div className="font-display text-xl font-semibold">{t('organizerCreatedNotice.heading')}</div>
       </div>
-      <p className="text-muted text-[13px] mb-5">{t('organizerCreatedNotice.body')}</p>
-      <Field label={t('organizerCreatedNotice.inviteCodeLabel')}>
-        <CopyRow value={notice.initiativeId} />
-      </Field>
-      <Field label={t('organizerCreatedNotice.organizerKeyLabel')}>
-        <CopyRow value={notice.organizerKey} />
-      </Field>
-      <RecoveryCodeCard code={notice.recoveryCode} variant="organizer" />
-      {notice.inviteWords && (
-        <Field label={t('inviteWords.label')}>
-          <CopyRow value={notice.inviteWords} />
+      <section aria-labelledby="created-share-heading" className="mb-6">
+        <h2 id="created-share-heading" className="font-display text-[16px] font-semibold mb-1">{t('organizerCreatedNotice.shareHeading')}</h2>
+        <p className="text-muted text-[13px] mb-4">{t('organizerCreatedNotice.shareBody')}</p>
+        <Field label={t('organizerCreatedNotice.inviteCodeLabel')}>
+          <CopyRow value={notice.initiativeId} />
         </Field>
-      )}
-      <p className="text-muted text-[12px] leading-relaxed mb-5">
-        {t('organizerCreatedNotice.recoveryCodeNote')}
-      </p>
+        {notice.inviteWords && (
+          <Field label={t('inviteWords.label')}>
+            <p className="text-muted text-[12px] leading-relaxed mb-2">{t('organizerCreatedNotice.inviteWordsNote')}</p>
+            <CopyRow value={notice.inviteWords} />
+          </Field>
+        )}
+      </section>
+      <section aria-labelledby="created-private-heading" className="pt-5 border-t border-border">
+        <h2 id="created-private-heading" className="font-display text-[16px] font-semibold mb-1">{t('organizerCreatedNotice.privateHeading')}</h2>
+        <p className="text-muted text-[13px] mb-4">{t('organizerCreatedNotice.privateBody')}</p>
+        <Field label={t('organizerCreatedNotice.organizerKeyLabel')}>
+          <CopyRow value={notice.organizerKey} />
+        </Field>
+        <RecoveryCodeCard code={notice.recoveryCode} variant="organizer" />
+        <p className="text-muted text-[12px] leading-relaxed mb-5">
+          {t('organizerCreatedNotice.recoveryCodeNote')}
+        </p>
+      </section>
       <Button onClick={onContinue}>{t('organizerCreatedNotice.continueCta')}</Button>
     </Card>
   );
