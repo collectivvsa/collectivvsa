@@ -65,6 +65,10 @@ import { EventBadge } from '../feed/EventBadge';
 import { DocumentLinkButton } from '../documents/DocumentLinkButton';
 import { PollResults } from '../feed/PollResults';
 import { PollAnswerControls, respondedCount, withOwnAnswer } from '../feed/PollAnswerControls';
+import { NextUpdate } from '../../components/NextUpdate';
+import { useCountsRefresh } from '../../api/countsRefresh';
+import { noteVoteChanged, shownTally } from '../../api/ownCounts';
+import { getInitiative } from '../../api/initiatives';
 import { PollAnswersField } from '../feed/PollAnswersField';
 import { formatPostAuthor } from '../feed/formatAuthor';
 import { postDisplayText } from '../feed/automatedAnnouncement';
@@ -1027,9 +1031,12 @@ function PollMessage({ post: stored, actions, own = false, onReply, initiativeId
   const { t } = useTranslation();
   useOpenedTexts();
   useOpenedNames();
-  const post = pollShown(stored, t);
+  const opened = pollShown(stored, t);
+  const post = opened.tally ? { ...opened, tally: shownTally(opened) } : opened;
   const { authFetch } = useAuth();
   const queryClient = useQueryClient();
+  const refreshCounts = useCountsRefresh(initiativeId);
+  const { data: summary } = useQuery({ queryKey: ['initiative', initiativeId], queryFn: () => getInitiative(initiativeId, authFetch) });
   const tally = post.tally ?? [];
   const totalResponses = respondedCount(post);
   const resultsVisible = post.closesAt != null && new Date(post.closesAt).getTime() <= Date.now();
@@ -1040,6 +1047,7 @@ function PollMessage({ post: stored, actions, own = false, onReply, initiativeId
     mutationFn: (answer: PollAnswer) => submitPollResponse(authFetch, post.id, answer),
     onSuccess: (_data, answer) => {
       const key = postsQueryKey(initiativeId, channelForAudience(post.audience));
+      noteVoteChanged(stored, withOwnAnswer(stored, answer));
       queryClient.setQueryData<Post[]>(key, (old) => old?.map((p) => (p.id === post.id ? withOwnAnswer(p, answer) : p)));
       void queryClient.invalidateQueries({ queryKey: key });
     },
@@ -1060,6 +1068,11 @@ function PollMessage({ post: stored, actions, own = false, onReply, initiativeId
               {workforceSize
                 ? t('workforce.pollResponses', { count: totalResponses, size: workforceSize })
                 : t('organizerPolls.responseCount', { count: totalResponses })}
+            </div>
+          )}
+          {post.tally && !resultsVisible && (
+            <div className="mb-1">
+              <NextUpdate nextMarkInMs={summary?.nextMarkInMs} onMark={refreshCounts} />
             </div>
           )}
           {post.closesAt != null && (

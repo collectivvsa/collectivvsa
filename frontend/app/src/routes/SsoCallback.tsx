@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button, Card } from '../components/ui';
 import { ApiError } from '../api/client';
-import { hasCreateInFlight } from './createResume';
+import { hasCreateInFlight, hasHeldCreateForm } from './createResume';
 import { ServerMadeOrganizerSecretError, withBrowserOrganizerKey } from '../auth/organizerCreate';
 import { membershipSsoCallback, ssoCallback } from '../api/auth';
 import { anonymously } from '../api/quiet';
@@ -36,7 +36,10 @@ export default function SsoCallback() {
         navigate(`/participant/${membershipFor}`, { replace: true });
         return;
       }
-      navigate('/', { state: { ssoError: providerError ?? 'missing_callback_params' }, replace: true });
+      navigate(hasCreateInFlight() ? '/create' : '/', {
+        state: { ssoError: providerError ?? 'missing_callback_params' },
+        replace: true,
+      });
       return;
     }
 
@@ -104,7 +107,7 @@ export default function SsoCallback() {
           navigate('/organizer/return', { state: { returnError: { code, attemptsLeft: body.attemptsLeft } }, replace: true });
           return;
         }
-        if (hasCreateInFlight()) {
+        if (hasCreateInFlight() || (code === 'invalid_or_expired_state' && hasHeldCreateForm())) {
           navigate('/create', { state: { ssoError: code }, replace: true });
           return;
         }

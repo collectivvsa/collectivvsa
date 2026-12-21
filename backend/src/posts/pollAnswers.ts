@@ -43,13 +43,14 @@ export type RawPollTally = RawTallyRow[];
 
 // Counts the answers per option and score, and how many of those people are confirmed members, without
 // naming anyone.
-export async function tallyPolls(client: Queryable, pollIds: string[]): Promise<Map<string, RawPollTally>> {
+export async function tallyPolls(client: Queryable, pollIds: string[], asOf: Date | null): Promise<Map<string, RawPollTally>> {
   if (pollIds.length === 0) return new Map();
   const { rows } = await client.query<{ poll_id: string; idx: number; score: number; count: number; confirmed: number }>(
     `with r as (
        select pr.poll_id, pr.option_index, pr.choices, pr.ratings, pr.confirmed
          from poll_responses pr
         where pr.poll_id = any($1::uuid[])
+          and ($2::timestamptz is null or pr.responded_at < $2)
      ), a as (
        select poll_id, option_index::int as idx, 0 as score, confirmed from r where option_index is not null
        union all
@@ -63,7 +64,7 @@ export async function tallyPolls(client: Queryable, pollIds: string[]): Promise<
        from a group by poll_id, idx, score
      union all
      select poll_id, -1, 0, count(*)::int, (count(*) filter (where confirmed))::int from r group by poll_id`,
-    [pollIds],
+    [pollIds, asOf],
   );
   const byPoll = new Map<string, RawPollTally>();
   for (const row of rows) {
@@ -74,8 +75,26 @@ export async function tallyPolls(client: Queryable, pollIds: string[]): Promise<
   return byPoll;
 }
 
-export async function tallyPoll(client: Queryable, pollId: string): Promise<RawPollTally> {
-  return (await tallyPolls(client, [pollId])).get(pollId) ?? [];
+export async function tallyPoll(client: Queryable, pollId: string, asOf: Date | null): Promise<RawPollTally> {
+  return (await tallyPolls(client, [pollId], asOf)).get(pollId) ?? [];
+}
+
+export function withOwnAnswer(raw: RawPollTally, answer: StoredPollAnswer, confirmed: boolean): RawPollTally {
+  const rows = raw.map((row) => ({ ...row }));
+  const bump = (idx: number, score: number) => {
+    const row = rows.find((r) => r.idx === idx && r.score === score);
+    if (row) {
+      row.count += 1;
+      if (confirmed) row.confirmed += 1;
+    } else {
+      rows.push({ idx, score, count: 1, confirmed: confirmed ? 1 : 0 });
+    }
+  };
+  if (answer.kind === 'one') bump(answer.optionIndex, 0);
+  else if (answer.kind === 'several') for (const idx of answer.choices) bump(idx, 0);
+  else answer.ratings.forEach((score, idx) => score > 0 && bump(idx, score));
+  bump(-1, 0);
+  return rows;
 }
 
 export interface PollTotals {

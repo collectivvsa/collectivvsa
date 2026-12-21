@@ -192,14 +192,16 @@ export async function shiftTotals(
   db: Queryable,
   initiativeId: string,
   scope: ShiftScope,
+  asOf: Date | null,
 ): Promise<Record<string, { all: number; confirmed: number }>> {
   const { rows } = await db.query<{ shift_id: string; all: number; confirmed: number }>(
     `select g.shift_id, count(*)::int as all, (count(*) filter (where g.confirmed))::int as confirmed
        from strike_shift_signups g
        join strike_shifts s on s.id = g.shift_id
       where s.initiative_id = $1 and s.scope = $2
+        and ($3::timestamptz is null or g.signed_up_at < $3)
       group by g.shift_id`,
-    [initiativeId, scope],
+    [initiativeId, scope, asOf],
   );
   return Object.fromEntries(rows.map((r) => [r.shift_id, { all: r.all, confirmed: r.confirmed }]));
 }
@@ -220,6 +222,21 @@ export async function ownShiftIds(
   return new Set(rows.map((r) => r.shift_id));
 }
 
+export async function ownShiftSignups(
+  db: Queryable,
+  initiativeId: string,
+  scope: ShiftScope,
+  participantId: string,
+  km: AnswerKeyManager,
+): Promise<Map<string, { signedUpAt: Date; confirmed: boolean }>> {
+  const { rows } = await db.query<{ shift_id: string; signed_up_at: Date; confirmed: boolean }>(
+    `select g.shift_id, g.signed_up_at, g.confirmed from strike_shift_signups g join strike_shifts s on s.id = g.shift_id
+      where s.initiative_id = $1 and s.scope = $2 and g.member_link = any($3::text[])`,
+    [initiativeId, scope, await scopeLinks(db, km, initiativeId, scope, participantId)],
+  );
+  return new Map(rows.map((r) => [r.shift_id, { signedUpAt: r.signed_up_at, confirmed: r.confirmed }]));
+}
+
 // When a strike ends, each shift's times and total are taken, then its shifts and sign-ups are deleted.
 export async function endStrikeShifts(
   client: PoolClient,
@@ -229,7 +246,7 @@ export async function endStrikeShifts(
   dekRef: string,
 ): Promise<ShiftFinalTotal[]> {
   const shifts = await listShifts(client, km, initiativeId, scope, dekRef);
-  const totals = await shiftTotals(client, initiativeId, scope);
+  const totals = await shiftTotals(client, initiativeId, scope, null);
   await client.query('delete from strike_shifts where initiative_id = $1 and scope = $2', [initiativeId, scope]);
   return shifts.map((s) => ({ startsAt: s.startsAt, endsAt: s.endsAt, signedUp: totals[s.id]?.all ?? 0 }));
 }

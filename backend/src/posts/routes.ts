@@ -6,7 +6,7 @@ import type { Config } from '../config.js';
 import { requireAuth } from '../auth/authenticate.js';
 import { isPublishingBlocked, memberParticipantId, type MemberAuth } from '../auth/memberSeat.js';
 import { readJoiningSettings } from '../initiatives/repository.js';
-import { countsAreSplit, pollSnapshot } from '../vouch/counts.js';
+import { countsAreSplit, pollSnapshot, snapshotMark } from '../vouch/counts.js';
 import { isLead, leadWriteRefusal } from '../auth/lead.js';
 import { canReadVerified } from '../auth/verified.js';
 import { roomAnswersForPosts, setRoomAnswer, wireRoomMeeting, type RoomAnswer } from './roomMeetings.js';
@@ -57,6 +57,7 @@ import {
   listPosts,
   listPostHeads,
   ownPollAnswersForPosts,
+  ownPollRowsForPosts,
   POST_LABELS,
   removeAgreement,
   setOrganizerAgreed,
@@ -68,14 +69,15 @@ import {
   type PostLabel,
   type PostType,
   type PostAudience,
+  type OwnPollRow,
 } from './repository.js';
 import {
   checkPollAnswer,
   ownAnswerOnWire,
   POLL_ANSWERS,
   tallyPoll,
-  tallyPolls,
   totalsFrom,
+  withOwnAnswer,
   wireFrozenTally,
   wireTally,
   frozenRespondents,
@@ -898,7 +900,7 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
           });
         }
       };
-      const snapshotted =
+      const split =
         livePollIds.length > 0 &&
         (await countsAreSplit(
           app.db,
@@ -906,12 +908,11 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
           initiativeId,
           (await readJoiningSettings(app.db, initiativeId, app.keyManager))?.codeIsEnough === true,
         ));
+      const tallyMark = snapshotMark(config.rosterVisibilityWindowMs);
       const [tallies, agreeCounts, reportedIds] = await Promise.all([
-        snapshotted
-          ? Promise.all(livePollIds.map(async (id) => [id, await pollSnapshot(app.redis, id, () => tallyPoll(app.db, id))] as const)).then(
-              (entries) => new Map<string, RawPollTally>(entries),
-            )
-          : tallyPolls(app.db, livePollIds),
+        Promise.all(
+          livePollIds.map(async (id) => [id, await pollSnapshot(app.redis, id, config.rosterVisibilityWindowMs, (asOf) => tallyPoll(app.db, id, asOf))] as const),
+        ).then((entries) => new Map<string, RawPollTally>(entries)),
         agreeCountsForPosts(app.db, posts.map((post) => post.id)),
         memberParticipantId(app.db, request.auth, initiativeId).then((pid) => reportedPostIdsForViewer(app.db, app.keyManager, pid)),
       ]);
@@ -922,7 +923,7 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
           return { ...post, tally: wireFrozenTally(post.frozenResult), responded: frozenRespondents(post.frozenResult) };
         }
         const totals = totalsFrom(tallies.get(post.id) ?? [], post.options?.length ?? 0, post.pollAnswers ?? 'one');
-        return { ...post, tally: wireTally(totals, post.options, snapshotted), responded: totals.respondents };
+        return { ...post, tally: wireTally(totals, post.options, split), responded: totals.respondents };
       };
 
       const meetingPosts = audience === 'leads' ? posts.filter((post) => post.roomMeeting !== null) : [];
@@ -965,12 +966,20 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
       const ownAgreed = organizerSeat
         ? await agreedPostIdsForParticipant(app.db, app.keyManager, posts.map((post) => post.id), organizerSeat)
         : new Set<string>();
-      const ownResponses = organizerSeat ? await ownPollAnswersForPosts(app.db, livePollIds, organizerSeat, app.keyManager) : new Map();
+      const ownRows = organizerSeat ? await ownPollRowsForPosts(app.db, livePollIds, organizerSeat, app.keyManager) : new Map<string, OwnPollRow>();
+      const addedFor = new Set<string>();
+      for (const [pollId, own] of ownRows) {
+        if (!tallyMark.asOf || own.respondedAt < tallyMark.asOf) continue;
+        tallies.set(pollId, withOwnAnswer(tallies.get(pollId) ?? [], own.answer, own.confirmed));
+        addedFor.add(pollId);
+      }
+      const tallyAsOf = tallyMark.asOf ? tallyMark.asOf.toISOString() : null;
       scheduleCollapse();
       return posts.map((post) => {
         const entry = attachTally(post);
         if (entry.type !== 'poll') return withAgree(entry, ownAgreed.has(entry.id));
-        return withAgree({ ...entry, ...ownAnswerOnWire(entry.pollAnswers ?? 'one', entry.options, ownResponses.get(entry.id)) }, ownAgreed.has(entry.id));
+        const wire = withAgree({ ...entry, ...ownAnswerOnWire(entry.pollAnswers ?? 'one', entry.options, ownRows.get(entry.id)?.answer) }, ownAgreed.has(entry.id));
+        return entry.frozenResult ? wire : { ...wire, tallyAsOf, myAnswerAdded: addedFor.has(entry.id) };
       });
   };
 
@@ -1301,23 +1310,8 @@ export async function registerPostRoutes(app: FastifyInstance, config: Config): 
         return { error: 'poll_locked' };
       }
 
-      // The live tally after a vote is broadcast to the organizer alone, and the voter's reply carries
-      // no counts.
-      try {
-        const totals = totalsFrom(await tallyPoll(app.db, postId), post.options.length, post.pollAnswers ?? 'one');
-        const tally = wireTally(totals, post.options, false);
-        await publishCommitted(
-          app.redis,
-          app.log,
-          post.initiativeId,
-          { type: 'poll_tally_updated', postId, tally, responded: totals.respondents },
-          'organizer',
-          'poll vote',
-        );
-      } catch (err) {
-        app.log.warn({ err }, 'poll vote committed but reading the tally for the organizer broadcast failed');
-      }
-
+      // Nothing about the tally is broadcast after a vote, and the voter's reply carries no counts. The
+      // organizer's page shows the tally as of the last five-minute mark.
       return {};
     },
   );

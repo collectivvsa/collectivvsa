@@ -9,7 +9,7 @@ import { Mark } from '../components/marks';
 import { NoteMark } from '../components/noteMarks';
 import { cardMark } from '../components/cardMark';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Button, Card, ConfirmEmailField, CopyRow, emailConfirmed, Field, TextInput } from '../components/ui';
+import { Button, Card, ConfirmEmailField, CopyRow, emailConfirmed, Field, TextInput, Tip } from '../components/ui';
 import { RecoveryCodeCard } from '../components/RecoveryCodeCard';
 import { IdentityPrivacyNote } from '../components/IdentityPrivacyNote';
 import { MethodComparison } from '../components/MethodComparison';
@@ -953,6 +953,22 @@ function OrganizerSentVerify({
   );
 }
 
+// The mark beside the invite code and the organizer key that says these two are what the organizer signs
+// in with. It opens on a tap, a press or a hover.
+function SignInMark() {
+  const { t } = useTranslation();
+  const heading = t('organizerCreatedNotice.signInMarkHeading');
+  return (
+    <Tip
+      trigger={<Mark name="login" className="h-4 w-auto" />}
+      triggerLabel={heading}
+      triggerClassName="mark-lift inline-flex align-[-3px] ml-1.5 border-0 bg-transparent p-0 cursor-pointer"
+      heading={heading}
+      lines={[t('organizerCreatedNotice.signInMarkLine')]}
+    />
+  );
+}
+
 // The screen shown once after a group is created, in two parts: the invite code and unlock words to share
 // with coworkers, and the organizer key and recovery code to keep private.
 function OrganizerCreatedNotice({ notice, onContinue }: { notice: CreatedNotice; onContinue: () => void }) {
@@ -966,7 +982,7 @@ function OrganizerCreatedNotice({ notice, onContinue }: { notice: CreatedNotice;
       <section aria-labelledby="created-share-heading" className="mb-6">
         <h2 id="created-share-heading" className="font-display text-[16px] font-semibold mb-1">{t('organizerCreatedNotice.shareHeading')}</h2>
         <p className="text-muted text-[13px] mb-4">{t('organizerCreatedNotice.shareBody')}</p>
-        <Field label={t('organizerCreatedNotice.inviteCodeLabel')}>
+        <Field label={<WithWarning text={t('organizerCreatedNotice.inviteCodeLabel')} warning={<SignInMark />} />}>
           <CopyRow value={notice.initiativeId} />
         </Field>
         {notice.inviteWords && (
@@ -979,7 +995,7 @@ function OrganizerCreatedNotice({ notice, onContinue }: { notice: CreatedNotice;
       <section aria-labelledby="created-private-heading" className="pt-5 border-t border-border">
         <h2 id="created-private-heading" className="font-display text-[16px] font-semibold mb-1">{t('organizerCreatedNotice.privateHeading')}</h2>
         <p className="text-muted text-[13px] mb-4">{t('organizerCreatedNotice.privateBody')}</p>
-        <Field label={t('organizerCreatedNotice.organizerKeyLabel')}>
+        <Field label={<WithWarning text={t('organizerCreatedNotice.organizerKeyLabel')} warning={<SignInMark />} />}>
           <CopyRow value={notice.organizerKey} />
         </Field>
         <RecoveryCodeCard code={notice.recoveryCode} variant="organizer" />

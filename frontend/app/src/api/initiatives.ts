@@ -5,6 +5,7 @@ import { API_BASE_URL, apiFetch, type Fetcher } from './client';
 import { withRefreshLock } from './refreshLock';
 import type { WordKind } from './auth';
 import { sealedNameBody } from './sealedNameBody';
+import { noteTakenBack, withOwnCount, withOwnCounts } from './ownCounts';
 import type {
   ParticipationEntry,
   SplitCount,
@@ -44,8 +45,9 @@ export interface EndMeetingResult {
 }
 
 // The full summary, for a signed-in member of the group.
-export function getInitiative(initiativeId: string, fetcher: Fetcher) {
-  return fetcher<InitiativeSummary>(`/initiatives/${initiativeId}`);
+export async function getInitiative(initiativeId: string, fetcher: Fetcher) {
+  const summary = await fetcher<InitiativeSummary>(`/initiatives/${initiativeId}`);
+  return summary ? withOwnCounts(summary) : summary;
 }
 
 // The public preview for the join screen, asked for with no access token: the work domain, the sign-in
@@ -150,21 +152,26 @@ export function scheduleStrike(
   return fetcher<ScheduleStrikeResult>(`/initiatives/${initiativeId}/schedule`, { body: params });
 }
 
-// A member's own commitments and pledges. Each answer carries the member's own state and the public count.
-export function commitToStrike(fetcher: Fetcher, initiativeId: string) {
-  return fetcher<StrikeCommitmentResult>(`/initiatives/${initiativeId}/strike/commit`, { method: 'POST' });
+// A member's own commitments and pledges. Each answer carries the member's own state and the count as shown
+// to them: the last five-minute mark's, with their own answer.
+export async function commitToStrike(fetcher: Fetcher, initiativeId: string) {
+  return withOwnCount(initiativeId, 'strike', await fetcher<StrikeCommitmentResult>(`/initiatives/${initiativeId}/strike/commit`, { method: 'POST' }));
 }
 
-export function withdrawFromStrike(fetcher: Fetcher, initiativeId: string) {
-  return fetcher<StrikeCommitmentResult>(`/initiatives/${initiativeId}/strike/withdraw`, { method: 'POST' });
+export async function withdrawFromStrike(fetcher: Fetcher, initiativeId: string) {
+  const reply = await fetcher<StrikeCommitmentResult>(`/initiatives/${initiativeId}/strike/withdraw`, { method: 'POST' });
+  noteTakenBack(initiativeId, 'strike');
+  return withOwnCount(initiativeId, 'strike', reply);
 }
 
-export function pledgeSupport(fetcher: Fetcher, initiativeId: string) {
-  return fetcher<PledgeResult>(`/initiatives/${initiativeId}/pledge/commit`, { method: 'POST' });
+export async function pledgeSupport(fetcher: Fetcher, initiativeId: string) {
+  return withOwnCount(initiativeId, 'pledges', await fetcher<PledgeResult>(`/initiatives/${initiativeId}/pledge/commit`, { method: 'POST' }));
 }
 
-export function withdrawPledge(fetcher: Fetcher, initiativeId: string) {
-  return fetcher<PledgeResult>(`/initiatives/${initiativeId}/pledge/withdraw`, { method: 'POST' });
+export async function withdrawPledge(fetcher: Fetcher, initiativeId: string) {
+  const reply = await fetcher<PledgeResult>(`/initiatives/${initiativeId}/pledge/withdraw`, { method: 'POST' });
+  noteTakenBack(initiativeId, 'pledges');
+  return withOwnCount(initiativeId, 'pledges', reply);
 }
 
 export function updateEstimatedUnitSize(fetcher: Fetcher, initiativeId: string, estimatedUnitSize: number | null) {
@@ -210,12 +217,14 @@ export function scheduleMeeting(
   return fetcher<ScheduleMeetingResult>(`/initiatives/${initiativeId}/meeting/schedule`, { body: params });
 }
 
-export function commitToMeeting(fetcher: Fetcher, initiativeId: string) {
-  return fetcher<MeetingCommitmentResult>(`/initiatives/${initiativeId}/meeting/commit`, { method: 'POST' });
+export async function commitToMeeting(fetcher: Fetcher, initiativeId: string) {
+  return withOwnCount(initiativeId, 'meeting', await fetcher<MeetingCommitmentResult>(`/initiatives/${initiativeId}/meeting/commit`, { method: 'POST' }));
 }
 
-export function withdrawFromMeeting(fetcher: Fetcher, initiativeId: string) {
-  return fetcher<MeetingCommitmentResult>(`/initiatives/${initiativeId}/meeting/withdraw`, { method: 'POST' });
+export async function withdrawFromMeeting(fetcher: Fetcher, initiativeId: string) {
+  const reply = await fetcher<MeetingCommitmentResult>(`/initiatives/${initiativeId}/meeting/withdraw`, { method: 'POST' });
+  noteTakenBack(initiativeId, 'meeting');
+  return withOwnCount(initiativeId, 'meeting', reply);
 }
 
 export interface JoinQrResult {
@@ -480,7 +489,14 @@ export function getParticipationEarlier(fetcher: Fetcher, initiativeId: string, 
 
 // For the organizers: the muted members, by handle, and the check-in count.
 export function getLeadContext(fetcher: Fetcher, initiativeId: string) {
-  return fetcher<{ mutedHandles: string[]; checkedInCount: number; checkinSplit?: SplitCount }>(`/initiatives/${initiativeId}/lead-context`);
+  return fetcher<{
+    mutedHandles: string[];
+    checkedInCount: number;
+    checkinSplit?: SplitCount;
+    countsAsOf?: string | null;
+    nextMarkInMs?: number | null;
+    addedForYou?: string[];
+  }>(`/initiatives/${initiativeId}/lead-context`);
 }
 
 // The Data tab's key view: every stored field one key protects, in pages.

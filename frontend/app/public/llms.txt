@@ -1,0 +1,20 @@
+# CollectivvsA
+
+> CollectivvsA helps coworkers connect privately, test the waters, and build support for change at work.
+
+Protected by law doesn't mean risk-free. Many workers have a legal right to join with coworkers to improve pay and working conditions, and retaliation for protected collective action is unlawful. However, retaliation is easy to disguise and hard to prove. A cut shift or a frozen promotion rarely comes with a paper trail. CollectivvsA buys you room to find your numbers before anyone has to stand alone.
+
+## Pages
+
+- [See how it works](https://collectivvsa.com/tutorial)
+- [Learn about privacy here](https://collectivvsa.com/privacy)
+- [What your employer can see](https://collectivvsa.com/what-your-employer-sees)
+- [Open the demo](https://collectivvsa.com/demo)
+- [See the code](https://github.com/collectivvsa/collectivvsa)
+
+## Legal
+
+- [Terms of Service](https://collectivvsa.com/terms)
+- [Privacy Policy](https://collectivvsa.com/privacy-policy)
+- [Acceptable Use Policy](https://collectivvsa.com/acceptable-use)
+- [Community Standards](https://collectivvsa.com/community-standards)

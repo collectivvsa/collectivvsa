@@ -284,7 +284,6 @@ export async function registerCheckinRoutes(app: FastifyInstance, config: Config
       } catch (err) {
         request.log.warn({ err }, 'check-in recorded but clearing the attempt counter failed');
       }
-      if (outcome.group) app.checkinBroadcastThrottle.schedule(initiativeId);
       return { checkedInAt: outcome.checkedInAt };
     },
   );

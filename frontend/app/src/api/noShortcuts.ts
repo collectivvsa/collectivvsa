@@ -3,6 +3,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import type { Fetcher } from './client';
 import { afterNextMark } from './rosterMark';
+import { noteTakenBack, withOwnCount } from './ownCounts';
 import { usernameHash } from '../crypto/usernameHash';
 import { HANDLE_SHAPE as HANDLE_FORM } from '../crypto/handles';
 import { leadWordsBody, type LeadWordsInput } from './initiatives';
@@ -134,7 +135,8 @@ export function getMeetingReminders(fetcher: Fetcher, initiativeId: string) {
   return fetcher<{ reminders: MeetingReminder[] }>(`/initiatives/${initiativeId}/meeting-reminders`);
 }
 
-// The structure test: each answer returns the member's own state and the public count.
+// The structure test: each answer returns the member's own state and the count as shown to them: the last
+// five-minute mark's, with their own answer.
 export interface MajorityTest {
   action: string;
   date: string;
@@ -144,14 +146,19 @@ export type MajorityTestStart = Omit<MajorityTest, 'action'> & ({ action: string
 export function startMajorityTest(fetcher: Fetcher, initiativeId: string, test: MajorityTestStart) {
   return fetcher<{ majorityTest: MajorityTestSummary; post: Post }>(`/initiatives/${initiativeId}/test/start`, { method: 'POST', body: test });
 }
-export function commitToTest(fetcher: Fetcher, initiativeId: string) {
-  return fetcher<{ committed: boolean; count: number }>(`/initiatives/${initiativeId}/test/commit`, { method: 'POST' });
+type OwnCountReply = { count: number; countsAsOf?: string | null; addedForYou?: string[] };
+export async function commitToTest(fetcher: Fetcher, initiativeId: string) {
+  return withOwnCount(initiativeId, 'test', await fetcher<{ committed: boolean } & OwnCountReply>(`/initiatives/${initiativeId}/test/commit`, { method: 'POST' }));
 }
-export function withdrawFromTest(fetcher: Fetcher, initiativeId: string) {
-  return fetcher<{ committed: boolean; count: number }>(`/initiatives/${initiativeId}/test/withdraw`, { method: 'POST' });
+export async function withdrawFromTest(fetcher: Fetcher, initiativeId: string) {
+  const reply = await fetcher<{ committed: boolean } & OwnCountReply>(`/initiatives/${initiativeId}/test/withdraw`, { method: 'POST' });
+  noteTakenBack(initiativeId, 'test');
+  return withOwnCount(initiativeId, 'test', reply);
 }
-export function setTookPart(fetcher: Fetcher, initiativeId: string, tookPart: boolean) {
-  return fetcher<{ tookPart: boolean; count: number }>(`/initiatives/${initiativeId}/test/took-part`, { method: 'POST', body: { tookPart } });
+export async function setTookPart(fetcher: Fetcher, initiativeId: string, tookPart: boolean) {
+  const reply = await fetcher<{ tookPart: boolean } & OwnCountReply>(`/initiatives/${initiativeId}/test/took-part`, { method: 'POST', body: { tookPart } });
+  if (!tookPart) noteTakenBack(initiativeId, 'took');
+  return withOwnCount(initiativeId, 'took', reply);
 }
 export function completeMajorityTest(fetcher: Fetcher, initiativeId: string, summary: LeadWordsInput) {
   return fetcher<{ post: Post }>(`/initiatives/${initiativeId}/test/complete`, { method: 'POST', body: leadWordsBody('summary', summary) });

@@ -51,6 +51,9 @@ export interface InitiativeSummary {
   codeJoinPaused?: boolean;
   postingConfirmedOnly?: boolean;
   split?: { members: SplitCount; pledges: SplitCount; strike: SplitCount; meeting: SplitCount; test?: SplitCount; testTookPart?: SplitCount } | null;
+  countsAsOf?: string | null;
+  nextMarkInMs?: number | null;
+  addedForYou?: string[];
   majorityTest?: MajorityTestSummary | null;
   testCommittedCount?: number;
   testTookPartCount?: number;
@@ -446,6 +449,8 @@ export interface Post {
   maxChoices?: number | null;
   myResponse?: string | null;
   myResponseIndex?: number | null;
+  tallyAsOf?: string | null;
+  myAnswerAdded?: boolean;
   myChoices?: string[] | null;
   myChoiceIndexes?: number[] | null;
   myScores?: number[] | null;
@@ -611,6 +616,8 @@ export interface ScheduleStrikeResult {
 export interface StrikeCommitmentResult {
   committed: boolean;
   count: number;
+  countsAsOf?: string | null;
+  addedForYou?: string[];
 }
 
 export interface ScheduleMeetingResult {
@@ -624,11 +631,15 @@ export interface ScheduleMeetingResult {
 export interface MeetingCommitmentResult {
   committed: boolean;
   count: number;
+  countsAsOf?: string | null;
+  addedForYou?: string[];
 }
 
 export interface PledgeResult {
   pledged: boolean;
   count: number;
+  countsAsOf?: string | null;
+  addedForYou?: string[];
 }
 
 export interface EstimatedUnitSizeResult {
@@ -658,13 +669,8 @@ export type RealtimeEvent =
   | { type: 'documents_changed'; documentId: string }
   | { type: 'post_changed'; postId: string; createdAt: string; audience: 'all' | 'leads' | 'verified' }
   | { type: 'group_keys_renewed' }
-  | { type: 'poll_tally_updated'; postId: string; tally: PollTallyEntry[]; responded?: number }
   | { type: 'post_agreement_updated'; postId: string; count: number }
   | { type: 'post_organizer_agreement_updated'; postId: string; organizerAgreed: boolean }
-  | { type: 'checkin_count_updated'; checkedInCount: number }
-  | { type: 'strike_commitment_updated'; count: number }
-  | { type: 'meeting_commitment_updated'; count: number }
-  | { type: 'pledge_commitment_updated'; count: number }
   | { type: 'verified_changed' }
   | { type: 'self_changed' }
   | { type: 'team_changed' }

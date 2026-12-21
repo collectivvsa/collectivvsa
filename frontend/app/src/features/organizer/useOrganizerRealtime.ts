@@ -1,7 +1,7 @@
-// Keeps the organizer's dashboard current from the live connection: new, edited and deleted posts, poll
-// tallies, agreement counts, the check-in count and commitment counts. Each post goes to its own channel's
-// list, so a room message never shows in the general feed.
-import { useCallback, useState } from 'react';
+// Keeps the organizer's dashboard current from the live connection: new, edited and deleted posts and
+// agreement counts. Each post goes to its own channel's list, so a room message never shows in the general
+// feed. Every other count moves at the five-minute marks and is asked for again at each.
+import { useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { catchUpAfterDrop, channelFetchers, teamChangedKeys, useRealtimeChannel } from '../../api/realtime';
 import { askAgain, GROUP_SPREAD_MS } from '../../api/askAgain';
@@ -18,11 +18,10 @@ import {
   setOrganizerAgreed,
   FEED_CHANNELS,
 } from '../../api/postsCache';
-import type { InitiativeSummary, Post, RealtimeEvent } from '../../api/types';
+import type { RealtimeEvent } from '../../api/types';
 
-export function useOrganizerRealtime(initiativeId: string, accessToken: string | null, fetcher: Fetcher): number | null {
+export function useOrganizerRealtime(initiativeId: string, accessToken: string | null, fetcher: Fetcher): void {
   const queryClient = useQueryClient();
-  const [liveCheckedInCount, setLiveCheckedInCount] = useState<number | null>(null);
 
   const onEvent = useCallback(
     (event: RealtimeEvent) => {
@@ -56,28 +55,10 @@ export function useOrganizerRealtime(initiativeId: string, accessToken: string |
       } else if (event.type === 'post_restored') {
         const c = channelForAudience(event.audience);
         setVisibleTimeout(() => void restoreHeldPost(queryClient, initiativeId, c, event, channelFetchers(fetcher, initiativeId, c).page), 0);
-      } else if (event.type === 'poll_tally_updated') {
-        queryClient.setQueryData<Post[]>(['posts', initiativeId], (old) =>
-          old?.map((post) => (post.id === event.postId ? { ...post, tally: event.tally, ...(event.responded === undefined ? {} : { responded: event.responded }) } : post)),
-        );
       } else if (event.type === 'post_agreement_updated') {
         for (const c of FEED_CHANNELS) setAgreeCount(queryClient, initiativeId, event.postId, event.count, c);
       } else if (event.type === 'post_organizer_agreement_updated') {
         for (const c of FEED_CHANNELS) setOrganizerAgreed(queryClient, initiativeId, event.postId, event.organizerAgreed, c);
-      } else if (event.type === 'checkin_count_updated') {
-        setLiveCheckedInCount(event.checkedInCount);
-      } else if (event.type === 'strike_commitment_updated') {
-        queryClient.setQueryData<InitiativeSummary>(['initiative', initiativeId], (old) =>
-          old ? { ...old, strikeCommitmentCount: event.count } : old,
-        );
-      } else if (event.type === 'meeting_commitment_updated') {
-        queryClient.setQueryData<InitiativeSummary>(['initiative', initiativeId], (old) =>
-          old ? { ...old, meetingCommitmentCount: event.count } : old,
-        );
-      } else if (event.type === 'pledge_commitment_updated') {
-        queryClient.setQueryData<InitiativeSummary>(['initiative', initiativeId], (old) =>
-          old ? { ...old, pledgeCount: event.count } : old,
-        );
       } else if (event.type === 'verified_changed') {
         askAgain(queryClient, ['verified', initiativeId], GROUP_SPREAD_MS);
       } else if (event.type === 'self_changed') {
@@ -99,6 +80,4 @@ export function useOrganizerRealtime(initiativeId: string, accessToken: string |
   }, [queryClient, initiativeId, fetcher]);
 
   useRealtimeChannel(accessToken, onEvent, catchUp);
-
-  return liveCheckedInCount;
 }

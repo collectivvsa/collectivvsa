@@ -13,8 +13,8 @@ import type { PoolClient } from 'pg';
 import { commitToStrike } from '../initiatives/repository.js';
 import { contentDekRef, countsFrom } from '../noShortcuts/common.js';
 import { readVerifiedEvent, setVerifiedAnswer, type VerifiedTimedEvent } from '../verified/repository.js';
-import { broadcastStrikeCommitmentCount } from './commitmentBroadcast.js';
-import { countsAreSplit, shiftsSnapshot, splitCount, type SplitCount } from '../vouch/counts.js';
+import { countsAreSplit, shiftsSnapshot, snapshotMark, splitCount, type SplitCount } from '../vouch/counts.js';
+import { msUntilNextRosterMark } from '../participants/repository.js';
 import {
   countShifts,
   deleteShift,
@@ -23,7 +23,7 @@ import {
   listShifts,
   MAX_SHIFT_NOTE,
   MAX_SHIFTS_PER_STRIKE,
-  ownShiftIds,
+  ownShiftSignups,
   SHIFT_SCOPES,
   shiftCanBeAdded,
   shiftTotals,
@@ -68,6 +68,7 @@ export interface WireShift {
   count: number;
   split?: SplitCount;
   mine: boolean;
+  mineAdded?: true;
   started: boolean;
 }
 
@@ -104,9 +105,8 @@ export async function registerStrikeShiftRoutes(app: FastifyInstance, config: Co
     return dekRef;
   }
 
-  // Each shift with its total and the reader's own sign-ups. Totals are five-minute snapshots where the
-  // group's counts are split and for a verified-only strike, and live otherwise. Nobody is told who signed
-  // up.
+  // Each shift with its total and the reader's own sign-ups. Totals are five-minute snapshots in every
+  // group, with the reader's own new sign-ups added for them alone. Nobody is told who signed up.
   app.get<{ Params: { id: string }; Querystring: { scope?: ShiftScope } }>(
     '/initiatives/:id/strike/shifts',
     { schema: { querystring: scopeQuery }, preHandler: requireAuth(config) },
@@ -122,15 +122,17 @@ export async function registerStrikeShiftRoutes(app: FastifyInstance, config: Co
         listShifts(app.db, km, initiativeId, scope, dekRef),
         countsAreSplit(app.db, app.redis, initiativeId, (await readJoiningSettings(app.db, initiativeId, km))?.codeIsEnough === true),
       ]);
-      const totals =
-        split || scope === 'verified'
-          ? await shiftsSnapshot(app.redis, initiativeId, scope, () => shiftTotals(app.db, initiativeId, scope))
-          : await shiftTotals(app.db, initiativeId, scope);
+      const totals = await shiftsSnapshot(app.redis, initiativeId, scope, config.rosterVisibilityWindowMs, (asOf) => shiftTotals(app.db, initiativeId, scope, asOf));
+      const mark = snapshotMark(config.rosterVisibilityWindowMs);
       const me = await memberParticipantId(app.db, request.auth, initiativeId);
-      const mine = me ? await ownShiftIds(app.db, initiativeId, scope, me, app.keyManager) : new Set<string>();
+      const own = me ? await ownShiftSignups(app.db, initiativeId, scope, me, app.keyManager) : new Map<string, { signedUpAt: Date; confirmed: boolean }>();
+      const mine = new Set(own.keys());
       const now = Date.now();
       const wire: WireShift[] = shifts.map((s) => {
-        const t = totals[s.id] ?? { all: 0, confirmed: 0 };
+        const base = totals[s.id] ?? { all: 0, confirmed: 0 };
+        const mineRow = own.get(s.id);
+        const added = Boolean(mineRow && mark.asOf && mineRow.signedUpAt >= mark.asOf);
+        const t = added && mineRow ? { all: base.all + 1, confirmed: base.confirmed + (mineRow.confirmed ? 1 : 0) } : base;
         return {
           id: s.id,
           startsAt: s.startsAt,
@@ -140,10 +142,11 @@ export async function registerStrikeShiftRoutes(app: FastifyInstance, config: Co
           count: t.all,
           ...(split ? { split: splitCount(t.all, t.confirmed) } : {}),
           mine: mine.has(s.id),
+          ...(added ? { mineAdded: true as const } : {}),
           started: new Date(s.startsAt).getTime() <= now,
         };
       });
-      return { shifts: wire, canManage: lead };
+      return { shifts: wire, canManage: lead, countsAsOf: mark.asOf ? mark.asOf.toISOString() : null, nextMarkInMs: msUntilNextRosterMark(config.rosterVisibilityWindowMs) };
     },
   );
 
@@ -313,7 +316,6 @@ export async function registerStrikeShiftRoutes(app: FastifyInstance, config: Co
         reply.code(result.status ?? 404);
         return { error: result.refused };
       }
-      if (result.committed && shift.scope === 'group') await broadcastStrikeCommitmentCount(app, shift.initiativeId);
       return { committed: result.committed };
     },
   );

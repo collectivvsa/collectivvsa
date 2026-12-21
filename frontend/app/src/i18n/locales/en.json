@@ -2426,6 +2426,7 @@
       "post_push_subscriptions_delete": "A member or the organizer turns off push notifications for this device. It is refused while the initiative is frozen or under a legal hold.",
       "post_push_test": "A member or the organizer asks for a test notification on their own device. The notification worker sends it, and a device that is not theirs is refused.",
       "get_readyz": "Answers 200 when the database and Redis both respond, and 503 when either doesn't. The app never calls it. It is for deploy checks and monitoring.",
+      "get_robots_txt": "Tells search engines and AI crawlers that nothing on this address is for them. It answers everyone with the same two lines, and the app never calls it.",
       "get_support_avatar_id": "Serves an operator's custom avatar picture, which members see beside that operator's support replies. Anyone can load it without signing in, and requests are limited per IP.",
       "get_support_messages": "A member, the organizer included, loads a page of their own Contact us thread with the operator team. The thread is found from the session, never from anything the client names.",
       "post_support_messages": "A member, the organizer included, sends a message in their own Contact us thread, which is created on first use. A mute, a freeze or a legal hold does not block it, but a closing initiative does.",
@@ -2670,6 +2671,8 @@
     "privateHeading": "Keep private",
     "privateBody": "You sign in with the invite code and this organizer key. The key appears only once, and we cannot show it again.",
     "organizerKeyLabel": "Organizer key",
+    "signInMarkHeading": "You sign in with this",
+    "signInMarkLine": "To sign in again later, you enter the invite code and your organizer key.",
     "recoveryCodeNote": "Keep the recovery code somewhere separate from the key, so losing one does not lose both.",
     "continueCta": "I've saved the invite code, my key and recovery code, continue",
     "copy": "Copy",
@@ -2822,7 +2825,8 @@
   },
   "ssoCallback": {
     "processing": "Finishing confirmation…",
-    "errorGeneric": "Confirmation didn't go through ({{code}}). Try again."
+    "errorGeneric": "Confirmation didn't go through ({{code}}). Try again.",
+    "errorStartAgain": "Confirmation didn't go through. Start again from the page where you began."
   },
   "organizerLogin": {
     "heading": "Organizer sign-in",
@@ -4976,6 +4980,11 @@
     "peopleJoined_one": "{{count}} person joined",
     "peopleJoined_other": "{{count}} people joined",
     "steps": "These numbers update every 5 minutes. That way nobody can tell who acted by watching a count change."
+  },
+  "countsClock": {
+    "next": "Next update in {{time}}",
+    "heading": "Counts update every 5 minutes",
+    "own": "Your own answers count for you right away."
   },
   "postingLimited": {
     "inPerson": "Only vouched members can post right now. You can still read everything.",

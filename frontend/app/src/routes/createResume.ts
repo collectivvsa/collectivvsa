@@ -1,6 +1,6 @@
 // Keeps the create form in this tab's session storage while the organizer is away at Google or Microsoft:
 // the title, employer domain and the other answers and boxes. It is cleared once read back or once the
-// group is created, and ignored after 15 minutes.
+// group is created. It counts as a create in progress for 15 minutes, and is read back at any age.
 const KEY = 'collectivvsa-create-resume';
 const MAX_AGE_MS = 15 * 60 * 1000;
 
@@ -24,11 +24,15 @@ export function rememberCreateForm(values: Omit<CreateResume, 'at'>): void {
 }
 
 export function hasCreateInFlight(): boolean {
-  return readRaw() !== null;
+  return readRaw(MAX_AGE_MS) !== null;
+}
+
+export function hasHeldCreateForm(): boolean {
+  return readRaw(Infinity) !== null;
 }
 
 export function takeCreateForm(): CreateResume | null {
-  const found = readRaw();
+  const found = readRaw(Infinity);
   forgetCreateForm();
   return found;
 }
@@ -40,12 +44,12 @@ export function forgetCreateForm(): void {
   }
 }
 
-function readRaw(): CreateResume | null {
+function readRaw(maxAgeMs: number): CreateResume | null {
   try {
     const raw = sessionStorage.getItem(KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as CreateResume;
-    if (typeof parsed?.at !== 'number' || Date.now() - parsed.at > MAX_AGE_MS) return null;
+    if (typeof parsed?.at !== 'number' || Date.now() - parsed.at > maxAgeMs) return null;
     return parsed;
   } catch {
     return null;

@@ -6,7 +6,6 @@ import type { ApiKeyManager, NotificationWorkerKeyManager } from '../secrets/key
 import type { EmailSender } from '../notifications/emailSender.js';
 import type { AccessTokenClaims } from '../auth/jwt.js';
 import type { RealtimeHub } from '../realtime/pubsub.js';
-import type { CheckinBroadcastThrottle } from '../realtime/checkinBroadcastThrottle.js';
 import type { CoalescingBroadcaster } from '../realtime/coalescingBroadcaster.js';
 import type { Queue } from 'bullmq';
 import type { NotificationDigestJobData } from '../notifications/queue.js';
@@ -31,7 +30,6 @@ declare module 'fastify' {
     emailSender: EmailSender;
     contentScanner: ContentScanner;
     realtimeHub: RealtimeHub;
-    checkinBroadcastThrottle: CheckinBroadcastThrottle;
     realtimeCountThrottle: CoalescingBroadcaster;
     notificationQueue: Queue<NotificationDigestJobData>;
     closeInitiativeQueue: Queue<CloseInitiativeJobData>;

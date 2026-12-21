@@ -19,12 +19,10 @@ import { canReadVerified, verifiedChatStanding } from '../auth/verified.js';
 import { byIp, rateLimit } from '../lib/rateLimitHook.js';
 import { LOCALES, type Locale } from '../i18n/locale.js';
 import { DRAFT_LIMITS, ORGANIZER_BROADCAST_LIMITS, PUBLIC_SUMMARY_LIMITS, WRITE_LIMITS } from '../lib/rateLimits.js';
-import { SMALL_GROUP_THRESHOLD } from '../lib/smallGroup.js';
-import { clearCheckins, countCheckedIn, countParticipants, leadModerationContext } from '../participants/repository.js';
+import { clearCheckins, countCheckedIn, leadModerationContext, msUntilNextRosterMark } from '../participants/repository.js';
 import { PARTICIPATION_PAGE, lastCompletedTest, pageParticipation, parseParticipationCursor, recordParticipation } from '../participation/repository.js';
 import { countShiftsOutside, endStrikeShifts, strikeWindowOf, withdrawFromAllShifts } from '../strike/shifts.js';
-import { broadcastStrikeCommitmentCount } from '../strike/commitmentBroadcast.js';
-import { countTest, finalTestTotals, MAX_TEST_ACTION, MAX_TEST_HORIZON_MS, publicTest, readMajorityTest, type MajorityTestState } from '../noShortcuts/majorityTest.js';
+import { finalTestTotals, MAX_TEST_ACTION, MAX_TEST_HORIZON_MS, publicTest, readMajorityTest, type MajorityTestState } from '../noShortcuts/majorityTest.js';
 import { contentDekRef, countsFrom } from '../noShortcuts/common.js';
 import { policyDescribesNoShortcuts } from '../noShortcuts/policy.js';
 import { currentEpoch } from '../vouch/epoch.js';
@@ -34,10 +32,10 @@ import { organizerCredentialStillLive } from '../auth/organizerCredentials.js';
 import { findLiveHandoverOffer } from '../auth/organizerHandover.js';
 import { isCheckinOpen } from '../checkin/window.js';
 import { enqueueNotificationDigest } from '../notifications/queue.js';
-import { publishCommitted, publishRealtimeEvent } from '../realtime/publish.js';
+import { publishRealtimeEvent } from '../realtime/publish.js';
 import { createInitiativeDraft } from './draft.js';
 import { codeJoinsLastHour, isBurst } from '../vouch/puzzle.js';
-import { countSnapshot, countsAreSplit } from '../vouch/counts.js';
+import { COUNT_KINDS, countsAreSplit, ownAdds, rawCountSnapshot, shownCounts, snapshotMark } from '../vouch/counts.js';
 import { DOMAIN_PATTERN } from './validation.js';
 import {
   addBlockedEmail,
@@ -46,7 +44,6 @@ import {
   commitToMeeting,
   commitToStrike,
   countMeetingCommitments,
-  countPledges,
   countStrikeCommitments,
   endMeeting,
   endStrike,
@@ -352,22 +349,17 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
       };
     }
 
-    // Every member, the organizers included, gets the full summary. Its counts are totals, never who is
-    // behind them. While a group takes joins by the code alone, or has unconfirmed members, they move in
-    // five-minute steps. Only the main organizer is also told, as a yes or no, of a burst of such joins.
-    const snapshot = (await countsAreSplit(app.db, app.redis, initiative.id, initiative.codeIsEnough))
-      ? await countSnapshot(app.db, app.redis, initiative.id)
-      : null;
-    const [participantCount, strikeCommitmentCount, meetingCommitmentCount, pledgeCount] = snapshot
-      ? [snapshot.members.all, snapshot.strike.all, snapshot.meeting.all, snapshot.pledges.all]
-      : await Promise.all([
-          countParticipants(app.db, initiative.id),
-          countStrikeCommitments(app.db, initiative.id),
-          countMeetingCommitments(app.db, initiative.id),
-          countPledges(app.db, initiative.id),
-        ]);
+    // Every member, the organizers included, gets the full summary: totals, never who is behind them. Every
+    // count moves in five-minute steps, in every group, and the reader's own new answers are added for them
+    // alone. Only the main organizer is also told, as a yes or no, of a burst of joins.
+    const split = await countsAreSplit(app.db, app.redis, initiative.id, initiative.codeIsEnough);
+    const mark = snapshotMark(config.rosterVisibilityWindowMs);
+    const own = await ownAdds(app.db, app.keyManager, await memberParticipantId(app.db, request.auth, initiative.id), mark.asOf);
+    const snapshot = shownCounts(
+      await rawCountSnapshot(app.db, app.redis, app.keyManager, initiative.id, config.rosterVisibilityWindowMs),
+      own,
+    );
     const majorityTest = await readMajorityTest(app.db, app.keyManager, initiative.id);
-    const testTotals = majorityTest ? await countTest(app.db, initiative.id, config.rosterVisibilityWindowMs) : { committed: 0, tookPart: 0 };
     return {
       id: initiative.id,
       title: initiative.title,
@@ -378,22 +370,25 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
       codeIsEnough: initiative.codeIsEnough,
       codeJoinPaused: initiative.codeJoinPaused,
       postingConfirmedOnly: initiative.postingConfirmedOnly,
-      split: snapshot
+      split: split
         ? {
             members: snapshot.members,
             pledges: snapshot.pledges,
             strike: snapshot.strike,
             meeting: snapshot.meeting,
-            ...(snapshot.test ? { test: snapshot.test } : {}),
-            ...(snapshot.testTookPart ? { testTookPart: snapshot.testTookPart } : {}),
+            test: snapshot.test,
+            testTookPart: snapshot.testTookPart,
           }
         : null,
+      countsAsOf: mark.asOf ? mark.asOf.toISOString() : null,
+      nextMarkInMs: msUntilNextRosterMark(config.rosterVisibilityWindowMs),
+      addedForYou: COUNT_KINDS.filter((kind) => own[kind] !== undefined),
       codeJoinBurst: isMainOrganizer(request.auth, initiative.id) && initiative.codeIsEnough
         ? isBurst(await codeJoinsLastHour(app.redis, initiative.id))
         : false,
       status: initiative.status,
       estimatedUnitSize: initiative.estimatedUnitSize,
-      pledgeCount,
+      pledgeCount: snapshot.pledges.all,
       industry: initiative.industry,
       hasExistingUnion: initiative.hasExistingUnion,
       unionDriveStartedAt: initiative.unionDriveStartedAt,
@@ -409,15 +404,15 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
         ? await app.keyManager.unwrapDek(initiative.contentDekRef, initiative.meetingDetailsEnc).catch(() => '[unavailable]')
         : null,
       meetingDetailsSealed: initiative.meetingDetailsSealed,
-      meetingCommitmentCount,
+      meetingCommitmentCount: snapshot.meeting.all,
       majorityTest: publicTest(majorityTest),
-      testCommittedCount: snapshot?.test?.all ?? testTotals.committed,
-      testTookPartCount: snapshot?.testTookPart?.all ?? testTotals.tookPart,
+      testCommittedCount: majorityTest ? snapshot.test.all : 0,
+      testTookPartCount: majorityTest ? snapshot.testTookPart.all : 0,
       checkinEnabled: initiative.checkinEnabled,
       checkinActive: isCheckinOpen(initiative),
       checkinStartedAt: initiative.checkinStartedAt,
-      participantCount,
-      strikeCommitmentCount,
+      participantCount: snapshot.members.all,
+      strikeCommitmentCount: snapshot.strike.all,
       organizerAvatar: initiative.organizerAvatar,
       organizerEmblem: initiative.organizerEmblem,
       organizerUsername: initiative.organizerUsername,
@@ -568,11 +563,18 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
       }
       const context = await leadModerationContext(app.db, initiativeId);
       const joining = await readJoiningSettings(app.db, initiativeId, app.keyManager);
-      if (joining && (await countsAreSplit(app.db, app.redis, initiativeId, joining.codeIsEnough))) {
-        const snap = await countSnapshot(app.db, app.redis, initiativeId);
-        return { ...context, checkedInCount: snap.checkins.all, checkinSplit: snap.checkins };
-      }
-      return context;
+      const split = joining ? await countsAreSplit(app.db, app.redis, initiativeId, joining.codeIsEnough) : false;
+      const mark = snapshotMark(config.rosterVisibilityWindowMs);
+      const own = await ownAdds(app.db, app.keyManager, await memberParticipantId(app.db, request.auth, initiativeId), mark.asOf);
+      const snap = shownCounts(await rawCountSnapshot(app.db, app.redis, app.keyManager, initiativeId, config.rosterVisibilityWindowMs), own);
+      return {
+        mutedHandles: context.mutedHandles,
+        checkedInCount: snap.checkins.all,
+        ...(split ? { checkinSplit: snap.checkins } : {}),
+        countsAsOf: mark.asOf ? mark.asOf.toISOString() : null,
+        nextMarkInMs: msUntilNextRosterMark(config.rosterVisibilityWindowMs),
+        addedForYou: own.checkins ? ['checkins'] : [],
+      };
     },
   );
 
@@ -1511,11 +1513,6 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
       }
       const { scheduled: initiative, post } = outcome;
 
-      try {
-        await publishRealtimeEvent(app.redis, initiativeId, { type: 'checkin_count_updated', checkedInCount: 0 }, 'organizer');
-      } catch (err) {
-        app.log.warn({ err }, 'strike scheduled but the checkin-count publish failed');
-      }
       await publishAnnouncement(initiativeId, post);
       try {
         await enqueueNotificationDigest(app.notificationQueue, { initiativeId, kind: 'strike_scheduled' });
@@ -1646,8 +1643,6 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     const wirePost = { ...rest, agreeCount: 0, iAgreed: false, hasImage: false };
     try {
       await publishRealtimeEvent(app.redis, initiativeId, { type: 'post_created', post: wirePost }, 'all');
-      await publishRealtimeEvent(app.redis, initiativeId, { type: 'strike_commitment_updated', count: 0 }, 'all');
-      await publishRealtimeEvent(app.redis, initiativeId, { type: 'checkin_count_updated', checkedInCount: 0 }, 'organizer');
     } catch (err) {
       app.log.warn({ err }, 'strike completion committed but a realtime publish failed');
     }
@@ -1699,8 +1694,8 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
   );
 
   // A member commits to a strike, or takes it back, before it starts. Taking it back also takes them off
-  // their shifts. Only the count goes out to the group, and in a small group it is sent after a short
-  // random delay, so its timing does not point to who acted.
+  // their shifts. Nothing is broadcast: the group sees the count change at the next five-minute mark, so its
+  // timing does not point to who acted, and the member's reply carries the count as shown to them.
   async function guardStrikeCommitment(
     request: FastifyRequest,
     reply: FastifyReply,
@@ -1730,7 +1725,20 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     return 'ok';
   }
 
-  const broadcastCommitmentCount = (initiativeId: string): Promise<number> => broadcastStrikeCommitmentCount(app, initiativeId);
+  async function shownCount(
+    request: FastifyRequest,
+    initiativeId: string,
+    kind: 'pledges' | 'strike' | 'meeting' | 'test' | 'took',
+  ): Promise<{ count: number; countsAsOf: string | null; addedForYou: string[] }> {
+    const mark = snapshotMark(config.rosterVisibilityWindowMs);
+    const own = await ownAdds(app.db, app.keyManager, await memberParticipantId(app.db, request.auth, initiativeId), mark.asOf);
+    const shown = shownCounts(await rawCountSnapshot(app.db, app.redis, app.keyManager, initiativeId, config.rosterVisibilityWindowMs), own);
+    return {
+      count: kind === 'took' ? shown.testTookPart.all : shown[kind].all,
+      countsAsOf: mark.asOf ? mark.asOf.toISOString() : null,
+      addedForYou: COUNT_KINDS.filter((k) => own[k] !== undefined),
+    };
+  }
 
   app.post<{ Params: { id: string } }>(
     '/initiatives/:id/strike/commit',
@@ -1763,8 +1771,7 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
         reply.code(400);
         return { error: 'strike_already_started' };
       }
-      const count = await broadcastCommitmentCount(initiativeId);
-      return { committed: true, count };
+      return { committed: true, ...(await shownCount(request, initiativeId, 'strike')) };
     },
   );
 
@@ -1784,13 +1791,12 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
         reply.code(403);
         return { error: 'initiative_frozen' };
       }
-      const count = await broadcastCommitmentCount(initiativeId);
-      return { committed: false, count };
+      return { committed: false, ...(await shownCount(request, initiativeId, 'strike')) };
     },
   );
 
   // A member pledges support for a union, or takes it back, once the drive has started and only where no
-  // union exists. Only the count goes out, delayed in a small group as above.
+  // union exists. The group sees the count change at the next five-minute mark, as above.
   async function guardPledge(
     request: FastifyRequest,
     reply: FastifyReply,
@@ -1820,22 +1826,6 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     return 'ok';
   }
 
-  async function broadcastPledgeCount(initiativeId: string): Promise<number> {
-    const [count, participants] = await Promise.all([
-      countPledges(app.db, initiativeId),
-      countParticipants(app.db, initiativeId),
-    ]);
-    if (participants >= SMALL_GROUP_THRESHOLD) {
-      await publishCommitted(app.redis, app.log, initiativeId, { type: 'pledge_commitment_updated', count }, 'all', 'union pledge');
-    } else {
-      app.realtimeCountThrottle.schedule(`${initiativeId}:pledge-commit`, async () => {
-        const latest = await countPledges(app.db, initiativeId);
-        await publishRealtimeEvent(app.redis, initiativeId, { type: 'pledge_commitment_updated', count: latest }, 'all');
-      });
-    }
-    return count;
-  }
-
   app.post<{ Params: { id: string } }>(
     '/initiatives/:id/pledge/commit',
     { preHandler: [requireAuth(config), writeRateLimit] },
@@ -1850,8 +1840,7 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
         reply.code(403);
         return { error: 'initiative_frozen' };
       }
-      const count = await broadcastPledgeCount(initiativeId);
-      return { pledged: true, count };
+      return { pledged: true, ...(await shownCount(request, initiativeId, 'pledges')) };
     },
   );
 
@@ -1869,8 +1858,7 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
         reply.code(403);
         return { error: 'initiative_frozen' };
       }
-      const count = await broadcastPledgeCount(initiativeId);
-      return { pledged: false, count };
+      return { pledged: false, ...(await shownCount(request, initiativeId, 'pledges')) };
     },
   );
 
@@ -2054,7 +2042,6 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     const wirePost = { ...rest, agreeCount: 0, iAgreed: false, hasImage: false };
     try {
       await publishRealtimeEvent(app.redis, initiativeId, { type: 'post_created', post: wirePost }, 'all');
-      await publishRealtimeEvent(app.redis, initiativeId, { type: 'meeting_commitment_updated', count: 0 }, 'all');
     } catch (err) {
       app.log.warn({ err }, 'meeting completion committed but a realtime publish failed');
     }
@@ -2105,8 +2092,8 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     },
   );
 
-  // A member says they will come to a meeting, or takes it back, before it starts. Only the count goes
-  // out, delayed in a small group as for a strike.
+  // A member says they will come to a meeting, or takes it back, before it starts. The group sees the count
+  // change at the next five-minute mark, as for a strike.
   async function guardMeetingCommitment(
     request: FastifyRequest,
     reply: FastifyReply,
@@ -2134,22 +2121,6 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
       return 'handled';
     }
     return 'ok';
-  }
-
-  async function broadcastMeetingCommitmentCount(initiativeId: string): Promise<number> {
-    const [count, participants] = await Promise.all([
-      countMeetingCommitments(app.db, initiativeId),
-      countParticipants(app.db, initiativeId),
-    ]);
-    if (participants >= SMALL_GROUP_THRESHOLD) {
-      await publishCommitted(app.redis, app.log, initiativeId, { type: 'meeting_commitment_updated', count }, 'all', 'meeting commitment');
-    } else {
-      app.realtimeCountThrottle.schedule(`${initiativeId}:meeting-commit`, async () => {
-        const latest = await countMeetingCommitments(app.db, initiativeId);
-        await publishRealtimeEvent(app.redis, initiativeId, { type: 'meeting_commitment_updated', count: latest }, 'all');
-      });
-    }
-    return count;
   }
 
   app.post<{ Params: { id: string } }>(
@@ -2183,8 +2154,7 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
         reply.code(400);
         return { error: 'meeting_already_started' };
       }
-      const count = await broadcastMeetingCommitmentCount(initiativeId);
-      return { committed: true, count };
+      return { committed: true, ...(await shownCount(request, initiativeId, 'meeting')) };
     },
   );
 
@@ -2202,8 +2172,7 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
         reply.code(403);
         return { error: 'initiative_frozen' };
       }
-      const count = await broadcastMeetingCommitmentCount(initiativeId);
-      return { committed: false, count };
+      return { committed: false, ...(await shownCount(request, initiativeId, 'meeting')) };
     },
   );
 
@@ -2297,8 +2266,8 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
   );
 
   // A member's private answers about a structure test: that they are in, before the date, and that
-  // they took part, after it. An answer counts from the next five-minute boundary, and the totals never
-  // show who answered.
+  // they took part, after it. An answer counts for everyone else from the next five-minute boundary, and
+  // for the member who gave it at once. The totals never show who answered.
   async function answerTest(
     request: FastifyRequest<{ Params: { id: string } }>,
     reply: FastifyReply,
@@ -2344,10 +2313,9 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
       reply.code(400);
       return { error: outcome };
     }
-    const totals = await countTest(app.db, initiativeId, config.rosterVisibilityWindowMs);
     return change.step === 'commit'
-      ? { committed: change.value, count: totals.committed }
-      : { tookPart: change.value, count: totals.tookPart };
+      ? { committed: change.value, ...(await shownCount(request, initiativeId, 'test')) }
+      : { tookPart: change.value, ...(await shownCount(request, initiativeId, 'took')) };
   }
 
   app.post<{ Params: { id: string } }>('/initiatives/:id/test/commit', { preHandler: [requireAuth(config), writeRateLimit] }, (request, reply) =>

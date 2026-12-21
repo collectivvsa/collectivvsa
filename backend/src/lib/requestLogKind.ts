@@ -6,7 +6,7 @@ import type { FastifyRequest } from 'fastify';
 export type RequestLogKind = 'exact' | 'operator' | 'hourly';
 
 // The calls listed one by one: the policies, opening Create, the public group lookup and the join
-// puzzle, the health checks, and starting to join or to create a group.
+// puzzle, the health checks, the crawler rules, and starting to join or to create a group.
 export const EXACT_ROUTES: ReadonlySet<string> = new Set([
   'GET /policy',
   'GET /auth/sso/availability',
@@ -16,6 +16,7 @@ export const EXACT_ROUTES: ReadonlySet<string> = new Set([
   'GET /healthz',
   'GET /livez',
   'GET /readyz',
+  'GET /robots.txt',
   'POST /auth/email/start',
   'POST /auth/email/sent/start',
   'GET /auth/sso/start',

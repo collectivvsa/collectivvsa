@@ -9,6 +9,13 @@ import { SiteFooter } from '../components/SiteFooter';
 import { SupportTheTeam } from '../components/SupportTheTeam';
 import { heroButton, withGlossary } from '../components/ui';
 
+const START_AGAIN_SSO_ERRORS: ReadonlySet<string> = new Set([
+  'access_denied',
+  'missing_callback_params',
+  'invalid_or_expired_state',
+  'sso_code_refused',
+]);
+
 interface LandingLocationState {
   ssoError?: string;
   closed?: boolean;
@@ -34,7 +41,9 @@ export default function Landing() {
         <div role="alert" className="bg-danger-bg border border-red/40 text-danger-fg rounded-md px-4 py-3 mb-6 text-sm">
           {state.ssoError === 'identity_already_used'
             ? t('membership.verifiedAlreadyUsed')
-            : t('ssoCallback.errorGeneric', { code: state.ssoError })}
+            : START_AGAIN_SSO_ERRORS.has(state.ssoError)
+              ? t('ssoCallback.errorStartAgain')
+              : t('ssoCallback.errorGeneric', { code: state.ssoError })}
         </div>
       )}
       {state?.closed && (

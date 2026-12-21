@@ -34,9 +34,6 @@ import { isMainOrganizer, memberWriteRefusal } from '../auth/lead.js';
 import { clearParticipantRefreshCookie, PARTICIPANT_REFRESH_COOKIE, setParticipantRefreshCookie } from '../auth/cookies.js';
 import { consumeSignupToken, issueSignupToken, type SignupTokenPayload } from '../auth/signupToken.js';
 import {
-  countMeetingCommitments,
-  countPledges,
-  countStrikeCommitments,
   findInitiativeById,
   isInitiativeFrozen,
   mutateUnlessInitiativeFrozen,
@@ -45,9 +42,8 @@ import { rateLimit, byIp } from '../lib/rateLimitHook.js';
 import { LOCALES, type Locale } from '../i18n/locale.js';
 import { consumeToken } from '../lib/rateLimiter.js';
 import { WRITE_LIMITS, LOGIN_LIMITS, SIGNUP_IP_LIMITS, SIGNUP_IDENTITY_LIMITS, ROSTER_READ_LIMITS, RECOVERY_LINK_SUBJECT_LIMITS } from '../lib/rateLimits.js';
-import { SMALL_GROUP_THRESHOLD } from '../lib/smallGroup.js';
-import { publishCommitted, publishDisconnectSubject, publishRealtimeEvent, publishSelfChanged, type RealtimeEvent } from '../realtime/publish.js';
-import { countSnapshot, countsAreSplit } from '../vouch/counts.js';
+import { publishCommitted, publishDisconnectSubject, publishRealtimeEvent, publishSelfChanged } from '../realtime/publish.js';
+import { countsAreSplit, ownAdds, rawCountSnapshot, shownCounts } from '../vouch/counts.js';
 import { revokeSubjectAccessTokens } from '../auth/tokenRevocation.js';
 import {
   consumeRecoveryRequest,
@@ -81,7 +77,6 @@ import {
 import { remintOrganizerKeyForClaimant, transferOrganizerToClaimant } from '../auth/organizerTransfer.js';
 import { organizerRecoverySelectorTaken } from '../auth/organizerCredentials.js';
 import {
-  countCheckedIn,
   countParticipants,
   DuplicateIdentityError,
   findMembersForWall,
@@ -230,41 +225,6 @@ interface AvatarBody {
   avatar: string;
 }
 
-type CommitmentKind = 'strike' | 'meeting' | 'pledge';
-
-function commitmentEvent(kind: CommitmentKind, count: number): RealtimeEvent {
-  switch (kind) {
-    case 'strike':
-      return { type: 'strike_commitment_updated', count };
-    case 'meeting':
-      return { type: 'meeting_commitment_updated', count };
-    case 'pledge':
-      return { type: 'pledge_commitment_updated', count };
-  }
-}
-
-function countCommitments(app: FastifyInstance, kind: CommitmentKind, initiativeId: string): Promise<number> {
-  if (kind === 'strike') return countStrikeCommitments(app.db, initiativeId);
-  if (kind === 'meeting') return countMeetingCommitments(app.db, initiativeId);
-  return countPledges(app.db, initiativeId);
-}
-
-// After a leave, the commitment and pledge totals are broadcast as counts only, in a small group after a
-// random delay.
-async function broadcastCommitmentCount(app: FastifyInstance, initiativeId: string, kind: CommitmentKind): Promise<void> {
-  const [count, participants] = await Promise.all([
-    countCommitments(app, kind, initiativeId),
-    countParticipants(app.db, initiativeId),
-  ]);
-  if (participants >= SMALL_GROUP_THRESHOLD) {
-    await publishRealtimeEvent(app.redis, initiativeId, commitmentEvent(kind, count), 'all');
-  } else {
-    app.realtimeCountThrottle.schedule(`${initiativeId}:${kind}-leave`, async () => {
-      await publishRealtimeEvent(app.redis, initiativeId, commitmentEvent(kind, await countCommitments(app, kind, initiativeId)), 'all');
-    });
-  }
-}
-
 // After a leave, each channel's readers are told which of the leaver's posts are gone, and only their
 // own channel's. What the leaver agreed to or voted for is not announced.
 async function broadcastLeaveEffects(app: FastifyInstance, initiativeId: string, impact: LeaveImpact): Promise<void> {
@@ -277,13 +237,6 @@ async function broadcastLeaveEffects(app: FastifyInstance, initiativeId: string,
     }
     for (const postId of impact.authoredVerifiedPostIds) {
       await publishRealtimeEvent(app.redis, initiativeId, { type: 'post_deleted', postId }, 'verified');
-    }
-    await broadcastCommitmentCount(app, initiativeId, 'strike');
-    await broadcastCommitmentCount(app, initiativeId, 'meeting');
-    await broadcastCommitmentCount(app, initiativeId, 'pledge');
-    if (impact.wasCheckedIn) {
-      const checkedInCount = await countCheckedIn(app.db, initiativeId);
-      await publishRealtimeEvent(app.redis, initiativeId, { type: 'checkin_count_updated', checkedInCount }, 'organizer');
     }
   } catch (err) {
     app.log.warn({ err }, 'leave broadcast failed');
@@ -990,17 +943,22 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
       }
 
       const visibleAsOf = rosterVisibleAsOf(config.rosterVisibilityWindowMs);
+      const viewer = await memberParticipantId(app.db, request.auth, initiativeId);
       const [page, summary] = await Promise.all([
         findParticipantsForOrganizer(app.db, initiativeId, app.keyManager, {
           limit: PARTICIPANTS_PAGE_SIZE,
           cursor: null,
           visibleAsOf,
+          viewerParticipantId: viewer,
         }),
-        summarizeParticipants(app.db, initiativeId, visibleAsOf),
+        summarizeParticipants(app.db, initiativeId, visibleAsOf, viewer),
       ]);
 
       const snap = (await countsAreSplit(app.db, app.redis, initiativeId, initiative.codeIsEnough))
-        ? await countSnapshot(app.db, app.redis, initiativeId)
+        ? shownCounts(
+            await rawCountSnapshot(app.db, app.redis, app.keyManager, initiativeId, config.rosterVisibilityWindowMs),
+            await ownAdds(app.db, app.keyManager, viewer, visibleAsOf),
+          )
         : null;
       return {
         participants: page.participants,
@@ -1044,6 +1002,7 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
         limit: request.query.limit ?? PARTICIPANTS_PAGE_SIZE,
         cursor: request.query.cursor ?? null,
         visibleAsOf: rosterVisibleAsOf(config.rosterVisibilityWindowMs),
+        viewerParticipantId: await memberParticipantId(app.db, request.auth, initiativeId),
       });
       return { participants: page.participants, pagination: { hasMore: page.hasMore, cursor: page.cursor } };
     },
@@ -1076,10 +1035,13 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
           visibleAsOf,
           viewerParticipantId,
         }),
-        countParticipants(app.db, initiativeId, visibleAsOf),
+        countParticipants(app.db, initiativeId, visibleAsOf, viewerParticipantId),
       ]);
       const snap = (await countsAreSplit(app.db, app.redis, initiativeId, initiative.codeIsEnough))
-        ? await countSnapshot(app.db, app.redis, initiativeId)
+        ? shownCounts(
+            await rawCountSnapshot(app.db, app.redis, app.keyManager, initiativeId, config.rosterVisibilityWindowMs),
+            await ownAdds(app.db, app.keyManager, viewerParticipantId, visibleAsOf),
+          )
         : null;
       return {
         members: page.members,

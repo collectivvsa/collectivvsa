@@ -40,6 +40,7 @@ import {
   averageScore,
   tallyPolls,
   totalsFrom,
+  withOwnAnswer,
   type FrozenPollResult,
   type PollAnswers,
 } from '../posts/pollAnswers.js';
@@ -3318,18 +3319,21 @@ async function pagePollVotes(
     );
     const hasMore = polls.length > opts.limit;
     const page = hasMore ? polls.slice(0, opts.limit) : polls;
-    const byPoll = await tallyPolls(db, page.map((p) => p.id));
+    const asOf = organizingAsOf(viewer);
+    const byPoll = await tallyPolls(db, page.map((p) => p.id), asOf);
     const ownVotes = new Map<string, NonNullable<ReturnType<typeof answerFromRow>>>();
     if (viewer.participantId && page.length > 0) {
       const links = await ownVoteLinks(viewer.participantId);
-      const { rows: mine } = await db.query<{ poll_id: string; option_index: number | null; choices: number[] | null; ratings: number[] | null }>(
-        `select poll_id, option_index, choices, ratings from poll_responses
+      const { rows: mine } = await db.query<{ poll_id: string; option_index: number | null; choices: number[] | null; ratings: number[] | null; responded_at: Date; confirmed: boolean }>(
+        `select poll_id, option_index, choices, ratings, responded_at, confirmed from poll_responses
           where poll_id = any($1::uuid[]) and member_link = any($2::text[])`,
         [page.map((p) => p.id), links],
       );
       for (const row of mine) {
         const answer = answerFromRow(row);
-        if (answer) ownVotes.set(row.poll_id, answer);
+        if (!answer) continue;
+        ownVotes.set(row.poll_id, answer);
+        if (asOf && row.responded_at >= asOf) byPoll.set(row.poll_id, withOwnAnswer(byPoll.get(row.poll_id) ?? [], answer, row.confirmed));
       }
     }
     const records = await Promise.all(

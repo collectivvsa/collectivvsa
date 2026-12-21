@@ -1,0 +1,14 @@
+# collectivvsa.com. Every crawler, AI crawlers included, may read the public pages: what CollectivvsA is, the privacy
+# pages, the tutorial, the demo and the legal documents.
+#
+# The app's own pages are closed to all of them: invite links, sign-in, and the groups themselves.
+User-agent: *
+Disallow: /join/
+Disallow: /verify/
+Disallow: /v$
+Disallow: /auth/
+Disallow: /organizer/
+Disallow: /participant/
+Disallow: /admin
+
+Sitemap: https://collectivvsa.com/sitemap.xml

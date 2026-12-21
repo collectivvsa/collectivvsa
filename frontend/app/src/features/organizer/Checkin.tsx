@@ -5,6 +5,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui';
 import { isEventWindowOpen } from '../eventOver';
 import { Mark } from '../../components/marks';
+import { NextUpdate } from '../../components/NextUpdate';
+import { useCountsRefresh } from '../../api/countsRefresh';
 import { useAuth } from '../../auth/AuthContext';
 import { ApiError } from '../../api/client';
 import { getCheckinCode, rotateCheckin, startCheckin, stopCheckin } from '../../api/checkin';
@@ -61,6 +63,7 @@ export function Checkin({
   checkinActive,
   checkedInCount,
   checkedInPart,
+  nextMarkInMs,
   strikeDate,
   strikeEnd,
   windingDown = false,
@@ -70,11 +73,13 @@ export function Checkin({
   checkinActive: boolean;
   checkedInCount: number;
   checkedInPart?: string | null;
+  nextMarkInMs?: number | null;
   strikeDate?: string | null;
   strikeEnd?: string | null;
   windingDown?: boolean;
 }) {
   const { t } = useTranslation();
+  const refreshCounts = useCountsRefresh(initiativeId);
   const { authFetch } = useAuth();
   const queryClient = useQueryClient();
 
@@ -219,6 +224,7 @@ export function Checkin({
                   <span className="text-sm text-text">{t('organizerCheckin.checkedInLabel')}</span>
                   {checkedInPart && <span className="text-sm text-muted">{checkedInPart}</span>}
                 </div>
+                <NextUpdate nextMarkInMs={nextMarkInMs} onMark={refreshCounts} />
               </div>
             </div>
           </div>

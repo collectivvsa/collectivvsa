@@ -27,6 +27,7 @@ const REFS_DISMISS = /^\/initiatives\/[^/]+\/references\/dismiss$/;
 const SUMMARY = /^\/initiatives\/[^/]+$/;
 const SHIFTS = /^\/initiatives\/[^/]+\/strike\/shifts$/;
 const FEED = /^\/initiatives\/[^/]+\/(posts|room\/posts|verified\/posts)$/;
+const MARK_MS = 5 * 60 * 1000;
 
 export type Kind = 'strike' | 'meeting' | 'pledge' | 'test';
 const KINDS: Record<Kind, { mine: string; count: string; answer: string }> = {
@@ -207,6 +208,13 @@ export function demoSimulation(recording: DemoRecording): DemoSimulation {
     return [];
   };
 
+  const recordedVote = (post: Json): Json | undefined => {
+    if (typeof post.myResponseIndex === 'number') return { optionIndex: post.myResponseIndex };
+    if (Array.isArray(post.myChoiceIndexes)) return { optionIndexes: post.myChoiceIndexes };
+    if (Array.isArray(post.myScores)) return { scores: post.myScores };
+    return undefined;
+  };
+
   const vote: DemoAction = (request, session) => {
     const m = request.method === 'POST' ? VOTE.exec(bare(request.path)) : null;
     if (!m || session === 'anonymous') return null;
@@ -215,8 +223,8 @@ export function demoSimulation(recording: DemoRecording): DemoSimulation {
     if (!base || base.type !== 'poll') return null;
     const key = `${session} ${id}`;
     const answer = parseBody(request);
-    const previous = votes.get(key);
-    const answeredBefore = previous !== undefined || base.myResponseIndex != null || base.myChoiceIndexes != null || base.myScores != null;
+    const previous = votes.get(key) ?? recordedVote(base);
+    const answeredBefore = previous !== undefined;
     const delta = voteDelta.get(id) ?? { counts: new Map<number, number>(), responded: 0 };
     for (const i of chosen(previous)) delta.counts.set(i, (delta.counts.get(i) ?? 0) - 1);
     for (const i of chosen(answer)) delta.counts.set(i, (delta.counts.get(i) ?? 0) + 1);
@@ -482,6 +490,15 @@ export function demoSimulation(recording: DemoRecording): DemoSimulation {
     return { ...response, entries, total: entries.length, dismissedAt: at };
   };
 
+  const marksOverlay: DemoOverlay = (_request, _session, response) => {
+    eachObject(response, (o) => {
+      if (typeof o.countsAsOf === 'string') o.countsAsOf = null;
+      if (typeof o.tallyAsOf === 'string') o.tallyAsOf = null;
+      if (typeof o.nextMarkInMs === 'number') o.nextMarkInMs = MARK_MS - (Date.now() % MARK_MS);
+    });
+    return response;
+  };
+
   const selfOverlay: DemoOverlay = (request, session, response) => {
     if (bare(request.path) !== '/participants/me' || !isObject(response)) return response;
     for (const kind of Object.keys(KINDS) as Kind[]) {
@@ -626,7 +643,7 @@ export function demoSimulation(recording: DemoRecording): DemoSimulation {
     resetCommitments,
   };
   const modules: DemoModule[] = [
-    { actions: [commit, shift, addShift, removeShift, tookPart, agree, vote, create, remove, readPost, readReplies, search, dismissReferences], overlays: [selfOverlay, summaryOverlay, shiftsOverlay, feedOverlay, postsOverlay, referencesOverlay], fallbacks: [page] },
+    { actions: [commit, shift, addShift, removeShift, tookPart, agree, vote, create, remove, readPost, readReplies, search, dismissReferences], overlays: [marksOverlay, selfOverlay, summaryOverlay, shiftsOverlay, feedOverlay, postsOverlay, referencesOverlay], fallbacks: [page] },
     postsModule(ctx),
     documentsModule(ctx),
     conversationsModule(ctx),

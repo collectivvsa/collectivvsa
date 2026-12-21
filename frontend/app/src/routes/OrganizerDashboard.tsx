@@ -14,6 +14,8 @@ import { SelfBadge } from '../components/SelfBadge';
 import { JoinedCount } from '../components/JoinedCount';
 import { NoteMark } from '../components/noteMarks';
 import { AutoDeleteNotice } from '../components/AutoDeleteNotice';
+import { NextUpdate } from '../components/NextUpdate';
+import { useCountsRefresh } from '../api/countsRefresh';
 import { useAuth } from '../auth/AuthContext';
 import { workplaceText } from '../features/vouch/workplace';
 import { VouchCard } from '../features/vouch/VouchCard';
@@ -286,7 +288,8 @@ export default function OrganizerDashboard() {
     refetchInterval: summaryPoll,
   });
   const groupGone = summaryGone(initiativeQuery);
-  const liveCheckedInCount = useOrganizerRealtime(initiativeId, groupGone ? null : (session?.accessToken ?? null), authFetch);
+  useOrganizerRealtime(initiativeId, groupGone ? null : (session?.accessToken ?? null), authFetch);
+  const refreshCounts = useCountsRefresh(initiativeId);
   const postsQuery = useQuery({
     queryKey: ['posts', initiativeId],
     queryFn: () => fetchNewestPage(queryClient, initiativeId, 'feed', () => listPosts(authFetch, initiativeId)),
@@ -419,7 +422,8 @@ export default function OrganizerDashboard() {
               setParticipantsFocusNonce((n) => n + 1);
             }}
           />
-          {initiative.split && <p className="text-muted text-[12px] leading-snug max-w-[520px]">{t('counts.steps')}</p>}
+          <NextUpdate nextMarkInMs={initiative.nextMarkInMs} onMark={refreshCounts} />
+
           <AutoDeleteNotice
             autoDeleteAt={initiative.autoDeleteAt}
             autoDeleteDays={initiative.autoDeleteDays}
@@ -505,9 +509,10 @@ export default function OrganizerDashboard() {
               initiativeId={initiativeId}
               title={initiative.title}
               checkinActive={initiative.checkinActive}
-              checkedInCount={liveCheckedInCount ?? participantsQuery.data?.summary.checkedInCount ?? 0}
+              checkedInCount={participantsQuery.data?.summary.checkedInCount ?? 0}
               windingDown={mustAcceptPolicy}
               checkedInPart={splitPart(t, participantsQuery.data?.summary.split?.checkins, initiative.verificationMethod)}
+              nextMarkInMs={participantsQuery.data?.nextMarkInMs}
             />
             {initiative.checkinActive && !mustAcceptPolicy && <MemberCheckin embedded flush session={initiative.checkinStartedAt ?? undefined} />}
             <StrikeShifts initiativeId={initiativeId} scope="group" strikeStart={initiative.strikeDate} strikeEnd={initiative.strikeEnd} windingDown={mustAcceptPolicy} />

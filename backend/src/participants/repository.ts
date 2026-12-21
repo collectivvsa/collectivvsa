@@ -1313,15 +1313,16 @@ export async function markCheckedIn(
 }
 
 // The member count. Shown beside a members list, it counts only members who joined before that list's
-// cut-off time.
+// cut-off time, and the reader themselves.
 export async function countParticipants(
   client: Queryable,
   initiativeId: string,
   visibleAsOf: Date | null = null,
+  viewerParticipantId: string | null = null,
 ): Promise<number> {
   const { rows } = await client.query<{ count: string }>(
-    'select count(*) as count from participants where initiative_id = $1 and ($2::timestamptz is null or joined_at < $2)',
-    [initiativeId, visibleAsOf],
+    'select count(*) as count from participants where initiative_id = $1 and ($2::timestamptz is null or joined_at < $2 or id = $3::uuid)',
+    [initiativeId, visibleAsOf, viewerParticipantId],
   );
   return Number(rows[0]?.count ?? 0);
 }
@@ -1371,12 +1372,17 @@ function encParticipantOffset(offset: number): string {
 
 // The organizer's members list, a page at a time: handle, name, standing, emblem, avatar, whether they can
 // post, and the join time only as a coarse bucket. Never contact details or check-ins. Leads first, then a
-// random order, and only members who joined before the visibility cut-off.
+// random order, and only members who joined before the visibility cut-off, besides the reader themselves.
 export async function findParticipantsForOrganizer(
   client: Queryable,
   initiativeId: string,
   km: Pick<ParticipantKeyManager, 'unwrapDek'>,
-  opts: { limit?: number; cursor?: string | null; visibleAsOf?: Date | null } = {},
+  opts: {
+    limit?: number;
+    cursor?: string | null;
+    visibleAsOf?: Date | null;
+    viewerParticipantId?: string | null;
+  } = {},
 ): Promise<OrganizerParticipantsPage> {
   const limit = Math.min(Math.max(opts.limit ?? PARTICIPANTS_PAGE_SIZE, 1), PARTICIPANTS_MAX_PAGE_SIZE);
   const offset = decParticipantOffset(opts.cursor ?? null);
@@ -1414,10 +1420,10 @@ export async function findParticipantsForOrganizer(
      from participants p
      join initiatives ini on ini.id = p.initiative_id
      where p.initiative_id = $1
-       and ($4::timestamptz is null or p.joined_at < $4)
+       and ($4::timestamptz is null or p.joined_at < $4 or p.id = $5::uuid)
      order by p.is_organizer desc, (p.co_organizer_state = 'accepted') desc, p.id
      limit $2 offset $3`,
-    [initiativeId, limit + 1, offset, opts.visibleAsOf ?? null],
+    [initiativeId, limit + 1, offset, opts.visibleAsOf ?? null, opts.viewerParticipantId ?? null],
   );
   const hasMore = rows.length > limit;
   const page = hasMore ? rows.slice(0, limit) : rows;
@@ -1492,7 +1498,7 @@ export async function findLeadNames(
 
 // The members wall: every member's avatar, but a name and handle only for the organizers and for members
 // with a visible post in the feed, and only those names are decrypted. Leads first, then a random order,
-// and only members who joined before the visibility cut-off. The reader's own tile is marked for them.
+// and only members who joined before the cut-off, besides the reader's own tile, which is marked for them.
 export async function findMembersForWall(
   client: Queryable,
   initiativeId: string,
@@ -1534,13 +1540,14 @@ export async function findMembersForWall(
      from participants p
      join initiatives ini on ini.id = p.initiative_id
      where p.initiative_id = $1
-       and ($4::timestamptz is null or p.joined_at < $4)
+       -- The reader's own tile is shown to them at once (2026-12-21), as on the organizer's list.
+       and ($4::timestamptz is null or p.joined_at < $4 or p.id = $5::uuid)
      -- LEADS first (the organizer, then accepted co-organizers), each a stable, content-free tiebreak,
      -- then the random-uuid order. This pins the people running the initiative to the top of page 1
      -- without reintroducing any ordering signal among the members themselves.
      order by p.is_organizer desc, (p.co_organizer_state = 'accepted') desc, p.id
      limit $2 offset $3`,
-    [initiativeId, limit + 1, offset, opts.visibleAsOf ?? null],
+    [initiativeId, limit + 1, offset, opts.visibleAsOf ?? null, opts.viewerParticipantId ?? null],
   );
   const hasMore = rows.length > limit;
   const page = hasMore ? rows.slice(0, limit) : rows;
@@ -1596,11 +1603,13 @@ export function msUntilShownAtRosterMark(madeAt: Date, windowMs: number, now: nu
 }
 
 // The group's counts: members, check-ins, notification channels on, recent joins and an unusual-join flag,
-// all as of the visibility cut-off. Never anything per member.
+// all as of the visibility cut-off, with the reader's own member row counted for them. Never anything per
+// member.
 export async function summarizeParticipants(
   client: Queryable,
   initiativeId: string,
   visibleAsOf: Date | null = null,
+  viewerParticipantId: string | null = null,
 ): Promise<ParticipantSummary | null> {
   const { rows } = await client.query<{
     total_participants: string;
@@ -1627,10 +1636,10 @@ export async function summarizeParticipants(
      from initiatives i
      left join participants p
        on p.initiative_id = i.id
-      and ($2::timestamptz is null or p.joined_at < $2)
+      and ($2::timestamptz is null or p.joined_at < $2 or p.id = $3::uuid)
      where i.id = $1
      group by i.id`,
-    [initiativeId, visibleAsOf],
+    [initiativeId, visibleAsOf, viewerParticipantId],
   );
 
   const row = rows[0];

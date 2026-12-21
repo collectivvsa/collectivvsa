@@ -1,5 +1,6 @@
-// Applies a member's live updates to the screen: new, edited and removed messages, agree counts, and the
-// totals for strikes, meetings and pledges. Each message goes to the chat it belongs to.
+// Applies a member's live updates to the screen: new, edited and removed messages and agree counts. Each
+// message goes to the chat it belongs to. Every other count moves at the five-minute marks and is asked for
+// again at each.
 import { useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { catchUpAfterDrop, channelFetchers, teamChangedKeys, useRealtimeChannel } from '../../api/realtime';
@@ -17,7 +18,7 @@ import {
   setOrganizerAgreed,
   FEED_CHANNELS,
 } from '../../api/postsCache';
-import type { InitiativeSummary, RealtimeEvent } from '../../api/types';
+import type { RealtimeEvent } from '../../api/types';
 
 export function useParticipantRealtime(initiativeId: string, accessToken: string | null, fetcher: Fetcher): void {
   const queryClient = useQueryClient();
@@ -60,18 +61,6 @@ export function useParticipantRealtime(initiativeId: string, accessToken: string
         for (const c of FEED_CHANNELS) setAgreeCount(queryClient, initiativeId, event.postId, event.count, c);
       } else if (event.type === 'post_organizer_agreement_updated') {
         for (const c of FEED_CHANNELS) setOrganizerAgreed(queryClient, initiativeId, event.postId, event.organizerAgreed, c);
-      } else if (event.type === 'strike_commitment_updated') {
-        queryClient.setQueryData<InitiativeSummary>(['initiative', initiativeId], (old) =>
-          old ? { ...old, strikeCommitmentCount: event.count } : old,
-        );
-      } else if (event.type === 'meeting_commitment_updated') {
-        queryClient.setQueryData<InitiativeSummary>(['initiative', initiativeId], (old) =>
-          old ? { ...old, meetingCommitmentCount: event.count } : old,
-        );
-      } else if (event.type === 'pledge_commitment_updated') {
-        queryClient.setQueryData<InitiativeSummary>(['initiative', initiativeId], (old) =>
-          old ? { ...old, pledgeCount: event.count } : old,
-        );
       } else if (event.type === 'verified_changed') {
         askAgain(queryClient, ['verified', initiativeId], GROUP_SPREAD_MS);
       } else if (event.type === 'self_changed') {

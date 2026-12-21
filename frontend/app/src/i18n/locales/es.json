@@ -3611,6 +3611,8 @@
     "privateHeading": "Guárdalos en privado",
     "privateBody": "Inicias sesión con el código de invitación y esta clave de organización. La clave aparece una sola vez, y no podemos volver a mostrarla.",
     "organizerKeyLabel": "Clave de organización",
+    "signInMarkHeading": "Con esto inicias sesión",
+    "signInMarkLine": "Para volver a iniciar sesión, escribes el código de invitación y tu clave de organización.",
     "recoveryCodeNote": "Guarda el código de recuperación aparte de la clave, para que perder una cosa no signifique perder las dos.",
     "continueCta": "Ya guardé el código de invitación, mi clave y mi código de recuperación, continuar",
     "copy": "Copiar",
@@ -3869,7 +3871,8 @@
   },
   "ssoCallback": {
     "processing": "Terminando la confirmación…",
-    "errorGeneric": "La confirmación no se completó ({{code}}). Vuelve a intentarlo."
+    "errorGeneric": "La confirmación no se completó ({{code}}). Vuelve a intentarlo.",
+    "errorStartAgain": "La confirmación no se completó. Empieza de nuevo desde la página donde comenzaste."
   },
   "postImage": {
     "alt": "Foto adjunta a esta publicación",
@@ -4527,6 +4530,7 @@
       "post_push_subscriptions_delete": "Una persona integrante o quien organiza desactiva las notificaciones push en este dispositivo. No se permite mientras la iniciativa está congelada o bajo retención legal.",
       "post_push_test": "Una persona integrante o quien organiza pide una notificación de prueba en su propio dispositivo. La envía el proceso de notificaciones, y se rechaza un dispositivo que no sea suyo.",
       "get_readyz": "Responde 200 cuando la base de datos y Redis responden, y 503 cuando alguna de las dos no lo hace. La app nunca la llama. Sirve para las comprobaciones de despliegue y el monitoreo.",
+      "get_robots_txt": "Les indica a los buscadores y a los rastreadores de IA que nada en esta dirección es para ellos. Responde a todos con las mismas dos líneas, y la app nunca la llama.",
       "get_support_avatar_id": "Sirve la imagen de avatar personalizada de una persona del equipo operador, que se ve junto a sus respuestas de soporte. Cualquiera puede cargarla sin iniciar sesión, y hay un límite de solicitudes por IP.",
       "get_support_messages": "Cada integrante, incluida la persona que organiza, carga una página de su propia conversación de «Contacto» con el equipo operador. La conversación se identifica por la sesión, nunca por un dato que envíe la aplicación.",
       "post_support_messages": "Cada integrante, incluida la persona que organiza, envía un mensaje a su propia conversación de «Contacto», que se crea con el primer mensaje. Un silencio, una congelación o una retención legal no lo impiden, pero un cierre en curso sí.",
@@ -4969,6 +4973,11 @@
     "peopleJoined_one": "{{count}} persona se unió",
     "peopleJoined_other": "{{count}} personas se unieron",
     "steps": "Estas cifras se actualizan cada 5 minutos. Así nadie puede saber quién actuó mirando cuándo cambia un recuento."
+  },
+  "countsClock": {
+    "next": "Próxima actualización en {{time}}",
+    "heading": "Los recuentos se actualizan cada 5 minutos",
+    "own": "Tus propias respuestas cuentan para ti de inmediato."
   },
   "postingLimited": {
     "inPerson": "Ahora mismo solo integrantes con aval pueden publicar. Puedes seguir leyendo todo.",

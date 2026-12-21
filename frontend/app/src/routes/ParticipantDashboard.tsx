@@ -14,6 +14,8 @@ import { SELF_LEVEL_TILE, SelfBadge } from '../components/SelfBadge';
 import { JoinedCount } from '../components/JoinedCount';
 import { NoteMark } from '../components/noteMarks';
 import { AutoDeleteNotice } from '../components/AutoDeleteNotice';
+import { NextUpdate } from '../components/NextUpdate';
+import { useCountsRefresh } from '../api/countsRefresh';
 import { useAuth } from '../auth/AuthContext';
 import { workplaceText } from '../features/vouch/workplace';
 import { VouchCard } from '../features/vouch/VouchCard';
@@ -246,6 +248,7 @@ export default function ParticipantDashboard() {
   const groupGone = summaryGone(initiativeQuery);
   useParticipantRealtime(initiativeId, groupGone ? null : (session?.accessToken ?? null), authFetch);
   const queryClient = useQueryClient();
+  const refreshCounts = useCountsRefresh(initiativeId);
   const postsQuery = useQuery({
     queryKey: ['posts', initiativeId],
     queryFn: () => fetchNewestPage(queryClient, initiativeId, 'feed', () => listPosts(authFetch, initiativeId)),
@@ -515,7 +518,7 @@ export default function ParticipantDashboard() {
               setParticipantsFocusNonce((n) => n + 1);
             }}
           />
-          {initiative.split && <p className="text-muted text-[12px] leading-snug max-w-[520px]">{t('counts.steps')}</p>}
+          <NextUpdate nextMarkInMs={initiative.nextMarkInMs} onMark={refreshCounts} />
           <AutoDeleteNotice
             autoDeleteAt={initiative.autoDeleteAt}
             autoDeleteDays={initiative.autoDeleteDays}
@@ -615,6 +618,7 @@ export default function ParticipantDashboard() {
                 checkedInCount={leadContextQuery.data?.checkedInCount ?? 0}
                 windingDown={mustAcceptPolicy}
                 checkedInPart={splitPart(t, leadContextQuery.data?.checkinSplit, initiative.verificationMethod)}
+                nextMarkInMs={leadContextQuery.data?.nextMarkInMs}
               />
               {initiative.checkinActive && !mustAcceptPolicy && <Checkin embedded flush session={initiative.checkinStartedAt ?? undefined} />}
               <StrikeShifts initiativeId={initiativeId} scope="group" strikeStart={initiative.strikeDate} strikeEnd={initiative.strikeEnd} windingDown={mustAcceptPolicy} />

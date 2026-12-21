@@ -1,5 +1,5 @@
-// Publishes a realtime event to every web server, tagged with the audience allowed to receive it. In a
-// group whose counts move in five-minute snapshots, the web server sends no event carrying a count.
+// Publishes a realtime event to every web server, tagged with the audience allowed to receive it. No event
+// carrying a count is sent, in any group: counts move in five-minute snapshots.
 import type { PostAudience } from '../posts/repository.js';
 import type { Redis } from 'ioredis';
 import {
@@ -14,8 +14,7 @@ import {
 
 export type { RealtimeAudience, RealtimeEvent } from './pubsub.js';
 
-// The events that carry a count. In the web server they are dropped where a group's counts are
-// snapshotted, and when that cannot be checked.
+// The events that carry a count are never sent: every group's counts move in five-minute steps.
 const COUNT_EVENT_TYPES: ReadonlySet<RealtimeEvent['type']> = new Set([
   'poll_tally_updated',
   'checkin_count_updated',
@@ -24,11 +23,6 @@ const COUNT_EVENT_TYPES: ReadonlySet<RealtimeEvent['type']> = new Set([
   'pledge_commitment_updated',
 ]);
 
-let countsSnapshotted: ((initiativeId: string) => Promise<boolean>) | null = null;
-export function setCountsSnapshottedResolver(resolver: ((initiativeId: string) => Promise<boolean>) | null): void {
-  countsSnapshotted = resolver;
-}
-
 // Every event names its audience: the whole group, one sign-in role, the organizers, or the Verified chat.
 export async function publishRealtimeEvent(
   redis: Redis,
@@ -36,15 +30,7 @@ export async function publishRealtimeEvent(
   event: RealtimeEvent,
   audience: RealtimeAudience,
 ): Promise<void> {
-  if (COUNT_EVENT_TYPES.has(event.type) && countsSnapshotted) {
-    let suppress = true;
-    try {
-      suppress = await countsSnapshotted(initiativeId);
-    } catch {
-      suppress = true;
-    }
-    if (suppress) return;
-  }
+  if (COUNT_EVENT_TYPES.has(event.type)) return;
   const envelope: RealtimeEnvelope = { audience, event };
   await redis.publish(initiativeChannel(initiativeId), JSON.stringify(envelope));
 }

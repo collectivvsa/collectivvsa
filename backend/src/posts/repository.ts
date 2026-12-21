@@ -1478,6 +1478,41 @@ export async function ownPollAnswersForPosts(
   return own;
 }
 
+export interface OwnPollRow {
+  answer: StoredPollAnswer;
+  respondedAt: Date;
+  confirmed: boolean;
+}
+
+export async function ownPollRowsForPosts(
+  client: Queryable,
+  pollIds: string[],
+  participantId: string,
+  km: AnswerKeyManager,
+): Promise<Map<string, OwnPollRow>> {
+  if (pollIds.length === 0) return new Map();
+  const seat = await answerSeat(client, km, participantId);
+  if (!seat) return new Map();
+  const { rows } = await client.query<{
+    poll_id: string;
+    option_index: number | null;
+    choices: number[] | null;
+    ratings: number[] | null;
+    responded_at: Date;
+    confirmed: boolean;
+  }>(
+    `select poll_id, option_index, choices, ratings, responded_at, confirmed from poll_responses
+     where poll_id = any($1::uuid[]) and member_link = any($2::text[])`,
+    [pollIds, pollIds.map((pollId) => seatLink(seat, 'poll', pollId))],
+  );
+  const own = new Map<string, OwnPollRow>();
+  for (const row of rows) {
+    const answer = answerFromRow(row);
+    if (answer) own.set(row.poll_id, { answer, respondedAt: row.responded_at, confirmed: row.confirmed });
+  }
+  return own;
+}
+
 export async function upsertPollResponse(
   client: Queryable,
   params: { pollId: string; participantId: string; answer: StoredPollAnswer },
@@ -1490,7 +1525,7 @@ export async function upsertPollResponse(
     `insert into poll_responses (poll_id, member_link, confirmed, option_index, choices, ratings)
      values ($1, $2, $3, $4, $5, $6)
      on conflict (poll_id, member_link)
-     do update set option_index = excluded.option_index, choices = excluded.choices, ratings = excluded.ratings, responded_at = now()`,
+     do update set option_index = excluded.option_index, choices = excluded.choices, ratings = excluded.ratings`,
     [params.pollId, seatLink(seat, 'poll', params.pollId), seat.confirmed, columns.option_index, columns.choices, columns.ratings],
   );
 }
@@ -1595,7 +1630,7 @@ async function collapsePollUncached(pool: Pool, postId: string, km: PostKeyManag
     const [question, options, rawTally, split] = await Promise.all([
       row.question_enc ? strictUnwrap(km, dek, row.question_enc) : Promise.resolve(''),
       row.options_enc ? strictUnwrapOptions(km, dek, row.options_enc) : Promise.resolve<string[]>([]),
-      tallyPoll(client, postId),
+      tallyPoll(client, postId, null),
       countsSplitAtClose(client, initiative.id, km),
     ]);
     const meta = await strictUnwrapMeta(km, dek, row.meta_enc);

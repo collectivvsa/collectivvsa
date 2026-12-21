@@ -45,9 +45,7 @@ import { registerNoShortcutsRoutes } from './noShortcuts/routes.js';
 import { registerVerifiedEventRoutes } from './verified/routes.js';
 import { registerStrikeShiftRoutes } from './strike/shiftRoutes.js';
 import { registerDisplaySettingsRoutes } from './participants/displaySettingsRoutes.js';
-import { SEAT_CHANGE_ROUTES, publishCommitted, setCountsSnapshottedResolver } from './realtime/publish.js';
-import { readJoiningSettings } from './initiatives/repository.js';
-import { countsAreSplit } from './vouch/counts.js';
+import { SEAT_CHANGE_ROUTES, publishCommitted } from './realtime/publish.js';
 import { registerRealtimeGateway } from './realtime/gateway.js';
 import { registerSsoRoutes } from './auth/sso/routes.js';
 import { registerAdminDb } from './plugins/adminDb.js';
@@ -277,14 +275,6 @@ export async function buildApp(config: Config, options: BuildAppOptions = {}): P
   await registerOwnBookmarkHistoryRoutes(app, config);
   await registerOwnLabelHistoryRoutes(app, config);
   await registerBlocklistLabelHistoryRoutes(app, config);
-  // In a group whose counts are split and move in five-minute snapshots, no count change is broadcast
-  // live. If that cannot be determined, the change is not broadcast either.
-  const countsResolver = async (initiativeId: string): Promise<boolean> =>
-    countsAreSplit(app.db, app.redis, initiativeId, (await readJoiningSettings(app.db, initiativeId, app.keyManager))?.codeIsEnough ?? false);
-  setCountsSnapshottedResolver(countsResolver);
-  app.addHook('onClose', async () => {
-    setCountsSnapshottedResolver(null);
-  });
   await registerRealtimeGateway(app, config);
   await registerSsoRoutes(app, config);
 
