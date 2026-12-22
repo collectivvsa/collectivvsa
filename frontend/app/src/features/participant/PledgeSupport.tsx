@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui';
 import { useAuth } from '../../auth/AuthContext';
-import { ApiError } from '../../api/client';
+import { describeError } from '../../api/client';
 import { pledgeSupport, withdrawPledge } from '../../api/initiatives';
 import type { InitiativeSummary, ParticipantSelf } from '../../api/types';
 
@@ -39,7 +39,7 @@ export function PledgeSupport({
       setError('');
     },
     onError: (err) => {
-      setError(err instanceof ApiError ? t('pledge.errorGeneric', { code: err.code }) : String(err));
+      setError(describeError(t, err, 'pledge.errorGeneric'));
     },
   });
 

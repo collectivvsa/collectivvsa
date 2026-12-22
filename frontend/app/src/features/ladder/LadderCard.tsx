@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card } from '../../components/ui';
 import { NoteMark } from '../../components/noteMarks';
 import { cardMark } from '../../components/cardMark';
+import { CountsClock } from '../../components/CountsClock';
 import { useAuth } from '../../auth/AuthContext';
 import { describeError } from '../../api/client';
 import { ladderQuery, setLadderLevel, type LadderLevel } from '../../api/noShortcuts';
@@ -70,6 +71,9 @@ export function LadderCard({ initiativeId, chooser }: { initiativeId: string; ch
         <div>
           <h3 className="font-display text-base font-semibold mb-1">{t('ladder.heading')}</h3>
           <p className="text-muted text-xs leading-snug">{t('ladder.intro')}</p>
+          <div className="mt-1.5">
+            <CountsClock initiativeId={initiativeId} extraLines={[t('ladder.timing')]} />
+          </div>
         </div>
         <NoteMark
           name="ladder"
@@ -132,7 +136,6 @@ export function LadderCard({ initiativeId, chooser }: { initiativeId: string; ch
             </label>
           )}
 
-          <p className="text-muted text-xs mb-3">{t('ladder.timing')}</p>
           {error && (
             <p role="alert" className="text-danger-fg text-xs mb-2">
               {error}

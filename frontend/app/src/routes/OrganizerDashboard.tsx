@@ -475,7 +475,7 @@ export default function OrganizerDashboard() {
         </div>
       ) : initiative.unionDriveStartedAt ? (
         <StackItem id="drive">
-        <CommitteeProgress variant="banner" pledgeCount={initiative.pledgeCount} estimatedUnitSize={initiative.estimatedUnitSize} confirmedOnly={confirmedPledges(t, initiative)}>
+        <CommitteeProgress variant="banner" pledgeCount={initiative.pledgeCount} estimatedUnitSize={initiative.estimatedUnitSize} confirmedOnly={confirmedPledges(t, initiative)} clock={<NextUpdate nextMarkInMs={initiative.nextMarkInMs} onMark={refreshCounts} />}>
           <div className="flex items-center gap-2">
             {selfQuery.data && (
               <PledgeSupport initiativeId={initiativeId} pledged={selfQuery.data.pledged} compact asOrganizer windingDown={mustAcceptPolicy} />
@@ -503,7 +503,7 @@ export default function OrganizerDashboard() {
       {initiative.strikeDate && (
         <StackItem id="strike" urgent={initiative.checkinActive || isEventWindowOpen(initiative.strikeDate, initiative.strikeEnd)}>
         <StrikeCard
-          checkinOpen={initiative.checkinActive} strikeDate={initiative.strikeDate} strikeEnd={initiative.strikeEnd} committedCount={initiative.strikeCommitmentCount} workforceSize={initiative.estimatedUnitSize} countPart={splitPart(t, initiative.split?.strike, initiative.verificationMethod)} started={strikeStarted} strikeDetails={initiative.strikeDetails} strikeDetailsSealed={initiative.strikeDetailsSealed}>
+          checkinOpen={initiative.checkinActive} strikeDate={initiative.strikeDate} strikeEnd={initiative.strikeEnd} committedCount={initiative.strikeCommitmentCount} workforceSize={initiative.estimatedUnitSize} countPart={splitPart(t, initiative.split?.strike, initiative.verificationMethod)} started={strikeStarted} strikeDetails={initiative.strikeDetails} strikeDetailsSealed={initiative.strikeDetailsSealed} clock={<NextUpdate nextMarkInMs={initiative.nextMarkInMs} onMark={refreshCounts} />}>
           <div className="flex flex-col gap-5">
             <Checkin
               strikeDate={initiative.strikeDate}
@@ -535,7 +535,7 @@ export default function OrganizerDashboard() {
 
       {initiative.meetingDate && (
         <StackItem id="meeting" urgent={isEventWindowOpen(initiative.meetingDate, initiative.meetingEnd)}>
-        <MeetingCard meetingDate={initiative.meetingDate} meetingEnd={initiative.meetingEnd} committedCount={initiative.meetingCommitmentCount} workforceSize={initiative.estimatedUnitSize} countPart={splitPart(t, initiative.split?.meeting, initiative.verificationMethod)} started={meetingStarted} meetingDetails={initiative.meetingDetails} meetingDetailsSealed={initiative.meetingDetailsSealed}>
+        <MeetingCard meetingDate={initiative.meetingDate} meetingEnd={initiative.meetingEnd} committedCount={initiative.meetingCommitmentCount} workforceSize={initiative.estimatedUnitSize} countPart={splitPart(t, initiative.split?.meeting, initiative.verificationMethod)} started={meetingStarted} meetingDetails={initiative.meetingDetails} meetingDetailsSealed={initiative.meetingDetailsSealed} clock={<NextUpdate nextMarkInMs={initiative.nextMarkInMs} onMark={refreshCounts} />}>
           <MeetingControls
             initiativeId={initiativeId}
             leading={

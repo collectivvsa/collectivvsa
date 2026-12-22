@@ -1783,7 +1783,6 @@
     "note": "Todas las personas aquí demostraron que controlan una cuenta del trabajo, con su correo del trabajo en el dominio de tu empleador o con el inicio de sesión del empleador. Eso demuestra acceso a la cuenta, no empleo actual. Cada integrante elige un avatar de un conjunto. Los nombres de usuario aparecen solo después de publicar o de elegir mostrarlo, así que quienes no publican siguen en el anonimato.",
     "noteCodeAlone": "Las personas se unen confirmando una cuenta del trabajo de tu empleador o, en este grupo, solo con el código de invitación. Cada integrante elige un avatar de un conjunto. Los nombres de usuario aparecen solo después de publicar o de elegir mostrarlo, así que quienes no publican siguen en el anonimato.",
     "noteInPerson": "Las personas se unen con el código de invitación, y el equipo de organización avala en persona a sus colegas. Cada integrante elige un avatar de un conjunto. Los nombres de usuario aparecen solo después de publicar o de elegir mostrarlo, así que quienes no publican siguen en el anonimato.",
-    "notLiveNote": "Esta lista y este total se actualizan cada pocos minutos, así que las personas que acaban de unirse pueden tardar un momento en aparecer. La demora es deliberada y ayuda a evitar que alguien que vigile la página reconstruya la hora exacta en que cada quien se unió.",
     "organizerLabel": "Organizador/a",
     "anonymousName": "Un colega",
     "mineName": "{{name}} (tú)",
@@ -2280,7 +2279,6 @@
     "newLast24hLabel": "Nuevos ingresos (24 h)",
     "newLast7dLabel": "Nuevos ingresos (7 d)",
     "notifyOptInSummary": "{{optedIn}} de {{total}} activaron las notificaciones",
-    "notLiveNote": "Estos totales y la lista se actualizan cada pocos minutos, así que las personas que acaban de unirse pueden tardar un momento en aparecer. La demora es deliberada y ayuda a evitar que alguien que vigile la página reconstruya la hora exacta en que cada quien se unió.",
     "unusualJoinActivity": "Actividad de ingreso inusual. Una racha de altas puede reflejar una invitación que funcionó muy bien, o merecer una mirada más de cerca.",
     "listHeading": "Integrantes: {{count}}",
     "chatAccessNote": "Solo se muestran los nombres de usuario. Las horas de ingreso están agrupadas y los datos de contacto nunca se muestran. Silencia a quien haga spam o publique contenido inapropiado. El silencio solo le impide publicar en el muro: sigue pudiendo leer todo, votar en encuestas, adherirse, confirmar asistencia, registrarse en una huelga y escribir al equipo de CollectivvsA por «Contacto».",
@@ -3863,7 +3861,8 @@
     "updateRequired": "Esta página está desactualizada. Vuelve a cargarla e inténtalo de nuevo.",
     "authorKeyChanged": "La clave de este dispositivo ya no es la clave de tu cuenta. Cierra la sesión, vuelve a iniciarla y luego inténtalo de nuevo.",
     "policyAcceptanceRequired": "Las políticas se han actualizado. Vuelve a cargar la página para leerlas y aceptarlas antes de continuar.",
-    "notInDemo": "Esta parte no está en la demostración."
+    "notInDemo": "Esta parte no está en la demostración.",
+    "tooManyRequests": "Demasiados intentos. Vuelve a intentarlo más tarde."
   },
   "initiative": {
     "joinedCount_one": "{{count}} persona se unió a la iniciativa",
@@ -5201,7 +5200,6 @@
     "didCta": "Lo hice",
     "didDone": "Dijiste que lo hiciste. Deshacer",
     "privacy": "Todo el grupo ve solo los totales, nunca quiénes.",
-    "stepNote": "Los totales se actualizan cada pocos minutos, así que una respuesta puede tardar un momento en aparecer. La demora es deliberada y ayuda a evitar que alguien que vigile la página deduzca quién respondió.",
     "completeCta": "Marcar como hecha",
     "cancelCta": "Cancelar la prueba",
     "completeLabel": "Qué pasó",
@@ -5234,7 +5232,6 @@
     "keyLit": "El porcentaje del área que la eligió",
     "keyDark": "El resto del área",
     "keyGlass": "Sin tamaño estimado, así que sin porcentaje",
-    "delayNote": "Los totales se actualizan cada cinco minutos, así que una elección no se puede vincular con quien acaba de hacerla.",
     "savedDelay": "Guardado. Los totales mostrarán el cambio en un máximo de cinco minutos.",
     "unchosen": "Sin área elegida: {{count}}",
     "mine": "Tu área",

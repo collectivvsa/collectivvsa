@@ -111,6 +111,7 @@ export function describeError(t: TFunction, err: unknown, genericKey: string): s
     if (err.code === 'session_superseded') return t('errors.sessionSuperseded');
     if (err.code === 'update_required') return t('errors.updateRequired');
     if (err.code === 'author_key_mismatch') return t('errors.authorKeyChanged');
+    if (err.code === 'too_many_requests') return t('errors.tooManyRequests');
     return t(genericKey, { code: err.code });
   }
   return t('errors.network');

@@ -6,6 +6,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Mark } from '../../components/marks';
 import { NoteMark } from '../../components/noteMarks';
 import { cardMark } from '../../components/cardMark';
+import { CountsClock } from '../../components/CountsClock';
 import { Button, Card } from '../../components/ui';
 import { useAuth } from '../../auth/AuthContext';
 import { startUnionDrive, updateIndustry } from '../../api/initiatives';
@@ -160,7 +161,13 @@ export function UnionTab({
   return (
     <div className="flex flex-col gap-4">
       {driveStarted ? (
-        <CommitteeProgress variant="full" pledgeCount={pledgeCount} estimatedUnitSize={estimatedUnitSize} confirmedOnly={gauge}>
+        <CommitteeProgress
+          variant="full"
+          pledgeCount={pledgeCount}
+          estimatedUnitSize={estimatedUnitSize}
+          confirmedOnly={gauge}
+          clock={<CountsClock initiativeId={initiativeId} />}
+        >
           {canEdit ? (
             <div className="flex flex-col gap-3">
               <div className="flex flex-col gap-1">

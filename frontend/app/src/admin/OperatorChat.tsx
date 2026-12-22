@@ -6,7 +6,7 @@ import { Mark } from '../components/marks';
 import { useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card } from '../components/ui';
-import { ApiError } from '../api/client';
+import { ApiError, describeError } from '../api/client';
 import {
   deleteOperatorChat,
   editOperatorChat,
@@ -314,7 +314,7 @@ export function OperatorChat() {
       setReplyingTo(null);
       setPostedNonce((n) => n + 1);
     },
-    onError: (err) => setError(err instanceof ApiError ? t('admin.dashboard.error', { code: err.code }) : String(err)),
+    onError: (err) => setError(describeError(t, err, 'admin.dashboard.error')),
   });
 
   const { anchored, setComposerOpen } = useAnchor();
@@ -335,7 +335,7 @@ export function OperatorChat() {
     window.setTimeout(focus, 60);
   };
 
-  const onMutateError = (err: unknown) => setError(err instanceof ApiError ? t('admin.dashboard.error', { code: err.code }) : String(err));
+  const onMutateError = (err: unknown) => setError(describeError(t, err, 'admin.dashboard.error'));
   const editMsg = useMutation({
     mutationFn: (v: { id: string; body: string }) => editOperatorChat(adminFetch, v.id, v.body),
     onSuccess: () => {

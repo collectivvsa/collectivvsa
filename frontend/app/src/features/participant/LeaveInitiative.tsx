@@ -8,7 +8,7 @@ import { Button, Card, Dialog } from '../../components/ui';
 import { NoteMark } from '../../components/noteMarks';
 import { cardMark } from '../../components/cardMark';
 import { useAuth } from '../../auth/AuthContext';
-import { ApiError } from '../../api/client';
+import { ApiError, describeError } from '../../api/client';
 import { leaveInitiative } from '../../api/participants';
 
 export function LeaveInitiative() {
@@ -34,7 +34,7 @@ export function LeaveInitiative() {
       if (err instanceof ApiError && err.code === 'initiative_frozen') {
         setError(t('leaveInitiative.frozenError'));
       } else {
-        setError(err instanceof ApiError ? t('leaveInitiative.errorGeneric', { code: err.code }) : String(err));
+        setError(describeError(t, err, 'leaveInitiative.errorGeneric'));
       }
       setBusy(false);
     }

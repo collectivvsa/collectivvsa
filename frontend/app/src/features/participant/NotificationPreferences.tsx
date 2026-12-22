@@ -8,7 +8,7 @@ import { Button, Card, ConfirmEmailField, emailConfirmed, TextInput } from '../.
 import { NoteMark } from '../../components/noteMarks';
 import { cardMark } from '../../components/cardMark';
 import { useAuth } from '../../auth/AuthContext';
-import { ApiError } from '../../api/client';
+import { ApiError, describeError } from '../../api/client';
 import { getSelf, updateNotifyPreference } from '../../api/participants';
 import { stepUpProof } from '../../auth/memberRecovery';
 import type { ParticipantSelf } from '../../api/types';
@@ -96,7 +96,7 @@ export function NotificationPreferences({ domain }: { domain?: string }) {
         setError(t('participantNotify.errorPassword'));
         return;
       }
-      setError(err instanceof ApiError ? t('participantNotify.errorGeneric', { code: err.code }) : String(err));
+      setError(describeError(t, err, 'participantNotify.errorGeneric'));
     },
   });
 

@@ -9,7 +9,7 @@ import { NoteMark } from '../../components/noteMarks';
 import { cardMark } from '../../components/cardMark';
 import { Button, Card, Field, TextInput } from '../../components/ui';
 import { useAuth } from '../../auth/AuthContext';
-import { ApiError } from '../../api/client';
+import { ApiError, describeError } from '../../api/client';
 import { sealText } from '../../crypto/postText';
 import { openedFieldText, useOpenedTexts } from '../../crypto/openedTexts';
 import { refuseTooLong, SEALING_LOCKED, sealingKeys, TEXT_LIMITS } from '../feed/sealedComposer';
@@ -54,8 +54,8 @@ export function EmailBlocklist({ initiativeId, codeIsEnough = false }: { initiat
         err instanceof ApiError
           ? err.code === SEALING_LOCKED
             ? t(SEALING_LOCKED)
-            : t(`emailBlocklist.error.${err.code}`, { defaultValue: t('emailBlocklist.errorGeneric', { code: err.code }) })
-          : String(err),
+            : t(`emailBlocklist.error.${err.code}`, { defaultValue: describeError(t, err, 'emailBlocklist.errorGeneric') })
+          : describeError(t, err, 'emailBlocklist.errorGeneric'),
       );
     },
   });
@@ -69,8 +69,8 @@ export function EmailBlocklist({ initiativeId, codeIsEnough = false }: { initiat
     onError: (err) => {
       setError(
         err instanceof ApiError
-          ? t(`emailBlocklist.error.${err.code}`, { defaultValue: t('emailBlocklist.errorGeneric', { code: err.code }) })
-          : String(err),
+          ? t(`emailBlocklist.error.${err.code}`, { defaultValue: describeError(t, err, 'emailBlocklist.errorGeneric') })
+          : describeError(t, err, 'emailBlocklist.errorGeneric'),
       );
     },
   });

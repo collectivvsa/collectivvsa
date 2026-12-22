@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, Field, TextInput } from '../components/ui';
-import { ApiError } from '../api/client';
+import { ApiError, describeError } from '../api/client';
 import { fetchAdsMetrics, setAdsRevenue } from '../api/ads';
 import { useAdminAuth } from './AdminAuthContext';
 import { formatNumber } from '../i18n/dates';
@@ -67,7 +67,7 @@ export function AdsTab() {
       setError('');
     },
     onError: (e) =>
-      setError(e instanceof ApiError ? t('admin.dashboard.error', { code: e.code }) : t('adminAds.saveError')),
+      setError(e instanceof ApiError ? describeError(t, e, 'admin.dashboard.error') : t('adminAds.saveError')),
   });
 
   const m = query.data;

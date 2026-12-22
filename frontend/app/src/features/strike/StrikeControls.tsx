@@ -9,7 +9,7 @@ import { endVerifiedEventHere, useVerifiedEvent } from '../verified/eventChannel
 import { useShowPost } from '../feed/postFocus';
 import { Button } from '../../components/ui';
 import { useAuth } from '../../auth/AuthContext';
-import { ApiError } from '../../api/client';
+import { describeError } from '../../api/client';
 import { sealingLockedMessage } from '../feed/composerError';
 import { cancelStrike, completeStrike, type EndStrikeResult } from '../../api/initiatives';
 import { prependPostIfNew } from '../../api/postsCache';
@@ -72,7 +72,7 @@ export function StrikeControls({
       showPost?.(result.post, 'feed');
     },
     onError: (err) => {
-      setError(sealingLockedMessage(t, err) ?? (err instanceof ApiError ? t('strikeControls.errorGeneric', { code: err.code }) : String(err)));
+      setError(sealingLockedMessage(t, err) ?? (describeError(t, err, 'strikeControls.errorGeneric')));
     },
   });
 

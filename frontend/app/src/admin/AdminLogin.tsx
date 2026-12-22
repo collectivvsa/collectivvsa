@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, Field, TextInput } from '../components/ui';
-import { ApiError } from '../api/client';
+import { ApiError, describeError } from '../api/client';
 import { adminLogin } from '../api/admin';
 import { useAdminAuth } from './AdminAuthContext';
 import { LanguageToggle } from '../components/LanguageToggle';
@@ -32,7 +32,7 @@ export function AdminLogin() {
       if (err instanceof ApiError) {
         setError(err.code === 'too_many_requests' ? t('admin.login.errorRateLimited') : t('admin.login.errorInvalid'));
       } else {
-        setError(String(err));
+        setError(describeError(t, err, 'admin.login.errorInvalid'));
       }
     } finally {
       setBusy(false);

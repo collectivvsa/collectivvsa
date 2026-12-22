@@ -7,7 +7,7 @@ import { Button, Card, Field, TextInput } from '../components/ui';
 import { RecoverOptions } from '../components/RecoverOptions';
 import { useAuth } from '../auth/AuthContext';
 import { splitSignInIdentifier } from '../auth/signInIdentifier';
-import { ApiError, apiFetch } from '../api/client';
+import { ApiError, apiFetch, describeError } from '../api/client';
 import { signInMember } from '../auth/memberSignIn';
 import { RecoveryCodeCard } from '../components/RecoveryCodeCard';
 import { acknowledgeRecoveryCode } from '../api/participants';
@@ -94,9 +94,9 @@ export default function ParticipantLogin() {
       } else if (err instanceof ApiError && err.code === 'return_on_hold') {
         setError(t('participantLogin.errorReturnOnHold'));
       } else if (err instanceof ApiError) {
-        setError(err.code === 'invalid_credentials' ? t('participantLogin.errorInvalidCredentials') : t('participantLogin.errorGeneric', { code: err.code }));
+        setError(err.code === 'invalid_credentials' ? t('participantLogin.errorInvalidCredentials') : describeError(t, err, 'participantLogin.errorGeneric'));
       } else {
-        setError(String(err));
+        setError(describeError(t, err, 'participantLogin.errorGeneric'));
       }
     } finally {
       setBusy(false);

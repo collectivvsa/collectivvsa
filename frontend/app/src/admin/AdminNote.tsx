@@ -3,7 +3,7 @@ import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation } from '@tanstack/react-query';
 import { Button } from '../components/ui';
-import { ApiError } from '../api/client';
+import { describeError } from '../api/client';
 
 export function AdminNote({
   initialNote,
@@ -34,7 +34,7 @@ export function AdminNote({
     },
     onError: (err) => {
       setSaved(false);
-      setError(err instanceof ApiError ? t('admin.dashboard.error', { code: err.code }) : String(err));
+      setError(describeError(t, err, 'admin.dashboard.error'));
     },
   });
 

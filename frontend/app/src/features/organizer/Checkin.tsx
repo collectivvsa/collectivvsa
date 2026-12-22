@@ -8,7 +8,7 @@ import { Mark } from '../../components/marks';
 import { NextUpdate } from '../../components/NextUpdate';
 import { useCountsRefresh } from '../../api/countsRefresh';
 import { useAuth } from '../../auth/AuthContext';
-import { ApiError } from '../../api/client';
+import { ApiError, describeError } from '../../api/client';
 import { getCheckinCode, rotateCheckin, startCheckin, stopCheckin } from '../../api/checkin';
 import { getVerifiedCheckinCode, rotateVerifiedCheckin, startVerifiedCheckin, stopVerifiedCheckin } from '../../api/verifiedEvents';
 import { refreshVerifiedEvents, useVerifiedEvent } from '../verified/eventChannel';
@@ -141,9 +141,9 @@ export function Checkin({
     no_strike_scheduled: 'organizerCheckin.errorNoStrike',
   };
   const errorText = mutationError
-    ? mutationError instanceof ApiError
-      ? t(CODE_COPY[mutationError.code] ?? 'organizerCheckin.errorGeneric', { code: mutationError.code })
-      : String(mutationError)
+    ? mutationError instanceof ApiError && CODE_COPY[mutationError.code]
+      ? t(CODE_COPY[mutationError.code]!)
+      : describeError(t, mutationError, 'organizerCheckin.errorGeneric')
     : '';
 
   const code = codeQuery.data?.code ?? null;

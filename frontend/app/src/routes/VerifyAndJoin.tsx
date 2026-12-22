@@ -11,7 +11,7 @@ import { IdentityPrivacyNote } from '../components/IdentityPrivacyNote';
 import { WarningTip, WithWarning } from '../components/WarningTip';
 import { NoteMark } from '../components/noteMarks';
 import { cardMark } from '../components/cardMark';
-import { ApiError } from '../api/client';
+import { ApiError, describeError } from '../api/client';
 import { emailConfirm, emailStart, getSsoAvailability, sentCodeConfirm, sentCodeStart } from '../api/auth';
 import { buildSsoStartUrl, getInitiativePreview } from '../api/initiatives';
 import { usePolicyGate } from '../api/usePolicyVersion';
@@ -206,7 +206,7 @@ export default function VerifyAndJoin() {
       setChallengeId(result.challengeId);
       setEmailStep('code');
     } catch (err) {
-      setError(err instanceof ApiError ? t('verifyAndJoin.errorGeneric', { code: err.code }) : String(err));
+      setError(describeError(t, err, 'verifyAndJoin.errorGeneric'));
     } finally {
       setBusy(false);
     }
@@ -224,7 +224,7 @@ export default function VerifyAndJoin() {
       followProof(await emailConfirm({ challengeId, code: codeInput.trim() }));
     } catch (err) {
       if (err instanceof ApiError && err.code === 'identity_already_used') setError(t('membership.verifiedAlreadyUsed'));
-      else setError(err instanceof ApiError ? t('verifyAndJoin.errorGeneric', { code: err.code }) : String(err));
+      else setError(describeError(t, err, 'verifyAndJoin.errorGeneric'));
     } finally {
       setBusy(false);
     }
@@ -512,7 +512,7 @@ function SignupForm({
         void queryClient.invalidateQueries({ queryKey: ['policy-version'] });
         setError(t('attestations.versionMismatch'));
       } else {
-        setError(err instanceof ApiError ? t('participantSignup.errorGeneric', { code: err.code }) : String(err));
+        setError(describeError(t, err, 'participantSignup.errorGeneric'));
       }
     } finally {
       setBusy(false);

@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, TextInput } from '../../components/ui';
 import { NoteMark } from '../../components/noteMarks';
 import { cardMark } from '../../components/cardMark';
+import { CountsClock } from '../../components/CountsClock';
 import { useAuth } from '../../auth/AuthContext';
 import { describeError } from '../../api/client';
 import { sealingLockedMessage } from '../feed/composerError';
@@ -331,7 +332,9 @@ export function CoverageCard({ initiativeId }: { initiativeId: string }) {
           {t('coverage.keyGlass')}
         </span>
       </div>
-      <p className="text-muted text-xs leading-snug mt-2">{t('coverage.delayNote')}</p>
+      <div className="mt-2">
+        <CountsClock initiativeId={initiativeId} />
+      </div>
       {teamless && (
         <p className="text-xs leading-snug mt-2 font-semibold" data-testid="coverage-teamless">
           {teamlessNames.length > 0 ? t('coverage.teamless', { areas: teamlessNames.join(', ') }) : t('coverage.teamlessNone')}

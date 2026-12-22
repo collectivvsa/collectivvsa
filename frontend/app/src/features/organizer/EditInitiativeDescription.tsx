@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui';
 import { useAuth } from '../../auth/AuthContext';
-import { ApiError } from '../../api/client';
+import { describeError } from '../../api/client';
 import { updateInitiativeDescription } from '../../api/initiatives';
 import type { InitiativeSummary } from '../../api/types';
 import { useOpenedTexts } from '../../crypto/openedTexts';
@@ -77,7 +77,7 @@ export function EditInitiativeDescription({
       setError('');
     },
     onError: (err) => {
-      setError(sealingLockedMessage(t, err) ?? (err instanceof ApiError ? t('initiativeDescription.errorGeneric', { code: err.code }) : String(err)));
+      setError(sealingLockedMessage(t, err) ?? (describeError(t, err, 'initiativeDescription.errorGeneric')));
     },
   });
 

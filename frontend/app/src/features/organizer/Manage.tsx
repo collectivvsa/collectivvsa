@@ -8,7 +8,7 @@ import { Button, Card, Dialog, withGlossary } from '../../components/ui';
 import { NoteMark } from '../../components/noteMarks';
 import { cardMark } from '../../components/cardMark';
 import { useAuth } from '../../auth/AuthContext';
-import { ApiError } from '../../api/client';
+import { ApiError, describeError } from '../../api/client';
 import { closeInitiative } from '../../api/initiatives';
 
 export function Manage({ initiativeId }: { initiativeId: string }) {
@@ -35,7 +35,7 @@ export function Manage({ initiativeId }: { initiativeId: string }) {
       if (err instanceof ApiError && err.code === 'initiative_frozen') {
         setError(t('organizerManage.frozenError'));
       } else {
-        setError(err instanceof ApiError ? t('organizerManage.errorGeneric', { code: err.code }) : String(err));
+        setError(describeError(t, err, 'organizerManage.errorGeneric'));
       }
       setBusy(false);
     }

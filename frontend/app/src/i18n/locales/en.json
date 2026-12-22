@@ -3212,7 +3212,8 @@
     "updateRequired": "This page is out of date. Reload it and try again.",
     "authorKeyChanged": "The key on this device is no longer your account’s key. Sign out and sign in again, then try again.",
     "policyAcceptanceRequired": "The policies have been updated. Reload the page to read them and accept before continuing.",
-    "notInDemo": "This part isn't in the demo."
+    "notInDemo": "This part isn't in the demo.",
+    "tooManyRequests": "Too many attempts. Try again later."
   },
   "offlineDataNotice": {
     "message": "Signing out didn’t finish clearing this device. An offline check-in record may still be stored here. Nothing more can be added to it, and it deletes itself within 24 hours.",
@@ -4344,7 +4345,6 @@
     "newLast24hLabel": "New (24h)",
     "newLast7dLabel": "New (7d)",
     "notifyOptInSummary": "{{optedIn}} of {{total}} opted in to notifications",
-    "notLiveNote": "These counts and the roster update every few minutes, so new members may take a moment to appear. The delay is deliberate and helps prevent anyone watching the page from reconstructing exact join times.",
     "unusualJoinActivity": "Unusual join activity. A burst of signups may reflect a successful invite push or may deserve a closer look.",
     "listHeading": "{{count}} joined",
     "chatAccessNote": "Only usernames are shown. Join times are grouped, and contact information is never displayed. Mute anyone who spams or posts inappropriate content. Muting only prevents them from posting to the feed. They can still read everything, vote in polls, pledge, RSVP, check in, and contact the CollectivvsA team through Contact us.",
@@ -4663,7 +4663,6 @@
     "note": "Everyone here proved control of a work account through their work email at your employer's domain or the employer's sign in. This proves account access, not current employment. Each member chooses an avatar from a set. Usernames appear only after someone posts or chooses to show theirs, so silent members stay anonymous.",
     "noteCodeAlone": "Members join by confirming a work account at your employer or, in this group, with the invite code alone. Each member chooses an avatar from a set. Usernames appear only after someone posts or chooses to show theirs, so silent members stay anonymous.",
     "noteInPerson": "Members join with the invite code, and the organizing team vouches for coworkers in person. Each member chooses an avatar from a set. Usernames appear only after someone posts or chooses to show theirs, so silent members stay anonymous.",
-    "notLiveNote": "This list and count update every few minutes, so new members may take a moment to appear. The delay is deliberate and helps prevent anyone watching the page from reconstructing exact join times.",
     "organizerLabel": "Organizer",
     "anonymousName": "A coworker",
     "mineName": "{{name}} (you)",
@@ -5208,7 +5207,6 @@
     "didCta": "I did it",
     "didDone": "You said you did it. Undo",
     "privacy": "Everyone sees only the totals, never who.",
-    "stepNote": "The totals update every few minutes, so an answer can take a moment to show. The delay is deliberate and helps prevent anyone watching the page from working out who answered.",
     "completeCta": "Mark done",
     "cancelCta": "Cancel test",
     "completeLabel": "What happened",
@@ -5241,7 +5239,6 @@
     "keyLit": "The percentage of the area that chose it",
     "keyDark": "The rest of the area",
     "keyGlass": "No estimated size, so no percentage",
-    "delayNote": "The totals update every five minutes, so a choice can't be traced to whoever just made it.",
     "savedDelay": "Saved. The totals will show the change within five minutes.",
     "unchosen": "No area chosen: {{count}}",
     "mine": "Your area",

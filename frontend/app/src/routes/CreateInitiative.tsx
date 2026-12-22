@@ -15,7 +15,7 @@ import { IdentityPrivacyNote } from '../components/IdentityPrivacyNote';
 import { MethodComparison } from '../components/MethodComparison';
 import { WarningTip, WithWarning } from '../components/WarningTip';
 import { useAuth } from '../auth/AuthContext';
-import { ApiError } from '../api/client';
+import { ApiError, describeError } from '../api/client';
 import {
   buildSsoStartUrl,
   confirmOrganizerEmail,
@@ -323,7 +323,7 @@ export default function CreateInitiative() {
         void queryClient.invalidateQueries({ queryKey: ['policy-version'] });
         setError(t('attestations.versionMismatch'));
       } else {
-        setError(err instanceof ApiError ? t('createInitiative.errorGeneric', { code: err.code }) : String(err));
+        setError(describeError(t, err, 'createInitiative.errorGeneric'));
       }
     } finally {
       setBusy(false);
@@ -370,7 +370,7 @@ export default function CreateInitiative() {
         void queryClient.invalidateQueries({ queryKey: ['policy-version'] });
         setError(t('attestations.versionMismatch'));
       } else {
-        setError(err instanceof ApiError ? t('createInitiative.errorGeneric', { code: err.code }) : String(err));
+        setError(describeError(t, err, 'createInitiative.errorGeneric'));
       }
     } finally {
       setBusy(false);
@@ -858,7 +858,7 @@ function OrganizerEmailVerify({
       ) {
         setError(t('organizerEmailVerify.errorExpired'));
       } else {
-        setError(err instanceof ApiError ? t('organizerEmailVerify.errorGeneric', { code: err.code }) : String(err));
+        setError(describeError(t, err, 'organizerEmailVerify.errorGeneric'));
       }
     } finally {
       setBusy(false);

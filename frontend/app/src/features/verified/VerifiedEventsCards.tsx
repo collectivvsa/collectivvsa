@@ -17,6 +17,7 @@ import { CommitToMeeting } from '../participant/CommitToMeeting';
 import { MajorityTestCard } from '../majorityTest/MajorityTestCard';
 import { VerifiedEventProvider } from './eventChannel';
 import { StackItem } from '../eventStack/eventStack';
+import { CountsClock } from '../../components/CountsClock';
 import { isEventWindowOpen } from '../eventOver';
 
 export function VerifiedEventsCards({
@@ -66,9 +67,9 @@ export function VerifiedEventsCards({
             started={started(events.strike.at)}
             strikeDetails={events.strike.details}
             strikeDetailsSealed={events.strike.detailsSealed === true}
+            clock={<CountsClock initiativeId={initiativeId} />}
           >
             {badge}
-            <p className="text-muted text-[11px] mb-2">{t('majorityTest.stepNote')}</p>
             {isLead && (
               <LeadCheckin
                 initiativeId={initiativeId}
@@ -112,9 +113,9 @@ export function VerifiedEventsCards({
             started={started(events.meeting.at)}
             meetingDetails={events.meeting.details}
             meetingDetailsSealed={events.meeting.detailsSealed === true}
+            clock={<CountsClock initiativeId={initiativeId} />}
           >
             {badge}
-            <p className="text-muted text-[11px] mb-2">{t('majorityTest.stepNote')}</p>
             {isLead ? (
               <MeetingControls
                 initiativeId={initiativeId}

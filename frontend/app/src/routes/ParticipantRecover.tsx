@@ -5,7 +5,7 @@ import { PASSWORD_MIN } from '../auth/passwordRule';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Card, Field, TextInput } from '../components/ui';
-import { ApiError } from '../api/client';
+import { ApiError, describeError } from '../api/client';
 import { requestRecoveryLink } from '../api/participants';
 import { recoverWithCode, resetWithLink } from '../auth/memberRecovery';
 import { markAfterReset } from '../crypto/afterReset';
@@ -112,10 +112,10 @@ export default function ParticipantRecover() {
   }
 
   function describe(err: unknown, refused: string): string {
-    if (!(err instanceof ApiError)) return String(err);
+    if (!(err instanceof ApiError)) return describeError(t, err, 'recoveryCode.recoverErrorGeneric');
     return err.code === 'invalid_code' || err.code === 'invalid_token'
       ? refused
-      : t('recoveryCode.recoverErrorGeneric', { code: err.code });
+      : describeError(t, err, 'recoveryCode.recoverErrorGeneric');
   }
 
   if (done) {

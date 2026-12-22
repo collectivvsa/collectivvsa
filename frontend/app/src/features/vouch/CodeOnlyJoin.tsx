@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/ui';
-import { ApiError } from '../../api/client';
+import { ApiError, describeError } from '../../api/client';
 import { codeJoin, getJoinPuzzle } from '../../api/vouch';
 import { formatNumber } from '../../i18n/dates';
 import { solveJoinPuzzle } from './solvePuzzle';
@@ -53,7 +53,7 @@ export function CodeOnlyJoin({
       if (err instanceof ApiError && err.code === 'code_join_paused') setMessage(t('joinInitiative.paused'));
       else if (err instanceof ApiError && err.code === 'initiative_full') {
         setMessage(t(inPerson ? 'joinInitiative.fullInPerson' : 'joinInitiative.fullVerified', { limit: formatNumber(3000) }));
-      } else setMessage(err instanceof ApiError ? t('verifyAndJoin.errorGeneric', { code: err.code }) : t('errors.network'));
+      } else setMessage(describeError(t, err, 'verifyAndJoin.errorGeneric'));
     } finally {
       setBusy(false);
       setSlow(false);

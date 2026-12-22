@@ -19,6 +19,7 @@ import type { CoOrganizerState, InitiativeSummary, ParticipantsListResult } from
 import { invalidateAllChannels } from '../../api/postsCache';
 import { useWindowedCache, type MovedWindowMark } from '../../api/windowedPages';
 import { RosterFileCard } from '../roster/RosterFileCard';
+import { CountsClock } from '../../components/CountsClock';
 import { shownName, useOpenedNames } from '../../crypto/openedNames';
 import { useActiveTheme } from '../../themes/store';
 
@@ -99,7 +100,9 @@ export function Participants({
             {...cardMark('groupHat')}
           />
         </div>
-        <p className="text-muted text-xs mt-2 italic">{t('organizerParticipants.notLiveNote')}</p>
+        <div className="mt-2">
+          <CountsClock initiativeId={initiativeId} />
+        </div>
         {summary.unusualJoinActivity && (
           <div role="status" className="bg-note-bg border border-gold/40 text-note-fg rounded-md px-4 py-3 mt-3 text-sm">
             {t('organizerParticipants.unusualJoinActivity')}
@@ -110,8 +113,11 @@ export function Participants({
       <RosterFileCard initiativeId={initiativeId} />
 
       <div id="participants-list" className="scroll-mt-4">
-        <div className="font-display text-base font-semibold mb-1">
-          {t('organizerParticipants.listHeading', { count: participants.length })}
+        <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="font-display text-base font-semibold">
+            {t('organizerParticipants.listHeading', { count: participants.length })}
+          </span>
+          <CountsClock initiativeId={initiativeId} />
         </div>
         <p className="text-muted text-xs mb-4">{t('organizerParticipants.chatAccessNote')}</p>
         <LeadEmblemLegend emblems={participants.filter((p) => p.isOrganizer || p.coOrganizerState === 'accepted').map((p) => p.emblem)} />

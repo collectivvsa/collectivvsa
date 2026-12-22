@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/ui';
 import { useLanguage } from '../../i18n/language';
-import { ApiError } from '../../api/client';
+import { describeError } from '../../api/client';
 
 export function NotifyLanguageOffer({
   notifyOn,
@@ -50,11 +50,7 @@ export function NotifyLanguageOffer({
             void save(language)
               .then(() => setAnswered(true))
               .catch((e: unknown) =>
-                setError(
-                  e instanceof ApiError
-                    ? t('participantNotify.errorGeneric', { code: e.code })
-                    : String(e),
-                ),
+                setError(describeError(t, e, 'participantNotify.errorGeneric')),
               )
               .finally(() => setSaving(false));
           }}

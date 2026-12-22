@@ -10,7 +10,17 @@ export function formatWait(ms: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-export function NextUpdate({ nextMarkInMs, onMark, className = '' }: { nextMarkInMs: number | null | undefined; onMark?: () => void; className?: string }) {
+export function NextUpdate({
+  nextMarkInMs,
+  onMark,
+  className = '',
+  extraLines = [],
+}: {
+  nextMarkInMs: number | null | undefined;
+  onMark?: () => void;
+  className?: string;
+  extraLines?: string[];
+}) {
   const { t } = useTranslation();
   const [deadline, setDeadline] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -47,7 +57,7 @@ export function NextUpdate({ nextMarkInMs, onMark, className = '' }: { nextMarkI
       triggerLabel={heading}
       triggerClassName={`mark-lift inline-flex items-center border-0 bg-transparent p-0 cursor-pointer text-muted text-[12px] leading-snug ${className}`}
       heading={heading}
-      lines={[t('counts.steps'), t('countsClock.own')]}
+      lines={[t('counts.steps'), t('countsClock.own'), ...extraLines]}
     />
   );
 }

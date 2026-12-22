@@ -7,7 +7,7 @@ import { Button, Card, TextInput } from '../../components/ui';
 import { NoteMark } from '../../components/noteMarks';
 import { cardMark } from '../../components/cardMark';
 import { useAuth } from '../../auth/AuthContext';
-import { ApiError } from '../../api/client';
+import { ApiError, describeError } from '../../api/client';
 import { sealingLockedMessage } from '../feed/composerError';
 import { updateOrganizerUsername } from '../../api/initiatives';
 import type { InitiativeSummary, ParticipantSelf, Post } from '../../api/types';
@@ -57,7 +57,7 @@ export function OrganizerUsernameSetting({ initiativeId, bare = false }: { initi
       } else if (err instanceof ApiError && err.code === 'handover_offered') {
         setError(t('organizerUsername.errorHandoverOffered'));
       } else {
-        setError(sealingLockedMessage(t, err) ?? (err instanceof ApiError ? t('organizerUsername.errorGeneric', { code: err.code }) : String(err)));
+        setError(sealingLockedMessage(t, err) ?? (describeError(t, err, 'organizerUsername.errorGeneric')));
       }
     },
   });

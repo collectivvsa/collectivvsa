@@ -6,6 +6,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Card } from '../../components/ui';
+import { CountsClock } from '../../components/CountsClock';
 import { VerifiedEventCorner } from '../verified/verified';
 import { StructureTestMark } from './StructureTestMark';
 import { OpenedText } from '../eventDetails';
@@ -77,12 +78,13 @@ export function MajorityTestCard({
             <p data-testid="test-in-count">{t('majorityTest.inCount', { count: committedCount, size })}</p>
             {past && <p data-testid="test-took-part-count">{t('majorityTest.tookPartCount', { count: tookPartCount })}</p>}
           </div>
+          <div className="mt-1">
+            <CountsClock initiativeId={initiativeId} />
+          </div>
         </div>
       </div>
       {badge && <div className="mt-3">{badge}</div>}
-      <p className="text-muted text-[11px] mt-3 mb-3">
-        {t('majorityTest.privacy')} {t('majorityTest.stepNote')}
-      </p>
+      <p className="text-muted text-[11px] mt-3 mb-3">{t('majorityTest.privacy')}</p>
       {self && (
         <MemberAnswer initiativeId={initiativeId} past={past} committed={self.testCommitted ?? false} tookPart={self.testTookPart ?? false} windingDown={windingDown} />
       )}

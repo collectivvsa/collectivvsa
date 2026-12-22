@@ -7,7 +7,7 @@ import { Mark } from '../components/marks';
 import type { TFunction } from 'i18next';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card } from '../components/ui';
-import { ApiError } from '../api/client';
+import { ApiError, describeError } from '../api/client';
 import {
   fetchQueueCounts,
   getReportGroup,
@@ -250,7 +250,7 @@ function ReportDetail({ report, onOpenNext }: { report: AdminReportGroup; onOpen
       setError(t(spelled));
       return;
     }
-    setError(err instanceof ApiError ? t('admin.dashboard.error', { code: err.code }) : String(err));
+    setError(describeError(t, err, 'admin.dashboard.error'));
   };
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['admin', 'reports'] });

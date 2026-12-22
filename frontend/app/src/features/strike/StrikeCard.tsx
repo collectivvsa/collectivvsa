@@ -23,6 +23,7 @@ export function StrikeCard({
   checkinOpen = false,
   strikeDetails,
   strikeDetailsSealed = false,
+  clock,
   children,
 }: {
   strikeDate: string;
@@ -34,6 +35,7 @@ export function StrikeCard({
   checkinOpen?: boolean;
   strikeDetails?: string | null;
   strikeDetailsSealed?: boolean;
+  clock?: ReactNode;
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -89,8 +91,11 @@ export function StrikeCard({
           <div className="font-display text-base font-semibold mb-1">
             {t('strike.scheduledFor', { date: when })}
           </div>
-          <div className="text-red text-sm mb-3" role="status">
-            {committed}
+          <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <div className="text-red text-sm" role="status">
+              {committed}
+            </div>
+            {clock}
           </div>
           {strikeDetails && (
             <div className="bg-surface border border-border rounded-md px-3 py-2 mb-3">

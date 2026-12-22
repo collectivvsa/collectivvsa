@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Card, CopyRow, Field, TextInput } from '../components/ui';
-import { ApiError } from '../api/client';
+import { ApiError, describeError } from '../api/client';
 import { requestOrganizerRecoveryLink } from '../api/auth';
 import { recoverOrganizerWithCode, resetOrganizerWithLink } from '../auth/organizerRecovery';
 import { markAfterReset } from '../crypto/afterReset';
@@ -37,10 +37,10 @@ export default function OrganizerRecover() {
   const [heldToken] = useState(tokenFromLink ?? '');
 
   function describe(err: unknown, refused: string): string {
-    if (!(err instanceof ApiError)) return String(err);
+    if (!(err instanceof ApiError)) return describeError(t, err, 'organizerRecover.errorGeneric');
     return err.code === 'invalid_code' || err.code === 'invalid_token'
       ? refused
-      : t('organizerRecover.errorGeneric', { code: err.code });
+      : describeError(t, err, 'organizerRecover.errorGeneric');
   }
 
   // With the code, the new organizer key and recovery code are made in this browser, and only derived

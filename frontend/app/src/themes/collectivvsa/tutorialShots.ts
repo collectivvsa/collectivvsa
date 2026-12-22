@@ -2,6 +2,6 @@
 // browser's cache.
 import type { Language } from '../../i18n/language';
 
-export const TUTORIAL_SHOTS_VERSION = 'f0f9336dc09e';
+export const TUTORIAL_SHOTS_VERSION = '3f94b15692b6';
 
 export const TUTORIAL_SHOT_LANGS: readonly Language[] = ['en', 'es'];

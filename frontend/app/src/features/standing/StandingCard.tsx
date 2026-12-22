@@ -8,6 +8,7 @@ import { Card } from '../../components/ui';
 import { NoteMark, type NoteMarkName } from '../../components/noteMarks';
 import { cardMark } from '../../components/cardMark';
 import { joinedWords } from '../../components/JoinedCount';
+import { CountsClock } from '../../components/CountsClock';
 import { getParticipation } from '../../api/initiatives';
 import { areasQuery, ladderQuery } from '../../api/noShortcuts';
 import type { InitiativeSummary, ParticipationEntry } from '../../api/types';
@@ -147,6 +148,9 @@ export function StandingCard({
           <h3 className="font-display text-base font-semibold mb-1">{t('standing.heading')}</h3>
           <p className="text-muted text-xs leading-snug">{t('standing.intro')}</p>
           {!size && <p className="text-muted text-xs leading-snug mt-1">{t('committee.sizePrompt')}</p>}
+          <div className="mt-1.5">
+            <CountsClock initiativeId={initiativeId} />
+          </div>
         </div>
         <NoteMark
           name="thermometer"

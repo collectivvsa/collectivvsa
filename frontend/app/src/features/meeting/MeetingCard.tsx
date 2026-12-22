@@ -21,6 +21,7 @@ export function MeetingCard({
   started,
   meetingDetails,
   meetingDetailsSealed = false,
+  clock,
   children,
 }: {
   meetingDate: string;
@@ -31,6 +32,7 @@ export function MeetingCard({
   started: boolean;
   meetingDetails?: string | null;
   meetingDetailsSealed?: boolean;
+  clock?: ReactNode;
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -86,8 +88,11 @@ export function MeetingCard({
           <div className="font-display text-base font-semibold mb-1">
             {t('meeting.scheduledFor', { date: when })}
           </div>
-          <div className="text-green text-sm mb-3" role="status">
-            {committed}
+          <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <div className="text-green text-sm" role="status">
+              {committed}
+            </div>
+            {clock}
           </div>
           {meetingDetails && (
             <div className="bg-surface border border-border rounded-md px-3 py-2 mb-3">

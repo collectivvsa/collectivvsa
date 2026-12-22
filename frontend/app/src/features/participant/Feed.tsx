@@ -10,7 +10,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, Field } from '../../components/ui';
 import { PenGlyph } from '../../components/PenGlyph';
 import { useAuth } from '../../auth/AuthContext';
-import { ApiError } from '../../api/client';
+import { ApiError, describeError } from '../../api/client';
 import { createPost, createRoomPost, createVerifiedPost, submitPollResponse, type PollAnswer } from '../../api/posts';
 import { VerifiedPollForm } from '../verified/VerifiedPollForm';
 import { getVerifiedEvents, verifiedEventsKey } from '../../api/verifiedEvents';
@@ -669,7 +669,7 @@ function PollMessage({ initiativeId, post: stored, actions, onReply }: { initiat
       setError('');
     },
     onError: (err) => {
-      setError(err instanceof ApiError ? t('participantFeed.errorGeneric', { code: err.code }) : String(err));
+      setError(describeError(t, err, 'participantFeed.errorGeneric'));
     },
   });
 

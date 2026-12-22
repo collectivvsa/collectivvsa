@@ -6,7 +6,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Button, Card, Field, TextInput } from '../components/ui';
 import { RecoverOptions } from '../components/RecoverOptions';
 import { useAuth } from '../auth/AuthContext';
-import { ApiError } from '../api/client';
+import { ApiError, describeError } from '../api/client';
 import { signInOrganizer } from '../auth/organizerSignIn';
 import { OrganizerReturnFlow } from '../features/organizer/OrganizerReturnFlow';
 
@@ -56,9 +56,9 @@ export default function OrganizerLogin() {
         const memberLogin = (err.body as { memberLogin?: boolean } | null)?.memberLogin === true;
         setReplaced({ initiativeId: cleanId, organizerKey: cleanKey, memberLogin });
       } else if (err instanceof ApiError) {
-        setError(err.code === 'invalid_credentials' || err.code === 'organizer_key_incorrect' ? t('organizerLogin.errorInvalidCredentials') : t('organizerLogin.errorGeneric', { code: err.code }));
+        setError(err.code === 'invalid_credentials' || err.code === 'organizer_key_incorrect' ? t('organizerLogin.errorInvalidCredentials') : describeError(t, err, 'organizerLogin.errorGeneric'));
       } else {
-        setError(String(err));
+        setError(describeError(t, err, 'organizerLogin.errorGeneric'));
       }
     } finally {
       setBusy(false);

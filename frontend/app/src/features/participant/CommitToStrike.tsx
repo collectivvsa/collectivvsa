@@ -7,7 +7,7 @@ import { answerVerifiedEvent } from '../../api/verifiedEvents';
 import { refreshVerifiedEvents, useVerifiedEvent } from '../verified/eventChannel';
 import { Button } from '../../components/ui';
 import { useAuth } from '../../auth/AuthContext';
-import { ApiError } from '../../api/client';
+import { describeError } from '../../api/client';
 import { commitToStrike, withdrawFromStrike } from '../../api/initiatives';
 import { useQuery } from '@tanstack/react-query';
 import { getStrikeShifts, strikeShiftsKey } from '../../api/strikeShifts';
@@ -58,7 +58,7 @@ export function CommitToStrike({
       setError('');
     },
     onError: (err) => {
-      setError(err instanceof ApiError ? t('strikeCommit.errorGeneric', { code: err.code }) : String(err));
+      setError(describeError(t, err, 'strikeCommit.errorGeneric'));
     },
   });
 

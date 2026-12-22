@@ -9,7 +9,7 @@ import { Button, Card, ConfirmEmailField, emailConfirmed, TextInput } from '../.
 import { NoteMark } from '../../components/noteMarks';
 import { cardMark } from '../../components/cardMark';
 import { useAuth } from '../../auth/AuthContext';
-import { ApiError } from '../../api/client';
+import { ApiError, describeError } from '../../api/client';
 import { getOrganizerNotifyPreference, updateOrganizerNotifyPreference } from '../../api/initiatives';
 import { organizerStepUpProof } from '../../auth/organizerRecovery';
 import { SMS_NOTIFICATIONS_ENABLED } from '../../config/features';
@@ -81,7 +81,7 @@ export function OrganizerNotificationSetting({ initiativeId }: { initiativeId: s
         setError(t('organizerNotify.errorKey'));
         return;
       }
-      setError(err instanceof ApiError ? t('participantNotify.errorGeneric', { code: err.code }) : String(err));
+      setError(describeError(t, err, 'participantNotify.errorGeneric'));
     },
   });
 

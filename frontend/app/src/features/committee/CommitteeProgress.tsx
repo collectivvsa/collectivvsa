@@ -25,11 +25,13 @@ export function CommitteeProgress({
   variant = 'full',
   children,
   confirmedOnly,
+  clock,
 }: {
   pledgeCount: number;
   estimatedUnitSize: number | null;
   variant?: 'banner' | 'full';
   children?: ReactNode;
+  clock?: ReactNode;
   confirmedOnly?: { confirmed: number | null; note: string };
 }) {
   const { t } = useTranslation();
@@ -99,7 +101,10 @@ export function CommitteeProgress({
             {countLine}
           </div>
           <div className="flex items-center gap-4 flex-wrap">
-            <div className="flex-1 min-w-[12rem]">{progress}</div>
+            <div className="flex-1 min-w-[12rem]">
+              {progress}
+              {clock && <div className="mt-1">{clock}</div>}
+            </div>
             {children && <div className="shrink-0">{children}</div>}
           </div>
         </div>
@@ -111,7 +116,12 @@ export function CommitteeProgress({
     <ClipboardCard
       heading={t('committee.heading')}
       headingAside={countLine}
-      header={progress}
+      header={
+        <>
+          {progress}
+          {clock && <div className="mt-1">{clock}</div>}
+        </>
+      }
       note={stateLine && <div className="mt-2">{stateLine}</div>}
     >
       {children}

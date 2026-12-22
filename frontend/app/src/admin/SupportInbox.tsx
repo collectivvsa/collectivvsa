@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, Field } from '../components/ui';
-import { ApiError } from '../api/client';
+import { ApiError, describeError } from '../api/client';
 import {
   getSupportNote,
   getSupportThread,
@@ -133,11 +133,9 @@ function Thread({ handle, onOpenNext }: { handle: string; onOpenNext?: () => voi
     },
     onError: (err) => {
       setError(
-        err instanceof ApiError
-          ? err.code === 'conversation_not_found'
-            ? t('support.admin.notFound')
-            : t('admin.dashboard.error', { code: err.code })
-          : String(err),
+        err instanceof ApiError && err.code === 'conversation_not_found'
+          ? t('support.admin.notFound')
+          : describeError(t, err, 'admin.dashboard.error'),
       );
     },
   });
@@ -149,7 +147,7 @@ function Thread({ handle, onOpenNext }: { handle: string; onOpenNext?: () => voi
       void queryClient.invalidateQueries({ queryKey });
       setError('');
     },
-    onError: (err) => setError(err instanceof ApiError ? t('admin.dashboard.error', { code: err.code }) : String(err)),
+    onError: (err) => setError(describeError(t, err, 'admin.dashboard.error')),
   });
 
   const deleteReply = useMutation({
@@ -159,7 +157,7 @@ function Thread({ handle, onOpenNext }: { handle: string; onOpenNext?: () => voi
       void queryClient.invalidateQueries({ queryKey: ['admin', 'support'], exact: true });
       setError('');
     },
-    onError: (err) => setError(err instanceof ApiError ? t('admin.dashboard.error', { code: err.code }) : String(err)),
+    onError: (err) => setError(describeError(t, err, 'admin.dashboard.error')),
   });
 
   return (

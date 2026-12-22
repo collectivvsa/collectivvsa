@@ -6,7 +6,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Dialog, Field } from '../../components/ui';
 import { PostActionButton } from './PostActionButton';
 import { useAuth } from '../../auth/AuthContext';
-import { ApiError } from '../../api/client';
+import { ApiError, describeError } from '../../api/client';
 import { reportPost, type ReportReason } from '../../api/posts';
 import { invalidateAllPostLists } from '../../api/postsCache';
 import { openedText, useOpenedTexts } from '../../crypto/openedTexts';
@@ -116,7 +116,7 @@ export function ReportAction({
       } else if (err instanceof ApiError && err.code === 'too_many_requests') {
         setError(t('report.tooManyRecent'));
       } else {
-        setError(err instanceof ApiError ? t('report.errorGeneric', { code: err.code }) : String(err));
+        setError(describeError(t, err, 'report.errorGeneric'));
       }
     },
   });

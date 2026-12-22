@@ -19,6 +19,7 @@ import type { MembersWallResult, VerificationMethod } from '../../api/types';
 import { splitPart } from '../vouch/splitCount';
 import { useWindowedCache, type MovedWindowMark } from '../../api/windowedPages';
 import { shownName, useOpenedNames } from '../../crypto/openedNames';
+import { CountsClock } from '../../components/CountsClock';
 
 export function MembersWall({
   initiativeId,
@@ -106,13 +107,15 @@ export function MembersWall({
             {...cardMark('groupHat')}
           />
         </div>
-        <p className="text-muted text-xs mt-2 leading-relaxed italic">{t('participantMembers.notLiveNote')}</p>
       </Card>
 
       <div data-tutorial="wall">
-      <div className="font-display text-base font-semibold mb-3">
-        {split ? t('counts.peopleJoined', { count: total }) : t('participantMembers.count', { count: total })}
-        {part && <span className="font-normal text-muted text-[14px]"> {part}</span>}
+      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="font-display text-base font-semibold">
+          {split ? t('counts.peopleJoined', { count: total }) : t('participantMembers.count', { count: total })}
+          {part && <span className="font-normal text-muted text-[14px]"> {part}</span>}
+        </span>
+        <CountsClock initiativeId={initiativeId} />
       </div>
       <LeadEmblemLegend emblems={members.filter((m) => m.isOrganizer || m.isCoOrganizer).map((m) => m.emblem)} />
       <LevelLegend />
