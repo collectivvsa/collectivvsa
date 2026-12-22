@@ -9,6 +9,7 @@ export interface RequestLogQuery {
   pageToken?: string;
   answer: RequestLogAnswer;
   operator: boolean;
+  uptime: boolean;
   route?: string;
   from?: string;
   to?: string;
@@ -39,6 +40,9 @@ export class RequestLogQueryError extends Error {
   }
 }
 
+const HIDE_ANSWERED_READINESS =
+  'NOT (jsonPayload.res.method="GET" AND jsonPayload.res.route="/readyz" AND jsonPayload.res.statusCode<400)';
+
 const ROUTE_FILTER = /^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) (\/[A-Za-z0-9_:./*-]{0,160})$/;
 
 function isoOrThrow(value: string, field: string): string {
@@ -52,6 +56,7 @@ function isoOrThrow(value: string, field: string): string {
 export function requestLogFilter(query: RequestLogQuery, now: Date = new Date()): string {
   const parts = ['jsonPayload.msg="request completed"'];
   parts.push(query.operator ? '(labels.request_log="exact" OR labels.request_log="operator")' : 'labels.request_log="exact"');
+  if (!query.uptime) parts.push(HIDE_ANSWERED_READINESS);
   if (query.answer === 'errors') parts.push('jsonPayload.res.statusCode>=400');
   else if (query.answer === '4xx') parts.push('jsonPayload.res.statusCode>=400', 'jsonPayload.res.statusCode<500');
   else if (query.answer === '5xx') parts.push('jsonPayload.res.statusCode>=500');

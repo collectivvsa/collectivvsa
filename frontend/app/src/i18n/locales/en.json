@@ -4024,6 +4024,7 @@
     "answer4xx": "Client errors (4xx)",
     "answer5xx": "Server errors (5xx)",
     "includeConsole": "Include my console's calls",
+    "includeUptime": "Include uptime checks",
     "burst_one": "{{n}} call, {{from}} to {{to}}",
     "burst_other": "{{n}} calls, {{from}} to {{to}}",
     "unmatched": "No such address",

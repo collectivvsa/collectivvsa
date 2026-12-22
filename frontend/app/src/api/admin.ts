@@ -173,10 +173,11 @@ export interface RequestHour {
 
 export function fetchRequestLog(
   fetcher: Fetcher,
-  opts: { answer: RequestLogAnswer; operator: boolean; pageToken?: string | null },
+  opts: { answer: RequestLogAnswer; operator: boolean; uptime: boolean; pageToken?: string | null },
 ): Promise<RequestLogPage> {
   const params = new URLSearchParams({ answer: opts.answer });
   if (opts.operator) params.set('operator', '1');
+  if (opts.uptime) params.set('uptime', '1');
   if (opts.pageToken) params.set('pageToken', opts.pageToken);
   return fetcher<RequestLogPage>(`/admin/request-log?${params.toString()}`);
 }

@@ -2928,6 +2928,7 @@
     "answer4xx": "Errores del cliente (4xx)",
     "answer5xx": "Errores del servidor (5xx)",
     "includeConsole": "Incluir las llamadas de esta consola",
+    "includeUptime": "Incluir las comprobaciones de disponibilidad",
     "burst_one": "{{n}} llamada, de {{from}} a {{to}}",
     "burst_other": "{{n}} llamadas, de {{from}} a {{to}}",
     "unmatched": "Dirección inexistente",

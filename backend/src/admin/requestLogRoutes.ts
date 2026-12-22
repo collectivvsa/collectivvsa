@@ -15,6 +15,7 @@ interface LogQuery {
   pageToken?: string;
   answer?: RequestLogAnswer;
   operator?: '0' | '1';
+  uptime?: '0' | '1';
   route?: string;
   from?: string;
   to?: string;
@@ -40,7 +41,7 @@ export async function registerRequestLogRoutes(
   ]);
 
   // One page of the calls listed one by one, newest first, with Google's page token as the cursor. The
-  // console's own calls are left out unless asked for.
+  // console's own calls and the uptime check's answered calls are left out unless asked for.
   app.get<{ Querystring: LogQuery }>(
     '/admin/request-log',
     {
@@ -53,6 +54,7 @@ export async function registerRequestLogRoutes(
             pageToken: { type: 'string', maxLength: 2048 },
             answer: { type: 'string', enum: ['all', 'errors', '4xx', '5xx'] },
             operator: { type: 'string', enum: ['0', '1'] },
+            uptime: { type: 'string', enum: ['0', '1'] },
             route: { type: 'string', maxLength: 200 },
             from: { type: 'string', maxLength: 40 },
             to: { type: 'string', maxLength: 40 },
@@ -71,6 +73,7 @@ export async function registerRequestLogRoutes(
           ...(q.pageToken ? { pageToken: q.pageToken } : {}),
           answer: q.answer ?? 'all',
           operator: q.operator === '1',
+          uptime: q.uptime === '1',
           ...(q.route ? { route: q.route } : {}),
           ...(q.from ? { from: q.from } : {}),
           ...(q.to ? { to: q.to } : {}),

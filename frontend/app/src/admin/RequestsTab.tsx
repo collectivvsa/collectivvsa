@@ -73,10 +73,12 @@ export function RequestsTab() {
   const queryClient = useQueryClient();
   const [answer, setAnswer] = useState<RequestLogAnswer>('all');
   const [includeConsole, setIncludeConsole] = useState(false);
+  const [includeUptime, setIncludeUptime] = useState(false);
 
   const log = useInfiniteQuery({
-    queryKey: ['admin', 'request-log', answer, includeConsole],
-    queryFn: ({ pageParam }) => fetchRequestLog(adminFetch, { answer, operator: includeConsole, pageToken: pageParam }),
+    queryKey: ['admin', 'request-log', answer, includeConsole, includeUptime],
+    queryFn: ({ pageParam }) =>
+      fetchRequestLog(adminFetch, { answer, operator: includeConsole, uptime: includeUptime, pageToken: pageParam }),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextPageToken,
     retry: false,
@@ -137,6 +139,10 @@ export function RequestsTab() {
         <label className="flex items-center gap-2 text-[14px] pb-2 cursor-pointer">
           <input type="checkbox" checked={includeConsole} onChange={(e) => setIncludeConsole(e.target.checked)} />
           {t('requestLog.includeConsole')}
+        </label>
+        <label className="flex items-center gap-2 text-[14px] pb-2 cursor-pointer">
+          <input type="checkbox" checked={includeUptime} onChange={(e) => setIncludeUptime(e.target.checked)} />
+          {t('requestLog.includeUptime')}
         </label>
         <Button
           variant="secondary"
