@@ -4979,12 +4979,12 @@
     "partVerifiedFew": "· fewer than 5 confirmed",
     "peopleJoined_one": "{{count}} person joined",
     "peopleJoined_other": "{{count}} people joined",
-    "steps": "These numbers update every 5 minutes. That way nobody can tell who acted by watching a count change."
+    "steps": "The delay is deliberate. It makes it harder to link an action to the person who took it."
   },
   "countsClock": {
     "next": "Next update in {{time}}",
     "heading": "Counts update every 5 minutes",
-    "own": "Your own answers count for you right away."
+    "own": "You see your own answers in the counts right away. Everyone else sees them at the next update."
   },
   "postingLimited": {
     "inPerson": "Only vouched members can post right now. You can still read everything.",

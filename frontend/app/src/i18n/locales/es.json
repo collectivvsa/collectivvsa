@@ -4972,12 +4972,12 @@
     "partVerifiedFew": "· menos de 5 con confirmación",
     "peopleJoined_one": "{{count}} persona se unió",
     "peopleJoined_other": "{{count}} personas se unieron",
-    "steps": "Estas cifras se actualizan cada 5 minutos. Así nadie puede saber quién actuó mirando cuándo cambia un recuento."
+    "steps": "La demora es a propósito. Hace más difícil vincular una acción con quien la hizo."
   },
   "countsClock": {
     "next": "Próxima actualización en {{time}}",
     "heading": "Los recuentos se actualizan cada 5 minutos",
-    "own": "Tus propias respuestas cuentan para ti de inmediato."
+    "own": "Tú ves tus propias respuestas en los recuentos al instante. Los demás las ven en la próxima actualización."
   },
   "postingLimited": {
     "inPerson": "Ahora mismo solo integrantes con aval pueden publicar. Puedes seguir leyendo todo.",

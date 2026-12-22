@@ -413,16 +413,18 @@ export default function OrganizerDashboard() {
       </div>
       <div className="flex flex-col sm:flex-row sm:items-start gap-3 sm:gap-6 mb-6">
         <div className="min-w-0 sm:flex-1 flex flex-col items-start gap-2">
-          <JoinedCount
-            count={initiative.participantCount}
-            workforceSize={initiative.estimatedUnitSize}
-            open={initiative.split ? { method: initiative.verificationMethod, split: initiative.split.members } : undefined}
-            onClick={() => {
-              setTab('participants');
-              setParticipantsFocusNonce((n) => n + 1);
-            }}
-          />
-          <NextUpdate nextMarkInMs={initiative.nextMarkInMs} onMark={refreshCounts} />
+          <div className="self-stretch flex flex-wrap items-center gap-2">
+            <JoinedCount
+              count={initiative.participantCount}
+              workforceSize={initiative.estimatedUnitSize}
+              open={initiative.split ? { method: initiative.verificationMethod, split: initiative.split.members } : undefined}
+              onClick={() => {
+                setTab('participants');
+                setParticipantsFocusNonce((n) => n + 1);
+              }}
+            />
+            <NextUpdate nextMarkInMs={initiative.nextMarkInMs} onMark={refreshCounts} />
+          </div>
 
           <AutoDeleteNotice
             autoDeleteAt={initiative.autoDeleteAt}
