@@ -89,6 +89,7 @@ import { SiteFooter } from '../components/SiteFooter';
 import { SupportTheTeam } from '../components/SupportTheTeam';
 import { OrganizerGuide, type GuideStep } from '../features/organizer/OrganizerGuide';
 import { InviteCard } from '../features/organizer/InviteCard';
+import { useInviteCode } from '../features/organizer/useJoinQr';
 import { EditInitiativeDescription, InitiativeDescriptionText } from '../features/organizer/EditInitiativeDescription';
 import { StrikeCard } from '../features/strike/StrikeCard';
 import { ON_RECORD, useShownName } from '../crypto/openedNames';
@@ -287,6 +288,7 @@ export default function OrganizerDashboard() {
     queryFn: () => getInitiative(initiativeId, authFetch),
     refetchInterval: summaryPoll,
   });
+  const inviteCode = useInviteCode(initiativeId, initiativeQuery.data?.inviteCodeChanged === true);
   const groupGone = summaryGone(initiativeQuery);
   useOrganizerRealtime(initiativeId, groupGone ? null : (session?.accessToken ?? null), authFetch);
   const refreshCounts = useCountsRefresh(initiativeId);
@@ -431,7 +433,7 @@ export default function OrganizerDashboard() {
             autoDeleteDays={initiative.autoDeleteDays}
           />
           <div className="text-muted text-[13px]">
-            {t('organizerDashboard.inviteCode')} <span className="font-mono">{initiativeId}</span>
+            {t('organizerDashboard.inviteCode')} <span className="font-mono">{inviteCode ?? '…'}</span>
             {notifyOptedIn !== null && <> · {t('organizerDashboard.notifyOptedIn', { count: notifyOptedIn })}</>}
           </div>
           <PrivacyLink />

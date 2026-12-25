@@ -97,7 +97,7 @@ function whenSettled(el: HTMLElement, then: () => void): void {
   let frames = 0;
   let framesAtDeadline = 0;
   const deadline = () => {
-    if (fired) return;
+    if (fired || !el.isConnected) return;
     if (frames > framesAtDeadline) {
       framesAtDeadline = frames;
       setTimeout(deadline, 500);

@@ -1,6 +1,6 @@
 // The sign-in flow's state, kept in Redis for ten minutes and usable once: what the flow is for, the
-// provider, the PKCE verifier, the nonce and the redirect address. A membership confirmation also holds
-// the blinded request.
+// provider, the PKCE verifier, the nonce and the redirect address. A join also holds the second part of a
+// changed invite code, and a membership confirmation the blinded request.
 import { randomBytes } from 'node:crypto';
 import type { Redis } from 'ioredis';
 import type { SsoProvider } from './providerEndpoints.js';
@@ -10,7 +10,7 @@ const STATE_TTL_SECONDS = 10 * 60;
 type SsoOrigin = { redirectUri?: string };
 
 export type SsoStateEntry =
-  | ({ purpose: 'participant_verify'; initiativeId: string; provider: SsoProvider; verifier: string; nonce: string } & SsoOrigin)
+  | ({ purpose: 'participant_verify'; initiativeId: string; inviteEnding?: string | null; provider: SsoProvider; verifier: string; nonce: string } & SsoOrigin)
   | ({ purpose: 'organizer_create'; draftToken: string; provider: SsoProvider; verifier: string; nonce: string } & SsoOrigin)
   | ({
       purpose: 'organizer_return';

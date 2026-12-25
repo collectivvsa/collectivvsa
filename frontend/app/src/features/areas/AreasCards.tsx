@@ -318,21 +318,21 @@ export function CoverageCard({ initiativeId }: { initiativeId: string }) {
         ))}
         {unchosen && <li>{unchosen}</li>}
       </ul>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-muted text-[11px] leading-snug mt-3" aria-hidden="true">
-        <span className="inline-flex items-center gap-1.5">
-          <PaneSwatch state="lit" seed={11} />
-          {t('coverage.keyLit')}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <PaneSwatch state="dark" seed={12} />
-          {t('coverage.keyDark')}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <PaneSwatch state="glass" seed={13} />
-          {t('coverage.keyGlass')}
-        </span>
-      </div>
-      <div className="mt-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-3">
+        <div className="contents text-muted text-[11px] leading-snug" aria-hidden="true">
+          <span className="inline-flex items-center gap-1.5">
+            <PaneSwatch state="lit" seed={11} />
+            {t('coverage.keyLit')}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <PaneSwatch state="dark" seed={12} />
+            {t('coverage.keyDark')}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <PaneSwatch state="glass" seed={13} />
+            {t('coverage.keyGlass')}
+          </span>
+        </div>
         <CountsClock initiativeId={initiativeId} />
       </div>
       {teamless && (

@@ -13,6 +13,8 @@ export const EXACT_ROUTES: ReadonlySet<string> = new Set([
   'GET /auth/sso/workplace-providers',
   'GET /initiatives/:id',
   'GET /initiatives/:id/join-puzzle',
+  'POST /initiatives/:id/join-preview',
+  'POST /initiatives/:id/join-puzzle',
   'GET /healthz',
   'GET /livez',
   'GET /readyz',

@@ -353,6 +353,7 @@ export async function exportFrozenInitiative(
   initiative.meeting_details_sealed = initiative.meeting_details !== null && detail.meetingDetailsSealed === true;
   initiative.description_sealed = initiative.description !== null && descriptionSealed;
   initiative.history_sealed_at = historySealedAt;
+  initiative.invite_ending = detail.inviteEnding ?? null;
   delete initiative.majority_test_enc;
   delete initiative.title_enc;
   delete initiative.description_enc;

@@ -27,6 +27,7 @@ import { WaysChoice, type EmailWay } from '../features/sentCode/WaysChoice';
 import { CodeOnlyJoin } from '../features/vouch/CodeOnlyJoin';
 import { RecoveryCodeCard } from '../components/RecoveryCodeCard';
 import { useAuth } from '../auth/AuthContext';
+import { parseInviteCode } from '../auth/signInIdentifier';
 import { NAME_RULE, usernameHash } from '../crypto/usernameHash';
 
 interface VerifyLocationState {
@@ -39,7 +40,8 @@ function providerLabel(method: VerificationMethod): string {
 
 export default function VerifyAndJoin() {
   const { code } = useParams<{ code: string }>();
-  const initiativeId = (code ?? '').trim().toLowerCase();
+  const { id: initiativeId, ending: inviteEnding } = parseInviteCode(code ?? '') ?? { id: (code ?? '').trim().toLowerCase(), ending: null };
+  const withEnding = inviteEnding === null ? {} : { inviteEnding };
   // Invite words carried after the # of a join link are read once, kept in this tab's session storage for
   // the dashboard, and taken out of the address bar.
   useState(() => {
@@ -54,9 +56,9 @@ export default function VerifyAndJoin() {
 
   // The public preview: the group's title, work domain, sign-in method and whether the code alone lets
   // someone join. Nothing about the group's activity.
-  const { data: initiative, isLoading, isError } = useQuery({
-    queryKey: ['initiative-preview', initiativeId],
-    queryFn: () => getInitiativePreview(initiativeId),
+  const { data: initiative, isLoading, isError, error: previewError } = useQuery({
+    queryKey: ['initiative-preview', initiativeId, inviteEnding],
+    queryFn: () => getInitiativePreview(initiativeId, inviteEnding),
     enabled: initiativeId.length > 0,
     retry: false,
   });
@@ -127,6 +129,12 @@ export default function VerifyAndJoin() {
     );
   }
 
+  // An invite code that is not the group's current one shows nothing about the group, only where to find the
+  // current one and that members sign in as before.
+  if (previewError instanceof ApiError && previewError.code === 'invite_code_not_current') {
+    return <NotCurrentCode initiativeId={initiativeId} />;
+  }
+
   if (isError || !initiative) {
     return (
       <Card>
@@ -169,7 +177,7 @@ export default function VerifyAndJoin() {
           <p className="text-[13px] leading-snug">{t('joinInitiative.unverifiedBody')}</p>
         </div>
         <p className="text-muted text-[13px]">{t('joinInitiative.countsInPerson')}</p>
-        <CodeOnlyJoin initiativeId={initiativeId} inPerson paused={initiative.codeJoinPaused === true} onSignupToken={takeCodeOnlyToken} />
+        <CodeOnlyJoin initiativeId={initiativeId} inviteEnding={inviteEnding} inPerson paused={initiative.codeJoinPaused === true} onSignupToken={takeCodeOnlyToken} />
       </Card>
     );
   }
@@ -202,7 +210,7 @@ export default function VerifyAndJoin() {
     }
     setBusy(true);
     try {
-      const result = await emailStart({ initiativeId, email: clean });
+      const result = await emailStart({ initiativeId, email: clean, ...withEnding });
       setChallengeId(result.challengeId);
       setEmailStep('code');
     } catch (err) {
@@ -231,10 +239,23 @@ export default function VerifyAndJoin() {
   }
 
   // A Google or Microsoft group sends the browser to the server's sign-in start for that provider, with
-  // the group's invite code in the address.
-  function continueWithSso() {
+  // the group's ID in the address. Where the invite code was changed, a ten-minute ticket goes with it, so
+  // that this address does not carry the code's second part.
+  async function continueWithSso() {
     const provider = initiative!.verificationMethod === 'sso_google' ? 'google' : 'microsoft';
-    window.location.href = buildSsoStartUrl({ provider, initiativeId });
+    if (inviteEnding === null) {
+      window.location.href = buildSsoStartUrl({ provider, initiativeId });
+      return;
+    }
+    setError('');
+    setBusy(true);
+    try {
+      const { joinTicket } = await getInitiativePreview(initiativeId, inviteEnding);
+      window.location.href = buildSsoStartUrl({ provider, initiativeId, joinTicket });
+    } catch (err) {
+      setError(describeError(t, err, 'verifyAndJoin.errorGeneric'));
+      setBusy(false);
+    }
   }
 
   const ssoUnavailable =
@@ -248,7 +269,7 @@ export default function VerifyAndJoin() {
   const sentPanel = (
     <SentCodeSteps
       domain={initiative.domain}
-      start={(category) => sentCodeStart({ initiativeId, lang: wordsLanguage(i18n.language), category })}
+      start={(category) => sentCodeStart({ initiativeId, lang: wordsLanguage(i18n.language), category, ...withEnding })}
       confirm={async (challenge, message) => followProof(await sentCodeConfirm({ challengeId: challenge, ...message }))}
       describeError={(code) => (code === 'identity_already_used' ? t('membership.verifiedAlreadyUsed') : null)}
       keepAs={`join:${initiativeId}`}
@@ -307,7 +328,7 @@ export default function VerifyAndJoin() {
         {t('verifyAndJoin.ssoUnavailable', { provider: providerLabel(initiative.verificationMethod) })}
       </p>
     ) : isSso ? (
-      <Button onClick={continueWithSso}>
+      <Button onClick={() => void continueWithSso()} disabled={busy}>
         {t('verifyAndJoin.ssoContinueCta', { provider: providerLabel(initiative.verificationMethod) })}
       </Button>
     ) : emailStep === 'start' ? (
@@ -381,7 +402,7 @@ export default function VerifyAndJoin() {
             </h3>
             <p className="text-[13px] leading-snug">{t('joinInitiative.unverifiedNoSignIn')}</p>
             <p className="text-[13px] leading-snug mt-2">{t('joinInitiative.codeOnlyBody')}</p>
-            <CodeOnlyJoin initiativeId={initiativeId} inPerson={false} paused={initiative.codeJoinPaused === true} onSignupToken={takeCodeOnlyToken} />
+            <CodeOnlyJoin initiativeId={initiativeId} inviteEnding={inviteEnding} inPerson={false} paused={initiative.codeJoinPaused === true} onSignupToken={takeCodeOnlyToken} />
           </section>
         </div>
       </Card>
@@ -407,6 +428,35 @@ export default function VerifyAndJoin() {
       <IdentityPrivacyNote method={initiative.verificationMethod} sendingWords={sending} className="mt-3" />
 
       <div className="mt-4">{verifyAction}</div>
+    </Card>
+  );
+}
+
+function NotCurrentCode({ initiativeId }: { initiativeId: string }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  return (
+    <Card>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
+        <div className="min-w-0">
+          <h2 className="font-display text-xl font-semibold mb-2">{t('joinInitiative.notCurrentTitle')}</h2>
+          <p className="text-[14px] leading-snug mb-4">{t('joinInitiative.notCurrentBody')}</p>
+          <Button onClick={() => navigate('/join')}>{t('joinInitiative.notCurrentRetry')}</Button>
+        </div>
+        <NoteMark
+          name="flyer"
+          className="shrink-0"
+          fill="var(--color-surface)"
+          secondaryFill="var(--color-red)"
+          tertiaryFill="var(--mark-quiet)"
+          shadow="var(--mark-shadow)"
+          {...cardMark('flyer')}
+        />
+      </div>
+      <div className="mt-6 pt-4 border-t border-border/40 flex flex-wrap items-center gap-3">
+        <p className="text-muted text-[13px]">{t('joinInitiative.notCurrentMember')}</p>
+        <Button variant="secondary" onClick={() => navigate(`/participant/login/${initiativeId}`)}>{t('participantLogin.submitCta')}</Button>
+      </div>
     </Card>
   );
 }

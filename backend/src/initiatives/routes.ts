@@ -37,6 +37,7 @@ import { createInitiativeDraft } from './draft.js';
 import { codeJoinsLastHour, isBurst } from '../vouch/puzzle.js';
 import { COUNT_KINDS, countsAreSplit, ownAdds, rawCountSnapshot, shownCounts, snapshotMark } from '../vouch/counts.js';
 import { DOMAIN_PATTERN } from './validation.js';
+import { INVITE_CODE_NOT_CURRENT, inviteEndingProperty, isCurrentCode, issueJoinTicket } from './inviteEnding.js';
 import {
   addBlockedEmail,
   clearMeetingCommitments,
@@ -59,6 +60,7 @@ import {
   SEALED_TEXT_REQUIRED,
   startUnionDrive,
   touchOrganizerActivity,
+  type Initiative,
   updateEstimatedUnitSize,
   updateIndustry,
   updateInitiativeDescription,
@@ -325,9 +327,18 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     { keyPrefix: 'initiative-data', limits: WRITE_LIMITS, identify: (request) => request.auth?.subjectId ?? null },
   ]);
 
-  // The group's preview and summary. A caller with no session in this group, an invite-code holder
-  // included, gets only the ID, title, workplace domain and sign-in method, and whether joining by the
-  // code alone is on and paused. Nothing about activity, counts, dates or members.
+  const joinPreview = (initiative: Initiative) => ({
+    id: initiative.id,
+    title: initiative.title,
+    domain: initiative.domain,
+    verificationMethod: initiative.verificationMethod,
+    codeIsEnough: initiative.codeIsEnough,
+    codeJoinPaused: initiative.codeJoinPaused,
+  });
+
+  // The group's preview and summary. A caller with no session in this group gets only the ID, title,
+  // workplace domain, sign-in method, and whether joining by the code alone is on and paused: no activity,
+  // counts, dates or members. Once the invite code was changed, the ID alone shows a visitor nothing.
   app.get<{ Params: { id: string } }>(
     '/initiatives/:id',
     { preHandler: [publicSummaryRateLimit, optionalAuth(config)] },
@@ -339,14 +350,15 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     }
     const isMember = request.auth?.initiativeId === initiative.id;
     if (!isMember) {
-      return {
-        id: initiative.id,
-        title: initiative.title,
-        domain: initiative.domain,
-        verificationMethod: initiative.verificationMethod,
-        codeIsEnough: initiative.codeIsEnough,
-        codeJoinPaused: initiative.codeJoinPaused,
-      };
+      if (!isCurrentCode(initiative, null)) {
+        if (request.headers.authorization && !request.auth) {
+          reply.code(401);
+          return { error: 'invalid_access_token' };
+        }
+        reply.code(403);
+        return { error: INVITE_CODE_NOT_CURRENT };
+      }
+      return joinPreview(initiative);
     }
 
     // Every member, the organizers included, gets the full summary: totals, never who is behind them. Every
@@ -370,6 +382,7 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
       codeIsEnough: initiative.codeIsEnough,
       codeJoinPaused: initiative.codeJoinPaused,
       postingConfirmedOnly: initiative.postingConfirmedOnly,
+      inviteCodeChanged: initiative.inviteEnding !== null,
       split: split
         ? {
             members: snapshot.members,
@@ -614,7 +627,39 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
     },
   );
 
-  // For the organizers: the group's join link, which carries the group's ID, and a QR code of it.
+  // The same preview for a group whose invite code was changed: the current code goes in the request's body,
+  // so it stays out of the address. A code that is not the current one shows nothing about the group.
+  app.post<{ Params: { id: string }; Body: { inviteEnding?: string } }>(
+    '/initiatives/:id/join-preview',
+    {
+      schema: {
+        params: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
+        body: { type: 'object', additionalProperties: false, properties: { inviteEnding: inviteEndingProperty } },
+      },
+      preHandler: publicSummaryRateLimit,
+    },
+    async (request, reply) => {
+      const initiative = await findInitiativeById(app.db, request.params.id, app.keyManager);
+      if (!initiative) {
+        reply.code(404);
+        return { error: 'initiative_not_found' };
+      }
+      if (!isCurrentCode(initiative, request.body.inviteEnding)) {
+        reply.code(403);
+        return { error: INVITE_CODE_NOT_CURRENT };
+      }
+      const workAccount = initiative.verificationMethod === 'sso_google' || initiative.verificationMethod === 'sso_microsoft';
+      return {
+        ...joinPreview(initiative),
+        ...(workAccount && initiative.inviteEnding !== null
+          ? { joinTicket: issueJoinTicket(config.jwtSigningSecret, initiative.id, initiative.inviteEnding) }
+          : {}),
+      };
+    },
+  );
+
+  // For the organizers: the group's join link, which carries the invite code, a QR code of it, and the second
+  // part of the code once it was changed.
   app.get<{ Params: { id: string } }>(
     '/initiatives/:id/join-qr',
     { preHandler: requireAuth(config) },
@@ -629,8 +674,9 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
         reply.code(404);
         return { error: 'initiative_not_found' };
       }
-      const joinUrl = `${config.frontendOrigin}/join/${initiativeId}`;
-      return { joinUrl, qrCodePngBase64: await generateQrPngBase64(joinUrl) };
+      const { inviteEnding } = initiative;
+      const joinUrl = `${config.frontendOrigin}/join/${initiativeId}${inviteEnding === null ? '' : `-${inviteEnding}`}`;
+      return { joinUrl, inviteEnding, qrCodePngBase64: await generateQrPngBase64(joinUrl) };
     },
   );
 

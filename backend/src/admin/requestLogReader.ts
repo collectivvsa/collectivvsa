@@ -2,6 +2,7 @@
 // page at a time, newest first. In an address no route matched, any part that could be a group code or an
 // ID is masked before it reaches the console.
 import { INITIATIVE_ID_ALPHABET, INITIATIVE_ID_LENGTH } from '../initiatives/id.js';
+import { INVITE_ENDING_LENGTH } from '../initiatives/inviteEnding.js';
 
 export type RequestLogAnswer = 'all' | 'errors' | '4xx' | '5xx';
 
@@ -71,7 +72,10 @@ export function requestLogFilter(query: RequestLogQuery, now: Date = new Date())
   return parts.join(' AND ');
 }
 
-const COULD_BE_GROUP_CODE = new RegExp(`^[${INITIATIVE_ID_ALPHABET}]{${INITIATIVE_ID_LENGTH}}$`, 'i');
+const COULD_BE_GROUP_CODE = new RegExp(
+  `^[${INITIATIVE_ID_ALPHABET}]{${INITIATIVE_ID_LENGTH}}(-?[${INITIATIVE_ID_ALPHABET}]{${INVITE_ENDING_LENGTH}})?$`,
+  'i',
+);
 
 export function maskPath(path: string): string {
   const masked = path

@@ -37,7 +37,9 @@ import {
   findInitiativeById,
   isInitiativeFrozen,
   mutateUnlessInitiativeFrozen,
+  readInviteEnding,
 } from '../initiatives/repository.js';
+import { INVITE_CODE_CHANGED, isCurrentCode } from '../initiatives/inviteEnding.js';
 import { rateLimit, byIp } from '../lib/rateLimitHook.js';
 import { LOCALES, type Locale } from '../i18n/locale.js';
 import { consumeToken } from '../lib/rateLimiter.js';
@@ -402,6 +404,12 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
       reply.code(404);
       return { error: 'initiative_not_found' };
     }
+    // A join that started with an invite code the organizer has since changed stops here. It is checked again
+    // under the group's row lock below, which is the check that counts.
+    if (!isCurrentCode(initiative, payload.inviteEnding)) {
+      reply.code(409);
+      return { error: INVITE_CODE_CHANGED };
+    }
 
     if (typeof notifyPhone === 'string' && !config.smsNotificationsEnabled) {
       reply.code(400);
@@ -428,6 +436,9 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
 
     try {
       const outcome = await mutateUnlessInitiativeFrozen(app.db, payload.initiativeId, async (client) => {
+        if (!isCurrentCode({ inviteEnding: await readInviteEnding(client, payload.initiativeId, app.keyManager) }, payload.inviteEnding)) {
+          return 'code_changed' as const;
+        }
         const inserted = await insertParticipant(client, {
           initiativeId: payload.initiativeId,
           username: null,
@@ -453,6 +464,10 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
       if (outcome === 'frozen') {
         reply.code(403);
         return { error: 'initiative_frozen' };
+      }
+      if (outcome === 'code_changed') {
+        reply.code(409);
+        return { error: INVITE_CODE_CHANGED };
       }
       reply.code(201);
       const recoveryCode = null;

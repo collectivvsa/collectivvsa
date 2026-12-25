@@ -19,10 +19,11 @@ export function DemoBar({ router }: { router: DemoBarRouter }) {
   const inside = pathname !== DEMO_FRONT_PATH;
   const recordedOn = demoRecording()?.capturedAt;
   const asOf = inside && recordedOn ? ` ${t('demo.asOf', { date: formatDate(recordedOn, { year: 'numeric', month: 'long', day: 'numeric' }) })}` : '';
+  const startsOver = inside ? ` ${t('demo.reloadNote')}` : '';
   return (
     <div className="bg-note-bg text-note-fg border-b-2 border-border font-mono text-[12px]">
       <div className="max-w-3xl mx-auto px-4 py-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-        <p className="m-0 basis-full sm:basis-auto sm:flex-1 min-w-0">{t('demo.bar')}{asOf}</p>
+        <p className="m-0 basis-full sm:basis-auto sm:flex-1 min-w-0">{t('demo.bar')}{startsOver}{asOf}</p>
         {inside && (
           <button
             type="button"

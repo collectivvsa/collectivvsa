@@ -587,9 +587,18 @@ async function ownShiftFields(
   return fields;
 }
 
+// The second part of a changed invite code: the organizers see it, and everyone else sees that it is there
+// and withheld from them.
+function inviteEndingField(initiative: Initiative, isLead: boolean): DataField {
+  const label = 'data.inv.field.second-part-of-the-invite-code';
+  if (initiative.inviteEnding === null) return notStored(label, 'data.inv.fieldNote.the-invite-code-has-not-been-changed');
+  const note = 'data.inv.fieldNote.added-when-the-organizer-changes-the-invite-code';
+  return enc(isLead ? visible(label, initiative.inviteEnding, note) : hiddenFromYou(label, note), 1);
+}
+
 // The group's own record: invite code, title, description, domain, status, settings, events and their
-// details, and counts of any copyright takedowns. Only the organizers see the check-in code, and only the
-// main organizer a bound Microsoft tenant.
+// details, and counts of any copyright takedowns. Only the organizers see the check-in code and the second
+// part of a changed invite code, and only the main organizer a bound Microsoft tenant.
 async function buildInitiativeCategory(
   db: Pool,
   initiative: Initiative,
@@ -610,6 +619,7 @@ async function buildInitiativeCategory(
   const participationEntries = await countParticipation(db, initiative.id, readsVerified);
   const fields: DataField[] = [
     visible('data.inv.field.invite-code', initiative.id),
+    inviteEndingField(initiative, isLead),
     enc(visible('data.inv.field.title', initiative.title), 1),
     initiative.description != null
       ? initiative.descriptionSealed

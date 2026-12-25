@@ -39,13 +39,13 @@ export function createInPersonInitiative(params: {
 }
 
 // A code-only join: the phone solves a work puzzle first, and gets the ordinary signup token.
-export function getJoinPuzzle(initiativeId: string) {
-  return apiFetch<JoinPuzzle & { slow: boolean }>(`/initiatives/${initiativeId}/join-puzzle`);
+export function getJoinPuzzle(initiativeId: string, inviteEnding: string | null = null) {
+  return apiFetch<JoinPuzzle & { slow: boolean }>(`/initiatives/${initiativeId}/join-puzzle`, inviteEnding === null ? {} : { body: { inviteEnding } });
 }
 
-export function codeJoin(initiativeId: string, puzzle: SolvedJoinPuzzle, joinPass?: PhoneToken) {
+export function codeJoin(initiativeId: string, puzzle: SolvedJoinPuzzle, inviteEnding: string | null = null, joinPass?: PhoneToken) {
   return apiFetch<{ signupToken: string }>(`/initiatives/${initiativeId}/code-join`, {
-    body: joinPass ? { puzzle, joinPass } : { puzzle },
+    body: { puzzle, ...(inviteEnding === null ? {} : { inviteEnding }), ...(joinPass ? { joinPass } : {}) },
   });
 }
 
@@ -57,6 +57,11 @@ export interface JoiningSettings {
 
 export function setJoiningSettings(fetcher: Fetcher, initiativeId: string, patch: Partial<JoiningSettings>) {
   return fetcher<JoiningSettings>(`/initiatives/${initiativeId}/joining`, { method: 'PATCH', body: patch });
+}
+
+// The main organizer changes a leaked invite code. The answer is its new second part.
+export function changeInviteCode(fetcher: Fetcher, initiativeId: string) {
+  return fetcher<{ inviteEnding: string }>(`/initiatives/${initiativeId}/invite-code/change`, { method: 'POST' });
 }
 
 // A lead's short-lived vouch code and its QR link.

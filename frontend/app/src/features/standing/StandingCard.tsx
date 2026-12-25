@@ -145,12 +145,12 @@ export function StandingCard({
     <Card>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 mb-3">
         <div>
-          <h3 className="font-display text-base font-semibold mb-1">{t('standing.heading')}</h3>
-          <p className="text-muted text-xs leading-snug">{t('standing.intro')}</p>
-          {!size && <p className="text-muted text-xs leading-snug mt-1">{t('committee.sizePrompt')}</p>}
-          <div className="mt-1.5">
+          <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h3 className="font-display text-base font-semibold">{t('standing.heading')}</h3>
             <CountsClock initiativeId={initiativeId} />
           </div>
+          <p className="text-muted text-xs leading-snug">{t('standing.intro')}</p>
+          {!size && <p className="text-muted text-xs leading-snug mt-1">{t('committee.sizePrompt')}</p>}
         </div>
         <NoteMark
           name="thermometer"

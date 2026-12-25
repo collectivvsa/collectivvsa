@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Card, Field, TextInput } from '../components/ui';
 import { ApiError, describeError } from '../api/client';
+import { signInCode } from '../auth/signInIdentifier';
 import { requestRecoveryLink } from '../api/participants';
 import { recoverWithCode, resetWithLink } from '../auth/memberRecovery';
 import { markAfterReset } from '../crypto/afterReset';
@@ -100,7 +101,7 @@ export default function ParticipantRecover() {
     setBusy(true);
     try {
       await requestRecoveryLink({
-        initiativeId: inviteCode.trim().toLowerCase(),
+        initiativeId: signInCode(inviteCode),
         username: username.trim(),
       });
       setSent(true);

@@ -47,6 +47,7 @@ export function CommitteeProgress({
       {t('committee.progressLabel', { count: pledgeCount, size: estimatedUnitSize })}
     </span>
   ) : null;
+  const clockItem = clock ? <span className="self-center">{clock}</span> : null;
   const noteLine = confirmedOnly ? <div className="text-[12px] text-muted mt-1">{confirmedOnly.note}</div> : null;
 
   const progress = measured ? (
@@ -99,11 +100,11 @@ export function CommitteeProgress({
           <div className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
             <span className="font-display text-base font-semibold">{t('committee.bannerTitle')}</span>
             {countLine}
+            {clockItem}
           </div>
           <div className="flex items-center gap-4 flex-wrap">
             <div className="flex-1 min-w-[12rem]">
               {progress}
-              {clock && <div className="mt-1">{clock}</div>}
             </div>
             {children && <div className="shrink-0">{children}</div>}
           </div>
@@ -115,13 +116,13 @@ export function CommitteeProgress({
   return (
     <ClipboardCard
       heading={t('committee.heading')}
-      headingAside={countLine}
-      header={
+      headingAside={
         <>
-          {progress}
-          {clock && <div className="mt-1">{clock}</div>}
+          {countLine}
+          {clockItem}
         </>
       }
+      header={progress}
       note={stateLine && <div className="mt-2">{stateLine}</div>}
     >
       {children}

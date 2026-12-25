@@ -4,6 +4,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../../config.js';
 import { findInitiativeById, isEmailBlocked, type Initiative } from '../../initiatives/repository.js';
+import { INVITE_CODE_CHANGED, INVITE_CODE_NOT_CURRENT, inviteEndingProperty, isCurrentCode } from '../../initiatives/inviteEnding.js';
 import { consumeInitiativeDraft, peekInitiativeDraft } from '../../initiatives/draft.js';
 import { createInitiativeWithOrganizer, organizerCredentialRefusal } from '../../initiatives/createWithOrganizer.js';
 import { organizerKeysSchema, type OrganizerKeys } from '../e2eeCredential.js';
@@ -41,6 +42,14 @@ interface StartBody {
   initiativeId: string;
   lang?: SentCodeLanguage;
   category?: WordCategory;
+}
+
+const joinStartSchema = {
+  body: { ...startSchema.body, properties: { ...startSchema.body.properties, inviteEnding: inviteEndingProperty } },
+} as const;
+
+interface JoinStartBody extends StartBody {
+  inviteEnding?: string;
 }
 
 const wordsSchema = {
@@ -132,7 +141,7 @@ interface OrganizerStartBody {
 
 type MemberPurpose = Exclude<SentChallengeContext['purpose'], 'organizer_create'>;
 
-type Proof = { ok: true; initiative: Initiative; digest: string } | { ok: false; status: number; error: string };
+type Proof = { ok: true; initiative: Initiative; digest: string; inviteEnding: string | null } | { ok: false; status: number; error: string };
 
 export async function registerSentCodeRoutes(app: FastifyInstance, config: Config): Promise<void> {
   const lookupKey = createDohKeyLookup();
@@ -172,18 +181,26 @@ export async function registerSentCodeRoutes(app: FastifyInstance, config: Confi
     });
   }
 
-  async function start(request: FastifyRequest<{ Body: StartBody }>, reply: FastifyReply, purpose: MemberPurpose) {
-    const { initiativeId, lang = 'en', category = 'mixed' } = request.body;
+  async function start(request: FastifyRequest<{ Body: JoinStartBody }>, reply: FastifyReply, purpose: MemberPurpose) {
+    const { initiativeId, lang = 'en', category = 'mixed', inviteEnding } = request.body;
     const initiative = await findInitiativeById(app.db, initiativeId, app.keyManager);
     if (!initiative) {
       reply.code(404);
       return { error: 'initiative_not_found' };
     }
+    const joining = purpose === 'participant_join';
+    if (joining && !isCurrentCode(initiative, inviteEnding)) {
+      reply.code(403);
+      return { error: INVITE_CODE_NOT_CURRENT };
+    }
     if (initiative.verificationMethod !== 'email_code') {
       reply.code(400);
       return { error: 'wrong_verification_method' };
     }
-    const { challengeId, words } = await createSentChallenge(app.redis, { lang, category, context: { purpose, initiativeId } });
+    const context: SentChallengeContext = purpose === 'participant_join'
+      ? { purpose, initiativeId, inviteEnding: initiative.inviteEnding }
+      : { purpose, initiativeId };
+    const { challengeId, words } = await createSentChallenge(app.redis, { lang, category, context });
     reply.code(201);
     return { challengeId, words };
   }
@@ -228,10 +245,11 @@ export async function registerSentCodeRoutes(app: FastifyInstance, config: Confi
       return { ok: false, status: 400, error };
     }
     await deleteSentChallenge(app.redis, body.challengeId);
-    return { ok: true, initiative, digest };
+    const inviteEnding = claim.context.purpose === 'participant_join' ? (claim.context.inviteEnding ?? null) : null;
+    return { ok: true, initiative, digest, inviteEnding };
   }
 
-  app.post<{ Body: StartBody }>('/auth/email/sent/start', { schema: startSchema, preHandler: startRateLimit }, (request, reply) =>
+  app.post<{ Body: JoinStartBody }>('/auth/email/sent/start', { schema: joinStartSchema, preHandler: startRateLimit }, (request, reply) =>
     start(request, reply, 'participant_join'),
   );
 
@@ -267,14 +285,18 @@ export async function registerSentCodeRoutes(app: FastifyInstance, config: Confi
         reply.code(proof.status);
         return { error: proof.error };
       }
-      const { initiative, digest } = proof;
+      const { initiative, digest, inviteEnding } = proof;
       const existing = await findParticipantByDigest(app.db, initiative.id, digest);
       if (existing) return { outcome: existing.isOrganizer ? 'organizer' : 'existing' };
       if (await membershipAlreadyVerified(app.db, initiative.id, digest)) {
         reply.code(409);
         return { error: 'identity_already_used' };
       }
-      const signupToken = await issueSignupToken(app.redis, { initiativeId: initiative.id, digest, method: 'email_code' });
+      if (!isCurrentCode(initiative, inviteEnding)) {
+        reply.code(409);
+        return { error: INVITE_CODE_CHANGED };
+      }
+      const signupToken = await issueSignupToken(app.redis, { initiativeId: initiative.id, digest, method: 'email_code', inviteEnding });
       return { outcome: 'new', signupToken };
     },
   );

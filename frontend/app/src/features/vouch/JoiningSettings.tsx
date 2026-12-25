@@ -1,5 +1,5 @@
 // The joining card on the main organizer's Manage tab: let people join with the code alone, pause
-// code-only joins, and let only confirmed members post.
+// code-only joins, let only confirmed members post, and change the invite code.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -8,6 +8,7 @@ import { NoteMark } from '../../components/noteMarks';
 import { cardMark } from '../../components/cardMark';
 import { useAuth } from '../../auth/AuthContext';
 import { describeError } from '../../api/client';
+import { ChangeInviteCode } from './ChangeInviteCode';
 import { setJoiningSettings, type JoiningSettings as Settings } from '../../api/vouch';
 import type { InitiativeSummary } from '../../api/types';
 
@@ -118,6 +119,7 @@ export function JoiningSettings({
           {...cardMark('doorEnter')}
         />
       </div>
+      <ChangeInviteCode initiativeId={initiativeId} changed={initiative.inviteCodeChanged === true} windingDown={windingDown} />
 
       <Dialog open={confirmingOpen} onClose={() => setConfirmingOpen(false)}>
         <div className="font-display text-base font-semibold mb-2">{t('organizerManage.joining.confirmTitle')}</div>

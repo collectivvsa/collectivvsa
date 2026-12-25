@@ -10,6 +10,7 @@ export type AnnouncementKey =
   | 'meetingScheduled'
   | 'codeIsEnoughOn'
   | 'codeIsEnoughOff'
+  | 'inviteCodeChanged'
   | 'majorityTestStarted';
 
 const SERVER_TEXT: ReadonlyArray<readonly [text: string, key: AnnouncementKey]> = [
@@ -26,6 +27,10 @@ const SERVER_TEXT: ReadonlyArray<readonly [text: string, key: AnnouncementKey]> 
   [
     'Joining with the invite code alone is off again. New members need to confirm workplace access. Members who joined with the code stay.',
     'codeIsEnoughOff',
+  ],
+  [
+    'The organizer changed the invite code. Flyers, QR codes and links with the old one no longer let anyone join. Everyone already here stays and signs in as before. The organizing team has the new code.',
+    'inviteCodeChanged',
   ],
   ["A structure test has started. See it above, and say privately whether you're in.", 'majorityTestStarted'],
 
@@ -122,6 +127,8 @@ export function postDisplayText(
       return t('feedAnnouncements.codeIsEnoughOn');
     case 'codeIsEnoughOff':
       return t('feedAnnouncements.codeIsEnoughOff');
+    case 'inviteCodeChanged':
+      return t('feedAnnouncements.inviteCodeChanged');
     case 'majorityTestStarted':
       return t('feedAnnouncements.majorityTestStarted');
     case 'documentShared': {

@@ -50,6 +50,7 @@ export interface InitiativeSummary {
   codeIsEnough?: boolean;
   codeJoinPaused?: boolean;
   postingConfirmedOnly?: boolean;
+  inviteCodeChanged?: boolean;
   split?: { members: SplitCount; pledges: SplitCount; strike: SplitCount; meeting: SplitCount; test?: SplitCount; testTookPart?: SplitCount } | null;
   countsAsOf?: string | null;
   nextMarkInMs?: number | null;
@@ -66,6 +67,7 @@ export interface InitiativeSummary {
 export type InitiativePreview = Pick<InitiativeSummary, 'id' | 'title' | 'domain' | 'verificationMethod'> & {
   codeIsEnough?: boolean;
   codeJoinPaused?: boolean;
+  joinTicket?: string;
 };
 
 export interface CreatedInitiativeResult {
@@ -114,7 +116,7 @@ export type EmailConfirmResult =
 export type SsoParticipantOutcome =
   | { outcome: 'existing'; initiativeId: string }
   | { outcome: 'organizer'; initiativeId: string }
-  | { outcome: 'new'; signupToken: string; initiativeId: string };
+  | { outcome: 'new'; signupToken: string; initiativeId: string; inviteEnding?: string };
 
 export interface SsoReturnOutcome {
   outcome: 'organizer_return';

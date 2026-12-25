@@ -1,6 +1,6 @@
 // The send-a-code challenge: four words a person sends in a message from their work address. Kept in Redis
-// for 30 minutes with the words, when they were made and what they are for, never an address. At most five
-// tries.
+// for 30 minutes with the words, when they were made, what they are for and, for a join, the second part
+// of a changed invite code, never an address. At most five tries.
 import { randomBytes } from 'node:crypto';
 import type { Redis } from 'ioredis';
 import { WORD_COUNT, generateWord, generateWords, type SentCodeLanguage, type WordCategory } from './words.js';
@@ -10,7 +10,7 @@ export const SENT_MAX_ATTEMPTS = 5;
 export const SENT_MAX_WORD_CHANGES = 30;
 
 export type SentChallengeContext =
-  | { purpose: 'participant_join'; initiativeId: string }
+  | { purpose: 'participant_join'; initiativeId: string; inviteEnding?: string | null }
   | { purpose: 'membership_verify'; initiativeId: string }
   | { purpose: 'organizer_create'; draftToken: string };
 

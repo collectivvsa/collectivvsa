@@ -2,7 +2,8 @@
 // and only the fingerprint is kept with the challenge. Whether the address has already joined is checked
 // only after the right code comes back.
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { findInitiativeById, isEmailBlocked } from '../initiatives/repository.js';
+import { findInitiativeById, isEmailBlocked, readInviteEnding } from '../initiatives/repository.js';
+import { INVITE_CODE_CHANGED, INVITE_CODE_NOT_CURRENT, inviteEndingProperty, isCurrentCode } from '../initiatives/inviteEnding.js';
 import { decodeBlinded, membershipAlreadyVerified, membershipVerifyOpen, verifyMembershipAndSign } from '../vouch/membership.js';
 import { findParticipantByDigest } from '../participants/repository.js';
 import { computeIdentityDigest } from '../secrets/identityDigest.js';
@@ -34,6 +35,14 @@ const emailStartSchema = {
 interface EmailStartBody {
   initiativeId: string;
   email: string;
+}
+
+const emailJoinStartSchema = {
+  body: { ...emailStartSchema.body, properties: { ...emailStartSchema.body.properties, inviteEnding: inviteEndingProperty } },
+} as const;
+
+interface EmailJoinStartBody extends EmailStartBody {
+  inviteEnding?: string;
 }
 
 const emailConfirmSchema = {
@@ -90,19 +99,23 @@ export async function registerEmailAuthRoutes(app: FastifyInstance): Promise<voi
     },
   ]);
 
-  // Step one: the address must be on the group's domain, code requests are limited per address by a keyed
-  // hash of it, and the code is sent. An address the organizer blocked gets the same answer and no code,
-  // and the send is not awaited, so neither the answer nor its timing shows who is blocked.
-  app.post<{ Body: EmailStartBody }>(
+  // Step one, for the group's current invite code and an address on its domain. Requests are limited per
+  // address by a keyed hash of it. An address the organizer blocked gets the same answer and no code, and
+  // the send is not awaited, so neither the answer nor its timing shows who is blocked.
+  app.post<{ Body: EmailJoinStartBody }>(
     '/auth/email/start',
-    { schema: emailStartSchema, preHandler: emailStartRateLimit },
+    { schema: emailJoinStartSchema, preHandler: emailStartRateLimit },
     async (request, reply) => {
-      const { initiativeId, email } = request.body;
+      const { initiativeId, email, inviteEnding } = request.body;
 
       const initiative = await findInitiativeById(app.db, initiativeId, app.keyManager);
       if (!initiative) {
         reply.code(404);
         return { error: 'initiative_not_found' };
+      }
+      if (!isCurrentCode(initiative, inviteEnding)) {
+        reply.code(403);
+        return { error: INVITE_CODE_NOT_CURRENT };
       }
       if (initiative.verificationMethod !== 'email_code') {
         reply.code(400);
@@ -129,7 +142,7 @@ export async function registerEmailAuthRoutes(app: FastifyInstance): Promise<voi
       const code = generateVerificationCode();
       const challengeId = await createEmailChallenge(app.redis, {
         code,
-        context: { purpose: 'participant_join', initiativeId, digest },
+        context: { purpose: 'participant_join', initiativeId, digest, inviteEnding: initiative.inviteEnding },
       });
 
       if (!blocked) {
@@ -170,7 +183,7 @@ export async function registerEmailAuthRoutes(app: FastifyInstance): Promise<voi
         reply.code(400);
         return { error: 'invalid_or_expired_challenge' };
       }
-      const { initiativeId, digest } = result.context;
+      const { initiativeId, digest, inviteEnding } = result.context;
 
       const existing = await findParticipantByDigest(app.db, initiativeId, digest);
       if (existing) {
@@ -181,10 +194,16 @@ export async function registerEmailAuthRoutes(app: FastifyInstance): Promise<voi
         return { error: 'identity_already_used' };
       }
 
+      if (!isCurrentCode({ inviteEnding: await readInviteEnding(app.db, initiativeId, app.keyManager) }, inviteEnding)) {
+        reply.code(409);
+        return { error: INVITE_CODE_CHANGED };
+      }
+
       const signupToken = await issueSignupToken(app.redis, {
         initiativeId,
         digest,
         method: 'email_code',
+        inviteEnding,
       });
       return { outcome: 'new', signupToken };
     },

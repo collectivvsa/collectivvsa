@@ -5,6 +5,7 @@ import { nameColumns, sealedNameOf, type NameKey, type SealedName } from '../par
 import { SEALED_TEXT } from '../posts/sealedText.js';
 import type { Pool, PoolClient } from 'pg';
 import { generateInitiativeId } from './id.js';
+import { generateInviteEnding } from './inviteEnding.js';
 import { erasableAtSql, PAST_EVENT_GRACE_DAYS } from '../deletion/inactivityClock.js';
 import type { Industry } from './industries.js';
 import { DEFAULT_AVATAR } from '../avatars.js';
@@ -41,6 +42,7 @@ export interface InitiativeDetailMeta {
   codeIsEnough?: boolean;
   codeJoinPaused?: boolean;
   postingConfirmedOnly?: boolean;
+  inviteEnding?: string;
   areas?: InitiativeArea[];
   coverageBuilding?: CoverageBuilding;
 }
@@ -158,6 +160,7 @@ export interface Initiative {
   codeIsEnough: boolean;
   codeJoinPaused: boolean;
   postingConfirmedOnly: boolean;
+  inviteEnding: string | null;
   contentDekRef: string;
   contactDekRef: string;
   entraTenantId: string | null;
@@ -298,6 +301,7 @@ async function toInitiative(row: InitiativeRow, km: InitiativeKeyManager, client
     codeIsEnough: codeIsEnoughFor(detail.verificationMethod ?? 'email_code', detail.codeIsEnough),
     codeJoinPaused: detail.codeJoinPaused === true,
     postingConfirmedOnly: detail.postingConfirmedOnly === true,
+    inviteEnding: detail.inviteEnding ?? null,
     contentDekRef: row.content_dek_ref,
     contactDekRef: row.contact_dek_ref,
     entraTenantId: detail.entraTenantId ?? null,
@@ -1190,6 +1194,28 @@ export async function updateJoiningSettings(
   await client.query('update initiatives set detail_meta_enc = $2 where id = $1', [initiativeId, metaEnc]);
   const after = await findInitiativeById(client, initiativeId, km);
   return after ? { before, after } : null;
+}
+
+// Gives the group a new second part of its invite code, kept in the encrypted settings. The one before it is
+// not kept.
+export async function changeInviteEnding(client: Queryable, initiativeId: string, km: InitiativeKeyManager): Promise<string | null> {
+  const detail = await loadDetail(client, initiativeId);
+  if (!detail) return null;
+  const meta = await decodeInitiativeDetailMetaStrict(km, detail.dekRef, detail.metaEnc);
+  meta.inviteEnding = generateInviteEnding(meta.inviteEnding ?? null);
+  const metaEnc = await km.wrapDek(detail.dekRef, JSON.stringify(meta));
+  await client.query('update initiatives set detail_meta_enc = $2 where id = $1', [initiativeId, metaEnc]);
+  return meta.inviteEnding;
+}
+
+export async function readInviteEnding(
+  client: Queryable,
+  initiativeId: string,
+  km: Pick<NotificationWorkerKeyManager, 'unwrapDek'>,
+): Promise<string | null> {
+  const detail = await loadDetail(client, initiativeId);
+  if (!detail) return null;
+  return (await decodeInitiativeDetailMetaStrict(km, detail.dekRef, detail.metaEnc)).inviteEnding ?? null;
 }
 
 export async function readJoiningSettings(

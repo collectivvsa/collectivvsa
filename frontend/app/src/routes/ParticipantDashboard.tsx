@@ -93,6 +93,7 @@ import { MajorityTestCard } from '../features/majorityTest/MajorityTestCard';
 import { EventStack, StackItem } from '../features/eventStack/eventStack';
 import { isEventWindowOpen } from '../features/eventOver';
 import { Flyer } from '../features/organizer/Flyer';
+import { useInviteCode } from '../features/organizer/useJoinQr';
 import { CommitToStrike } from '../features/participant/CommitToStrike';
 import { CommitToMeeting } from '../features/participant/CommitToMeeting';
 import { StrikeCard } from '../features/strike/StrikeCard';
@@ -280,6 +281,7 @@ export default function ParticipantDashboard() {
 
   // Organizing controls appear only for an accepted co-organizer. The server checks that standing itself.
   const isLead = selfQuery.data?.coOrganizerState === 'accepted';
+  const inviteCode = useInviteCode(initiativeId, isLead && initiativeQuery.data?.inviteCodeChanged === true);
   const coOrganizerState = selfQuery.data?.coOrganizerState;
   const [lastCoOrganizerState, setLastCoOrganizerState] = useState(coOrganizerState);
   const [acceptedHere, setAcceptedHere] = useState(false);
@@ -526,7 +528,9 @@ export default function ParticipantDashboard() {
             autoDeleteDays={initiative.autoDeleteDays}
           />
           <div className="text-muted text-[13px]">
-            {t('participantDashboard.inviteCode')} <span className="font-mono">{initiativeId}</span>
+            {t(initiative.inviteCodeChanged && !isLead ? 'participantDashboard.signInCode' : 'participantDashboard.inviteCode')}{' '}
+            <span className="font-mono">{isLead ? (inviteCode ?? '…') : initiativeId}</span>
+            {initiative.inviteCodeChanged && !isLead && <p>{t('participantDashboard.inviteCodeChanged')}</p>}
           </div>
           <PrivacyLink />
         </div>
@@ -835,6 +839,7 @@ export default function ParticipantDashboard() {
                   initiativeId={initiativeId}
                   domain={workplaceText(initiative)}
                   method={initiative.verificationMethod}
+                  codeChanged={initiative.inviteCodeChanged === true && !isLead}
                   moderation={isLead ? { mutedHandles } : undefined}
                 />
               </div>

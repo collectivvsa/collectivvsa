@@ -25,11 +25,13 @@ export function MembersWall({
   initiativeId,
   domain,
   method,
+  codeChanged = false,
   moderation,
 }: {
   initiativeId: string;
   domain: string;
   method: VerificationMethod;
+  codeChanged?: boolean;
   moderation?: { mutedHandles: Set<string> };
 }) {
   const { t } = useTranslation();
@@ -155,7 +157,7 @@ export function MembersWall({
             </div>
           );
         })}
-        {members.length === 0 && <div className="text-muted text-sm col-span-full">{t('participantMembers.empty')}</div>}
+        {members.length === 0 && <div className="text-muted text-sm col-span-full">{t(codeChanged ? 'participantMembers.emptyCodeChanged' : 'participantMembers.empty')}</div>}
       </div>
       </div>
 

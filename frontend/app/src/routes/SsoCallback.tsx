@@ -10,6 +10,7 @@ import { ServerMadeOrganizerSecretError, withBrowserOrganizerKey } from '../auth
 import { membershipSsoCallback, ssoCallback } from '../api/auth';
 import { anonymously } from '../api/quiet';
 import { useAuth } from '../auth/AuthContext';
+import { endingFrom, formatInviteCode } from '../auth/signInIdentifier';
 import { pendingMembershipInitiative, takeReturnedMembershipRequest } from '../features/vouch/verify';
 
 export default function SsoCallback() {
@@ -97,12 +98,17 @@ export default function SsoCallback() {
         } else if ('outcome' in result && result.outcome === 'membership_verified') {
           setMembership({ initiativeId: result.initiativeId, text: t('verifyAndJoin.errorGeneric', { code: 'verification_not_saved' }), bad: true });
         } else {
-          navigate(`/verify/${result.initiativeId}`, { state: { ssoOutcome: result }, replace: true });
+          const ending = result.outcome === 'new' ? endingFrom(result.inviteEnding) : null;
+          navigate(`/verify/${formatInviteCode(result.initiativeId, ending)}`, { state: { ssoOutcome: result }, replace: true });
         }
       })
       .catch((err) => {
         const code = err instanceof ApiError ? err.code : 'unknown_error';
-        const body = err instanceof ApiError ? (err.body as { flow?: string; attemptsLeft?: number } | null) : null;
+        const body = err instanceof ApiError ? (err.body as { flow?: string; attemptsLeft?: number; initiativeId?: string } | null) : null;
+        if (code === 'invite_code_changed' && body?.initiativeId) {
+          navigate(`/verify/${body.initiativeId}`, { replace: true });
+          return;
+        }
         if (body?.flow === 'organizer_return') {
           navigate('/organizer/return', { state: { returnError: { code, attemptsLeft: body.attemptsLeft } }, replace: true });
           return;

@@ -7,7 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button, Field, TextInput } from '../components/ui';
 import { NoteMark } from '../components/noteMarks';
 import { cardMark } from '../components/cardMark';
-import { isInviteCode } from '../auth/signInIdentifier';
+import { formatInviteCode, parseInviteCode } from '../auth/signInIdentifier';
 import { namesAnInviteWord } from '../crypto/inviteWords';
 
 export default function JoinInitiative() {
@@ -26,11 +26,12 @@ export default function JoinInitiative() {
       setError(t('joinInitiative.errorWords'));
       return;
     }
-    if (!isInviteCode(clean)) {
+    const typed = parseInviteCode(clean);
+    if (!typed) {
       setError(t('joinInitiative.errorShape'));
       return;
     }
-    navigate(`/verify/${clean}`);
+    navigate(`/verify/${formatInviteCode(typed.id, typed.ending)}`);
   }
 
   return (

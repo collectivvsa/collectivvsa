@@ -11,11 +11,13 @@ import { waitingVouches } from './tokenStore';
 
 export function CodeOnlyJoin({
   initiativeId,
+  inviteEnding,
   inPerson,
   paused,
   onSignupToken,
 }: {
   initiativeId: string;
+  inviteEnding: string | null;
   inPerson: boolean;
   paused: boolean;
   onSignupToken: (token: string) => void;
@@ -32,11 +34,11 @@ export function CodeOnlyJoin({
     setBusy(true);
     setSlow(false);
     try {
-      const { slow: isSlow, ...puzzle } = await getJoinPuzzle(initiativeId);
+      const { slow: isSlow, ...puzzle } = await getJoinPuzzle(initiativeId, inviteEnding);
       setSlow(isSlow);
       const solved = await solveJoinPuzzle(puzzle);
       try {
-        onSignupToken((await codeJoin(initiativeId, solved)).signupToken);
+        onSignupToken((await codeJoin(initiativeId, solved, inviteEnding)).signupToken);
       } catch (err) {
         if (!(err instanceof ApiError) || err.code !== 'initiative_full') throw err;
         const pass = (await waitingVouches(initiativeId)).find((v) => v.joinPass)?.joinPass;
@@ -45,9 +47,9 @@ export function CodeOnlyJoin({
           setMessage(t(inPerson ? 'joinInitiative.fullInPerson' : 'joinInitiative.fullVerified', { limit: formatNumber(limit) }));
           return;
         }
-        const { slow: again, ...second } = await getJoinPuzzle(initiativeId);
+        const { slow: again, ...second } = await getJoinPuzzle(initiativeId, inviteEnding);
         setSlow(again);
-        onSignupToken((await codeJoin(initiativeId, await solveJoinPuzzle(second), pass)).signupToken);
+        onSignupToken((await codeJoin(initiativeId, await solveJoinPuzzle(second), inviteEnding, pass)).signupToken);
       }
     } catch (err) {
       if (err instanceof ApiError && err.code === 'code_join_paused') setMessage(t('joinInitiative.paused'));

@@ -6,7 +6,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Button, Card, Field, TextInput } from '../components/ui';
 import { RecoverOptions } from '../components/RecoverOptions';
 import { useAuth } from '../auth/AuthContext';
-import { splitSignInIdentifier } from '../auth/signInIdentifier';
+import { signInCode, splitSignInIdentifier } from '../auth/signInIdentifier';
 import { ApiError, apiFetch, describeError } from '../api/client';
 import { signInMember } from '../auth/memberSignIn';
 import { RecoveryCodeCard } from '../components/RecoveryCodeCard';
@@ -61,7 +61,7 @@ export default function ParticipantLogin() {
   // code" answer given before signing in is sent once the session exists.
   async function submit() {
     setError('');
-    const cleanId = (combined?.code ?? initiativeId).trim().toLowerCase();
+    const cleanId = combined?.code ?? signInCode(initiativeId);
     const cleanUsername = (combined?.username ?? username).trim();
     if (!cleanId || !cleanUsername || !password) {
       setError(t('participantLogin.errorMissingFields'));

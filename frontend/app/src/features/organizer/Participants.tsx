@@ -79,10 +79,13 @@ export function Participants({
       <Card className="mb-5">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
           <div>
-            <div data-testid="roster-counts" className="mb-2 flex flex-wrap gap-x-4 gap-y-3">
-              <Stat label={t('organizerParticipants.totalLabel')} value={summary.totalParticipants} />
-              <Stat label={t('organizerParticipants.newLast24hLabel')} value={summary.newLast24h} />
-              <Stat label={t('organizerParticipants.newLast7dLabel')} value={summary.newLast7d} />
+            <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+              <div data-testid="roster-counts" className="flex grow flex-wrap gap-x-4 gap-y-3">
+                <Stat label={t('organizerParticipants.totalLabel')} value={summary.totalParticipants} />
+                <Stat label={t('organizerParticipants.newLast24hLabel')} value={summary.newLast24h} />
+                <Stat label={t('organizerParticipants.newLast7dLabel')} value={summary.newLast7d} />
+              </div>
+              <CountsClock initiativeId={initiativeId} />
             </div>
             <p className="text-muted text-xs">
               {t('organizerParticipants.notifyOptInSummary', {
@@ -99,9 +102,6 @@ export function Participants({
             shadow="var(--mark-shadow)"
             {...cardMark('groupHat')}
           />
-        </div>
-        <div className="mt-2">
-          <CountsClock initiativeId={initiativeId} />
         </div>
         {summary.unusualJoinActivity && (
           <div role="status" className="bg-note-bg border border-gold/40 text-note-fg rounded-md px-4 py-3 mt-3 text-sm">
@@ -384,7 +384,7 @@ function Stat({ label, value }: { label: string; value: number }) {
   return (
     <div className="min-w-min flex-1">
       <div className="font-display text-xl font-semibold">{value}</div>
-      <div className="text-muted text-[11px] uppercase tracking-wide">{label}</div>
+      <div className="text-muted text-[11px] uppercase tracking-wide sm:whitespace-nowrap">{label}</div>
     </div>
   );
 }

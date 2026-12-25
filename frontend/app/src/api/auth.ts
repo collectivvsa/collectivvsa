@@ -160,7 +160,7 @@ export function logoutFor(role: SubjectRole) {
 
 // Joining by work email: the address is sent so a code is mailed to it, then that code is sent back to
 // confirm.
-export function emailStart(params: { initiativeId: string; email: string }) {
+export function emailStart(params: { initiativeId: string; email: string; inviteEnding?: string }) {
   return apiFetch<EmailStartResult>('/auth/email/start', { body: params });
 }
 
@@ -170,7 +170,7 @@ export function emailConfirm(params: { challengeId: string; code: string }) {
 
 // Joining by a sent code: the server gives four words for the member to email from their work address,
 // then the confirm sends the saved message's signed header lines and, when given, its body.
-export function sentCodeStart(params: { initiativeId: string; lang: 'en' | 'es'; category: WordKind }) {
+export function sentCodeStart(params: { initiativeId: string; lang: 'en' | 'es'; category: WordKind; inviteEnding?: string }) {
   return apiFetch<{ challengeId: string; words: string[] }>('/auth/email/sent/start', { body: params });
 }
 

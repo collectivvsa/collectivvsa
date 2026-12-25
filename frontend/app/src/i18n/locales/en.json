@@ -390,6 +390,7 @@
         "the-key-it-was-written-with": "The fingerprint of the key it was written with",
         "industry": "Industry",
         "invite-code": "Invite code",
+        "second-part-of-the-invite-code": "Second part of the invite code",
         "label": "Label",
         "linked-document": "Linked document",
         "linked-document-id": "Linked document id",
@@ -828,6 +829,8 @@
         "fingerprints-that-stop-one-account-or-email": "Fingerprints that stop one account or email confirming twice. They are not linked to any member, so leaving does not remove them. Deleted when the initiative closes.",
         "how-many-people-each-member-of-the-organizing": "How many people each member of the organizing team vouched for, by week. Never who. Visible to the organizing team. Each week's count is deleted after four weeks.",
         "whether-people-can-join-with-the-code-alone": "Whether people can join with the code alone, and whether joining or posting is limited.",
+        "added-when-the-organizer-changes-the-invite-code": "Added when the organizer changes the invite code, so the old code no longer lets anyone join. Shown only to the organizing team.",
+        "the-invite-code-has-not-been-changed": "The invite code has not been changed, so there is none.",
         "participation-history": "One entry for each poll, meeting and strike once it ends, with how many took part and never who. Kept until the group closes.",
         "nothing-has-ended-yet": "Nothing has ended yet.",
         "your-own-choice-levels-2-and-3-show-your": "Your own choice. Levels 2 and 3 show your username to the group, level 1 to the organizing team only. Deleted when you leave.",
@@ -1055,7 +1058,7 @@
         "title": "Document attachments"
       },
       "initiative": {
-        "description": "The initiative's details. Everything in this section is already visible to everyone who joined.",
+        "description": "The initiative's details. Everyone who joined can already see most of this section.",
         "title": "Initiative"
       },
       "legal": {
@@ -2325,6 +2328,7 @@
       "post_initiatives_id_identity_notice_dismiss": "A member dismisses the feed notice reminding them that anyone can choose any username. The server records the time, and the app shows the notice again after seven days.",
       "patch_initiatives_id_industry": "The organizer or a co-organizer sets or clears the initiative's industry, which picks the example unions on the Union tab and labels the handoff packet. Saving it resets the initiative's inactivity clock.",
       "get_initiatives_id_join_qr": "The organizer or a co-organizer gets the initiative's join link and a QR code of it, for the recruitment flyer.",
+      "post_initiatives_id_join_preview": "Someone who opened a join link or typed an invite code gets the initiative's title, workplace domain and ways to join. A code that is not the current one is refused.",
       "get_initiatives_id_lead_context": "The organizer or a co-organizer gets the list of muted members and the current check-in count. It lets co-organizers moderate and run check-in without seeing the full member list.",
       "get_initiatives_id_leads": "Lists the usernames of the organizer and the co-organizers, each with the name as their app sealed it, for the @ mention picker. Any member of the initiative may read it.",
       "get_initiatives_id_me_username_sealed": "Loads the signed-in member's own name as their app sealed it: the copy under the group key and the copy to their own key, so the app knows whether to seal it again. We cannot open either copy. A member reads only their own.",
@@ -2442,7 +2446,9 @@
       "unknown": "Requests that matched no route: old links, mistyped addresses and automated scanners trying common paths. A rise in 4xx here is usually scanners, not a fault.",
       "post_initiatives_in_person": "@country",
       "get_initiatives_id_join_puzzle": "A visitor's phone gets a small calculation to solve before joining with the invite code alone, which slows automated joining. It gets harder while many people are joining with the code, and is refused while joining with the code alone is off or paused.",
+      "post_initiatives_id_join_puzzle": "A visitor's phone gets a small calculation to solve before joining with the invite code alone, which slows automated joining. It gets harder while many people are joining with the code, and is refused while joining with the code alone is off or paused.",
       "patch_initiatives_id_joining": "The main organizer changes how people join: whether the invite code alone is enough, whether joining with the code alone is paused, and whether only vouched or confirmed members can post. Turning the code alone on or off posts a notice in the feed for every member.",
+      "post_initiatives_id_invite_code_change": "The main organizer replaces the second part of the invite code, for when the code has leaked. The old code stops letting anyone join, a notice in the feed tells every member, and each initiative can change it three times a day.",
       "post_initiatives_id_code_join": "A visitor joins with the invite code alone, after their phone solves the join calculation. It returns the same one-time signup token a sign-in would, and the seat starts neither vouched nor confirmed. A full initiative admits only a phone carrying a vouch's one-time join pass.",
       "post_initiatives_id_vouch_code": "The organizer or a co-organizer shows a vouch code for a coworker to scan in person, in an initiative without work-account confirmation. It works once and lasts 30 seconds, and each of them can vouch for 30 people a day.",
       "get_initiatives_id_vouch_code_code": "The organizer or a co-organizer checks whether their own vouch code has been used yet, so their screen can say it was saved. It says nothing about who scanned it.",
@@ -2687,8 +2693,12 @@
     "submitCta": "Continue",
     "backCta": "← Back",
     "errorMissingCode": "Enter the invite code.",
-    "errorWords": "That looks like the unlock words. The app asks for them after the invite code, so enter the code first. It is 8 characters long.",
-    "errorShape": "That does not look like an invite code. Invite codes are 8 characters long.",
+    "errorWords": "That looks like the unlock words. The app asks for them after the invite code, so enter the code first. It is printed above them on the flyer.",
+    "errorShape": "That does not look like an invite code. An invite code is 8 characters long, and some have a dash and 6 more.",
+    "notCurrentTitle": "This is not the current invite code",
+    "notCurrentBody": "The code has changed, or was typed wrong. A coworker or a newer flyer may have the current one.",
+    "notCurrentRetry": "Enter another code",
+    "notCurrentMember": "Already a member? You can sign in as before.",
     "unverifiedTitle": "This workplace is not confirmed",
     "unverifiedBody": "Anyone can start an initiative like this and give it any name. You can join and read before you decide whether to post or take part.",
     "codeOnlyBody": "You count in the group's totals, though not in its confirmed ones. The organizer can choose to let only confirmed members post, and only confirmed members can become co-organizers. You can confirm later in Settings.",
@@ -2888,15 +2898,15 @@
     "heading": "Signing in again",
     "intro": "Signing in needs three things and most password managers keep only two. This one value hands over the third, so your manager can fill the whole form.",
     "idLabel": "Your sign-in ID",
-    "idNote": "Save this as the username in your password manager. The sign-in screen reads the invite code from it, so one box fills both."
+    "idNote": "Save this as the username in your password manager. The sign-in screen reads the code from it, so one box fills both."
   },
   "participantLogin": {
-    "managerHint": "Tip: in your password manager, save the username as your invite code, a slash, and then your username. It fills both boxes at once. For example:",
+    "managerHint": "Tip: in your password manager, save the username as your code, a slash, and then your username. It fills both boxes at once. For example:",
     "managerHintExample": "k7m2x9qp/username",
     "heading": "Member sign-in",
     "noticeAlreadyJoined": "Looks like you've already joined this initiative. Sign in below.",
     "noticeSignedUp": "Account created. Sign in to continue.",
-    "inviteCodeLabel": "Invite code",
+    "inviteCodeLabel": "Invite or sign-in code",
     "inviteCodePlaceholder": "k7m2x9qp",
     "usernameLabel": "Username",
     "passwordLabel": "Password",
@@ -2972,7 +2982,7 @@
     "recoverDone": "Your password is changed, and every device has been signed out, this one included. Sign in with the new password. We have filled in the initiative and your username for you, so you do not need to remember either.",
     "contactHeading": "Email me a reset link",
     "contactBody": "If you set up a notification email, we can send a reset link to it. Enter the invite code and your username.",
-    "contactInviteLabel": "Invite code",
+    "contactInviteLabel": "Invite or sign-in code",
     "contactUsernameLabel": "Username",
     "contactSend": "Send the link",
     "contactSending": "Sending…",
@@ -3213,7 +3223,8 @@
     "authorKeyChanged": "The key on this device is no longer your account’s key. Sign out and sign in again, then try again.",
     "policyAcceptanceRequired": "The policies have been updated. Reload the page to read them and accept before continuing.",
     "notInDemo": "This part isn't in the demo.",
-    "tooManyRequests": "Too many attempts. Try again later."
+    "tooManyRequests": "Too many attempts. Try again later.",
+    "inviteCodeChanged": "The invite code changed while you were joining. Start again with the new one."
   },
   "offlineDataNotice": {
     "message": "Signing out didn’t finish clearing this device. An offline check-in record may still be stored here. Nothing more can be added to it, and it deletes itself within 24 hours.",
@@ -4029,6 +4040,7 @@
     "burst_other": "{{n}} calls, {{from}} to {{to}}",
     "unmatched": "No such address",
     "loadOlder": "Load older",
+    "callsHeading": "Calls, one by one",
     "hourlyHeading": "Signed-in activity, per hour",
     "empty": "No calls in this range.",
     "readFailed": "The log couldn't be read. Try again in a minute.",
@@ -4038,7 +4050,11 @@
     "colVisits": "First visits, roughly",
     "span": "{{from}} to {{to}}",
     "downloadsEmpty": "Nothing downloaded in the last 7 days.",
-    "downloadsFailed": "The download counts couldn't be read. Try again in a minute."
+    "downloadsFailed": "The download counts couldn't be read. Try again in a minute.",
+    "jumpCalls": "Calls",
+    "jumpActivity": "Signed-in activity",
+    "jumpDownloads": "Downloads",
+    "jumpTo": "Scroll to: {{section}}"
   },
   "team": {
     "note": "Everyone on the operator team appears here. Names and contact emails are visible only to other operators, never to members. Add your details in the Settings tab.",
@@ -4069,6 +4085,7 @@
     "entering": "Opening…",
     "error": "The demo didn't open. Reload the page to try again.",
     "bar": "Demo: a made-up group. Some parts work only in a real group, and nothing here is saved or sent.",
+    "reloadNote": "Reloading the page starts it over.",
     "asOf": "The group is shown as it was on {{date}}, with times in UTC.",
     "startOver": "Start over",
     "leave": "Back to CollectivvsA"
@@ -4233,6 +4250,7 @@
     "documentSharedLocked": "New document shared. Its title is locked until your key arrives.",
     "codeIsEnoughOn": "The organizer now lets people join with the invite code alone. Anyone who has the code can join and read everything here, including earlier posts.",
     "codeIsEnoughOff": "Joining with the invite code alone is off again. New members need to confirm workplace access. Members who joined with the code stay.",
+    "inviteCodeChanged": "The organizer changed the invite code. Flyers, QR codes and links with the old one no longer let anyone join. Everyone already here stays and signs in as before. The organizing team has the new code.",
     "majorityTestStarted": "A structure test has started. See it above, and say privately whether you're in.",
     "unionTabLink": "Union tab",
     "strikeCardLink": "strike card",
@@ -4611,7 +4629,18 @@
       "postingInPersonLabel": "Only vouched members can post",
       "postingVerifiedLabel": "Only confirmed members can post",
       "postingInPersonHint": "Everyone can still read. While this is on, anyone who posts is visibly vouched.",
-      "postingVerifiedHint": "Everyone can still read. While this is on, anyone who posts is visibly confirmed."
+      "postingVerifiedHint": "Everyone can still read. While this is on, anyone who posts is visibly confirmed.",
+      "changeHint": "If the code reached someone it should not have, you can change it. The old code stops working for joining, and people already in stay.",
+      "changeCta": "Change the code",
+      "changeTitle": "Change the invite code?",
+      "changeBody": "Flyers, QR codes and links you already shared will no longer let anyone join. You cannot bring the old code back.",
+      "changeWho": "Only the organizing team will see the new code. Every member is told in the feed that it changed.",
+      "changeConfirmCta": "Yes, change it",
+      "changeBusy": "Changing…",
+      "changedTitle": "The invite code has changed",
+      "changedBody": "The flyer, its QR code and the link carry the new code now.",
+      "changedPosted": "A posted flyer shows it to everyone who walks by, managers included.",
+      "changeLimit": "You have reached the limit for changing the code. You can change it again in 8 hours or less."
     }
   },
   "leaveInitiative": {
@@ -4629,7 +4658,7 @@
     "heading": "Block specific work email addresses",
     "body": "Block specific work addresses, such as known management, from joining. We store only an irreversible fingerprint of each, never the address itself. Blocked addresses receive no code. Someone could still use another work address, so this is a deterrent, not a guarantee. Members see only the count, never the addresses.",
     "codeAloneNote": "While this group also lets people join with the code alone, a blocked address is kept out of the confirmed count only, not out of the initiative.",
-    "timing": "Add addresses before sharing the join code. Blocking stops only future codes. Because email addresses are not stored, anyone who has already joined cannot be removed. If management already has the code, the only full reset is to close and recreate the initiative.",
+    "timing": "Add addresses before sharing the invite code. Blocking stops only future codes. Because email addresses are not stored, anyone who has already joined cannot be removed. If management already has the invite code, the organizer can change it under Joining, and the old one no longer lets anyone join.",
     "emailLabel": "Work email to block",
     "emailPlaceholder": "boss@yourcompany.com",
     "labelLabel": "Label (optional)",
@@ -4649,6 +4678,8 @@
   },
   "participantDashboard": {
     "inviteCode": "invite code",
+    "signInCode": "sign-in code",
+    "inviteCodeChanged": "The invite code has changed. The organizing team has the new one.",
     "tabFeed": "Feed",
     "tabParticipants": "Members",
     "tabSettings": "Settings"
@@ -4671,6 +4702,7 @@
     "loadEarlier": "Show earlier",
     "loadingMore": "Loading…",
     "empty": "You're the first. Share the join code to invite coworkers.",
+    "emptyCodeChanged": "You're the first.",
     "error": "Couldn't load the members list ({{code}}). Try again."
   },
   "participantFeed": {

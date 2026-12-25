@@ -38,6 +38,13 @@ export function revealOpenedItem(item: Target, list: Target): void {
   });
 }
 
+export function scrollToSection(headingId: string): void {
+  const el = document.getElementById(headingId);
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  scrollToIt(el, 'start');
+}
+
 export function revealIfOffScreen(target: Target): void {
   afterPaint(() => {
     const el = target.current;

@@ -12,6 +12,7 @@ import { FlyerPost } from './FlyerPost';
 import { writeAndPrint } from '../../lib/printWindow';
 import { PRINT_LOGO } from '../../themes/brand';
 import { useJoinQr } from './useJoinQr';
+import { INVITE_CODE_LENGTH } from '../../auth/signInIdentifier';
 import { InviteCard } from './InviteCard';
 
 function escapeHtml(value: string): string {
@@ -56,7 +57,9 @@ export function buildFlyerHtml(opts: {
         <div style="font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#666;">${escapeHtml(opts.labels.scan)}</div>
         <div style="font-size:15px;word-break:break-all;margin:3px 0 14px;">${escapeHtml(opts.joinUrl)}</div>
         <div style="font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#666;">${escapeHtml(opts.labels.code)}</div>
-        <div style="font-family:ui-monospace,'SF Mono',monospace;font-size:30px;font-weight:700;letter-spacing:3px;">${escapeHtml(opts.code)}</div>
+        <div style="font-family:ui-monospace,'SF Mono',monospace;${
+          opts.code.length > INVITE_CODE_LENGTH ? 'font-size:23px;letter-spacing:1.5px;' : 'font-size:30px;letter-spacing:3px;'
+        }font-weight:700;">${escapeHtml(opts.code)}</div>
         ${
           opts.inviteWords
             ? `<div style="font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#666;margin-top:14px;">${escapeHtml(opts.labels.words ?? '')}</div>
@@ -86,7 +89,7 @@ export function workplaceLabel(domain: string): string {
 export function Flyer({ initiativeId, domain, inPerson = false }: { initiativeId: string; domain: string; inPerson?: boolean }) {
   const { t } = useTranslation();
   const printLogo = PRINT_LOGO;
-  const { query: qrQuery, qrSrc, printedUrl, words: flyerWords } = useJoinQr(initiativeId);
+  const { query: qrQuery, qrSrc, printedUrl, words: flyerWords, code } = useJoinQr(initiativeId);
   const [text, setText] = useState(() =>
     inPerson ? t('flyer.defaultTextInPerson', { title: domain }) : t('flyer.defaultText', { domain: workplaceLabel(domain) }),
   );
@@ -99,10 +102,10 @@ export function Flyer({ initiativeId, domain, inPerson = false }: { initiativeId
     words: t('inviteWords.label'),
   };
   const logoSrc = printLogo ? new URL(printLogo, window.location.origin).href : null;
-  const html = qrQuery.data && qrSrc && printedUrl
+  const html = qrQuery.data && qrSrc && printedUrl && code
     ? buildFlyerHtml({
         text,
-        code: initiativeId,
+        code,
         joinUrl: printedUrl,
         qrSrc,
         logoSrc,
@@ -166,10 +169,10 @@ export function Flyer({ initiativeId, domain, inPerson = false }: { initiativeId
         )}
       </Card>
 
-      {html && (
+      {html && code && (
         <div data-tutorial="flyer">
           <div className="font-body text-muted text-xs tracking-[0.4px] uppercase mb-1.5">{t('flyer.previewLabel')}</div>
-          <FlyerPost code={initiativeId}>
+          <FlyerPost code={code}>
             <div data-tutorial="flyer-sheet" dangerouslySetInnerHTML={{ __html: html }} />
           </FlyerPost>
           <div className="mt-4">

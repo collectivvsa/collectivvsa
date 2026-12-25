@@ -1,6 +1,6 @@
-// The single-use signup token handed out once an identity is proved. Kept in Redis with the group and the
-// identity fingerprint (a random value for a join by invite code alone) for at most 15 minutes from the
-// first proof, and deleted as it is read.
+// The single-use signup token handed out once an identity is proved. Kept in Redis with the group, the
+// second part of a changed invite code and the identity fingerprint (random for a join by invite code
+// alone), for at most 15 minutes from the first proof, and deleted as it is read.
 import { randomBytes } from 'node:crypto';
 import type { Redis } from 'ioredis';
 
@@ -14,6 +14,7 @@ export interface SignupTokenPayload {
   initiativeId: string;
   digest: string;
   method: 'sso_google' | 'sso_microsoft' | 'email_code' | 'code';
+  inviteEnding?: string | null;
   expiresAt?: number;
   conflicts?: number;
 }

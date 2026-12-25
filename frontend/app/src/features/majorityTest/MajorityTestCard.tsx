@@ -74,11 +74,11 @@ export function MajorityTestCard({
           </p>
           <p className="text-muted text-xs mt-0.5 mb-2">{t('majorityTest.by', { date: formatDateTime(test.date) })}</p>
           <p className="text-[13px] mb-1">{t('majorityTest.target', { target: test.targetPct, size })}</p>
-          <div className="text-olive text-sm" role="status">
-            <p data-testid="test-in-count">{t('majorityTest.inCount', { count: committedCount, size })}</p>
-            {past && <p data-testid="test-took-part-count">{t('majorityTest.tookPartCount', { count: tookPartCount })}</p>}
-          </div>
-          <div className="mt-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <div className="text-olive text-sm" role="status">
+              <p data-testid="test-in-count">{t('majorityTest.inCount', { count: committedCount, size })}</p>
+              {past && <p data-testid="test-took-part-count">{t('majorityTest.tookPartCount', { count: tookPartCount })}</p>}
+            </div>
             <CountsClock initiativeId={initiativeId} />
           </div>
         </div>

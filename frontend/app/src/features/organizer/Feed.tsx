@@ -1064,15 +1064,13 @@ function PollMessage({ post: stored, actions, own = false, onReply, initiativeId
           <div className="text-[16px] font-semibold mb-1">{post.question}</div>
           <StrikeVoteLines post={post} tally={resultsVisible && post.tally ? optionCounts : null} />
           {post.tally && (
-            <div className="text-muted text-[13px] mb-1">
-              {workforceSize
-                ? t('workforce.pollResponses', { count: totalResponses, size: workforceSize })
-                : t('organizerPolls.responseCount', { count: totalResponses })}
-            </div>
-          )}
-          {post.tally && !resultsVisible && (
-            <div className="mb-1">
-              <NextUpdate nextMarkInMs={summary?.nextMarkInMs} onMark={refreshCounts} />
+            <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <div className="text-muted text-[13px]">
+                {workforceSize
+                  ? t('workforce.pollResponses', { count: totalResponses, size: workforceSize })
+                  : t('organizerPolls.responseCount', { count: totalResponses })}
+              </div>
+              {!resultsVisible && <NextUpdate nextMarkInMs={summary?.nextMarkInMs} onMark={refreshCounts} />}
             </div>
           )}
           {post.closesAt != null && (

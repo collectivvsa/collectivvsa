@@ -38,6 +38,7 @@ export function useParticipantRealtime(initiativeId: string, accessToken: string
         }
         if (event.post.automated || event.post.strikeEvent || event.post.meetingEvent || event.post.finalTotals) {
           askAgain(queryClient, ['initiative', initiativeId], GROUP_SPREAD_MS);
+          askAgain(queryClient, ['join-qr', initiativeId], GROUP_SPREAD_MS);
           if (event.post.finalTotals) askAgain(queryClient, ['participation', initiativeId], GROUP_SPREAD_MS);
         }
       } else if (event.type === 'post_updated') {

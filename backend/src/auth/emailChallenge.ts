@@ -28,7 +28,7 @@ export function generateVerificationCode(): string {
 }
 
 export type ChallengeContext =
-  | { purpose: 'participant_join'; initiativeId: string; digest: string }
+  | { purpose: 'participant_join'; initiativeId: string; digest: string; inviteEnding?: string | null }
   | { purpose: 'organizer_return'; returnId: string; initiativeId: string; digest: string }
   | { purpose: 'membership_verify'; initiativeId: string; digest: string }
   | {

@@ -8,6 +8,7 @@ import { RecoverOptions } from '../components/RecoverOptions';
 import { useAuth } from '../auth/AuthContext';
 import { ApiError, describeError } from '../api/client';
 import { signInOrganizer } from '../auth/organizerSignIn';
+import { signInCode } from '../auth/signInIdentifier';
 import { OrganizerReturnFlow } from '../features/organizer/OrganizerReturnFlow';
 
 interface OrganizerLoginLocationState {
@@ -34,7 +35,7 @@ export default function OrganizerLogin() {
   // the key kept in this page's memory.
   async function submit() {
     setError('');
-    const cleanId = initiativeId.trim().toLowerCase();
+    const cleanId = signInCode(initiativeId);
     const cleanKey = organizerKey.trim();
     if (!cleanId || !cleanKey) {
       setError(t('organizerLogin.errorMissingFields'));

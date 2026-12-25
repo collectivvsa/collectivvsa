@@ -112,6 +112,7 @@ export function describeError(t: TFunction, err: unknown, genericKey: string): s
     if (err.code === 'update_required') return t('errors.updateRequired');
     if (err.code === 'author_key_mismatch') return t('errors.authorKeyChanged');
     if (err.code === 'too_many_requests') return t('errors.tooManyRequests');
+    if (err.code === 'invite_code_changed' || err.code === 'invite_code_not_current') return t('errors.inviteCodeChanged');
     return t(genericKey, { code: err.code });
   }
   return t('errors.network');

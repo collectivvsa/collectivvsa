@@ -14,6 +14,8 @@ const CREDENTIAL_ROUTES: ReadonlySet<string> = new Set([
   'POST /initiatives/:id/verified/strike/checkin/start',
   'POST /initiatives/:id/verified/strike/checkin/rotate',
   'GET /initiatives/:id/join-qr',
+  'POST /initiatives/:id/invite-code/change',
+  'POST /initiatives/:id/join-preview',
   'POST /initiatives/:id/recovery-code',
   'POST /initiatives/:id/organizer-recovery-code',
   'POST /initiatives/:id/organizer-reissue/claim',

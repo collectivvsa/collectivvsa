@@ -5,7 +5,7 @@ import type { DemoSession } from '../recording';
 import { bare, isObject, ok, queryOf, type DemoContext, type DemoModule, type Json } from './kit';
 import { DATA_PAGE_SIZE, copyKey, dateField, enc, encIfPresent, fieldOf, finished, hiddenFromYou, notStored, openable, titleKey, visible, yesNo, type DataRecord, type Field } from './dataFields';
 import { sealedNote } from './dataPosts';
-import { SEALED_NAME_LABEL, areasField, coverageField, detailsField, joiningFields, majorityTestField, organizingMetaOf, ownDisplayFields, ownOrganizingFields, shiftField, verifiedEventRecord } from './dataGroup';
+import { SEALED_NAME_LABEL, areasField, coverageField, detailsField, inviteEndingField, joiningFields, majorityTestField, organizingMetaOf, ownDisplayFields, ownOrganizingFields, shiftField, verifiedEventRecord } from './dataGroup';
 import { agreementRecord, answerOf, ownVoteRecord, postRecord, tallyRecord, type Reader } from './dataPosts';
 import { blockedRecord, bookmarkRecord, documentRecord, nominationRecord, reportRecord, suggestionRecord, supportRecord, teamMessageRecord, type SupportKind } from './dataShared';
 
@@ -762,6 +762,10 @@ export function dataTabModule(ctx: DataTabContext): DemoModule {
       const act = lastWrite(session, (w) => !upkeep.test(bare(w.path)));
       if (act) putRows(record, 'data.inv.field.last-organizer-activity', [dateField('data.inv.field.last-organizer-activity', act.at)]);
     }
+    const codeChanged = sum('now').inviteCodeChanged === true;
+    const qr = codeChanged ? readNow(session, `${group}/join-qr`) : null;
+    const ending = isObject(qr) && typeof qr.inviteEnding === 'string' ? qr.inviteEnding : null;
+    putRows(record, 'data.inv.field.second-part-of-the-invite-code', [(finished({ fields: [inviteEndingField(codeChanged, ending)] }).fields as Field[])[0]!], 'data.inv.field.invite-code');
     const hadVerified = !!fieldOf(record, 'data.inv.field.work-accounts-and-emails-that-verified-a') && sum('then').codeIsEnough !== true;
     const joiningNow = joiningFields(sum('now'), hadVerified);
     if (JSON.stringify(joiningNow) !== JSON.stringify(joiningFields(sum('then'), hadVerified))) {

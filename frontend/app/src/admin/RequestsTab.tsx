@@ -5,9 +5,11 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Field } from '../components/ui';
+import { Mark } from '../components/marks';
 import { fetchRequestHours, fetchRequestLog, fetchSiteDownloads, type RequestLogAnswer, type RequestLogRow } from '../api/admin';
 import { formatDateTime, formatNumber, formatTime } from '../i18n/dates';
 import { useAdminAuth } from './AdminAuthContext';
+import { scrollToSection } from './revealOnScreen';
 
 const FOLD_GAP_MS = 60_000;
 
@@ -67,6 +69,40 @@ const FIRST_VISIT_BYTES = 2.1 * MB;
 const cell = 'px-2 py-1.5 align-top';
 const head = 'px-2 py-1.5 text-left font-semibold text-muted text-[12px] uppercase tracking-wide';
 
+const SECTIONS = [
+  { id: 'requests-calls', heading: 'requestLog.callsHeading', jump: 'requestLog.jumpCalls' },
+  { id: 'requests-activity', heading: 'requestLog.hourlyHeading', jump: 'requestLog.jumpActivity' },
+  { id: 'requests-downloads', heading: 'requestLog.downloadsHeading', jump: 'requestLog.jumpDownloads' },
+] as const;
+
+function SectionHeading({ id }: { id: (typeof SECTIONS)[number]['id'] }) {
+  const { t } = useTranslation();
+  const here = SECTIONS.findIndex((s) => s.id === id);
+  return (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 mt-4">
+      <h2 id={id} tabIndex={-1} className="font-display text-lg font-semibold scroll-mt-4">
+        {t(SECTIONS[here]!.heading)}
+      </h2>
+      <div className="flex flex-wrap items-center gap-x-4">
+        {SECTIONS.map((s, i) =>
+          i === here ? null : (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => scrollToSection(s.id)}
+              title={t('requestLog.jumpTo', { section: t(s.heading) })}
+              className="mark-host inline-flex items-center gap-1.5 bg-transparent border-none text-muted text-[13px] cursor-pointer hover:text-text px-0 py-1"
+            >
+              <Mark name={i < here ? 'chevronEndUp' : 'chevronEndDown'} className="h-5 w-auto shrink-0" fill="var(--color-gold)" />
+              {t(s.jump)}
+            </button>
+          ),
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function RequestsTab() {
   const { t } = useTranslation();
   const { adminFetch } = useAdminAuth();
@@ -121,6 +157,7 @@ export function RequestsTab() {
         {t('requestLog.intro')}
       </div>
 
+      <SectionHeading id="requests-calls" />
       <div className="flex flex-wrap items-end gap-4">
         <Field label={t('requestLog.colAnswer')} htmlFor="request-log-answer">
           <select
@@ -206,7 +243,7 @@ export function RequestsTab() {
         </>
       )}
 
-      <h2 className="font-display text-lg font-semibold mt-4">{t('requestLog.hourlyHeading')}</h2>
+      <SectionHeading id="requests-activity" />
       {hours.isLoading ? (
         <p className="text-muted text-sm">{t('admin.dashboard.loading')}</p>
       ) : hours.isError ? (
@@ -241,7 +278,7 @@ export function RequestsTab() {
         </div>
       )}
 
-      <h2 className="font-display text-lg font-semibold mt-4">{t('requestLog.downloadsHeading')}</h2>
+      <SectionHeading id="requests-downloads" />
       <p className="text-muted text-[13px] m-0">{t('requestLog.downloadsNote')}</p>
       {downloads.isLoading ? (
         <p className="text-muted text-sm">{t('admin.dashboard.loading')}</p>

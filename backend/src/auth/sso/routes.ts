@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Config, OAuthCredentials } from '../../config.js';
 import { findInitiativeById } from '../../initiatives/repository.js';
+import { INVITE_CODE_CHANGED, isCurrentCode, joinTicketValid } from '../../initiatives/inviteEnding.js';
 import { consumeInitiativeDraft, peekInitiativeDraft } from '../../initiatives/draft.js';
 import { createInitiativeWithOrganizer, organizerCredentialRefusal } from '../../initiatives/createWithOrganizer.js';
 import { organizerKeysSchema, type OrganizerKeys } from '../e2eeCredential.js';
@@ -43,6 +44,7 @@ const startQuerySchema = {
       intent: { type: 'string', enum: ['membership'] },
       epoch: { type: 'integer' },
       blindedMessage: { type: 'string', maxLength: 1024, pattern: '^[A-Za-z0-9_-]+$' },
+      joinTicket: { type: 'string', maxLength: 128 },
     },
   },
 } as const;
@@ -55,6 +57,7 @@ interface StartQuery {
   intent?: 'membership';
   epoch?: number;
   blindedMessage?: string;
+  joinTicket?: string;
 }
 
 const callbackQuerySchema = {
@@ -160,7 +163,7 @@ export async function registerSsoRoutes(app: FastifyInstance, config: Config): P
     '/auth/sso/start',
     { schema: startQuerySchema, preHandler: ssoStartRateLimit },
     async (request, reply) => {
-      const { provider, initiativeId, draftToken, returnRef, intent, epoch, blindedMessage } = request.query;
+      const { provider, initiativeId, draftToken, returnRef, intent, epoch, blindedMessage, joinTicket } = request.query;
       if (returnRef || intent === 'membership') countHourly(request);
 
       const oauthCredentials = credentialsFor(config, provider);
@@ -259,6 +262,11 @@ export async function registerSsoRoutes(app: FastifyInstance, config: Config): P
           reply.code(404);
           return { error: 'initiative_not_found' };
         }
+        // Joining needs the group's current invite code. This is a page the browser opened, so a refusal goes
+        // back to the join page, which says so.
+        if (!joinTicketValid(config.jwtSigningSecret, initiative, joinTicket)) {
+          return reply.redirect(`${config.frontendOrigin}/join/${initiative.id}`);
+        }
         const expectedMethod = provider === 'google' ? 'sso_google' : 'sso_microsoft';
         if (initiative.verificationMethod !== expectedMethod) {
           reply.code(400);
@@ -268,6 +276,7 @@ export async function registerSsoRoutes(app: FastifyInstance, config: Config): P
         state = await createSsoState(app.redis, {
           purpose: 'participant_verify',
           initiativeId: initiative.id,
+          inviteEnding: initiative.inviteEnding,
           provider,
           verifier,
           nonce,
@@ -539,7 +548,7 @@ export async function registerSsoRoutes(app: FastifyInstance, config: Config): P
 
       // Joining: the employer's domain or tenant must match the group's. Only then is the fingerprint
       // compared with the group's members, and a new account gets a signup token.
-      const { initiativeId, provider: stateProvider } = stateEntry;
+      const { initiativeId, provider: stateProvider, inviteEnding = null } = stateEntry;
       const initiative = await findInitiativeById(app.db, initiativeId, app.keyManager);
       if (!initiative) {
         reply.code(404);
@@ -574,12 +583,18 @@ export async function registerSsoRoutes(app: FastifyInstance, config: Config): P
         return { error: 'identity_already_used' };
       }
 
+      if (!isCurrentCode(initiative, inviteEnding)) {
+        reply.code(409);
+        return { error: INVITE_CODE_CHANGED, initiativeId };
+      }
+
       const signupToken = await issueSignupToken(app.redis, {
         initiativeId,
         digest,
         method: stateProvider === 'google' ? 'sso_google' : 'sso_microsoft',
+        inviteEnding,
       });
-      return { outcome: 'new', signupToken, initiativeId };
+      return { outcome: 'new', signupToken, initiativeId, ...(inviteEnding === null ? {} : { inviteEnding }) };
   };
 
   app.get<{ Querystring: CallbackQuery }>('/auth/sso/callback', { schema: callbackQuerySchema }, (request, reply) =>

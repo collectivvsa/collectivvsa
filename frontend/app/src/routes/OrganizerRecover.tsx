@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Card, CopyRow, Field, TextInput } from '../components/ui';
 import { ApiError, describeError } from '../api/client';
+import { signInCode } from '../auth/signInIdentifier';
 import { requestOrganizerRecoveryLink } from '../api/auth';
 import { recoverOrganizerWithCode, resetOrganizerWithLink } from '../auth/organizerRecovery';
 import { markAfterReset } from '../crypto/afterReset';
@@ -86,7 +87,7 @@ export default function OrganizerRecover() {
     }
     setBusy(true);
     try {
-      await requestOrganizerRecoveryLink({ initiativeId: inviteCode.trim().toLowerCase() });
+      await requestOrganizerRecoveryLink({ initiativeId: signInCode(inviteCode) });
       setSent(true);
     } catch (err) {
       setError(describe(err, t('organizerRecover.error')));

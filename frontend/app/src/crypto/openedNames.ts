@@ -161,7 +161,8 @@ export function useShownName(
   return useSyncExternalStore(subscribeShownNames, () => shownName(person, readable, handle));
 }
 
-const ownOpened = new Map<string, string | null | 'pending'>();
+const OPENING = Symbol('opening');
+const ownOpened = new Map<string, string | null | typeof OPENING>();
 // Every session's end forgets the opened own names and the checks of others' names.
 onSessionEnd(() => {
   ownOpened.clear();
@@ -187,12 +188,12 @@ export function ownName(
       const privateKey = heldPrivateKey(initiativeId, subjectId);
       const publicKey = heldPublicKey(initiativeId, subjectId);
       if (privateKey && publicKey) {
-        ownOpened.set(key, 'pending');
+        ownOpened.set(key, OPENING);
         const served = self.nameHash;
         void openNameForSelf(self.nameSelf, privateKey, publicKey, initiativeId)
           .then(async (name) => (name && NAME_RULE.test(name) && (await usernameHash(initiativeId, name)) === served ? name : null))
           .then((name) => {
-            if (ownOpened.get(key) !== 'pending') return;
+            if (ownOpened.get(key) !== OPENING) return;
             ownOpened.set(key, name);
             redraw();
           });

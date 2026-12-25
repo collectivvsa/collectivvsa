@@ -162,6 +162,13 @@ export function coverageField(building: unknown): Field {
     : notStored('data.inv.field.coverage-building', 'data.inv.fieldNote.the-organizing-team-has-not-picked-a');
 }
 
+export function inviteEndingField(changed: boolean, ending: string | null): Field {
+  const label = 'data.inv.field.second-part-of-the-invite-code';
+  if (!changed) return notStored(label, 'data.inv.fieldNote.the-invite-code-has-not-been-changed');
+  const note = 'data.inv.fieldNote.added-when-the-organizer-changes-the-invite-code';
+  return enc(ending === null ? hiddenFromYou(label, note) : visible(label, ending, note), 1);
+}
+
 export function joiningFields(summary: Json, hasVerified: boolean): Field[] {
   const shown = summary.codeIsEnough === true || summary.codeJoinPaused === true || summary.postingConfirmedOnly === true || hasVerified;
   if (!shown) return [];

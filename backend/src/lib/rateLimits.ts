@@ -44,6 +44,8 @@ export const SEARCH_LIMITS: TokenBucketLimits = { capacity: 60, refillPerSecond:
 // code to watch the count change.
 export const CHECKIN_ROTATE_LIMITS: TokenBucketLimits = { capacity: 3, refillPerSecond: 3 / 86_400 };
 
+export const INVITE_CODE_CHANGE_LIMITS: TokenBucketLimits = { capacity: 3, refillPerSecond: 3 / 86_400 };
+
 export const PUBLIC_SUMMARY_LIMITS: TokenBucketLimits = { capacity: 120, refillPerSecond: 120 / 60 };
 
 export const DRAFT_LIMITS: TokenBucketLimits = { capacity: 20, refillPerSecond: 20 / 600 };

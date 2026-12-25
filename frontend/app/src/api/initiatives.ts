@@ -51,9 +51,11 @@ export async function getInitiative(initiativeId: string, fetcher: Fetcher) {
 }
 
 // The public preview for the join screen, asked for with no access token: the work domain, the sign-in
-// method and the title.
-export function getInitiativePreview(initiativeId: string) {
-  return apiFetch<InitiativePreview>(`/initiatives/${initiativeId}`);
+// method and the title. The second part of a changed invite code goes in the request's body, not its address.
+export function getInitiativePreview(initiativeId: string, inviteEnding: string | null = null) {
+  return inviteEnding === null
+    ? apiFetch<InitiativePreview>(`/initiatives/${initiativeId}`)
+    : apiFetch<InitiativePreview>(`/initiatives/${initiativeId}/join-preview`, { body: { inviteEnding } });
 }
 
 // The Data tab: what is stored about the group and its members, prepared by the server for the viewer, in
@@ -125,12 +127,14 @@ export function buildSsoStartUrl(params: {
   draftToken?: string;
   returnRef?: string;
   membership?: { epoch: number; blindedMessage: string };
+  joinTicket?: string;
 }) {
   const url = new URL('/auth/sso/start', API_BASE_URL);
   url.searchParams.set('provider', params.provider);
   if (params.initiativeId) url.searchParams.set('initiativeId', params.initiativeId);
   if (params.draftToken) url.searchParams.set('draftToken', params.draftToken);
   if (params.returnRef) url.searchParams.set('returnRef', params.returnRef);
+  if (params.joinTicket) url.searchParams.set('joinTicket', params.joinTicket);
   if (params.membership) {
     url.searchParams.set('intent', 'membership');
     url.searchParams.set('epoch', String(params.membership.epoch));
@@ -229,6 +233,7 @@ export async function withdrawFromMeeting(fetcher: Fetcher, initiativeId: string
 
 export interface JoinQrResult {
   joinUrl: string;
+  inviteEnding?: string | null;
   qrCodePngBase64: string;
 }
 

@@ -1,12 +1,15 @@
 // In the demo: the group's description, workforce size, industry, joining settings, areas, join blocklist,
 // co-organizer invitations and the in-person check, each shown until a reload and sent nowhere.
 import type { DemoAction, DemoOverlay } from '../server';
+import { INVITE_CODE_ALPHABET, INVITE_ENDING_LENGTH, formatInviteCode } from '../../auth/signInIdentifier';
 import { bare, isObject, newId, ok, parseBody, text, type DemoContext, type DemoModule, type Json } from './kit';
 
 const SUMMARY = /^\/initiatives\/[^/]+$/;
 const UNIT_SIZE = /^\/initiatives\/[^/]+\/estimated-unit-size$/;
 const INDUSTRY = /^\/initiatives\/[^/]+\/industry$/;
 const JOINING = /^\/initiatives\/[^/]+\/joining$/;
+const CODE_CHANGE = /^\/initiatives\/([^/]+)\/invite-code\/change$/;
+const JOIN_QR = /^\/initiatives\/([^/]+)\/join-qr$/;
 const AREAS = /^\/initiatives\/[^/]+\/areas$/;
 const MY_AREA = /^\/initiatives\/[^/]+\/areas\/mine$/;
 const BLOCKLIST = /^\/initiatives\/[^/]+\/email-blocklist$/;
@@ -24,6 +27,9 @@ const CODE_IS_ENOUGH_ON =
   'The organizer now lets people join with the invite code alone. Anyone who has the code can join and read everything here, including earlier posts.';
 const CODE_IS_ENOUGH_OFF =
   'Joining with the invite code alone is off again. New members need to confirm workplace access. Members who joined with the code stay.';
+
+const INVITE_CODE_CHANGED =
+  'The organizer changed the invite code. Flyers, QR codes and links with the old one no longer let anyone join. Everyone already here stays and signs in as before. The organizing team has the new code.';
 
 export function groupModule(ctx: DemoContext): DemoModule {
   const summary: Json = {};
@@ -72,6 +78,25 @@ export function groupModule(ctx: DemoContext): DemoModule {
       if (notice) ctx.addPost(session, 'posts', notice);
     }
     return ok({ codeIsEnough: after.codeIsEnough === true, codeJoinPaused: after.codeJoinPaused === true, postingConfirmedOnly: after.postingConfirmedOnly === true });
+  };
+
+  let inviteEnding: string | null = null;
+  let codeChanges = 0;
+  const changeCode: DemoAction = (request, session) => {
+    if (request.method !== 'POST' || !CODE_CHANGE.test(bare(request.path)) || session !== 'organizer') return null;
+    if (codeChanges >= 3) return ok({ error: 'invite_code_change_limit' }, 429);
+    codeChanges += 1;
+    inviteEnding = Array.from({ length: INVITE_ENDING_LENGTH }, () => INVITE_CODE_ALPHABET[Math.floor(Math.random() * INVITE_CODE_ALPHABET.length)]).join('');
+    summary.inviteCodeChanged = true;
+    const notice = ctx.newPost(session, 'posts', { content: INVITE_CODE_CHANGED, automated: true, authorKey: null });
+    if (notice) ctx.addPost(session, 'posts', notice);
+    return ok({ inviteEnding });
+  };
+  const joinQrOverlay: DemoOverlay = (request, _session, response) => {
+    const id = JOIN_QR.exec(bare(request.path))?.[1];
+    if (!id || inviteEnding === null || !isObject(response)) return response;
+    const joinUrl = typeof response.joinUrl === 'string' ? response.joinUrl.replace(/\/join\/.*$/, `/join/${formatInviteCode(id, inviteEnding)}`) : response.joinUrl;
+    return { ...response, joinUrl, inviteEnding };
   };
 
   const summaryOverlay: DemoOverlay = (request, _session, response) => {
@@ -195,7 +220,7 @@ export function groupModule(ctx: DemoContext): DemoModule {
   };
 
   return {
-    actions: [description, unitSize, industry, joining, saveAreas, chooseArea, block, unblock, coOrganizers, verify, historyDone, coOrganizerAck],
-    overlays: [summaryOverlay, areasOverlay, blocklistOverlay, leadsOverlay, verifiedOverlay],
+    actions: [description, unitSize, industry, joining, changeCode, saveAreas, chooseArea, block, unblock, coOrganizers, verify, historyDone, coOrganizerAck],
+    overlays: [summaryOverlay, joinQrOverlay, areasOverlay, blocklistOverlay, leadsOverlay, verifiedOverlay],
   };
 }
