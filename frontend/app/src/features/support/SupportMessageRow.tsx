@@ -1,5 +1,6 @@
 // One message in a support conversation, in the member's app and in the operator console. A member always
-// shows as a hidden user, and an operator as the team, with a chosen display name if set.
+// shows as a hidden user, an operator as the team, and a labor organizer as that, each with a chosen
+// display name if set.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDateTime } from '../../i18n/dates';
@@ -7,18 +8,21 @@ import { MessageRow } from '../feed/MessageRow';
 import { DELETE_MARK, EDIT_MARK, PostActionButton } from '../feed/PostActionButton';
 import { Linkify } from '../../components/Linkify';
 import { DEFAULT_AVATAR, HIDDEN_USER_AVATAR } from '../../components/avatars';
-import { operatorEmblem } from '../../components/emblems';
+import { operatorEmblem, professionalEmblem } from '../../components/emblems';
 import { EmojiPickerButton, useCursorInsert } from '../../components/EmojiPicker';
 import type { SupportMessage } from '../../api/types';
+import type { SupportWith } from '../../api/support';
 
 export function SupportMessageRow({
   message,
+  who = 'team',
   own = false,
   onEdit,
   onDelete,
   busy,
 }: {
   message: SupportMessage;
+  who?: SupportWith;
   own?: boolean;
   onEdit?: (body: string) => Promise<unknown>;
   onDelete?: () => void;
@@ -31,7 +35,12 @@ export function SupportMessageRow({
   const { ref: draftRef, insert: insertEmoji } = useCursorInsert(draft, setDraft);
 
   const isAdmin = message.senderRole === 'admin';
-  const author = isAdmin
+  const professional = who === 'professional';
+  const author = isAdmin && professional
+    ? message.adminDisplayName
+      ? t('professional.senderNamed', { name: message.adminDisplayName })
+      : t('professional.senderPlain')
+    : isAdmin
     ? message.adminDisplayName
       ? t('support.senderTeam', { name: message.adminDisplayName })
       : t('support.senderTeamPlain')
@@ -96,7 +105,7 @@ export function SupportMessageRow({
       kind="message"
       author={author}
       avatar={isAdmin ? message.adminAvatar ?? DEFAULT_AVATAR : HIDDEN_USER_AVATAR}
-      emblem={isAdmin ? operatorEmblem(message.adminEmblemColor) : undefined}
+      emblem={isAdmin ? (professional ? professionalEmblem : operatorEmblem)(message.adminEmblemColor) : undefined}
       timestamp={message.createdAt}
       postId={message.id}
       own={own}

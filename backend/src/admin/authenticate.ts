@@ -1,11 +1,11 @@
-// Checks an operator's access token on each operator route, then reads from the database that the
-// account is not withdrawn and that its role may reach the route. If that cannot be read, the request
-// is refused.
+// Checks a console account's access token on each console route, then reads from the database that the account is not
+// withdrawn, that its password and authenticator secret are the ones the token was started with, and that its role may reach the
+// route. If that cannot be read, it refuses. An account on temporary ones reaches only the screen that replaces them.
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { AdminConfig } from '../config.js';
 import { verifyAdminAccessToken } from './jwt.js';
 import { adminStanding, type AdminStanding } from './repository.js';
-import { adminRoleRefused } from './roleGate.js';
+import { adminRoleRefused, openOnTemporaryCredentials } from './roleGate.js';
 
 const BEARER_PREFIX = 'Bearer ';
 
@@ -36,8 +36,16 @@ export function requireAdmin(admin: AdminConfig) {
       reply.code(401).send({ error: 'invalid_access_token' });
       return;
     }
+    if (claims.credentialGeneration !== standing.credentialGeneration) {
+      reply.code(401).send({ error: 'invalid_access_token' });
+      return;
+    }
     if (adminRoleRefused(standing.role, request.method, request.routeOptions?.url)) {
       reply.code(403).send({ error: 'operator_route_forbidden' });
+      return;
+    }
+    if (standing.temporaryCredentials && !openOnTemporaryCredentials(request.method, request.routeOptions?.url)) {
+      reply.code(403).send({ error: 'own_credentials_required' });
       return;
     }
     request.admin = claims;

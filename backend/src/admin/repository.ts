@@ -1,7 +1,13 @@
-// The operator console's account data: operator and approver accounts, failed sign-in counts, the
-// access log, and each operator's profile.
+// The operator console's account data: operator, approver and labor organizer accounts, failed
+// sign-in counts, the access log, and each account's profile.
 import type { Pool } from 'pg';
 import { adminAvatarRef } from './avatarRef.js';
+
+export type AdminRole = 'operator' | 'approver' | 'professional';
+
+export function toAdminRole(stored: string | null | undefined): AdminRole {
+  return stored === 'approver' || stored === 'professional' ? stored : 'operator';
+}
 
 export interface AdminAccountRow {
   id: string;
@@ -11,19 +17,20 @@ export interface AdminAccountRow {
   failed_attempts: number;
   locked_until: Date | null;
   revoked_at: Date | null;
+  credential_generation: number;
 }
 
 export async function findAdminByUsername(pool: Pool, username: string): Promise<AdminAccountRow | null> {
   const { rows } = await pool.query<AdminAccountRow>(
-    `select id, username, password_hash, totp_secret_enc, failed_attempts, locked_until, revoked_at
+    `select id, username, password_hash, totp_secret_enc, failed_attempts, locked_until, revoked_at, credential_generation
      from admin_accounts where username = $1`,
     [username],
   );
   return rows[0] ?? null;
 }
 
-// Sets or clears the date an operator's access was withdrawn. The account row is kept, so the access
-// log still names that operator.
+// Sets or clears the date an account's access was withdrawn. The account row is kept, so the access
+// log still names it.
 export async function setAdminRevoked(pool: Pool, username: string, revoked: boolean): Promise<string | null> {
   const { rows } = await pool.query<{ id: string }>(
     `update admin_accounts set revoked_at = ${revoked ? 'now()' : 'null'} where username = $1 returning id`,
@@ -32,28 +39,31 @@ export async function setAdminRevoked(pool: Pool, username: string, revoked: boo
   return rows[0]?.id ?? null;
 }
 
-export async function isAdminRevoked(db: Pool | { query: Pool['query'] }, adminId: string): Promise<boolean> {
-  return (await adminStanding(db, adminId)).revoked;
-}
-
 export interface AdminStanding {
   revoked: boolean;
   role: string | undefined;
+  temporaryCredentials: boolean;
+  credentialGeneration: number;
 }
 
-// Whether an account is withdrawn, and its role (operator or approver), read from the database. A
-// missing account counts as withdrawn.
+// Whether an account is withdrawn, its role, and whether its password and authenticator secret are its holder's own,
+// read from the database. A missing account counts as withdrawn.
 export async function adminStanding(
   db: Pool | { query: Pool['query'] },
   adminId: string,
 ): Promise<AdminStanding> {
-  const { rows } = await db.query<{ revoked_at: Date | null; role: string }>(
-    'select revoked_at, role from admin_accounts where id = $1',
+  const { rows } = await db.query<{ revoked_at: Date | null; role: string; credentials_own_at: Date | null; credential_generation: number }>(
+    'select revoked_at, role, credentials_own_at, credential_generation from admin_accounts where id = $1',
     [adminId],
   );
   const row = rows[0];
-  if (!row) return { revoked: true, role: undefined };
-  return { revoked: row.revoked_at !== null, role: row.role };
+  if (!row) return { revoked: true, role: undefined, temporaryCredentials: true, credentialGeneration: 0 };
+  return {
+    revoked: row.revoked_at !== null,
+    role: row.role,
+    temporaryCredentials: row.credentials_own_at === null,
+    credentialGeneration: row.credential_generation,
+  };
 }
 
 // Counts failed sign-ins and sets a lock time once the count reaches the limit. After a lock has
@@ -145,11 +155,10 @@ export interface TeamMember {
   realName: string | null;
   contactEmail: string | null;
   revoked: boolean;
-  role: 'operator' | 'approver';
+  role: AdminRole;
 }
 
-// Every operator and approver account for the Team tab, with support name, avatar, role, real name and
-// contact email.
+// Every account for the Team tab, with support name, avatar, role, real name and contact email.
 export async function listTeamMembers(pool: Pool): Promise<TeamMember[]> {
   const { rows } = await pool.query<{
     id: string;
@@ -175,7 +184,7 @@ export async function listTeamMembers(pool: Pool): Promise<TeamMember[]> {
     realName: r.real_name,
     contactEmail: r.contact_email,
     revoked: r.revoked_at !== null,
-    role: r.role === 'approver' ? 'approver' : 'operator',
+    role: toAdminRole(r.role),
   }));
 }
 
@@ -228,10 +237,10 @@ export interface NewAdminAccount {
   username: string;
   passwordHash: string;
   totpSecretEnc: Buffer;
-  role?: 'operator' | 'approver';
+  role?: AdminRole;
 }
 
-// Creates an account as an operator, or directly as an approver.
+// Creates an account as an operator, or directly as an approver or a labor organizer.
 export async function insertAdminAccount(pool: Pool, account: NewAdminAccount): Promise<string> {
   const { rows } = await pool.query<{ id: string }>(
     `insert into admin_accounts (username, password_hash, totp_secret_enc, role)

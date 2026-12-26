@@ -1,5 +1,5 @@
 // A member's follow-up conversations with the operators: about a report they made, or about one of their
-// own posts withheld on a copyright claim. Each follow-up is its own thread, apart from Contact us.
+// own posts withheld on a copyright claim. Each follow-up is its own thread, apart from their own conversation with the operators.
 import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';

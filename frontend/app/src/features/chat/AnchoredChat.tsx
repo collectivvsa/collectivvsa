@@ -1,4 +1,4 @@
-// The frame every chat is drawn in: the general feed, the organizers' room and Contact us. Anchored, the
+// The frame every chat is drawn in: the general feed, the organizers' room and the Contact tab. Anchored, the
 // chat fills the screen and the page behind it is held still. Visual only.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { AnchoredSearchRow } from './anchoredSearchRow';

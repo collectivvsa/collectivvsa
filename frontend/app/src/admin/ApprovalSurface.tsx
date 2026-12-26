@@ -103,7 +103,7 @@ export function ApprovalSurface() {
     return (
       <div className="flex flex-col gap-4">
         <ApproverTabs tab={tab} onChange={setTab} />
-        <OperatorSettings forApprover />
+        <OperatorSettings account="approver" />
         <div>
           <Button variant="secondary" onClick={() => void logout()}>{t('approvals.signOut')}</Button>
         </div>

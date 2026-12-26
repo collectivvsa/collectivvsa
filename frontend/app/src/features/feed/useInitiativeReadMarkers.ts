@@ -7,7 +7,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { getReadMarkers, postReadMarkers, type ReadChannel, type ReadState, type UnreadCounts } from '../../api/readMarkers';
 
 const EPOCH = '1970-01-01T00:00:00.000Z';
-const CHANNELS: ReadChannel[] = ['feed', 'room', 'support', 'reportThreads', 'team', 'verified'];
+const CHANNELS: ReadChannel[] = ['feed', 'room', 'support', 'reportThreads', 'team', 'verified', 'professional'];
 
 const storageKey = (channel: ReadChannel, initiativeId: string) =>
   channel === 'feed' ? `read:feed:${initiativeId}` : `read:${channel}:${initiativeId}`;
@@ -43,6 +43,7 @@ export function useInitiativeReadMarkers(initiativeId: string): Record<
     reportThreads: readLocal('reportThreads', initiativeId),
     team: readLocal('team', initiativeId),
     verified: readLocal('verified', initiativeId),
+    professional: readLocal('professional', initiativeId),
   }));
 
   // The server's read times and unread counts are asked for every 15 seconds. For each chat, the later of
@@ -70,7 +71,7 @@ export function useInitiativeReadMarkers(initiativeId: string): Record<
     });
   }, [server.data]);
 
-  const [unread, setUnread] = useState<UnreadCounts>({ feed: 0, room: 0, support: 0, reportThreads: 0, team: 0, verified: 0 });
+  const [unread, setUnread] = useState<UnreadCounts>({ feed: 0, room: 0, support: 0, reportThreads: 0, team: 0, verified: 0, professional: 0 });
   useEffect(() => {
     if (server.data?.unread) setUnread(server.data.unread);
   }, [server.data]);
@@ -129,8 +130,8 @@ export function useInitiativeReadMarkers(initiativeId: string): Record<
   const refresh = useCallback(() => void server.refetch(), [server]);
 
   const markers = useMemo(() => {
-    const fromServer: ReadState | { feed: null; room: null; support: null; reportThreads: null; team: null; verified: null } =
-      server.data ?? { feed: null, room: null, support: null, reportThreads: null, team: null, verified: null };
+    const fromServer: ReadState | Record<ReadChannel, null> =
+      server.data ?? { feed: null, room: null, support: null, reportThreads: null, team: null, verified: null, professional: null };
     const out = {} as Record<ReadChannel, { readAt: string; markRead: (iso: string) => void; unread: number; ready: boolean }>;
     for (const channel of CHANNELS) {
       const remote = fromServer[channel] ?? EPOCH;

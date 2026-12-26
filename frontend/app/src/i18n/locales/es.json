@@ -241,12 +241,15 @@
         "description": {
           "base": "Tu conversación de «Contacto» con el equipo de CollectivvsA, y cualquier conversación sobre una sola publicación, como un seguimiento de un reporte o un aviso de que se retuvo una publicación tuya. Cada integrante, también quien organiza, tiene la suya, borrada cuando la iniciativa se cierra.",
           "leaveNote": "Si sales, tu conversación se borra de inmediato.",
-          "tail": "Ves solo tu propia conversación. El equipo de CollectivvsA ve solo el texto del mensaje y un identificador opaco de la conversación, nunca tu identidad, ni tu nombre de usuario, ni tu empleador, ni tu iniciativa."
+          "tail": "Ves solo tu propia conversación. El equipo de CollectivvsA ve solo el texto del mensaje y un identificador opaco de la conversación, nunca tu identidad, ni tu nombre de usuario, ni tu empleador, ni tu iniciativa.",
+          "professional": "Tu conversación con las personas organizadoras laborales también aparece aquí. Esas personas ven solo el texto del mensaje y un identificador opaco de la conversación, y no se le muestra al equipo de CollectivvsA."
         },
         "emptyNote": "Todavía no has enviado ningún mensaje de Contacto.",
         "othersTitle": "Los mensajes de Contacto de todas las demás personas",
         "ownTitle": "Tu conversación",
-        "teamNoteTitle": "Nota privada del equipo de CollectivvsA"
+        "teamNoteTitle": "Nota privada del equipo de CollectivvsA",
+        "professionalTitle": "Tu conversación con personas organizadoras laborales",
+        "othersProfessionalTitle": "Los mensajes del resto del grupo a las personas organizadoras laborales"
       },
       "push": {
         "title": "Notificaciones push",
@@ -725,7 +728,9 @@
         "coverage-office": "Oficina",
         "group-key-waiting": "En espera",
         "group-key-granted": "Entregada",
-        "shown-in-each-members-conversation": "Se muestra en la conversación de cada persona"
+        "shown-in-each-members-conversation": "Se muestra en la conversación de cada persona",
+        "professional-organizers": "Con personas organizadoras laborales",
+        "professional-organizer-named": "{{name}} (organizador/a laboral)"
       },
       "fieldNote": {
         "which-posts-you-bookmarked-kept-so-yours-can-be-found": "Qué publicaciones marcaste, para poder encontrar de nuevo tus marcadores. Se elimina con tu registro.",
@@ -1068,7 +1073,9 @@
         "your-private-key-kept-with-your-organizer-key": "Tu clave privada, guardada con tu clave de organización, cifrada con ella y con su código de recuperación. Nadie puede abrirla, ni siquiera nosotros.",
         "reported-by-your-app-without-when-the-organizer": "Lo indica tu aplicación, sin cuándo. El equipo de organización lo ve en tu conversación con él, para saber que puedes leer sus mensajes y responder a una invitación a una reunión, pero aún no escribir.",
         "reported-by-your-app-once-it-has-read-the": "Lo indica tu aplicación cuando ha leído las claves del equipo de organización. Las aplicaciones del propio equipo de organización no lo indican.",
-        "each-members-app-reports-whether-it-can-write": "La aplicación de cada persona indica si ya puede escribir al equipo de organización, sin cuándo. Se muestra a esa persona, y al equipo de organización en su conversación."
+        "each-members-app-reports-whether-it-can-write": "La aplicación de cada persona indica si ya puede escribir al equipo de organización, sin cuándo. Se muestra a esa persona, y al equipo de organización en su conversación.",
+        "every-member-can-write-to-professional-organizers": "Cada integrante y quien organiza pueden escribir a las personas organizadoras laborales. Cada conversación se guarda con la iniciativa, y se borra cuando se cierra o, para un integrante, en el momento en que sale. Las personas organizadoras laborales pueden leer el texto, archivado bajo un código que no nombra a quien lo envió. Quién lo envió no se muestra a nadie, y nada de eso se te muestra aquí.",
+        "the-moment-you-last-had-the-professional-organizers-messages": "El momento en que tuviste a la vista los mensajes de esta conversación por última vez, guardado para que su contador de mensajes nuevos se borre para ti. Se muestra en el primer mensaje de la conversación, y nadie más lo recibe, ni quien organiza, ni las personas organizadoras laborales, ni el equipo de CollectivvsA."
       },
       "room": {
         "countNote_one": "{{count}} mensaje.",
@@ -1113,7 +1120,8 @@
         "who": {
           "you": "Tú",
           "organizer": "Organizador/a",
-          "collectivvsaTeam": "Equipo de CollectivvsA"
+          "collectivvsaTeam": "Equipo de CollectivvsA",
+          "professionalOrganizer": "Organizador/a laboral"
         },
         "kind": {
           "message": "mensaje",
@@ -1555,22 +1563,22 @@
         "id": "transparency",
         "heading": "Compruébalo por tu cuenta",
         "paras": [
-          "Cada iniciativa tiene una pestaña de Datos donde puedes ver, punto por punto, qué guarda la aplicación. También confirma que los datos sensibles que podrían preocuparte, como tu correo del trabajo, no se guardan."
+          "Cada iniciativa tiene una pestaña de Datos donde puedes ver, punto por punto, qué guarda la aplicación. El código que hay detrás de todo esto es público, y lo que el sitio web envía a tu navegador se puede comparar con él."
         ],
         "bullets": [
           "Cada punto dice si se guarda, si alguien con autorización puede leerlo y si puedes verlo tú, así que sabes qué existe aunque no te corresponda verlo.",
           "Abre cualquier <k>clave</k> para ver en una sola lista todo lo que protege, y así sabrás exactamente qué queda ilegible cuando esa clave se destruye.",
           "Todo lo que se borraría si salieras de la iniciativa está claramente marcado.",
-          "Nuestra regla es simple: si la base de datos de la aplicación guarda algo sobre ti, la pestaña de Datos lo enumera, aunque el valor en sí tenga que quedar oculto.",
-          "El código de la aplicación es público, y cada versión publica una huella de cada archivo que envía el sitio web, que cambia si el archivo se altera de cualquier forma. Las huellas son una forma de comprobar que tu navegador recibe exactamente el código que se puede auditar públicamente."
+          "Nuestra regla es simple: si la base de datos de la aplicación guarda algo sobre ti, la pestaña de Datos lo enumera, aunque el valor en sí tenga que quedar oculto."
         ],
+        "callout": "El código de la aplicación es público, y cada versión publica una huella de cada archivo que envía el sitio web, que cambia si el archivo se altera de cualquier forma. Las huellas son una forma de comprobar que tu navegador recibe exactamente el código que se puede auditar públicamente.",
         "details": {
           "paras": [
             "Cada fila muestra cómo está protegido su dato: una clave para los valores cifrados, una flecha de un solo sentido para las huellas que no se pueden revertir, y un engranaje para los datos de trabajo de la aplicación.",
             "Si un valor no te corresponde verlo, el servidor nunca lo envía a tu navegador. Se deja fuera, no se esconde en la página, así que las herramientas de desarrollo no pueden sacarlo a la luz.",
-            "Puedes recorrer cualquier lista hasta su último registro, y cada sección muestra su total real. La pestaña de Datos también describe lo que queda fuera de los registros propios de la iniciativa, como los registros de solicitudes, los contadores de seguridad de corta duración y los totales de toda la plataforma, y señala los registros que siguen sus propias reglas de retención después de que una iniciativa se cierra.",
-            "Las huellas son hashes SHA-256. La lista de archivos y sus huellas está en el repositorio público en GitHub, con un script que la compara con lo que el sitio envía a tu computadora y otro que reconstruye el sitio web a partir del código público y compara cada archivo. Una comprobación abarca lo que el sitio envía a la computadora que la ejecuta, en ese momento."
-          ]
+            "Puedes recorrer cualquier lista hasta su último registro, y cada sección muestra su total real. La pestaña de Datos también describe lo que queda fuera de los registros propios de la iniciativa, como los registros de solicitudes, los contadores de seguridad de corta duración y los totales de toda la plataforma, y señala los registros que siguen sus propias reglas de retención después de que una iniciativa se cierra."
+          ],
+          "callout": "Las huellas son hashes SHA-256. La lista de archivos y sus huellas está en el repositorio público en GitHub, con un script que la compara con lo que el sitio envía a tu computadora y otro que reconstruye el sitio web a partir del código público y compara cada archivo. Una comprobación abarca lo que el sitio envía a la computadora que la ejecuta, en ese momento."
         }
       },
       {
@@ -1687,6 +1695,38 @@
           "nothingIsLeftOfIt": "no queda nada",
           "lockedForGood": "Cerrado para siempre",
           "nobodyCanOpenIt": "nadie puede abrirlo"
+        }
+      },
+      "website": {
+        "caption": "El sitio web se construye con el código público de la aplicación, y cada archivo que te envía se puede comparar con su huella publicada.",
+        "steps": [
+          {
+            "title": "El código es público",
+            "note": "cualquiera puede leerlo"
+          },
+          {
+            "title": "Cada archivo tiene su huella",
+            "note": "se publica con cada versión"
+          },
+          {
+            "title": "Recibes lo mismo",
+            "note": "las huellas coinciden"
+          }
+        ],
+        "words": {
+          "thePublicCode": "El código público",
+          "theWebsite": "El sitio web",
+          "yourPhone": "Tu teléfono",
+          "buildsIt": "lo construye",
+          "sendsItsFiles": "envía sus archivos",
+          "aFile": "Un archivo",
+          "itsFingerprint": "Su huella",
+          "theSame": "La misma",
+          "theFileYouGet": "El archivo que recibes",
+          "theSameFile": "El mismo archivo",
+          "hasTheSameFingerprint": "tiene la misma huella",
+          "aChangedFile": "Un archivo modificado",
+          "hasADifferentOne": "tiene una huella distinta"
         }
       }
     }
@@ -2500,8 +2540,8 @@
   },
   "support": {
     "tabsLabel": "Secciones de Contacto",
-    "tabOwn": "Tus mensajes",
-    "tabOwnWho": "Tú y el equipo de CollectivvsA",
+    "tabOwn": "CollectivvsA",
+    "tabOwnWho": "Preguntas, errores e ideas",
     "tabReports": "Reportes y reclamaciones",
     "tabReportsWho": "Publicaciones que reportaste y reclamaciones sobre las tuyas",
     "reportsEmpty": "Todavía no hay nada aquí. Si el equipo de CollectivvsA necesita más información sobre algo que reportaste, o si se presenta una reclamación de derechos de autor sobre una de tus publicaciones, la conversación aparecerá aquí.",
@@ -2573,6 +2613,59 @@
       "openNextWaiting": "Abrir la siguiente conversación pendiente de respuesta"
     }
   },
+  "professional": {
+    "tab": "Organizadores laborales",
+    "tabWho": "Tú y alguien que organiza, de fuera de tu grupo",
+    "tabSoon": "Todavía no disponible",
+    "heading": "Organizadores laborales",
+    "intro": "¿Tienes preguntas sobre cómo organizar tu lugar de trabajo? Escribe a alguien que ayuda a trabajadores a organizarse. Te responderá en esta ventana.",
+    "whoNote": "Las personas organizadoras laborales no forman parte de tu grupo ni de CollectivvsA. Lo que escribes aquí les llega a ellas, y esta conversación no se le muestra al equipo de CollectivvsA.",
+    "identityWarning": "Las personas organizadoras laborales ven solo un identificador aleatorio y lo que escribes, no tu perfil de integrante, ni tu nombre de usuario, ni tu iniciativa, ni el dominio de tu correo del trabajo. Incluir datos que te identifiquen depende únicamente de ti.",
+    "composeLabel": "Escribe a las personas organizadoras laborales",
+    "composePlaceholder": "Pregunta cómo empezar, con quién hablar primero, qué esperar…",
+    "empty": "Todavía no hay mensajes. Envía uno y una persona organizadora laboral te responderá aquí.",
+    "senderNamed": "{{name}} (organizador/a laboral)",
+    "senderPlain": "Organizador/a laboral",
+    "soonHeading": "Todavía no disponible",
+    "soonBody": "Aún no hay personas organizadoras laborales en CollectivvsA. Cuando las haya, cada integrante podrá escribirles aquí. Así se verá."
+  },
+  "professionalConsole": {
+    "title": "Organizadores laborales",
+    "tabsLabel": "Secciones de la consola",
+    "tabConversations": "Integrantes",
+    "tabOwnChat": "Colegas",
+    "tabShared": "CollectivvsA",
+    "tabSettings": "Ajustes",
+    "notOpen": "Las personas integrantes todavía no pueden escribir a las personas organizadoras laborales. Cuando se abra, sus conversaciones aparecerán aquí.",
+    "empty": "Todavía no hay conversaciones.",
+    "loadError": "No se pudieron cargar las conversaciones.",
+    "ownNote": "Un chat privado para personas organizadoras laborales. No se les muestra ni al equipo de CollectivvsA ni a las personas integrantes. Copia el enlace de una conversación y pégalo aquí para que tus colegas puedan abrirla.",
+    "copyLinkTitle": "Copiar un enlace a esta conversación para el chat con tus colegas",
+    "ownPlaceholder": "Escribe a tus colegas… (⌘/Ctrl+Enter para enviar)",
+    "chatSearch": "Busca en este chat",
+    "chatEmpty": "Todavía no hay mensajes. Empieza la conversación.",
+    "sharedNote": "Compartes este chat con el equipo de CollectivvsA. Pregunta aquí cómo funciona la aplicación o cuéntanos qué falta. Las personas integrantes nunca lo ven.",
+    "sharedNoteOperator": "Las personas organizadoras laborales también leen este chat. Es el lugar para sus preguntas sobre la aplicación. Los casos van en el chat del equipo, que no pueden abrir. Las personas integrantes no ven ninguno de los dos.",
+    "sharedPlaceholder": "Escribe a todas las personas de este chat… (⌘/Ctrl+Enter para enviar)",
+    "chatTabsLabel": "Secciones del chat",
+    "chatTabTeam": "Equipo operador",
+    "chatTabTeamWho": "Solo el equipo operador",
+    "chatTabShared": "Organizadores laborales",
+    "chatTabSharedWho": "El equipo operador y las personas organizadoras laborales",
+    "bookmarks": {
+      "scopeShared": "Todas las personas de este chat",
+      "isSharedNote": "Compartido. Todas las personas de este chat pueden ver, cambiar o quitar este marcador.",
+      "highPriorityHint": "Solo un marcador compartido puede tener prioridad alta en este chat. Este reemplaza al anterior."
+    },
+    "identityIntro": "Las personas integrantes ven este nombre y este avatar encima de tus respuestas, con la forma «Nombre (organizador/a laboral)». Las personas organizadoras laborales y el equipo de CollectivvsA los ven junto a tus mensajes en los chats. Nadie ve nunca tu usuario de acceso.",
+    "emblemNote": "Las personas organizadoras laborales llevan esta antorcha, para que cada integrante te distinga del equipo de CollectivvsA y de quienes organizan su propio grupo. Puedes elegir sus colores.",
+    "emblemColorLabel": "Color de la antorcha",
+    "emblemSecondaryColorLabel": "Color de la llama",
+    "contactHeading": "Tus datos de contacto",
+    "contactIntro": "Tu nombre real y tu correo de contacto se muestran al equipo de CollectivvsA, para que pueda localizarte. Ni las personas integrantes ni las demás personas organizadoras laborales los ven.",
+    "notifyWaiting": "Cuando una conversación con una persona integrante empieza a esperar respuesta",
+    "notifySummary": "Un resumen una vez al día: conversaciones con integrantes en espera de respuesta, y cuántas son nuevas en las últimas 24 horas"
+  },
   "report": {
     "reportCta": "Reportar",
     "reportCtaTooltip": "Reportar esta publicación al equipo de CollectivvsA",
@@ -2609,7 +2702,7 @@
     "emailLabel": "Correo del trabajo que quieres bloquear",
     "emailPlaceholder": "jefatura@tuempresa.com",
     "labelLabel": "Etiqueta (opcional)",
-    "labelPlaceholder": "p. ej. Dirección general, no la dirección de correo",
+    "labelPlaceholder": "p. ej. Dirección general, no el correo",
     "addCta": "Bloquear",
     "addBusy": "Bloqueando…",
     "hint": "Tiene que ser una dirección del trabajo en este dominio. La dirección no se guarda. Solo se conserva tu etiqueta, para que reconozcas la entrada.",
@@ -2688,7 +2781,6 @@
     "feedPlaceholder": "Busca en el muro",
     "roomPlaceholder": "Busca en la sala de organizadores",
     "documentsPlaceholder": "Busca en los documentos",
-    "supportPlaceholder": "Busca en tus mensajes con el equipo de CollectivvsA",
     "reportThreadPlaceholder": "Buscar en este seguimiento",
     "threadPlaceholder": "Busca en esta conversación",
     "teamPlaceholder": "Busca en el chat del equipo",
@@ -2824,7 +2916,8 @@
       "author": "Grupo por autoría",
       "initiative": "Grupo por iniciativa",
       "organizer": "Grupo por organización",
-      "support": "Conversación de soporte"
+      "support": "Conversación de soporte",
+      "member": "Conversación con integrante"
     }
   },
   "emailConfirm": {
@@ -2965,7 +3058,7 @@
     "jumpTo": "Desplazarse a: {{section}}"
   },
   "team": {
-    "note": "Aquí aparece todo el equipo operador. Los nombres y los correos de contacto son visibles solo para el resto del equipo operador, nunca para las personas del grupo. Añade tus datos en la pestaña de Ajustes.",
+    "note": "Aquí aparece todo el que tiene una cuenta en esta consola. Los nombres reales y los correos de contacto son visibles solo para el equipo operador, nunca para las personas del grupo. Añade tus datos en la pestaña de Ajustes.",
     "empty": "Todavía no hay cuentas de operador.",
     "loadError": "No se pudo cargar el equipo operador. Revisa tu conexión y vuelve a intentarlo.",
     "roleApprover": "Aprobador",
@@ -2980,7 +3073,9 @@
     "contactEmailPlaceholder": "tu@ejemplo.org",
     "save": "Guardar los datos de contacto",
     "saving": "Guardando…",
-    "saveError": "No se pudo guardar. Vuelve a intentarlo."
+    "saveError": "No se pudo guardar. Vuelve a intentarlo.",
+    "roleProfessional": "Organizador/a laboral",
+    "roleProfessionalNote": "Responde a las preguntas de las personas integrantes sobre cómo organizarse. Esta cuenta ve esas conversaciones y dos chats, el suyo y el compartido con el equipo operador, y nada más de la consola. El equipo operador no puede abrir esas conversaciones ni ese chat privado."
   },
   "demo": {
     "heading": "Prueba CollectivvsA",
@@ -3827,6 +3922,7 @@
     "coOrganizer": "Co-organizador/a",
     "member": "Integrante",
     "operator": "Equipo",
+    "professional": "Organizador/a laboral",
     "openSettings": "Cambia tu nombre, tu avatar o tu emblema"
   },
   "installPrompt": {
@@ -4079,7 +4175,7 @@
       "recordCounterNotice": "Registrar una contranotificación",
       "statusRestored": "La publicación volvió. Las personas pueden leerla otra vez.",
       "statusCounterNoticeRecorded": "Contranotificación registrada. La publicación no se borrará mientras esto conste.",
-      "statusAuthorNotified": "Publicación retenida. Avisamos a quien la escribió en su conversación de Contáctanos y le dimos la referencia que debe citar.",
+      "statusAuthorNotified": "Publicación retenida. Avisamos a quien la escribió en su conversación de Contacto y le dimos la referencia que debe citar.",
       "statusAuthorNotNotified": "Publicación retenida, pero no pudimos avisar a quien la escribió. Compruébalo antes de dar por enviado el aviso.",
       "errorCopyrightRemove": "Este es un reporte de derechos de autor, así que eliminar no está disponible. Retén la publicación en su lugar, lo que la mantiene recuperable.",
       "muteAuthor": "Silenciar a quien escribió. Solo el equipo operador puede revertirlo.",
@@ -4151,9 +4247,47 @@
     }
   },
   "admin": {
+    "credentials": {
+      "firstHeading": "Elige tu propia contraseña y tu propio autenticador",
+      "firstIntro": "La contraseña y el código que acabas de usar se prepararon para ti, así que otra persona los conoce. Elige los tuyos y esos dejan de funcionar.",
+      "givenPasswordLabel": "La contraseña con la que entraste",
+      "currentPasswordLabel": "Contraseña actual",
+      "currentCodeLabel": "Código actual de tu aplicación",
+      "newPasswordLabel": "Contraseña nueva",
+      "newPasswordHint": "Al menos {{min}} caracteres. Un gestor de contraseñas puede crear una por ti.",
+      "repeatLabel": "Repite la contraseña nueva",
+      "scanHeading": "Tu aplicación de autenticación",
+      "scanIntro": "Escanea esto con la aplicación. Añade una entrada nueva con la fecha de hoy en su nombre.",
+      "scanAlt": "Código QR para escanear con una aplicación de autenticación",
+      "scanError": "No se pudo crear un código para escanear.",
+      "scanRetry": "Vuelve a intentarlo",
+      "openInApp": "Abrir en la aplicación de este dispositivo",
+      "keyLabel": "O escribe esta clave en la aplicación:",
+      "newCodeLabel": "Código que muestra la aplicación para la entrada nueva",
+      "afterNote": "Al guardar, la sesión de esta cuenta se cierra en todas partes, también aquí. Después, entra con los datos nuevos.",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "cancel": "Cancelar",
+      "settingsHeading": "Contraseña y autenticador",
+      "settingsIntro": "Cambia aquí cualquiera de los dos. Necesitas tu contraseña actual y un código actual.",
+      "changePassword": "Cambiar la contraseña",
+      "changeAuthenticator": "Cambiar el autenticador",
+      "savedPassword": "Guardado. Entra con tu contraseña nueva y el próximo código de tu aplicación.",
+      "savedAuthenticator": "Guardado. Entra con el próximo código de la entrada nueva de tu aplicación. Después puedes borrar la entrada anterior.",
+      "errorMissing": "Completa todos los campos.",
+      "errorSixDigits": "Un código tiene 6 dígitos.",
+      "errorShort": "Usa al menos {{min}} caracteres.",
+      "errorMismatch": "Las dos contraseñas nuevas no son iguales.",
+      "errorSame": "Elige una contraseña que no sea la actual.",
+      "errorGiven": "Esa no es la contraseña con la que entraste.",
+      "errorCurrent": "No se aceptó la contraseña o el código actual. Cada código sirve una sola vez, así que quizá necesites el próximo.",
+      "errorNewCode": "No se aceptó ese código. Usa el de la entrada nueva o espera al próximo.",
+      "errorExpired": "Pasó demasiado tiempo, así que hay un código nuevo para escanear. Borra la entrada que acabas de añadir.",
+      "error": "No se pudo guardar. Vuelve a intentarlo."
+    },
     "login": {
-      "heading": "Inicio de sesión de operadores",
-      "subheading": "Escribe tu usuario de operador, tu contraseña y el código del autenticador.",
+      "heading": "Inicio de sesión en la consola",
+      "subheading": "Escribe tu usuario, tu contraseña y el código del autenticador.",
       "usernameLabel": "Usuario",
       "passwordLabel": "Contraseña",
       "totpLabel": "Código del autenticador",
@@ -4347,10 +4481,10 @@
       "get_admin_operator_chat_references": "Lista los mensajes del chat del equipo que responden o nombran con @ a la persona que inició sesión desde la última vez que borró ese aviso. Solo responde sobre quien hace la solicitud.",
       "post_admin_operator_chat_references_dismiss": "Borra el aviso de respuestas y menciones de la persona que inició sesión, moviendo su marca al momento actual. Hay una sola marca por persona, así que el aviso se borra entero.",
       "post_admin_operator_chat_search": "Busca en el chat del equipo, de lo más reciente a lo más antiguo, hasta 5.000 mensajes por solicitud. No se guarda nada de una búsqueda.",
-      "get_admin_profile": "Carga el perfil propio de la cuenta que inició sesión: nombre y avatar de soporte, colores del emblema, nombre real y correo de contacto. Tienen acceso tanto el equipo operador como las personas aprobadoras.",
-      "patch_admin_profile": "Una persona del equipo operador o una persona aprobadora actualiza su propio perfil, y solo cambian los campos enviados. El nombre y el avatar de soporte se ven en las respuestas de soporte. El nombre real y el correo de contacto solo aparecen en la pestaña Equipo.",
+      "get_admin_profile": "Carga el perfil propio de la cuenta que inició sesión: nombre y avatar de soporte, colores del emblema, nombre real y correo de contacto. Tienen acceso el equipo operador, las personas aprobadoras y las personas organizadoras laborales.",
+      "patch_admin_profile": "Una persona del equipo operador, una persona aprobadora o una persona organizadora laboral actualiza su propio perfil, y solo cambian los campos enviados. El nombre y el avatar de soporte se ven en las respuestas. El nombre real y el correo de contacto solo aparecen en la pestaña Equipo.",
       "get_admin_notification_settings": "Carga el correo de avisos propio de la persona del equipo operador que inició sesión y los correos que eligió. Las personas aprobadoras no tienen acceso.",
-      "put_admin_notification_settings": "Una persona del equipo operador guarda su propio correo de avisos, si quiere un correo por cada conversación de Contacto que empieza a esperar respuesta y por cada nueva publicación denunciada, y la hora y la zona horaria de un resumen diario. Las personas aprobadoras no tienen acceso.",
+      "put_admin_notification_settings": "Una persona del equipo operador guarda su propio correo de avisos, si quiere un correo por cada conversación de Contacto que empieza a esperar respuesta y por cada nueva publicación denunciada, y la hora y la zona horaria de un resumen diario. Los correos y el resumen de una persona organizadora laboral tratan solo de sus conversaciones con integrantes. Las personas aprobadoras no tienen acceso.",
       "get_admin_queue_counts": "Devuelve los totales de los contadores que la consola consulta cada 15 segundos: reportes abiertos, conversaciones de soporte pendientes de respuesta, iniciativas bajo retención legal y personas autoras de publicaciones retenidas que esperan respuesta. Solo devuelve totales y no queda en el registro de accesos.",
       "get_admin_request_log": "Muestra una por una, de la más reciente a la más antigua y por páginas, las llamadas del registro del servidor: solo páginas públicas, inicios de sesión y errores.",
       "get_admin_request_log_hourly": "Cuenta lo que hacen integrantes y quien organiza con la sesión iniciada, por hora y por tipo de llamada, en los últimos 7 días. Sin horas exactas.",
@@ -4372,8 +4506,8 @@
       "post_admin_reports_ref_unmute_author": "Una persona del equipo operador levanta el silencio que el equipo operador puso a quien escribió una publicación reportada, para que pueda volver a publicar. Sirve para cualquier caso, resuelto o no, y se rechaza si la iniciativa está congelada, bajo retención legal o en proceso de cierre.",
       "get_admin_reports_clusters": "Agrupa las publicaciones reportadas por autoría anónima o por iniciativa, con un total por estado y primero las agrupaciones que necesitan atención. Le permite al equipo operador elegir una agrupación en vez de recorrer la cola, y solo muestra referencias opacas.",
       "get_admin_support": "Lista la bandeja de soporte, primero las conversaciones pendientes de respuesta y luego las más recientes. Cada una es un identificador opaco, sin integrante ni iniciativa asociados.",
-      "post_admin_support_avatar": "Guarda una imagen subida como avatar de la cuenta, en el color elegido. El servidor vuelve a generar la miniatura a partir de la imagen en lugar de confiar en la copia del navegador. Está disponible tanto para el equipo operador como para las personas aprobadoras.",
-      "post_admin_support_avatar_preview": "Una persona del equipo operador o una persona aprobadora sube una imagen y recibe una silueta por cada color de la aplicación para elegir. No se guarda nada.",
+      "post_admin_support_avatar": "Guarda una imagen subida como avatar de la cuenta, en el color elegido. El servidor vuelve a generar la miniatura a partir de la imagen en lugar de confiar en la copia del navegador. Está disponible para todos los tipos de cuenta.",
+      "post_admin_support_avatar_preview": "Una persona del equipo operador, una persona aprobadora o una persona organizadora laboral sube una imagen y recibe una silueta por cada color de la aplicación para elegir. No se guarda nada.",
       "get_admin_support_handle": "Carga una página de una conversación de soporte, descifrada para el equipo operador. Muestra el texto, pero nunca quién lo escribió ni de qué iniciativa viene.",
       "post_admin_support_handle_messages_id_delete": "Una persona del equipo operador borra una de sus propias respuestas de soporte. La respuesta de otra persona del equipo operador no se puede borrar, y se contesta igual que si no existiera.",
       "post_admin_support_handle_messages_id_edit": "Una persona del equipo operador edita una de sus propias respuestas de soporte, y quien la recibe la ve marcada como editada. No se puede editar la respuesta de otra persona del equipo operador, y la edición se rechaza mientras la iniciativa se está cerrando.",
@@ -4382,7 +4516,7 @@
       "post_admin_support_handle_reply": "Una persona del equipo operador responde en una conversación de soporte, con su nombre y avatar de soporte. Se rechaza mientras la iniciativa se está cerrando.",
       "post_admin_support_handle_search": "Busca dentro de la conversación de soporte que la persona del equipo operador tiene abierta, hasta 2.000 mensajes por solicitud. No existe una búsqueda entre conversaciones, y no se guarda nada de una búsqueda.",
       "get_admin_system": "Carga el panel Salud del sistema: si la API alcanza la base de datos y Redis, las dos colas de trabajos en segundo plano, la versión en marcha, el tiempo activo y los conteos de respuestas por ruta que se ven aquí. La pestaña Resumen repite esta solicitud cada 15 segundos.",
-      "get_admin_team": "Lista todas las cuentas del equipo operador y de personas aprobadoras para la pestaña Equipo, incluidas las dadas de baja, con su identidad de soporte, nombre real, correo de contacto y rol. Las personas aprobadoras no tienen acceso.",
+      "get_admin_team": "Lista todas las cuentas del equipo operador, de personas aprobadoras y de las personas organizadoras laborales para la pestaña Equipo, incluidas las dadas de baja, con su identidad de soporte, nombre real, correo de contacto y rol. Solo el equipo operador tiene acceso.",
       "post_auth_email_confirm": "Completa una confirmación por Correo del trabajo comprobando el código que enviamos, con cinco intentos por código. Solo después de un código correcto mira si esa dirección ya tiene un lugar en la iniciativa, y entonces manda a una persona nueva a elegir su acceso o a una que ya es integrante a iniciar sesión.",
       "post_auth_email_sent_start": "Inicia una confirmación por correo del trabajo con un mensaje que envía la persona. Crea cuatro palabras de verificación para la iniciativa, válidas durante 30 minutos, y no recibe ninguna dirección ni envía ningún correo.",
       "post_auth_email_sent_confirm": "La completa comprobando el mensaje que envió la persona: la firma que añadió el sistema de correo de su empresa, la dirección del remitente y las palabras de verificación, con cinco intentos por cada grupo de palabras. Solo después mira si esa dirección ya tiene un lugar en la iniciativa, y entonces manda a una persona nueva a elegir su acceso o a una que ya es integrante a iniciar sesión. Una dirección bloqueada recibe la misma respuesta que un mensaje que no se pudo confirmar.",
@@ -4668,7 +4802,47 @@
       "put_initiatives_id_group_keys_mine": "La aplicación de una persona integrante guarda sus propias copias de la clave del grupo, cifradas para que solo su dispositivo pueda abrirlas, después de comprobar de dónde vino cada una. Solo su propia fila.",
       "put_initiatives_id_group_keys_advance_request": "La aplicación de una persona integrante que tiene la clave del grupo solicita por adelantado la siguiente, con la misma prueba de las palabras de desbloqueo que enviaría tras una renovación, para que la aplicación que renueve la clave pueda dejarle una copia en ese mismo momento. Solo su propia fila.",
       "get_initiatives_id_group_keys_advance_requests": "Cuando toca una clave nueva del grupo, la aplicación que va a crearla lee las solicitudes hechas por adelantado de las demás personas integrantes, comprueba ella misma cada prueba y deja una copia de la nueva clave para cada una que coincida. Solo se muestran a una aplicación que tiene la clave actual mientras toca la renovación.",
-      "put_initiatives_id_team_write_state": "La aplicación de una persona indica si ya puede escribir al equipo de organización, sí o no, guardado con la clave de contenido y sin hora. El equipo de organización lo ve en la conversación de esa persona. Se rechaza si la iniciativa está congelada, bajo retención legal o en proceso de cierre."
+      "put_initiatives_id_team_write_state": "La aplicación de una persona indica si ya puede escribir al equipo de organización, sí o no, guardado con la clave de contenido y sin hora. El equipo de organización lo ve en la conversación de esa persona. Se rechaza si la iniciativa está congelada, bajo retención legal o en proceso de cierre.",
+      "get_admin_me": "Le dice a la consola qué tipo de cuenta inició sesión, del equipo operador, de una persona aprobadora o de una persona organizadora laboral, y si todavía debe elegir su propia contraseña y su propio autenticador, para mostrar la pantalla que corresponde. Lo que cada una puede abrir lo decide el servidor, se muestre lo que se muestre.",
+      "post_admin_credentials": "Reemplaza la contraseña, el secreto del autenticador o ambos de la cuenta que inició sesión, y cierra todas sus sesiones. Pide la contraseña actual y, cuando la cuenta ya tiene los suyos, un código actual.",
+      "post_admin_credentials_authenticator": "Crea un secreto nuevo de autenticador para la cuenta que inició sesión y lo muestra una sola vez. Nada se reemplaza hasta que se escribe un código suyo, en un plazo de 15 minutos.",
+      "get_admin_professional_chat": "Carga una página del chat propio de las personas organizadoras laborales, de lo más reciente a lo más antiguo, con el nombre y el avatar de soporte de quien escribió cada mensaje y de qué parte es. El equipo operador no puede abrirlo.",
+      "post_admin_professional_chat": "Una persona organizadora laboral publica en el chat propio de las personas organizadoras laborales, o responde a un mensaje. Cada nombre con @ genera un aviso para esa persona.",
+      "post_admin_professional_chat_search": "Busca en el chat propio de las personas organizadoras laborales, de lo más reciente a lo más antiguo, hasta 5.000 mensajes por solicitud. No se guarda nada de una búsqueda.",
+      "get_admin_professional_chat_people": "Lista a quién se puede nombrar con @ en el chat propio de las personas organizadoras laborales: solo nombres y avatares de soporte, nunca un nombre real ni un correo.",
+      "get_admin_professional_chat_references": "Lista los mensajes del chat propio de las personas organizadoras laborales que responden o nombran con @ a la persona que inició sesión desde la última vez que borró ese aviso. Solo responde sobre quien hace la solicitud.",
+      "post_admin_professional_chat_references_dismiss": "Borra el aviso de respuestas y menciones de la persona que inició sesión en el chat propio de las personas organizadoras laborales, moviendo su marca al momento actual.",
+      "get_admin_professional_chat_bookmarks": "Lista los marcadores del chat propio de las personas organizadoras laborales que ve la persona que inició sesión: todos los compartidos y los suyos privados.",
+      "get_admin_professional_chat_id": "Carga un mensaje del chat propio de las personas organizadoras laborales, para mostrar lo que cita una respuesta. Un mensaje de otro chat se contesta como si no existiera.",
+      "get_admin_professional_chat_id_replies": "Lista las respuestas directas a un mensaje del chat propio de las personas organizadoras laborales, de la más antigua a la más reciente, hasta 500.",
+      "patch_admin_professional_chat_id": "Una persona organizadora laboral edita su propio mensaje en el chat propio de las personas organizadoras laborales. Las menciones se calculan de nuevo, así que quitar un nombre retira el aviso que había generado.",
+      "delete_admin_professional_chat_id": "Una persona organizadora laboral borra uno de sus propios mensajes en el chat propio de las personas organizadoras laborales. Las respuestas pierden el vínculo con él.",
+      "post_admin_professional_chat_id_bookmark": "Agrega o renombra un marcador en un mensaje del chat propio de las personas organizadoras laborales, privado o compartido con todas las personas que lo leen. Solo un marcador compartido puede tener allí prioridad alta.",
+      "post_admin_professional_chat_id_bookmark_delete": "Quita un marcador de un mensaje del chat propio de las personas organizadoras laborales. Uno privado solo lo puede quitar quien lo creó, y uno compartido, cualquier persona que lo lee.",
+      "get_admin_shared_chat": "Carga una página del chat que comparten el equipo operador y las personas organizadoras laborales, de lo más reciente a lo más antiguo, con el nombre y el avatar de soporte de quien escribió cada mensaje y de qué parte es. Ambas partes pueden abrirlo.",
+      "post_admin_shared_chat": "Una persona del equipo operador o una persona organizadora laboral publica en el chat que comparten el equipo operador y las personas organizadoras laborales, o responde a un mensaje. Cada nombre con @ genera un aviso para esa persona.",
+      "post_admin_shared_chat_search": "Busca en el chat que comparten el equipo operador y las personas organizadoras laborales, de lo más reciente a lo más antiguo, hasta 5.000 mensajes por solicitud. No se guarda nada de una búsqueda.",
+      "get_admin_shared_chat_people": "Lista a quién se puede nombrar con @ en el chat que comparten el equipo operador y las personas organizadoras laborales: solo nombres y avatares de soporte, nunca un nombre real ni un correo.",
+      "get_admin_shared_chat_references": "Lista los mensajes del chat que comparten el equipo operador y las personas organizadoras laborales que responden o nombran con @ a la persona que inició sesión desde la última vez que borró ese aviso. Solo responde sobre quien hace la solicitud.",
+      "post_admin_shared_chat_references_dismiss": "Borra el aviso de respuestas y menciones de la persona que inició sesión en el chat que comparten el equipo operador y las personas organizadoras laborales, moviendo su marca al momento actual.",
+      "get_admin_shared_chat_bookmarks": "Lista los marcadores del chat que comparten el equipo operador y las personas organizadoras laborales que ve la persona que inició sesión: todos los compartidos y los suyos privados.",
+      "get_admin_shared_chat_id": "Carga un mensaje del chat que comparten el equipo operador y las personas organizadoras laborales, para mostrar lo que cita una respuesta. Un mensaje de otro chat se contesta como si no existiera.",
+      "get_admin_shared_chat_id_replies": "Lista las respuestas directas a un mensaje del chat que comparten el equipo operador y las personas organizadoras laborales, de la más antigua a la más reciente, hasta 500.",
+      "patch_admin_shared_chat_id": "Una persona del equipo operador o una persona organizadora laboral edita su propio mensaje en el chat que comparten el equipo operador y las personas organizadoras laborales. Las menciones se calculan de nuevo, así que quitar un nombre retira el aviso que había generado.",
+      "delete_admin_shared_chat_id": "Una persona del equipo operador o una persona organizadora laboral borra uno de sus propios mensajes en el chat que comparten el equipo operador y las personas organizadoras laborales. Las respuestas pierden el vínculo con él.",
+      "post_admin_shared_chat_id_bookmark": "Agrega o renombra un marcador en un mensaje del chat que comparten el equipo operador y las personas organizadoras laborales, privado o compartido con todas las personas que lo leen. Solo un marcador compartido puede tener allí prioridad alta.",
+      "post_admin_shared_chat_id_bookmark_delete": "Quita un marcador de un mensaje del chat que comparten el equipo operador y las personas organizadoras laborales. Uno privado solo lo puede quitar quien lo creó, y uno compartido, cualquier persona que lo lee.",
+      "get_admin_professional_status": "Le dice a una persona organizadora laboral si las personas integrantes ya pueden escribirle y cuántas conversaciones esperan respuesta.",
+      "get_admin_professional_conversations": "Lista las conversaciones de las personas integrantes con las personas organizadoras laborales, primero las pendientes de respuesta. Cada una es un identificador opaco, sin integrante ni iniciativa asociados. El equipo operador no puede abrirla.",
+      "get_admin_professional_conversations_handle": "Carga una página de una conversación con una persona integrante, descifrada para la persona organizadora laboral. Muestra el texto, pero nunca quién lo escribió ni de qué iniciativa viene.",
+      "post_admin_professional_conversations_handle_search": "Busca dentro de la conversación que tiene abierta una persona organizadora laboral, hasta 2.000 mensajes por solicitud. No existe una búsqueda entre conversaciones, y no se guarda nada de una búsqueda.",
+      "post_admin_professional_conversations_handle_reply": "Una persona organizadora laboral responde a una persona integrante, con su nombre y avatar de soporte. Se rechaza mientras la iniciativa se está cerrando, y donde las personas integrantes todavía no pueden escribirle.",
+      "post_admin_professional_conversations_handle_messages_id_edit": "Una persona organizadora laboral edita una de sus propias respuestas, y quien la recibe la ve marcada como editada. No se puede editar la respuesta de otra persona, y la edición se rechaza mientras la iniciativa se está cerrando.",
+      "post_admin_professional_conversations_handle_messages_id_delete": "Una persona organizadora laboral borra una de sus propias respuestas. La respuesta de otra persona no se puede borrar, y se contesta igual que si no existiera.",
+      "get_support_professional_messages": "Cada integrante, incluida la persona que organiza, carga una página de su propia conversación con las personas organizadoras laborales. La conversación se identifica por la sesión, nunca por un dato que envíe la aplicación.",
+      "post_support_professional_messages": "Cada integrante, incluida la persona que organiza, escribe a las personas organizadoras laborales en su propia conversación, que se crea con el primer mensaje. Se rechaza mientras la función está desactivada y durante un cierre en curso.",
+      "post_support_professional_messages_id_edit": "Cada integrante puede editar uno de sus propios mensajes a las personas organizadoras laborales, nunca una respuesta. Se rechaza si la iniciativa está congelada, bajo retención legal o en proceso de cierre.",
+      "post_support_professional_messages_id_delete": "Cada integrante puede borrar uno de sus propios mensajes a las personas organizadoras laborales, nunca una respuesta. Se rechaza si la iniciativa está congelada, bajo retención legal o en proceso de cierre."
     }
   },
   "tutorial": {
@@ -5317,7 +5491,7 @@
     "channel": "Chat verificado",
     "channelWho": "Solo las personas verificadas presencialmente y el equipo de organización",
     "composeLabel": "Escribe en el chat verificado",
-    "composePlaceholder": "Escribe a las personas verificadas presencialmente y al equipo de organización…",
+    "composePlaceholder": "Escribe a las personas verificadas y al equipo de organización…",
     "empty": "Todavía no hay mensajes. Este canal es solo para las personas que el equipo de organización verificó en persona, y para el equipo de organización.",
     "identityHint": "Solo las personas que el equipo de organización verificó en persona, y el equipo de organización, pueden leer este canal. Nadie más ve estos mensajes, ni quién los escribió. Su pestaña de Datos sí muestra cuántos hay, porque ahí se lista todo lo que la aplicación guarda.",
     "scope": "Todo el mundo en el chat verificado",

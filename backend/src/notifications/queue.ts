@@ -45,7 +45,7 @@ export type NotificationDigestJobData =
   | { kind: 'operator_alert'; alert: OperatorAlert }
   | { kind: 'operator_summary_sweep' };
 
-export type OperatorAlert = 'contact_us' | 'report';
+export type OperatorAlert = 'contact_us' | 'report' | 'professional';
 
 export const OPERATOR_SUMMARY_SWEEP_EVERY_MS = 5 * 60 * 1000;
 
@@ -119,7 +119,7 @@ export async function enqueueSeatRequestNotice(
   });
 }
 
-// An operator alert carries only its kind: a Contact us conversation waiting, or a post reported.
+// An operator alert carries only its kind: a member's conversation waiting, or a post reported.
 export async function enqueueOperatorAlert(queue: Queue<NotificationDigestJobData>, alert: OperatorAlert): Promise<void> {
   await queue.add('digest', { kind: 'operator_alert', alert });
 }

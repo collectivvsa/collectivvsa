@@ -137,9 +137,9 @@ export function readThemeChrome(root: string, theme: string): { dark: string; li
 export function adminManifest(chrome: { light: string }): string {
   return `${JSON.stringify(
     {
-      name: 'CollectivvsA Operator',
-      short_name: 'Operator',
-      description: 'The CollectivvsA operator console.',
+      name: 'CollectivvsA Console',
+      short_name: 'Console',
+      description: 'The CollectivvsA console.',
       theme_color: chrome.light,
       background_color: chrome.light,
       display: 'standalone',

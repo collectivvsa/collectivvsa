@@ -22,9 +22,15 @@ export interface OperatorCaseCounts {
   reportsNew: number;
 }
 
+export interface ProfessionalCaseCounts {
+  waiting: number;
+  begun: number;
+}
+
 export type OperatorNotice =
-  | { to: string; locale: Locale; kind: 'contact_us' | 'report'; consoleUrl: string | null }
-  | { to: string; locale: Locale; kind: 'summary'; counts: OperatorCaseCounts; consoleUrl: string | null };
+  | { to: string; locale: Locale; kind: 'contact_us' | 'report' | 'professional'; consoleUrl: string | null }
+  | { to: string; locale: Locale; kind: 'summary'; counts: OperatorCaseCounts; consoleUrl: string | null }
+  | { to: string; locale: Locale; kind: 'professional_summary'; counts: ProfessionalCaseCounts; consoleUrl: string | null };
 
 export type SeatRequestNotice =
   | { to: string; locale: Locale; stage: 'requested'; windowDays: number }
@@ -46,22 +52,28 @@ export function seatRequestEmail(notice: SeatRequestNotice): { subject: string; 
   return { subject: copy.seatApproved.subject, text: copy.seatApproved.text(when) };
 }
 
-// An operator's notice: that a Contact us conversation is waiting or a post was reported, or the daily
-// summary's four numbers, with the console's address where one is set. Nothing about any group, member or
-// post.
+// An operator's notice: that a member's conversation is waiting or a post was reported, or the daily
+// summary's four numbers, with the console's address where one is set. A labor organizer's: that a
+// conversation with them is waiting, or their summary's two numbers. Nothing about any group, member or post.
 export function operatorNoticeEmail(notice: OperatorNotice): { subject: string; text: string } {
   const copy = copyFor(notice.locale).email.operatorNotice;
-  const open = notice.consoleUrl ? copy.openAt(notice.consoleUrl) : copy.open;
+  const theirs = notice.kind === 'professional' || notice.kind === 'professional_summary';
+  const [open, openAt] = theirs ? [copy.professionalOpen, copy.professionalOpenAt] : [copy.open, copy.openAt];
+  const wayIn = notice.consoleUrl ? openAt(notice.consoleUrl) : open;
   let body: { subject: string; line: string };
   if (notice.kind === 'summary') {
     const c = notice.counts;
     body = { subject: copy.summarySubject, line: copy.summaryText(c.contactWaiting, c.contactNew, c.reportsOpen, c.reportsNew) };
+  } else if (notice.kind === 'professional_summary') {
+    body = { subject: copy.summarySubject, line: copy.professionalSummaryText(notice.counts.waiting, notice.counts.begun) };
   } else if (notice.kind === 'contact_us') {
     body = { subject: copy.contactUsSubject, line: copy.contactUsText };
+  } else if (notice.kind === 'professional') {
+    body = { subject: copy.professionalSubject, line: copy.professionalText };
   } else {
     body = { subject: copy.reportSubject, line: copy.reportText };
   }
-  return { subject: body.subject, text: `${body.line}\n\n${open}\n\n${copy.footer}` };
+  return { subject: body.subject, text: `${body.line}\n\n${wayIn}\n\n${copy.footer}` };
 }
 
 const BLANK_LINE = '\n\n';

@@ -6,7 +6,7 @@ import { withoutOurFlags } from '../features/e2ee/ourFlags';
 import { matchesNeedle, snippetAround } from '../lib/searchMatch';
 import { announcementIsOurs, recogniseAnnouncement } from '../features/feed/automatedAnnouncement';
 
-export type SearchScope = 'feed' | 'room' | 'verified' | 'documents' | 'support' | 'reportThread' | 'team' | 'teamThread';
+export type SearchScope = 'feed' | 'room' | 'verified' | 'documents' | 'support' | 'professional' | 'reportThread' | 'team' | 'teamThread';
 
 export interface SearchCursor {
   createdAt: string;
@@ -48,7 +48,8 @@ export interface SearchPage {
   plain?: Array<{ id: string; createdAt: string; field: SearchMatch['field']; text: string }>;
 }
 
-// Support threads are conversations with the operators, and their searches do send the words.
+// Support threads are conversations with the operators, or with labor organizers, and their searches do
+// send the words.
 const SEALED_SCOPES: ReadonlySet<SearchScope> = new Set<SearchScope>(['feed', 'room', 'verified', 'documents', 'team', 'teamThread']);
 
 export function queryStaysHere(scope: SearchScope): boolean {

@@ -1,5 +1,6 @@
-// Contact us: a member's own conversation with the operators, which the server finds from the session, and
-// the follow-ups on reports they filed or on their own withheld posts.
+// The conversations a member starts: the one with the operators, and the one with labor
+// organizers. The server finds each from the session. Also the follow-ups on reports they filed or on their
+// own withheld posts.
 import type { Fetcher } from './client';
 import type { SupportMessage } from './types';
 
@@ -24,20 +25,23 @@ export function supportThreadQuery(opts?: SupportThreadPageOpts): string {
   return qs ? `?${qs}` : '';
 }
 
-export function getSupportThread(fetcher: Fetcher, opts?: SupportThreadPageOpts) {
-  return fetcher<{ messages: SupportMessage[] }>(`/support/messages${supportThreadQuery(opts)}`).then((r) => r.messages);
+export type SupportWith = 'team' | 'professional';
+const THREAD: Record<SupportWith, string> = { team: '/support/messages', professional: '/support/professional/messages' };
+
+export function getSupportThread(fetcher: Fetcher, who: SupportWith, opts?: SupportThreadPageOpts) {
+  return fetcher<{ messages: SupportMessage[] }>(`${THREAD[who]}${supportThreadQuery(opts)}`).then((r) => r.messages);
 }
 
-export function sendSupportMessage(fetcher: Fetcher, body: string) {
-  return fetcher<{ message: SupportMessage }>('/support/messages', { body: { body } }).then((r) => r.message);
+export function sendSupportMessage(fetcher: Fetcher, who: SupportWith, body: string) {
+  return fetcher<{ message: SupportMessage }>(THREAD[who], { body: { body } }).then((r) => r.message);
 }
 
-export function deleteSupportMessage(fetcher: Fetcher, id: string) {
-  return fetcher<void>(`/support/messages/${id}/delete`, { method: 'POST' });
+export function deleteSupportMessage(fetcher: Fetcher, who: SupportWith, id: string) {
+  return fetcher<void>(`${THREAD[who]}/${id}/delete`, { method: 'POST' });
 }
 
-export function editSupportMessage(fetcher: Fetcher, id: string, body: string) {
-  return fetcher<{ message: SupportMessage }>(`/support/messages/${id}/edit`, { body: { body } }).then((r) => r.message);
+export function editSupportMessage(fetcher: Fetcher, who: SupportWith, id: string, body: string) {
+  return fetcher<{ message: SupportMessage }>(`${THREAD[who]}/${id}/edit`, { body: { body } }).then((r) => r.message);
 }
 
 // A report follow-up is named by an opaque handle, which the server checks against the session.

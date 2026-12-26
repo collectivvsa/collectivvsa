@@ -1,5 +1,6 @@
-// The operator's own notification emails: the address, an email for each Contact us conversation that
-// starts waiting and for each newly reported post, and a daily summary at an hour in their time zone.
+// The signed-in account's own notification emails: the address, and a daily summary at an hour in its time zone. An
+// operator can also have an email for each Contact conversation that starts waiting and each newly reported post, and a labor
+// organizer for each conversation with them that starts waiting.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -33,7 +34,7 @@ const ERRORS: Record<string, string> = {
   invalid_time_zone: 'operatorNotify.errorTimeZone',
 };
 
-export function NotificationSettingsCard() {
+export function NotificationSettingsCard({ account = 'operator' }: { account?: 'operator' | 'professional' }) {
   const { t } = useTranslation();
   const { adminFetch } = useAdminAuth();
   const queryClient = useQueryClient();
@@ -93,15 +94,17 @@ export function NotificationSettingsCard() {
         {emailChanged && <ConfirmEmailField id="operator-notify-email-confirm" value={confirm} onChange={setConfirm} email={notifyEmail ?? ''} />}
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" checked={notifyContactUs} onChange={(e) => change({ notifyContactUs: e.target.checked })} />
-          <span>{t('operatorNotify.contactUs')}</span>
+          <span>{account === 'professional' ? t('professionalConsole.notifyWaiting') : t('operatorNotify.contactUs')}</span>
         </label>
-        <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" className="mt-1" checked={notifyReports} onChange={(e) => change({ notifyReports: e.target.checked })} />
-          <span>{t('operatorNotify.reports')}</span>
-        </label>
+        {account === 'operator' && (
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1" checked={notifyReports} onChange={(e) => change({ notifyReports: e.target.checked })} />
+            <span>{t('operatorNotify.reports')}</span>
+          </label>
+        )}
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" checked={summaryOn} onChange={(e) => change({ summaryOn: e.target.checked })} />
-          <span>{t('operatorNotify.summary')}</span>
+          <span>{account === 'professional' ? t('professionalConsole.notifySummary') : t('operatorNotify.summary')}</span>
         </label>
         {summaryOn && (
           <div className="flex flex-wrap items-end gap-3 pl-6">

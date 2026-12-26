@@ -52,6 +52,9 @@ import { registerAdminDb } from './plugins/adminDb.js';
 import { registerApproverDb } from './plugins/approverDb.js';
 import { registerApproverRoutes } from './admin/approverRoutes.js';
 import { registerAdminRoutes } from './admin/routes.js';
+import { registerChatRoutes } from './admin/chatRoutes.js';
+import { registerConversationRoutes } from './admin/conversationRoutes.js';
+import { registerCredentialRoutes } from './admin/credentialRoutes.js';
 import { createErrorCounter } from './admin/errorCounter.js';
 import { createRequestHours } from './admin/requestHours.js';
 import { cloudRequestLogReader, type RequestLogReader } from './admin/requestLogReader.js';
@@ -284,6 +287,9 @@ export async function buildApp(config: Config, options: BuildAppOptions = {}): P
   if (config.admin) {
     await registerAdminDb(app, config.admin.databaseUrl);
     await registerAdminRoutes(app, config);
+    await registerConversationRoutes(app, config);
+    await registerChatRoutes(app, config);
+    await registerCredentialRoutes(app, config);
     const view = config.admin.requestLogView;
     const site = config.admin.hostingSite;
     await registerRequestLogRoutes(

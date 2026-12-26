@@ -85,6 +85,7 @@ const OPEN_WHILE_OWED: Readonly<Record<string, string>> = {
   'POST /support/messages': 'somebody with concerns about the new terms must be able to ask before deciding',
   'POST /support/messages/:id/edit': 'their own question, and correcting it is not participation',
   'POST /support/messages/:id/delete': 'their own question, and withdrawing it participates LESS',
+  'POST /support/professional/messages/:id/delete': 'deleting a message you wrote participates LESS',
 
   ...READS_AS_POST,
 };

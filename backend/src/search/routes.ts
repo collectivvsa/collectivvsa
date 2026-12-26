@@ -25,7 +25,7 @@ import {
   type SearchPage,
 } from './repository.js';
 
-type Scope = 'feed' | 'room' | 'verified' | 'documents' | 'support' | 'reportThread' | 'team' | 'teamThread';
+type Scope = 'feed' | 'room' | 'verified' | 'documents' | 'support' | 'professional' | 'reportThread' | 'team' | 'teamThread';
 
 // Each member's searches draw on a rate limit kept in Redis for a few minutes, which holds a count and a
 // time, never a term.
@@ -49,7 +49,7 @@ export function registerSearchRoutes(app: FastifyInstance, config: Config): void
           required: ['scope'],
           additionalProperties: false,
           properties: {
-            scope: { type: 'string', enum: ['feed', 'room', 'verified', 'documents', 'support', 'reportThread', 'team', 'teamThread'] },
+            scope: { type: 'string', enum: ['feed', 'room', 'verified', 'documents', 'support', 'professional', 'reportThread', 'team', 'teamThread'] },
             handle: { type: 'string', maxLength: 64 },
             query: { type: 'string', minLength: SEARCH_MIN_QUERY, maxLength: SEARCH_MAX_QUERY },
             cursor: {
@@ -79,7 +79,7 @@ export function registerSearchRoutes(app: FastifyInstance, config: Config): void
       }
       const { scope, cursor } = request.body;
       const query = request.body.query ?? null;
-      if (query === null && (scope === 'support' || scope === 'reportThread')) {
+      if (query === null && (scope === 'support' || scope === 'professional' || scope === 'reportThread')) {
         reply.code(400);
         return { error: 'query_required' };
       }
@@ -118,12 +118,14 @@ export function registerSearchRoutes(app: FastifyInstance, config: Config): void
             decrypt,
           );
           break;
-        case 'support': {
+        case 'support':
+        case 'professional': {
           const handle = await handleForViewer(app.db, {
             initiativeId: initiative.id,
             ownerRole: auth.role === 'participant' ? 'participant' : 'organizer',
             participantId: auth.role === 'participant' ? auth.subjectId : null,
             viewerParticipantId: await memberParticipantId(app.db, auth, auth.initiativeId),
+            kind: scope === 'professional' ? 'professional' : 'member',
           }, app.keyManager);
           page = handle
             ? await searchSupportThread(app.db, { handle, query: query!, cursor: cursor ?? null }, decrypt)

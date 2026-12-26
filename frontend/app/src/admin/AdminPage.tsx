@@ -1,13 +1,16 @@
-// The operator console's top level, with its own sign-in state: the sign-in form, then the full console,
-// or for an approver account only the approval screen.
+// The operator console's top level, with its own sign-in state: the sign-in form, then the full console, or
+// for an approver account only the approval screen, or for a labor organizer their own console. An account still on
+// the password it was given sees only the screen that replaces it.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AdminAuthProvider, useAdminAuth } from './AdminAuthContext';
 import { AdminLogin } from './AdminLogin';
+import { OwnCredentialsFirst } from './CredentialsForm';
 import { AdminDashboard } from './AdminDashboard';
 import { ApprovalSurface } from './ApprovalSurface';
+import { ProfessionalConsole } from './ProfessionalConsole';
 import { useQuery } from '@tanstack/react-query';
-import { fetchApproverIdentity } from '../api/admin';
+import { fetchAccountRole } from '../api/admin';
 import { UpdateNoticeBar } from '../pwa/UpdateNotice';
 import { useUpdateReady } from '../pwa/updateStore';
 
@@ -38,19 +41,22 @@ function AdminGate() {
   return <RoleAwareSurface />;
 }
 
-// Chooses the screen from the server's answer about the account. The server refuses an approver the rest
-// of the console whatever this screen shows.
+// Chooses the screen from the server's answer about the account. The server refuses an approver or a
+// labor organizer the rest of the console whatever this screen shows.
 function RoleAwareSurface() {
   const { t } = useTranslation();
   const { adminFetch } = useAdminAuth();
   const identity = useQuery({
-    queryKey: ['admin', 'approver-identity'],
-    queryFn: () => fetchApproverIdentity(adminFetch),
+    queryKey: ['admin', 'account-role'],
+    queryFn: () => fetchAccountRole(adminFetch),
     staleTime: Infinity,
   });
 
   if (identity.isPending) return <p className="text-muted text-sm">{t('approvals.loading')}</p>;
-  return identity.data?.role === 'approver' ? <ApprovalSurface /> : <AdminDashboard />;
+  if (identity.data?.temporaryCredentials) return <OwnCredentialsFirst />;
+  if (identity.data?.role === 'approver') return <ApprovalSurface />;
+  if (identity.data?.role === 'professional') return <ProfessionalConsole />;
+  return <AdminDashboard />;
 }
 
 function OperatorUpdateNotice() {

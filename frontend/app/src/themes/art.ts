@@ -241,7 +241,7 @@ export interface NoteFoldProps {
   kind: string;
 }
 
-export type EncryptionDiagramName = 'message' | 'notify' | 'shred';
+export type EncryptionDiagramName = 'message' | 'notify' | 'shred' | 'website';
 
 export interface EncryptionDiagramCopy {
   caption: string;

@@ -26,6 +26,7 @@ interface TabsProps<T extends string> {
       }
     >
   >;
+  dimmed?: readonly T[];
   narrowStack?: boolean;
 }
 
@@ -57,15 +58,16 @@ function narrowStackClass(narrowMark: 'left' | 'right' | null): string {
   return ` max-sm:px-2 ${narrowMark === 'left' ? 'sm:pl-[var(--tab-mark-reserve)]' : 'sm:pr-[var(--tab-mark-reserve)]'}`;
 }
 
-function tabButtonClass(active: boolean, variant: 'primary' | 'secondary', narrowMark: 'left' | 'right' | null = null): string {
+function tabButtonClass(active: boolean, variant: 'primary' | 'secondary', narrowMark: 'left' | 'right' | null = null, dimmed = false): string {
+  const grayed = dimmed && !active ? ' opacity-50 grayscale' : '';
   if (variant === 'secondary') {
     return `relative flex-1 text-center font-body text-[13px] font-semibold px-3 py-1 rounded-[1px] whitespace-nowrap cursor-pointer transition-colors ${
       active ? 'bg-gold text-on-gold' : 'text-text hover:bg-gold/10'
-    }${narrowStackClass(narrowMark)}`;
+    }${narrowStackClass(narrowMark)}${grayed}`;
   }
   return `relative flex-1 text-center font-body text-[14px] md:text-[15px] font-semibold px-1 md:px-2 py-2 rounded-sm whitespace-normal md:whitespace-nowrap cursor-pointer transition-colors ${
     active ? 'bg-gold text-on-gold' : 'text-[var(--nav-fg)] hover:bg-white/10'
-  }${narrowStackClass(narrowMark)}`;
+  }${narrowStackClass(narrowMark)}${grayed}`;
 }
 
 function mobileColumns(count: number): number {
@@ -73,7 +75,7 @@ function mobileColumns(count: number): number {
   return Math.min(4, Math.ceil(count / 2));
 }
 
-export function Tabs<T extends string>({ tab, onChange, tabs, variant = 'primary', 'aria-label': ariaLabel, badges, sublabels, marks, className = '', narrowStack = false }: TabsProps<T>) {
+export function Tabs<T extends string>({ tab, onChange, tabs, variant = 'primary', 'aria-label': ariaLabel, badges, sublabels, marks, className = '', narrowStack = false, dimmed }: TabsProps<T>) {
   const buttonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   function focusAndSelect(key: T) {
@@ -124,7 +126,7 @@ export function Tabs<T extends string>({ tab, onChange, tabs, variant = 'primary
           tabIndex={tab === key ? 0 : -1}
           onClick={() => focusAndSelect(key)}
           onKeyDown={(event) => handleKeyDown(event, index)}
-          className={tabButtonClass(tab === key, variant, narrowStack && marks?.[key] ? marks[key]!.side : null)}
+          className={tabButtonClass(tab === key, variant, narrowStack && marks?.[key] ? marks[key]!.side : null, dimmed?.includes(key))}
           style={
             marks?.[key]
               ? narrowStack

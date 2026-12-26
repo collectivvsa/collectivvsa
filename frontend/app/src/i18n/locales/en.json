@@ -18,6 +18,7 @@
     "coOrganizer": "Co-organizer",
     "member": "Member",
     "operator": "Team",
+    "professional": "Labor organizer",
     "openSettings": "Change your name, avatar, or emblem"
   },
   "coOrganizer": {
@@ -192,7 +193,7 @@
         "harassment-or-abuse": "Harassment or abuse",
         "about-a-copyright-claim-against-your-post": "About a copyright claim against your post",
         "about-a-report-you-filed": "About a report you filed",
-        "contact-us": "Contact us",
+        "contact-us": "Contact",
         "collectivvsa-team-member": "{{name}} (CollectivvsA)",
         "copyright": "Copyright",
         "illegal-activity": "Illegal activity",
@@ -292,7 +293,9 @@
         "coverage-office": "Office",
         "group-key-waiting": "Waiting",
         "group-key-granted": "Granted",
-        "shown-in-each-members-conversation": "Shown in each member's conversation"
+        "shown-in-each-members-conversation": "Shown in each member's conversation",
+        "professional-organizers": "With labor organizers",
+        "professional-organizer-named": "{{name}} (labor organizer)"
       },
       "field": {
         "your-list-of-bookmarked-posts": "Your list of bookmarked posts",
@@ -634,10 +637,10 @@
         "documents-shared-only-with-verified-members_other": "The organizing team can share a document with the members it verified in person alone. Their titles and contents are sealed end to end with the Verified chat's key, locked again with key 1, and withheld from you. There are {{count}} of them.",
         "marked-by-the-organizing-team-after-a-private": "Marked by the organizing team after a private meeting. Shown to them, to other members verified in person and to you.",
         "shown-in-the-app-only-to-the-organizing-team": "Withheld here. In the app it is shown only to the organizing team and to other members verified in person.",
-        "the-case-our-team-muted-you-on-quote-it": "The case the CollectivvsA team muted you on, to quote through Contact us if you ask for a review. Cleared when the mute is lifted.",
+        "the-case-our-team-muted-you-on-quote-it": "The case the CollectivvsA team muted you on, to quote through the Contact tab if you ask for a review. Cleared when the mute is lifted.",
         "set-only-while-our-team-has-muted-you": "Set only while the CollectivvsA team has muted you, naming the case so you can quote it.",
         "whether-our-team-muted-someone-else-and-on": "Whether the CollectivvsA team muted someone else, and on which case, is stored on their record and is not shown to you.",
-        "the-reference-on-the-paused-posting-banner": "The reference on the paused-posting banner, to quote through Contact us. If the CollectivvsA team paused posting after a report, it names that case and is kept until the pause lifts. Otherwise it is made fresh each time and never stored.",
+        "the-reference-on-the-paused-posting-banner": "The reference on the paused-posting banner, to quote through the Contact tab. If the CollectivvsA team paused posting after a report, it names that case and is kept until the pause lifts. Otherwise it is made fresh each time and never stored.",
         "held-only-while-posting-is-paused": "Held only while posting is paused. Nothing is stored now.",
         "quote-this-when-you-write-to-the-copyright": "@country",
         "the-reference-is-shown-only-to-the-person-who": "The reference is shown only to the person who wrote this post, because it is what they would quote to answer the claim.",
@@ -967,7 +970,9 @@
         "your-private-key-kept-with-your-organizer-key": "Your private key, kept with your organizer key, locked by it and by its recovery code. Nobody can open it, us included.",
         "reported-by-your-app-without-when-the-organizer": "Reported by your app, without when. The organizing team sees it in your conversation with them, so they know you can read their messages and answer a meeting invitation but cannot write back yet.",
         "reported-by-your-app-once-it-has-read-the": "Reported by your app once it has read the organizing team's keys. The organizing team's own apps do not report it.",
-        "each-members-app-reports-whether-it-can-write": "Each member's app reports whether it can write to the organizing team yet, without when. Shown to that member, and to the organizing team in their conversation."
+        "each-members-app-reports-whether-it-can-write": "Each member's app reports whether it can write to the organizing team yet, without when. Shown to that member, and to the organizing team in their conversation.",
+        "every-member-can-write-to-professional-organizers": "Every member and the organizer can write to labor organizers. Each conversation is stored with the initiative, and erased when it closes or, for a member, the moment they leave. Labor organizers can read the words, filed under a code that does not name the sender. Who sent them is shown to no one, and none of it is shown to you here.",
+        "the-moment-you-last-had-the-professional-organizers-messages": "The moment you last had this conversation’s messages in view, kept so its new-message count clears for you. It is listed on the first message of the conversation, and nobody else is given it, not the organizer, not the labor organizers and not the CollectivvsA team."
       },
       "agreements": {
         "organizerDescription": "The app stores which member agreed with each post, but never sends those identities to anyone, including you. Only totals are shown.",
@@ -1162,7 +1167,7 @@
         "description": {
           "base": "Posts you reported to the CollectivvsA team for review appear here. Only your own reports are shown, and the reporter’s identity is never revealed to anyone.",
           "leaveNote": "If you leave, your reports are erased immediately.",
-          "tail": "The CollectivvsA team reviews each report through an opaque handle and sees only the reported text and your reason, never who reported it, who wrote it, or which initiative it belongs to. If the CollectivvsA team asked you about a report, those messages are listed under “Contact us” rather than here."
+          "tail": "The CollectivvsA team reviews each report through an opaque handle and sees only the reported text and your reason, never who reported it, who wrote it, or which initiative it belongs to. If the CollectivvsA team asked you about a report, those messages are listed under “Contact” rather than here."
         },
         "note": {
           "count_one": "{{count}} report.",
@@ -1178,15 +1183,18 @@
       },
       "support": {
         "description": {
-          "base": "Your ‘Contact us’ conversation with the CollectivvsA team, and any conversation about a single post, such as a follow-up on a report or a notice that a post of yours was withheld. Each member, the organizer too, has their own, erased when the initiative closes.",
+          "base": "Your ‘Contact’ conversation with the CollectivvsA team, and any conversation about a single post, such as a follow-up on a report or a notice that a post of yours was withheld. Each member, the organizer too, has their own, erased when the initiative closes.",
           "leaveNote": "If you leave, your conversation is erased immediately.",
-          "tail": "You see only your own conversation. The CollectivvsA team sees only the message text and an opaque conversation handle, never your identity, username, employer, or initiative."
+          "tail": "You see only your own conversation. The CollectivvsA team sees only the message text and an opaque conversation handle, never your identity, username, employer, or initiative.",
+          "professional": "Your conversation with labor organizers is listed here too. They see only the message text and an opaque conversation handle, and the CollectivvsA team is not shown it."
         },
-        "emptyNote": "You have not sent any Contact us messages yet.",
-        "othersTitle": "Everyone else’s Contact us messages",
+        "emptyNote": "You have not sent any Contact messages yet.",
+        "othersTitle": "Everyone else’s Contact messages",
         "ownTitle": "Your conversation",
         "teamNoteTitle": "The CollectivvsA team’s private note",
-        "title": "Contact us"
+        "title": "Contact",
+        "professionalTitle": "Your conversation with labor organizers",
+        "othersProfessionalTitle": "Everyone else’s messages to labor organizers"
       },
       "room": {
         "countNote_one": "{{count}} message.",
@@ -1231,7 +1239,8 @@
         "who": {
           "you": "You",
           "organizer": "Organizer",
-          "collectivvsaTeam": "CollectivvsA team"
+          "collectivvsaTeam": "CollectivvsA team",
+          "professionalOrganizer": "Labor organizer"
         },
         "kind": {
           "message": "message",
@@ -1691,7 +1700,7 @@
     "accept": "I accept",
     "acceptCtaBusy": "Recording...",
     "ifYouDoNotAgree": "If you would rather not accept, choose Not now and then leave this initiative from Settings. Leaving erases your own data immediately. This prompt comes back until you accept or leave.",
-    "askUs": "If you have questions or concerns about these documents, choose Not now and write to us from Contact us. We will answer, and this prompt waits until you decide.",
+    "askUs": "If you have questions or concerns about these documents, choose Not now and write to us from the Contact tab. We will answer, and this prompt waits until you decide.",
     "errorGeneric": "That could not be recorded ({{code}}). Try again.",
     "staleBundle": "This page is running an older version of the app, so it is showing the previous documents. Reload to read the current ones, then accept.",
     "reloadCta": "Reload",
@@ -1716,7 +1725,7 @@
         ],
         "bullets": [
           "Compare pay, raise concerns, run polls, plan meetings and actions, and gauge support for a union.",
-          "Not for illegal activity, harassment or threats. Any member can report a post that crosses the line, and raise anything else with the CollectivvsA team through Contact us.",
+          "Not for illegal activity, harassment or threats. Any member can report a post that crosses the line, and raise anything else with the CollectivvsA team through the Contact tab.",
           "Nothing you post is public. Each group shows how people join it before you join, and tells its members in the feed if that ever changes."
         ],
         "details": {
@@ -1819,7 +1828,7 @@
           "What members write is encrypted on their own devices, so it stays within the group, and the CollectivvsA team cannot read it. Usernames and contact details are encrypted too."
         ],
         "bullets": [
-          "Day to day, the CollectivvsA team sees only reported posts, as the reporter's app sends them, Contact us messages, follow-ups about a report or a withheld post, and platform-wide totals. None of it shows us who you are or which group you're in.",
+          "Day to day, the CollectivvsA team sees only reported posts, as the reporter's app sends them, messages sent to it in the Contact tab, follow-ups about a report or a withheld post, and platform-wide totals. None of it shows us who you are or which group you're in.",
           "When a post is reported, we can remove it, mute its author or put the group on a safety freeze while we review. If we mute you or freeze your group, you're told, with a case reference you can quote to ask us for a review.",
           "Closing an initiative destroys the <k>keys</k> we hold, and after that nothing the group wrote can be read by anyone, members' own devices included."
         ],
@@ -1827,7 +1836,7 @@
           "paras": [
             "Database permissions enforce these limits. The account the CollectivvsA team uses cannot read usernames, contact details or how far anyone has read. Only a separate notification component can unlock a contact, and only while it is sending you a notification.",
             "When a post is reported, we can also withhold it under a copyright notice, or remove its author from the group.",
-            "Lawful access is tightly restricted. It can reach only data that still exists, only with valid legal process and internal approvals, and every use is written to a tamper-evident audit log. What members write in their group is end-to-end encrypted, so it could be produced only in a form nobody here can read. The exceptions are what the CollectivvsA team can already read: the group's title, Contact us messages, and a reported post as the reporter's app sent it. Content made unreadable by key destruction cannot be recovered or handed over to anyone.",
+            "Lawful access is tightly restricted. It can reach only data that still exists, only with valid legal process and internal approvals, and every use is written to a tamper-evident audit log. What members write in their group is end-to-end encrypted, so it could be produced only in a form nobody here can read. The exceptions are what the CollectivvsA team can already read: the group's title, messages sent to it in the Contact tab, and a reported post as the reporter's app sent it. Content made unreadable by key destruction cannot be recovered or handed over to anyone.",
             "Organizers cannot undo a mute the CollectivvsA team applies, even when an organizer is the one muted. It works the other way too: a mute set by the organizer or a co-organizer can only be changed by them.",
             "A safety freeze pauses posting, leaving and closing while the CollectivvsA team looks into a safety or abuse report, and every member sees a notice that the group is paused. A legal hold is a separate process that preserves specific records when the law requires it. Neither one means a report was proved true, and neither sends anything to law enforcement automatically."
           ]
@@ -1875,22 +1884,22 @@
         "id": "transparency",
         "heading": "See for yourself",
         "paras": [
-          "Every initiative has a Data tab where you can see what the app stores, item by item. It also confirms that the sensitive details you might worry about, such as your work email, are not stored."
+          "Every initiative has a Data tab where you can see what the app stores, item by item. The code behind it all is public, and what the website sends your browser can be matched to it."
         ],
         "bullets": [
           "Each item says whether it is stored, whether anyone authorized can read it, and whether you can see it, so you know what exists even when it is not yours to see.",
           "Open any <k>key</k> to see everything it protects in one list, so you know exactly what becomes unreadable when that key is destroyed.",
           "Everything that would be erased if you left the initiative is clearly marked.",
-          "Our rule is simple: if the app's database holds something about you, the Data tab lists it, even when the value itself has to stay hidden.",
-          "The app's code is public, and each release publishes a fingerprint of every file the website sends, which changes if the file is altered in any way. The fingerprints are a way to check that your browser gets exactly the publicly auditable code."
+          "Our rule is simple: if the app's database holds something about you, the Data tab lists it, even when the value itself has to stay hidden."
         ],
+        "callout": "The app's code is public, and each release publishes a fingerprint of every file the website sends, which changes if the file is altered in any way. The fingerprints are a way to check that your browser gets exactly the publicly auditable code.",
         "details": {
           "paras": [
             "Every row shows how its data is protected: a key for encrypted values, a one-way arrow for fingerprints that cannot be reversed, and a cog for the app's working data.",
             "If a value is not yours to see, the server never sends it to your browser. It is left out, not hidden in the page, so developer tools cannot uncover it.",
-            "You can page through any list to its last record, and every section shows its true total. The Data tab also describes what sits outside the initiative's own records, such as request logs, short-lived safety counters and platform-wide totals, and flags the records that follow their own retention rules after an initiative closes.",
-            "The fingerprints are SHA-256 hashes. The list of files and their fingerprints is in the public repository on GitHub, with a script that compares it with what the site sends your computer, and another that rebuilds the website from the public code and compares every file. A check covers what the site sends to the computer that runs it, at that moment."
-          ]
+            "You can page through any list to its last record, and every section shows its true total. The Data tab also describes what sits outside the initiative's own records, such as request logs, short-lived safety counters and platform-wide totals, and flags the records that follow their own retention rules after an initiative closes."
+          ],
+          "callout": "The fingerprints are SHA-256 hashes. The list of files and their fingerprints is in the public repository on GitHub, with a script that compares it with what the site sends your computer, and another that rebuilds the website from the public code and compares every file. A check covers what the site sends to the computer that runs it, at that moment."
         }
       },
       {
@@ -2012,13 +2021,83 @@
           "lockedForGood": "Locked for good",
           "nobodyCanOpenIt": "nobody can open it"
         }
+      },
+      "website": {
+        "caption": "The website is built from the app's public code, and each file it sends you can be matched to its published fingerprint.",
+        "steps": [
+          {
+            "title": "The code is public",
+            "note": "anyone can read it"
+          },
+          {
+            "title": "Every file is fingerprinted",
+            "note": "published with each release"
+          },
+          {
+            "title": "The same files arrive",
+            "note": "the fingerprints match"
+          }
+        ],
+        "words": {
+          "thePublicCode": "The public code",
+          "theWebsite": "The website",
+          "yourPhone": "Your phone",
+          "buildsIt": "builds it",
+          "sendsItsFiles": "sends its files",
+          "aFile": "A file",
+          "itsFingerprint": "Its fingerprint",
+          "theSame": "The same",
+          "theFileYouGet": "The file you get",
+          "theSameFile": "The same file",
+          "hasTheSameFingerprint": "has the same fingerprint",
+          "aChangedFile": "A changed file",
+          "hasADifferentOne": "has a different one"
+        }
       }
     }
   },
   "admin": {
+    "credentials": {
+      "firstHeading": "Choose your own password and authenticator",
+      "firstIntro": "The password and code you just used were set up for you, so someone else knows them. Choose your own, and those stop working.",
+      "givenPasswordLabel": "The password you signed in with",
+      "currentPasswordLabel": "Current password",
+      "currentCodeLabel": "Current code from your app",
+      "newPasswordLabel": "New password",
+      "newPasswordHint": "At least {{min}} characters. A password manager can make one for you.",
+      "repeatLabel": "New password again",
+      "scanHeading": "Your authenticator app",
+      "scanIntro": "Scan this with the app. It adds a new entry with today’s date in its name.",
+      "scanAlt": "QR code to scan with an authenticator app",
+      "scanError": "Couldn’t make a code to scan.",
+      "scanRetry": "Try again",
+      "openInApp": "Open in the app on this device",
+      "keyLabel": "Or type this key into the app:",
+      "newCodeLabel": "Code the app shows for the new entry",
+      "afterNote": "Saving signs this account out everywhere, here too. Then sign in with the new ones.",
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "settingsHeading": "Password and authenticator",
+      "settingsIntro": "Change either one here. You need your current password and a current code.",
+      "changePassword": "Change password",
+      "changeAuthenticator": "Change authenticator",
+      "savedPassword": "Saved. Sign in with your new password and the next code from your app.",
+      "savedAuthenticator": "Saved. Sign in with the next code from the new entry in your app. Then you can delete the old entry.",
+      "errorMissing": "Fill in every field.",
+      "errorSixDigits": "A code has 6 digits.",
+      "errorShort": "Use at least {{min}} characters.",
+      "errorMismatch": "The two new passwords are not the same.",
+      "errorSame": "Choose a password that is not the current one.",
+      "errorGiven": "That is not the password you signed in with.",
+      "errorCurrent": "The current password or code was not accepted. A code works once, so you may need the next one.",
+      "errorNewCode": "That code was not accepted. Use the one for the new entry, or wait for the next.",
+      "errorExpired": "That took too long, so there is a new code to scan. Delete the entry you just added.",
+      "error": "Couldn’t save. Please try again."
+    },
     "login": {
-      "heading": "Operator sign-in",
-      "subheading": "Enter your operator username, password, and authenticator code.",
+      "heading": "Console sign-in",
+      "subheading": "Enter your username, password, and authenticator code.",
       "usernameLabel": "Username",
       "passwordLabel": "Password",
       "totpLabel": "Authenticator code",
@@ -2217,10 +2296,10 @@
       "get_admin_operator_chat_references": "Lists team-chat messages that reply to or @mention the signed-in operator since they last cleared that note. It only ever answers for the caller.",
       "post_admin_operator_chat_references_dismiss": "Clears the signed-in operator's note of replies and mentions by moving their mark to now. There is one mark per operator, so the whole note clears at once.",
       "post_admin_operator_chat_search": "Searches the team chat, newest first, up to 5,000 messages per request. Nothing about a search is stored.",
-      "get_admin_profile": "Loads the signed-in account's own profile: support name, avatar, emblem colors, real name and contact email. Operators and approvers can both reach it.",
-      "patch_admin_profile": "An operator or an approver updates their own profile, changing only the fields sent. The support name and avatar show to members on support replies. The real name and contact email appear only on the Team tab.",
-      "get_admin_notification_settings": "Loads the signed-in operator's own notification email and the emails they chose. Approvers are refused.",
-      "put_admin_notification_settings": "An operator saves their own notification email, whether they want an email for each Contact us conversation that starts waiting and for each newly reported post, and the hour and time zone of a daily summary. Approvers are refused.",
+      "get_admin_profile": "Loads the signed-in account's own profile: support name, avatar, emblem colors, real name and contact email. Operators, approvers and labor organizers can all reach it.",
+      "patch_admin_profile": "An operator, an approver or a labor organizer updates their own profile, changing only the fields sent. The support name and avatar show to members on replies. The real name and contact email appear only on the Team tab.",
+      "get_admin_notification_settings": "Loads the signed-in account's own notification email and the emails it chose. Approvers are refused.",
+      "put_admin_notification_settings": "An operator saves their own notification email, whether they want an email for each Contact conversation that starts waiting and for each newly reported post, and the hour and time zone of a daily summary. A labor organizer's emails and summary cover only members' conversations with them. Approvers are refused.",
       "get_admin_queue_counts": "Returns the badge totals the console polls every 15 seconds: open reports, support conversations awaiting a reply, initiatives under legal hold, and authors of withheld posts waiting for an answer. It returns totals only and is not access-logged.",
       "get_admin_request_log": "Lists the server's calls one by one from its log, newest first, a page at a time: public pages, sign-in starts and errors only.",
       "get_admin_request_log_hourly": "Counts what signed-in members and organizers do, per hour and per kind of call, for the last 7 days. No exact times.",
@@ -2242,8 +2321,8 @@
       "post_admin_reports_ref_unmute_author": "An operator lifts the operator team's mute on the author of a reported post, so they can post again. It works on any case, resolved or not, and is refused while the initiative is frozen, under a legal hold or closing.",
       "get_admin_reports_clusters": "Groups reported posts by anonymous author or by initiative, with a count per status and the clusters that need attention first. It lets an operator pick a cluster instead of scrolling the queue, and shows only opaque references.",
       "get_admin_support": "Lists the support inbox, conversations awaiting a reply first, then the most recent. Each one is an opaque handle with no member or initiative attached.",
-      "post_admin_support_avatar": "Saves an uploaded picture as the account's avatar in the chosen color. The server regenerates the tile from the picture rather than trusting the browser's copy. Operators and approvers can both use it.",
-      "post_admin_support_avatar_preview": "An operator or an approver uploads a picture and gets back one silhouette tile per app color to choose from. Nothing is stored.",
+      "post_admin_support_avatar": "Saves an uploaded picture as the account's avatar in the chosen color. The server regenerates the tile from the picture rather than trusting the browser's copy. Every kind of account can use it.",
+      "post_admin_support_avatar_preview": "An operator, an approver or a labor organizer uploads a picture and gets back one silhouette tile per app color to choose from. Nothing is stored.",
       "get_admin_support_handle": "Loads a page of one support conversation, decrypted for the operator. It shows the text, never who wrote it or which initiative it came from.",
       "post_admin_support_handle_messages_id_delete": "An operator deletes one of their own support replies. A reply written by another operator cannot be deleted, and gets the same not-found answer.",
       "post_admin_support_handle_messages_id_edit": "An operator edits one of their own support replies, and the member sees it marked as edited. Another operator's reply cannot be edited, and edits are refused while the initiative is closing.",
@@ -2252,7 +2331,7 @@
       "post_admin_support_handle_reply": "An operator replies in a member's support conversation, under their support name and avatar. It is refused while the initiative is closing.",
       "post_admin_support_handle_search": "Searches the one support conversation an operator has open, up to 2,000 messages per request. There is no search across conversations, and nothing about a search is stored.",
       "get_admin_system": "Loads the System health panel: whether the API reaches the database and Redis, the two background queues, the running version and uptime, and the response counts by route shown here. The Overview tab polls it every 15 seconds.",
-      "get_admin_team": "Lists every operator and approver account for the Team tab, offboarded ones included, with support identity, real name, contact email and role. Approvers cannot open it.",
+      "get_admin_team": "Lists every operator, approver and labor organizer account for the Team tab, offboarded ones included, with support identity, real name, contact email and role. Only operators can open it.",
       "post_auth_email_confirm": "Finishes a Work email confirmation by checking the code we sent, with five attempts per code. Only after a correct code does it check whether that address already has a seat, then sends a new member on to choose a login or an existing one to sign in.",
       "post_auth_email_sent_start": "Starts a Work email confirmation by a message the person sends. It makes four verification words for the initiative, valid for 30 minutes, and takes no address and sends no email.",
       "post_auth_email_sent_confirm": "Finishes it by checking the message the person sent: the signature their employer's mail system added, the sender's address and the verification words, with five attempts per set of words. Only after that does it check whether the address already has a seat, then sends a new member on to choose a login or an existing one to sign in. A blocked address gets the same answer as a message that could not be confirmed.",
@@ -2432,10 +2511,10 @@
       "get_readyz": "Answers 200 when the database and Redis both respond, and 503 when either doesn't. The app never calls it. It is for deploy checks and monitoring.",
       "get_robots_txt": "Tells search engines and AI crawlers that nothing on this address is for them. It answers everyone with the same two lines, and the app never calls it.",
       "get_support_avatar_id": "Serves an operator's custom avatar picture, which members see beside that operator's support replies. Anyone can load it without signing in, and requests are limited per IP.",
-      "get_support_messages": "A member, the organizer included, loads a page of their own Contact us thread with the operator team. The thread is found from the session, never from anything the client names.",
-      "post_support_messages": "A member, the organizer included, sends a message in their own Contact us thread, which is created on first use. A mute, a freeze or a legal hold does not block it, but a closing initiative does.",
-      "post_support_messages_id_delete": "A member deletes one of their own messages in their Contact us thread, never a reply from the operator team. It is refused while the initiative is frozen, under a legal hold or closing.",
-      "post_support_messages_id_edit": "A member edits one of their own messages in their Contact us thread, never a reply from the operator team. It is refused while the initiative is frozen, under a legal hold or closing.",
+      "get_support_messages": "A member, the organizer included, loads a page of their own Contact thread with the operator team. The thread is found from the session, never from anything the client names.",
+      "post_support_messages": "A member, the organizer included, sends a message in their own Contact thread, which is created on first use. A mute, a freeze or a legal hold does not block it, but a closing initiative does.",
+      "post_support_messages_id_delete": "A member deletes one of their own messages in their Contact thread, never a reply from the operator team. It is refused while the initiative is frozen, under a legal hold or closing.",
+      "post_support_messages_id_edit": "A member edits one of their own messages in their Contact thread, never a reply from the operator team. It is refused while the initiative is frozen, under a legal hold or closing.",
       "get_support_report_threads": "Lists a member's own follow-up threads, newest activity first, up to 50, each with its unread count. A thread is either the operator team's question about a post they reported or the notice that one of their posts was withheld.",
       "get_support_report_threads_handle": "Loads a page of one of the member's own follow-up threads. A thread that is not theirs answers 404, the same as one that does not exist.",
       "post_support_report_threads_handle_messages": "A member replies in one of their own follow-up threads. A thread that is not theirs answers 404, and a closing initiative refuses it, but a freeze or legal hold does not.",
@@ -2538,7 +2617,47 @@
       "put_initiatives_id_group_keys_mine": "A member's app stores its own copies of the group key, locked so only that member's device can open them, once it has checked where each came from. Only the member's own row.",
       "put_initiatives_id_group_keys_advance_request": "A member's app that holds the group key asks in advance for the next one, with the same proof of the unlock words it would send after a renewal, so the app that renews the key can leave it a copy at once. Only the member's own row.",
       "get_initiatives_id_group_keys_advance_requests": "When a new group key is due, the app about to make it reads the other members' requests made in advance, checks each proof itself, and leaves a copy of the new key for each one that checks. Shown only to an app holding the current key while the renewal is due.",
-      "put_initiatives_id_team_write_state": "A member's app reports whether it can write to the organizing team yet, yes or no, kept under the content key without a time. The organizing team sees it in that member's conversation. Refused while the initiative is frozen, under a legal hold or closing."
+      "put_initiatives_id_team_write_state": "A member's app reports whether it can write to the organizing team yet, yes or no, kept under the content key without a time. The organizing team sees it in that member's conversation. Refused while the initiative is frozen, under a legal hold or closing.",
+      "get_admin_me": "Tells the console which kind of account is signed in, an operator, an approver or a labor organizer, and whether it still has to choose its own password and authenticator secret, so it shows the right screen. The server decides what each may reach, whatever is shown.",
+      "post_admin_credentials": "Replaces the signed-in account's own password, authenticator secret or both, and ends every session it has. It takes the current password and, once the account has its own, a current code.",
+      "post_admin_credentials_authenticator": "Makes a new authenticator secret for the signed-in account and shows it once. Nothing is replaced until a code from it is typed back, within 15 minutes.",
+      "get_admin_professional_chat": "Loads a page of the labor organizers' own chat, newest first, with each author's support name, avatar and side. Operators cannot open it.",
+      "post_admin_professional_chat": "A labor organizer posts in the labor organizers' own chat, optionally as a reply. Any @name in it raises a note for that person.",
+      "post_admin_professional_chat_search": "Searches the labor organizers' own chat, newest first, up to 5,000 messages per request. Nothing about a search is stored.",
+      "get_admin_professional_chat_people": "Lists who can be named with @ in the labor organizers' own chat: support names and avatars only, never a real name or an email address.",
+      "get_admin_professional_chat_references": "Lists messages in the labor organizers' own chat that reply to or @mention the signed-in account since it last cleared that note. It only ever answers for the caller.",
+      "post_admin_professional_chat_references_dismiss": "Clears the signed-in account's note of replies and mentions in the labor organizers' own chat by moving its mark to now.",
+      "get_admin_professional_chat_bookmarks": "Lists the bookmarks the signed-in account sees in the labor organizers' own chat: every shared one plus its own private ones.",
+      "get_admin_professional_chat_id": "Loads one message of the labor organizers' own chat, to show what a reply quotes. A message of another chat answers as if it did not exist.",
+      "get_admin_professional_chat_id_replies": "Lists the direct replies to one message of the labor organizers' own chat, oldest first, up to 500.",
+      "patch_admin_professional_chat_id": "A labor organizer edits their own message in the labor organizers' own chat. Mentions are worked out again, so removing a name withdraws the note it raised.",
+      "delete_admin_professional_chat_id": "A labor organizer deletes one of their own messages in the labor organizers' own chat. Replies to it lose their link to it.",
+      "post_admin_professional_chat_id_bookmark": "Adds or renames a bookmark on a message of the labor organizers' own chat, private or shared with everyone in it. Only one shared bookmark there can be high priority.",
+      "post_admin_professional_chat_id_bookmark_delete": "Removes a bookmark from a message of the labor organizers' own chat. A private one can be removed only by its owner, and a shared one by anyone in it.",
+      "get_admin_shared_chat": "Loads a page of the chat operators and labor organizers share, newest first, with each author's support name, avatar and side. Both sides can open it.",
+      "post_admin_shared_chat": "An operator or a labor organizer posts in the chat operators and labor organizers share, optionally as a reply. Any @name in it raises a note for that person.",
+      "post_admin_shared_chat_search": "Searches the chat operators and labor organizers share, newest first, up to 5,000 messages per request. Nothing about a search is stored.",
+      "get_admin_shared_chat_people": "Lists who can be named with @ in the chat operators and labor organizers share: support names and avatars only, never a real name or an email address.",
+      "get_admin_shared_chat_references": "Lists messages in the chat operators and labor organizers share that reply to or @mention the signed-in account since it last cleared that note. It only ever answers for the caller.",
+      "post_admin_shared_chat_references_dismiss": "Clears the signed-in account's note of replies and mentions in the chat operators and labor organizers share by moving its mark to now.",
+      "get_admin_shared_chat_bookmarks": "Lists the bookmarks the signed-in account sees in the chat operators and labor organizers share: every shared one plus its own private ones.",
+      "get_admin_shared_chat_id": "Loads one message of the chat operators and labor organizers share, to show what a reply quotes. A message of another chat answers as if it did not exist.",
+      "get_admin_shared_chat_id_replies": "Lists the direct replies to one message of the chat operators and labor organizers share, oldest first, up to 500.",
+      "patch_admin_shared_chat_id": "An operator or a labor organizer edits their own message in the chat operators and labor organizers share. Mentions are worked out again, so removing a name withdraws the note it raised.",
+      "delete_admin_shared_chat_id": "An operator or a labor organizer deletes one of their own messages in the chat operators and labor organizers share. Replies to it lose their link to it.",
+      "post_admin_shared_chat_id_bookmark": "Adds or renames a bookmark on a message of the chat operators and labor organizers share, private or shared with everyone in it. Only one shared bookmark there can be high priority.",
+      "post_admin_shared_chat_id_bookmark_delete": "Removes a bookmark from a message of the chat operators and labor organizers share. A private one can be removed only by its owner, and a shared one by anyone in it.",
+      "get_admin_professional_status": "Tells a labor organizer whether members can write to them yet, and how many conversations are waiting for a reply.",
+      "get_admin_professional_conversations": "Lists members' conversations with labor organizers, those awaiting a reply first. Each one is an opaque handle with no member or initiative attached. Operators cannot open it.",
+      "get_admin_professional_conversations_handle": "Loads a page of one conversation with a member, decrypted for the labor organizer. It shows the text, never who wrote it or which initiative it came from.",
+      "post_admin_professional_conversations_handle_search": "Searches the one conversation a labor organizer has open, up to 2,000 messages per request. There is no search across conversations, and nothing about a search is stored.",
+      "post_admin_professional_conversations_handle_reply": "A labor organizer replies to a member, under their support name and avatar. It is refused while the initiative is closing, and wherever members cannot write to labor organizers yet.",
+      "post_admin_professional_conversations_handle_messages_id_edit": "A labor organizer edits one of their own replies, and the member sees it marked as edited. Another's reply cannot be edited, and edits are refused while the initiative is closing.",
+      "post_admin_professional_conversations_handle_messages_id_delete": "A labor organizer deletes one of their own replies. A reply written by another cannot be deleted, and gets the same not-found answer.",
+      "get_support_professional_messages": "A member, the organizer included, loads a page of their own conversation with labor organizers. It is found from the session, never from anything the client names.",
+      "post_support_professional_messages": "A member, the organizer included, writes to the labor organizers in their own conversation, which is created on first use. It is refused while that feature is off and while the initiative is closing.",
+      "post_support_professional_messages_id_edit": "A member edits one of their own messages to the labor organizers, never a reply. It is refused while the initiative is frozen, under a legal hold or closing.",
+      "post_support_professional_messages_id_delete": "A member deletes one of their own messages to the labor organizers, never a reply. It is refused while the initiative is frozen, under a legal hold or closing."
     }
   },
   "createInitiative": {
@@ -3456,19 +3575,19 @@
   "frozenBanner": {
     "heading": "This initiative is temporarily under review",
     "body": "A platform moderator has temporarily paused all posting. This usually happens while the CollectivvsA team reviews a report. It does not mean the report has been proven true, and nothing is automatically sent to law enforcement. Contact us and we'll help sort it out.",
-    "contactCta": "Go to Contact us",
+    "contactCta": "Go to Contact",
     "caseReference": "Case reference:",
-    "caseReferenceHint": "Quote it if you write to us through Contact us."
+    "caseReferenceHint": "Quote it if you write to us through the Contact tab."
   },
   "mutedBanner": {
     "heading": "Your posting access is paused",
     "byGroup": "The organizer or a co-organizer muted you. Only the organizer or a co-organizer can restore your posting. The CollectivvsA team cannot change their decision.",
-    "byTeam": "The CollectivvsA team muted you. You can ask us to review this decision through Contact us.",
-    "byBoth": "The organizer or a co-organizer muted you, and so did the CollectivvsA team. You can post again only when both mutes are lifted. Only the organizer or a co-organizer can lift theirs, and you can ask the CollectivvsA team to review its decision through Contact us.",
+    "byTeam": "The CollectivvsA team muted you. You can ask us to review this decision through the Contact tab.",
+    "byBoth": "The organizer or a co-organizer muted you, and so did the CollectivvsA team. You can post again only when both mutes are lifted. Only the organizer or a co-organizer can lift theirs, and you can ask the CollectivvsA team to review its decision through the Contact tab.",
     "body": "Only posting to the feed is paused. You can still read everything, vote on polls, pledge support, RSVP to meetings, check in, and contact the CollectivvsA support team.",
-    "contactCta": "Go to Contact us",
+    "contactCta": "Go to Contact",
     "caseReference": "Case reference:",
-    "caseReferenceHint": "Quote it when you ask us for a review through Contact us."
+    "caseReferenceHint": "Quote it when you ask us for a review through the Contact tab."
   },
   "strikeChangedBanner": {
     "heading": "The strike you committed to changed",
@@ -3687,9 +3806,9 @@
     "mutedError": "Your posting access is paused."
   },
   "support": {
-    "tabsLabel": "Contact us sections",
-    "tabOwn": "Your messages",
-    "tabOwnWho": "You and the CollectivvsA team",
+    "tabsLabel": "Contact sections",
+    "tabOwn": "CollectivvsA team",
+    "tabOwnWho": "Questions, bugs, and ideas",
     "tabReports": "Reports and claims",
     "tabReportsWho": "Posts you reported, and claims about yours",
     "reportsEmpty": "Nothing here yet. If the CollectivvsA team needs more about something you reported, or a copyright claim is made about one of your posts, the conversation appears here.",
@@ -3704,7 +3823,7 @@
     "takedownWithheldOn": "Access was disabled on {{date}}",
     "takedownIntro": "This conversation is about this claim only. Nothing you have written to the CollectivvsA team elsewhere is attached to it, and they cannot see your username, your initiative or your work email domain here either.",
     "reportsReason": "Reported as: {{reason}}",
-    "tab": "Contact us",
+    "tab": "Contact",
     "heading": "Contact us",
     "intro": "Questions, bugs, or ideas? Message the CollectivvsA team here. We'll reply in this window.",
     "teamNote": "We're a small team building tools that help workers connect, organize, and act together. We read every message and reply as soon as we can. Thanks for bearing with us if it takes a little while.",
@@ -3760,6 +3879,59 @@
       "notFound": "This conversation no longer exists. It may have been erased when the member left or the initiative closed.",
       "openNextWaiting": "Open the next conversation awaiting a reply"
     }
+  },
+  "professional": {
+    "tab": "Labor organizers",
+    "tabWho": "You and an organizer from outside your group",
+    "tabSoon": "Not available yet",
+    "heading": "Labor organizers",
+    "intro": "Questions about organizing your workplace? Write to someone who helps workers organize. They'll reply in this window.",
+    "whoNote": "Labor organizers are not part of your group or of CollectivvsA. What you write here goes to them, and the CollectivvsA team is not shown this conversation.",
+    "identityWarning": "Labor organizers see only a random handle and what you write, not your member profile, username, initiative, or work email domain. Whether to include identifying details is entirely up to you.",
+    "composeLabel": "Message the labor organizers",
+    "composePlaceholder": "Ask how to begin, who to talk to first, what to expect…",
+    "empty": "No messages yet. Send one and a labor organizer will reply here.",
+    "senderNamed": "{{name}} (labor organizer)",
+    "senderPlain": "Labor organizer",
+    "soonHeading": "Not available yet",
+    "soonBody": "No labor organizers are on CollectivvsA yet. When they are, every member will be able to write to them here. This is how it will look."
+  },
+  "professionalConsole": {
+    "title": "Labor organizers",
+    "tabsLabel": "Console sections",
+    "tabConversations": "Members",
+    "tabOwnChat": "Colleagues",
+    "tabShared": "CollectivvsA",
+    "tabSettings": "Settings",
+    "notOpen": "Members cannot write to labor organizers yet. When that opens, their conversations will appear here.",
+    "empty": "No conversations yet.",
+    "loadError": "Couldn't load the conversations.",
+    "ownNote": "A private chat for labor organizers. Neither the CollectivvsA team nor members are shown it. Copy a conversation's link and paste it here so your colleagues can open it.",
+    "copyLinkTitle": "Copy a link to this conversation for the chat with your colleagues",
+    "ownPlaceholder": "Message your colleagues… (⌘/Ctrl+Enter to send)",
+    "chatSearch": "Search this chat",
+    "chatEmpty": "No messages yet. Start the conversation.",
+    "sharedNote": "You and the CollectivvsA team share this chat. Ask here how the app works, or tell us what is missing. Members never see it.",
+    "sharedNoteOperator": "Labor organizers read this chat too. It is the place for their questions about the app. Cases belong in the team chat, which they cannot open. Members see neither.",
+    "sharedPlaceholder": "Message everyone in this chat… (⌘/Ctrl+Enter to send)",
+    "chatTabsLabel": "Chat sections",
+    "chatTabTeam": "Operator team",
+    "chatTabTeamWho": "Operators only",
+    "chatTabShared": "Labor organizers",
+    "chatTabSharedWho": "Operators and labor organizers",
+    "bookmarks": {
+      "scopeShared": "Everyone in this chat",
+      "isSharedNote": "Shared. Everyone in this chat can see, change, or remove this bookmark.",
+      "highPriorityHint": "Only one shared bookmark can have high priority in this chat. This replaces the previous one."
+    },
+    "identityIntro": "Members see this name and avatar above your replies as “Name (labor organizer)”. Labor organizers and the CollectivvsA team see them beside your messages in the chats. None of them ever sees your login.",
+    "emblemNote": "Every labor organizer wears this torch, so members can tell you from the CollectivvsA team and from the organizers of their own group. You can choose its colors.",
+    "emblemColorLabel": "Torch color",
+    "emblemSecondaryColorLabel": "Flame color",
+    "contactHeading": "Your contact details",
+    "contactIntro": "Your real name and contact email are shown to the CollectivvsA team, so they can reach you. Members and other labor organizers never see them.",
+    "notifyWaiting": "When a conversation with a member starts waiting for a reply",
+    "notifySummary": "A summary once a day: conversations with members waiting for a reply, and how many are new in the last 24 hours"
   },
   "report": {
     "reportCta": "Report",
@@ -3931,7 +4103,7 @@
       "recordCounterNotice": "Record a counter-notification",
       "statusRestored": "The post is back. Members can read it again.",
       "statusCounterNoticeRecorded": "Counter-notification recorded. The post will not be deleted while this is on file.",
-      "statusAuthorNotified": "Post withheld. We told the author in their Contact-us thread and gave them the reference to quote.",
+      "statusAuthorNotified": "Post withheld. We told the author in their Contact thread and gave them the reference to quote.",
       "statusAuthorNotNotified": "Post withheld, but we could not reach the author. Check before relying on the notification having been sent.",
       "errorCopyrightRemove": "This is a copyright report, so removing is not available. Withhold the post instead, which keeps it recoverable.",
       "muteAuthor": "Mute the author. Only operators can reverse it.",
@@ -4021,7 +4193,8 @@
       "author": "Author cluster",
       "initiative": "Initiative cluster",
       "organizer": "Organizer cluster",
-      "support": "Support conversation"
+      "support": "Support conversation",
+      "member": "Member conversation"
     }
   },
   "requestLog": {
@@ -4057,7 +4230,7 @@
     "jumpTo": "Scroll to: {{section}}"
   },
   "team": {
-    "note": "Everyone on the operator team appears here. Names and contact emails are visible only to other operators, never to members. Add your details in the Settings tab.",
+    "note": "Everyone with an account in this console appears here. Real names and contact emails are visible only to operators, never to members. Add your details in the Settings tab.",
     "empty": "No operator accounts yet.",
     "loadError": "Couldn't load the operator team. Check your connection and try again.",
     "roleApprover": "Approver",
@@ -4072,7 +4245,9 @@
     "contactEmailPlaceholder": "you@example.org",
     "save": "Save contact details",
     "saving": "Saving…",
-    "saveError": "Couldn't save. Please try again."
+    "saveError": "Couldn't save. Please try again.",
+    "roleProfessional": "Labor organizer",
+    "roleProfessionalNote": "Answers members' questions about organizing. This account sees those conversations and two chats, its own and the one shared with operators, and nothing else in the console. Operators cannot open those conversations or that private chat."
   },
   "demo": {
     "heading": "Try CollectivvsA",
@@ -4095,9 +4270,9 @@
     "intro": "Emails to you about work waiting in this console. They never name a group, a member or a post: only what is waiting, with a link here.",
     "emailLabel": "Send them to",
     "emailPlaceholder": "you@example.com",
-    "contactUs": "When a Contact us conversation starts waiting for a reply",
+    "contactUs": "When a Contact conversation starts waiting for a reply",
     "reports": "When a post is reported",
-    "summary": "A summary once a day: Contact us conversations waiting and reported posts open, and how many are new in the last 24 hours",
+    "summary": "A summary once a day: Contact conversations waiting and reported posts open, and how many are new in the last 24 hours",
     "summaryHourLabel": "At",
     "timeZoneLabel": "Time zone",
     "save": "Save",
@@ -4366,7 +4541,7 @@
     "notifyOptInSummary": "{{optedIn}} of {{total}} opted in to notifications",
     "unusualJoinActivity": "Unusual join activity. A burst of signups may reflect a successful invite push or may deserve a closer look.",
     "listHeading": "{{count}} joined",
-    "chatAccessNote": "Only usernames are shown. Join times are grouped, and contact information is never displayed. Mute anyone who spams or posts inappropriate content. Muting only prevents them from posting to the feed. They can still read everything, vote in polls, pledge, RSVP, check in, and contact the CollectivvsA team through Contact us.",
+    "chatAccessNote": "Only usernames are shown. Join times are grouped, and contact information is never displayed. Mute anyone who spams or posts inappropriate content. Muting only prevents them from posting to the feed. They can still read everything, vote in polls, pledge, RSVP, check in, and write to the CollectivvsA team through the Contact tab.",
     "joinedWhen": "Joined {{when}}",
     "noDisplayName": "no display name",
     "selfSection": "You",
@@ -4614,7 +4789,7 @@
     "confirmCta": "Yes, close it",
     "confirmCtaBusy": "Closing…",
     "cancelConfirmCta": "Cancel",
-    "frozenError": "This initiative cannot be closed while the CollectivvsA team reviews a report or preserves records. The hold is temporary. If you need help, contact the CollectivvsA team through the Contact us tab.",
+    "frozenError": "This initiative cannot be closed while the CollectivvsA team reviews a report or preserves records. The hold is temporary. If you need help, write to the CollectivvsA team through the Contact tab.",
     "errorGeneric": "The initiative couldn't be closed ({{code}}). Try again.",
     "joining": {
       "heading": "Joining",
@@ -4651,7 +4826,7 @@
     "confirmCta": "Yes, leave and erase my data",
     "confirmCtaBusy": "Leaving…",
     "cancelConfirmCta": "Stay",
-    "frozenError": "Leaving is temporarily paused for everyone while the CollectivvsA team reviews a report or preserves records. Try again later, or contact the CollectivvsA team through Contact us if you need help.",
+    "frozenError": "Leaving is temporarily paused for everyone while the CollectivvsA team reviews a report or preserves records. Try again later, or write to the CollectivvsA team through the Contact tab if you need help.",
     "errorGeneric": "Your request to leave couldn't be completed ({{code}}). Try again."
   },
   "emailBlocklist": {
@@ -4795,7 +4970,6 @@
     "feedPlaceholder": "Search the feed",
     "roomPlaceholder": "Search the organizers' room",
     "documentsPlaceholder": "Search the documents",
-    "supportPlaceholder": "Search your messages with the CollectivvsA team",
     "reportThreadPlaceholder": "Search this follow-up",
     "threadPlaceholder": "Search this conversation",
     "teamPlaceholder": "Search the team chat",

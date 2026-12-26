@@ -1,5 +1,5 @@
-// The operators' team chat: messages between operators, linked to no group or member, with replies,
-// mentions, bookmarks and search.
+// One of the console's chats: the operators' own, the labor organizers' own, or the one they share.
+// Messages are linked to no group or member, with replies, mentions, bookmarks and search.
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../components/marks';
@@ -11,19 +11,20 @@ import {
   deleteOperatorChat,
   editOperatorChat,
   listOperatorChat,
+  listRoomPeople,
   listTeam,
   listOperatorChatBookmarks,
   postOperatorChat,
   removeOperatorChatBookmark,
   searchOperatorChat,
   setOperatorChatBookmark,
+  type ChatRoom,
   type OperatorBookmarkScope,
   type OperatorChatMessage,
 } from '../api/admin';
 import { OperatorReplyReference, OperatorRepliesRow } from './OperatorChatReplies';
 import { OperatorBookmarkBar, OperatorBookmarkableMessage } from './OperatorChatBookmarks';
 import { DEFAULT_AVATAR } from '../components/avatars';
-import { operatorEmblem } from '../components/emblems';
 import { EmojiPickerButton, useCursorInsert } from '../components/EmojiPicker';
 import { ChatLog } from '../features/feed/ChatLog';
 import { AnchoredChat } from '../features/chat/AnchoredChat';
@@ -41,11 +42,14 @@ import { useAnchor } from '../features/chat/anchorMode';
 import { ReferencesNote } from '../features/feed/ReferencesNote';
 import { MentionList, useMentionPicker } from '../features/feed/useMentionPicker';
 import { useOperatorReferences } from './useOperatorReferences';
+import { ChatRoomProvider, chatKey, chatReadKey } from './chatRoom';
+import { chatAuthorEmblem, useChatAuthorName } from './chatAuthor';
 import { useAdminAuth } from './AdminAuthContext';
 import {
   DEEP_LINK_RE,
   deepLinkLabelKey,
   deepLinkParams,
+  opensFor,
   parseDeepLink,
   type AdminDeepLink,
 } from './deepLinks';
@@ -53,8 +57,6 @@ import {
 const REFETCH_MS = 8_000;
 const CHAT_PAGE = 50;
 const MAX_CHAT_PAGES = 4;
-
-export const OPERATOR_CHAT_READ_KEY = 'read:admin-operator-chat';
 
 const MENTION_RE = /(@[a-zA-Z0-9_.-]{3,32})(?![\w.-])/g;
 
@@ -71,16 +73,19 @@ function markMentions(text: string, resolved: Set<string>, keyBase: number): Rea
   );
 }
 
-// A pasted console link becomes a button that opens that view in this console. Every other part of a
-// message, other links included, is shown as plain text.
+// A pasted console link becomes a button that opens that view, for a reader whose console has it: reports and
+// support threads for an operator, members' conversations with labor organizers for a labor organizer. For
+// anyone else it stays plain text, as does every other part of a message, other links included.
 function MessageBody({
   body,
   mentions = [],
   onOpen,
+  viewer,
 }: {
   body: string;
   mentions?: string[];
   onOpen: (link: AdminDeepLink) => void;
+  viewer: 'operator' | 'professional';
 }) {
   const { t } = useTranslation();
   const resolved = new Set(mentions.map((m) => m.toLowerCase()));
@@ -92,13 +97,13 @@ function MessageBody({
   while ((m = re.exec(body)) !== null) {
     if (m.index > lastIndex) parts.push(...markMentions(body.slice(lastIndex, m.index), resolved, key++));
     const link = parseDeepLink(m[0]);
-    if (link) {
+    if (link && opensFor(link, viewer)) {
       parts.push(
         <button
           key={key++}
           type="button"
           onClick={() => onOpen(link)}
-          className="inline-flex items-center gap-1 align-baseline font-mono text-[12px] text-gold border border-gold/50 rounded-sm px-1.5 py-0.5 hover:bg-gold/10"
+          className="inline-flex items-center gap-1 align-baseline font-mono text-[12px] text-text border border-gold rounded-sm px-1.5 py-0.5 hover:bg-gold/10"
         >
           🔗 {t(`operatorChat.link.${deepLinkLabelKey(link)}`)}
         </button>,
@@ -115,6 +120,7 @@ function MessageBody({
 function ChatMessageRow({
   message,
   onOpen,
+  viewer,
   onReply,
   onEdit,
   onDelete,
@@ -126,6 +132,7 @@ function ChatMessageRow({
 }: {
   message: OperatorChatMessage;
   onOpen: (link: AdminDeepLink) => void;
+  viewer: 'operator' | 'professional';
   onReply?: () => void;
   onEdit?: (body: string) => Promise<unknown>;
   onDelete?: () => void;
@@ -136,6 +143,7 @@ function ChatMessageRow({
   alertSuppressed?: boolean;
 }) {
   const { t } = useTranslation();
+  const authorName = useChatAuthorName();
   const [confirming, setConfirming] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(message.body);
@@ -197,9 +205,9 @@ function ChatMessageRow({
   return (
     <MessageRow
       kind="message"
-      author={message.author.displayName}
+      author={authorName(message.author)}
       avatar={message.author.avatar || DEFAULT_AVATAR}
-      emblem={operatorEmblem(message.author.emblemColor)}
+      emblem={chatAuthorEmblem(message.author)}
       timestamp={message.createdAt}
       own={message.own}
       actions={actions}
@@ -236,7 +244,7 @@ function ChatMessageRow({
           </div>
         </div>
       ) : (
-        <MessageBody body={message.body} mentions={message.mentions} onOpen={onOpen} />
+        <MessageBody body={message.body} mentions={message.mentions} onOpen={onOpen} viewer={viewer} />
       )}
     </MessageRow>
   );
@@ -244,8 +252,45 @@ function ChatMessageRow({
 
 // Polled every 8 seconds, with at most 200 messages loaded at a time. A read mark in this browser's local
 // storage places the New divider and the tab's unread count.
-export function OperatorChat() {
+export function OperatorChat({
+  room = 'operators',
+  viewer = 'operator',
+}: {
+  room?: ChatRoom;
+  viewer?: 'operator' | 'professional';
+}) {
+  return (
+    <ChatRoomProvider value={room}>
+      <RoomChat room={room} viewer={viewer} />
+    </ChatRoomProvider>
+  );
+}
+
+function useRoomWords(room: ChatRoom, viewer: 'operator' | 'professional') {
   const { t } = useTranslation();
+  if (room === 'operators') {
+    return { note: t('operatorChat.note'), placeholder: t('operatorChat.placeholder'), search: t('search.teamPlaceholder'), empty: t('operatorChat.empty') };
+  }
+  if (room === 'professionals') {
+    return {
+      note: t('professionalConsole.ownNote'),
+      placeholder: t('professionalConsole.ownPlaceholder'),
+      search: t('professionalConsole.chatSearch'),
+      empty: t('professionalConsole.chatEmpty'),
+    };
+  }
+  return {
+    note: viewer === 'operator' ? t('professionalConsole.sharedNoteOperator') : t('professionalConsole.sharedNote'),
+    placeholder: t('professionalConsole.sharedPlaceholder'),
+    search: t('professionalConsole.chatSearch'),
+    empty: t('professionalConsole.chatEmpty'),
+  };
+}
+
+function RoomChat({ room, viewer }: { room: ChatRoom; viewer: 'operator' | 'professional' }) {
+  const { t } = useTranslation();
+  const words = useRoomWords(room, viewer);
+  const authorName = useChatAuthorName();
   const { adminFetch } = useAdminAuth();
   const queryClient = useQueryClient();
   const [, setSearchParams] = useSearchParams();
@@ -257,9 +302,9 @@ export function OperatorChat() {
 
   type ChatCursor = { dir: 'before' | 'after'; createdAt: string; id: string };
   const chat = useInfiniteQuery({
-    queryKey: ['admin', 'operator-chat'],
+    queryKey: chatKey(room),
     queryFn: ({ pageParam }) =>
-      listOperatorChat(adminFetch, {
+      listOperatorChat(adminFetch, room, {
         limit: CHAT_PAGE,
         before: pageParam?.dir === 'before' ? pageParam : undefined,
         after: pageParam?.dir === 'after' ? pageParam : undefined,
@@ -292,13 +337,13 @@ export function OperatorChat() {
     setPagesBehind((n) => Math.max(0, n - 1));
   };
   const jumpToNewest = async () => {
-    await queryClient.resetQueries({ queryKey: ['admin', 'operator-chat'] });
+    await queryClient.resetQueries({ queryKey: chatKey(room), exact: true });
     setPagesBehind(0);
   };
 
   const messages = [...(chat.data?.pages.flat() ?? [])].reverse();
 
-  const marker = useReadMarker(OPERATOR_CHAT_READ_KEY);
+  const marker = useReadMarker(chatReadKey(room));
   const openMarkerRef = useRef(marker.readAt);
   const firstUnreadId = messages.find((m) => m.createdAt > openMarkerRef.current && !m.own)?.id ?? null;
   const markRead = marker.markRead;
@@ -306,7 +351,7 @@ export function OperatorChat() {
   // Posting sends the text and, for a reply, the message it answers. An operator can edit or delete only
   // their own messages, which the server also enforces.
   const post = useMutation({
-    mutationFn: () => postOperatorChat(adminFetch, body.trim(), replyingTo?.id),
+    mutationFn: () => postOperatorChat(adminFetch, room, body.trim(), replyingTo?.id),
     onSuccess: () => {
       void jumpToNewest();
       setBody('');
@@ -337,17 +382,17 @@ export function OperatorChat() {
 
   const onMutateError = (err: unknown) => setError(describeError(t, err, 'admin.dashboard.error'));
   const editMsg = useMutation({
-    mutationFn: (v: { id: string; body: string }) => editOperatorChat(adminFetch, v.id, v.body),
+    mutationFn: (v: { id: string; body: string }) => editOperatorChat(adminFetch, room, v.id, v.body),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'operator-chat'] });
+      void queryClient.invalidateQueries({ queryKey: chatKey(room) });
       setError('');
     },
     onError: onMutateError,
   });
   const deleteMsg = useMutation({
-    mutationFn: (id: string) => deleteOperatorChat(adminFetch, id),
+    mutationFn: (id: string) => deleteOperatorChat(adminFetch, room, id),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'operator-chat'] });
+      void queryClient.invalidateQueries({ queryKey: chatKey(room) });
       setError('');
     },
     onError: onMutateError,
@@ -355,12 +400,12 @@ export function OperatorChat() {
   const rowBusy = editMsg.isPending || deleteMsg.isPending;
 
   const bookmarksQuery = useQuery({
-    queryKey: ['admin', 'operator-chat', 'bookmarks'],
-    queryFn: () => listOperatorChatBookmarks(adminFetch),
+    queryKey: [...chatKey(room), 'bookmarks'],
+    queryFn: () => listOperatorChatBookmarks(adminFetch, room),
     retry: false,
   });
   const bookmarks = bookmarksQuery.data ?? [];
-  const refs = useOperatorReferences();
+  const refs = useOperatorReferences(room);
   const newestMessageId = chat.data?.pages[0]?.[0]?.id ?? null;
   const seenNewest = useRef<string | null>(null);
   useEffect(() => {
@@ -372,10 +417,18 @@ export function OperatorChat() {
     queryKey: ['admin', 'team'],
     queryFn: () => listTeam(adminFetch),
     staleTime: 5 * 60 * 1000,
+    enabled: room === 'operators',
+  });
+  const people = useQuery({
+    queryKey: [...chatKey(room), 'people'],
+    queryFn: () => listRoomPeople(adminFetch, room as Exclude<ChatRoom, 'operators'>),
+    staleTime: 5 * 60 * 1000,
+    enabled: room !== 'operators',
   });
   const me = [...messages].reverse().find((m) => m.own)?.author ?? null;
   const [clearedAlerts, setClearedAlerts] = useState<Set<string>>(new Set());
-  // The @ picker offers operators on the team, leaving out withdrawn accounts and approvers.
+  // The @ picker offers whoever reads this chat, leaving out withdrawn accounts and everyone who cannot
+  // open it.
   const mentionNames = (() => {
     const seen = new Set<string>();
     const out: string[] = [];
@@ -387,9 +440,12 @@ export function OperatorChat() {
       seen.add(key);
       out.push(name);
     };
-    for (const member of team.data ?? []) {
-      if (!member.revoked && member.role !== 'approver') offer(member.displayName);
+    if (room === 'operators') {
+      for (const member of team.data ?? []) {
+        if (!member.revoked && member.role === 'operator') offer(member.displayName);
+      }
     }
+    for (const person of people.data ?? []) offer(person.displayName);
     for (let i = messages.length - 1; i >= 0; i -= 1) {
       const m = messages[i];
       if (!m?.own) offer(m?.author.displayName);
@@ -409,10 +465,10 @@ export function OperatorChat() {
     hasMore: chat.hasNextPage ?? false,
     jump: (id) => jumpToPost(id, 'opmsg'),
   });
-  const invalidateBookmarks = () => void queryClient.invalidateQueries({ queryKey: ['admin', 'operator-chat', 'bookmarks'] });
+  const invalidateBookmarks = () => void queryClient.invalidateQueries({ queryKey: [...chatKey(room), 'bookmarks'] });
   const saveBookmark = useMutation({
     mutationFn: (v: { messageId: string; name: string; scope: OperatorBookmarkScope; highPriority: boolean }) =>
-      setOperatorChatBookmark(adminFetch, v.messageId, v.name, v.scope, v.highPriority),
+      setOperatorChatBookmark(adminFetch, room, v.messageId, v.name, v.scope, v.highPriority),
     onSuccess: () => {
       invalidateBookmarks();
       setError('');
@@ -420,7 +476,7 @@ export function OperatorChat() {
     onError: onMutateError,
   });
   const removeBookmark = useMutation({
-    mutationFn: (v: { messageId: string; scope: OperatorBookmarkScope }) => removeOperatorChatBookmark(adminFetch, v.messageId, v.scope),
+    mutationFn: (v: { messageId: string; scope: OperatorBookmarkScope }) => removeOperatorChatBookmark(adminFetch, room, v.messageId, v.scope),
     onSuccess: () => {
       invalidateBookmarks();
       setError('');
@@ -437,15 +493,15 @@ export function OperatorChat() {
       className="flex flex-col gap-4"
       notice={
           <div className="bg-note-bg border border-note-fg/30 text-note-fg rounded-md px-4 py-2.5 text-[13px]">
-            {t('operatorChat.note')}
+            {words.note}
           </div>
       }
       search={
         <SearchPanel
           leading={<AnchorToggle />}
-          label={t('search.teamPlaceholder')}
+          label={words.search}
           note={t('search.teamNote')}
-          fetchBatch={(needle, cursor) => searchOperatorChat(adminFetch, { query: needle, cursor }).then((p) => toChatBatch(t, p))}
+          fetchBatch={(needle, cursor) => searchOperatorChat(adminFetch, room, { query: needle, cursor }).then((p) => toChatBatch(t, p))}
           onOpen={(match) => seek({ id: match.id, createdAt: match.createdAt })}
         />
       }
@@ -481,7 +537,7 @@ export function OperatorChat() {
                 scrollKey={messages.length ? messages[messages.length - 1]!.id : 'empty'}
                 onSeen={markRead}
                 isEmpty={messages.length === 0}
-                emptyLabel={t('operatorChat.empty')}
+                emptyLabel={words.empty}
                 itemCount={messages.length}
                 hasMore={chat.hasNextPage ?? false}
                 isLoadingOlder={chat.isFetchingNextPage}
@@ -506,6 +562,7 @@ export function OperatorChat() {
                       <ChatMessageRow
                         message={m}
                         onOpen={openDeepLink}
+                        viewer={viewer}
                         onReply={() => startReply(m)}
                         onEdit={m.own ? (edited) => editMsg.mutateAsync({ id: m.id, body: edited }) : undefined}
                         onDelete={m.own ? () => deleteMsg.mutate(m.id) : undefined}
@@ -535,7 +592,7 @@ export function OperatorChat() {
               {replyingTo && (
                 <div className="flex items-center gap-2 mb-1.5 rounded border border-border/50 bg-surface/40 px-2 py-1 text-[12px] text-muted">
                   <Mark name="replyArrow" className="h-4 w-auto shrink-0" fill="var(--color-teal)" />
-                  <span className="min-w-0 flex-1 truncate">{t('operatorChat.replyingTo', { author: replyingTo.author.displayName })}</span>
+                  <span className="min-w-0 flex-1 truncate">{t('operatorChat.replyingTo', { author: authorName(replyingTo.author) })}</span>
                   <button
                     type="button"
                     onClick={() => setReplyingTo(null)}
@@ -548,7 +605,7 @@ export function OperatorChat() {
                 </div>
               )}
               <label htmlFor="operator-chat-input" className="sr-only">
-                {t('operatorChat.placeholder')}
+                {words.placeholder}
               </label>
               <div className="relative">
                 {mention.open && (
@@ -561,7 +618,7 @@ export function OperatorChat() {
                   onChange={(e) => mention.handleChange(e.target.value, e.target.selectionStart)}
                   rows={2}
                   className="font-body bg-bg border border-border text-text w-full px-3 py-2.5 rounded-md text-[15px] outline-none focus:border-gold resize-vertical"
-                  placeholder={t('operatorChat.placeholder')}
+                  placeholder={words.placeholder}
                   onBlur={mention.close}
                   onKeyDown={(e) => {
                     if (mention.onKeyDown(e)) return;

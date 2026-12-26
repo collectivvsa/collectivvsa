@@ -2,13 +2,13 @@
 // shape on it.
 import { createElement } from 'react';
 import type { EmblemProps } from '../../art';
-import { EMBLEM_COLOR_HEX, OPERATOR_EMBLEM, OPERATOR_EMBLEM_COLOR_HEX, type EmblemColor, type OperatorEmblemColor } from '../../../components/emblemKeys';
+import { EMBLEM_COLOR_HEX, OPERATOR_EMBLEM_COLOR_HEX, isConsoleEmblem, type EmblemColor, type OperatorEmblemColor } from '../../../components/emblemKeys';
 import { LINE_EMBLEMS } from '../icons';
 
 const INK = '#14181c';
 
 export function PlainEmblem({ emblem, size = 40, className, style }: EmblemProps) {
-  const operator = emblem.shape === OPERATOR_EMBLEM;
+  const operator = isConsoleEmblem(emblem.shape);
   const fill = operator ? OPERATOR_EMBLEM_COLOR_HEX[emblem.color as OperatorEmblemColor] : EMBLEM_COLOR_HEX[emblem.color as EmblemColor];
   const ring = operator && emblem.secondaryColor ? OPERATOR_EMBLEM_COLOR_HEX[emblem.secondaryColor] : null;
   return (

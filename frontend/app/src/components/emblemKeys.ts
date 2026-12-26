@@ -1,5 +1,5 @@
-// The emblems an organizer or co-organizer may wear, a shape and a color, and the operators' own mark,
-// which no member can choose. The server accepts a member's choice only from the organizers' list.
+// The emblems an organizer or co-organizer may wear, a shape and a color, and the marks of the operators and
+// of labor organizers, which no member can choose. The server accepts a member's choice only from the organizers' list.
 
 export const ORGANIZER_EMBLEMS = [
   'fist',
@@ -16,7 +16,13 @@ export const ORGANIZER_EMBLEMS = [
 export type OrganizerEmblem = (typeof ORGANIZER_EMBLEMS)[number];
 
 export const OPERATOR_EMBLEM = 'CollectivvsA';
-export type EmblemShape = OrganizerEmblem | typeof OPERATOR_EMBLEM;
+export const PROFESSIONAL_EMBLEM = 'torch';
+export type ConsoleEmblem = typeof OPERATOR_EMBLEM | typeof PROFESSIONAL_EMBLEM;
+export type EmblemShape = OrganizerEmblem | ConsoleEmblem;
+
+export function isConsoleEmblem(shape: string): shape is ConsoleEmblem {
+  return shape === OPERATOR_EMBLEM || shape === PROFESSIONAL_EMBLEM;
+}
 
 export const EMBLEM_COLORS = ['blue', 'cyan', 'lemon', 'lime', 'magenta', 'orange', 'red', 'scarlet', 'violet'] as const;
 export type EmblemColor = (typeof EMBLEM_COLORS)[number];
@@ -53,6 +59,10 @@ export const OPERATOR_EMBLEM_COLOR_HEX: Record<OperatorEmblemColor, string> = {
 export const DEFAULT_OPERATOR_EMBLEM_COLOR: OperatorEmblemColor = 'gold';
 
 export const DEFAULT_OPERATOR_EMBLEM_SECONDARY_COLOR: OperatorEmblemColor = 'gold';
+export const DEFAULT_PROFESSIONAL_EMBLEM_SECONDARY_COLOR: OperatorEmblemColor = 'orange';
+
+const defaultSecondary = (shape: ConsoleEmblem): OperatorEmblemColor =>
+  shape === PROFESSIONAL_EMBLEM ? DEFAULT_PROFESSIONAL_EMBLEM_SECONDARY_COLOR : DEFAULT_OPERATOR_EMBLEM_SECONDARY_COLOR;
 
 export const DEFAULT_EMBLEM: OrganizerEmblem = 'star';
 export const DEFAULT_EMBLEM_COLOR: EmblemColor = 'lemon';
@@ -67,15 +77,15 @@ export function parseEmblem(stored: string | null | undefined): ParsedEmblem | n
   if (!stored) return null;
   const [shape, color, secondary] = stored.split(':');
   if (!shape) return null;
-  if (shape === OPERATOR_EMBLEM) {
+  if (isConsoleEmblem(shape)) {
     return {
-      shape: OPERATOR_EMBLEM,
+      shape,
       color: (OPERATOR_EMBLEM_COLORS as readonly string[]).includes(color ?? '')
         ? (color as OperatorEmblemColor)
         : DEFAULT_OPERATOR_EMBLEM_COLOR,
       secondaryColor: (OPERATOR_EMBLEM_COLORS as readonly string[]).includes(secondary ?? '')
         ? (secondary as OperatorEmblemColor)
-        : DEFAULT_OPERATOR_EMBLEM_SECONDARY_COLOR,
+        : defaultSecondary(shape),
     };
   }
   if (!(ORGANIZER_EMBLEMS as readonly string[]).includes(shape)) return null;
@@ -88,11 +98,12 @@ export function parseEmblem(stored: string | null | undefined): ParsedEmblem | n
 export function formatOperatorEmblem(
   color: OperatorEmblemColor,
   secondary: OperatorEmblemColor = DEFAULT_OPERATOR_EMBLEM_SECONDARY_COLOR,
+  shape: ConsoleEmblem = OPERATOR_EMBLEM,
 ): string {
-  return `${OPERATOR_EMBLEM}:${color}:${secondary}`;
+  return `${shape}:${color}:${secondary}`;
 }
 
-export function operatorEmblemColors(stored: string | null | undefined): {
+export function operatorEmblemColors(stored: string | null | undefined, shape: ConsoleEmblem = OPERATOR_EMBLEM): {
   primary: OperatorEmblemColor;
   secondary: OperatorEmblemColor;
 } {
@@ -101,13 +112,18 @@ export function operatorEmblemColors(stored: string | null | undefined): {
     primary: operatorEmblemColor(primary),
     secondary: (OPERATOR_EMBLEM_COLORS as readonly string[]).includes(secondary ?? '')
       ? (secondary as OperatorEmblemColor)
-      : DEFAULT_OPERATOR_EMBLEM_SECONDARY_COLOR,
+      : defaultSecondary(shape),
   };
 }
 
 export function operatorEmblem(stored: string | null | undefined): string {
   const { primary, secondary } = operatorEmblemColors(stored);
   return formatOperatorEmblem(primary, secondary);
+}
+
+export function professionalEmblem(stored: string | null | undefined): string {
+  const { primary, secondary } = operatorEmblemColors(stored, PROFESSIONAL_EMBLEM);
+  return formatOperatorEmblem(primary, secondary, PROFESSIONAL_EMBLEM);
 }
 
 export function formatOperatorEmblemColors(

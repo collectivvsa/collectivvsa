@@ -1,4 +1,5 @@
-// The privacy page's encryption diagrams, drawn from their data with their words placed on them.
+// The privacy page's diagrams, on encryption and on the website's public code, drawn from their data with
+// their words placed on them.
 import { useEffect, useState, type CSSProperties } from 'react';
 import type { EncryptionDiagramCopy, EncryptionDiagramData, EncryptionDiagramDrawing, EncryptionDiagramLabel, EncryptionDiagramProps } from '../../art';
 import { ENCRYPTION_DIAGRAM_HEIGHTS, ENCRYPTION_DIAGRAM_NARROW_VIEWBOX } from './encryptionDiagramSizes';

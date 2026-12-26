@@ -106,10 +106,12 @@ export function adminLogout(): Promise<void> {
   return apiFetch<void>('/admin/logout', { method: 'POST' });
 }
 
+export type AdminRole = 'operator' | 'approver' | 'professional';
+
 // The approval screen: an approver looks up a filed request by its reference and approves it. The
 // reference travels in the request body, never in the address.
 export interface ApproverIdentity {
-  role: string | null;
+  role: AdminRole | null;
   approverLabel: string | null;
 }
 
@@ -123,6 +125,26 @@ export interface ApprovalRequestView {
   expiresAt: string;
   approvalsSoFar: number;
   approvalsRequired: number;
+}
+
+export function fetchAccountRole(fetcher: Fetcher): Promise<{
+  role: AdminRole | null;
+  temporaryCredentials?: boolean;
+}> {
+  return fetcher('/admin/me');
+}
+
+// A new authenticator secret for the signed-in account, shown once. It replaces nothing until a code from it is sent back.
+export function startAuthenticator(fetcher: Fetcher): Promise<{ secret: string; otpauthUrl: string }> {
+  return fetcher('/admin/credentials/authenticator', { method: 'POST' });
+}
+
+// The account's own password, authenticator secret or both. The server then ends every session of the account.
+export function saveCredentials(
+  fetcher: Fetcher,
+  body: { currentPassword: string; currentCode?: string; newPassword?: string; newCode?: string },
+): Promise<{ ok: true }> {
+  return fetcher('/admin/credentials', { body });
 }
 
 export function fetchApproverIdentity(fetcher: Fetcher): Promise<ApproverIdentity> {
@@ -209,8 +231,12 @@ export function fetchAppearanceCounts(fetcher: Fetcher): Promise<AppearancePickC
   return fetcher('/admin/metrics/appearance');
 }
 
-// The support inbox: each conversation by an opaque handle only, never who wrote or from which group.
-// Search covers one open conversation at a time, with its words in the request body.
+// The inboxes: members' threads with the operators for the operators, and their conversations with labor
+// organizers for them. Each conversation is known by an opaque handle only, never who wrote or from which
+// group. Search covers one open conversation at a time, with its words in the request body.
+export type InboxOf = 'operators' | 'professionals';
+const INBOX: Record<InboxOf, string> = { operators: '/admin/support', professionals: '/admin/professional/conversations' };
+
 export interface AdminSupportConversation {
   handle: string;
   messageCount: number;
@@ -220,54 +246,68 @@ export interface AdminSupportConversation {
 
 export function listSupportConversations(
   fetcher: Fetcher,
+  inbox: InboxOf,
   opts?: { limit?: number; offset?: number },
 ): Promise<{ conversations: AdminSupportConversation[]; hasMore: boolean }> {
   const params = new URLSearchParams();
   if (opts?.limit) params.set('limit', String(opts.limit));
   if (opts?.offset) params.set('offset', String(opts.offset));
   const qs = params.toString();
-  return fetcher(`/admin/support${qs ? `?${qs}` : ''}`);
+  return fetcher(`${INBOX[inbox]}${qs ? `?${qs}` : ''}`);
 }
 
-export function getSupportThread(fetcher: Fetcher, handle: string, opts?: SupportThreadPageOpts): Promise<SupportMessage[]> {
-  return fetcher<{ messages: SupportMessage[] }>(`/admin/support/${encodeURIComponent(handle)}${supportThreadQuery(opts)}`).then((r) => r.messages);
+export function getSupportThread(fetcher: Fetcher, inbox: InboxOf, handle: string, opts?: SupportThreadPageOpts): Promise<SupportMessage[]> {
+  return fetcher<{ messages: SupportMessage[] }>(`${INBOX[inbox]}/${encodeURIComponent(handle)}${supportThreadQuery(opts)}`).then((r) => r.messages);
 }
 
 export function searchSupportThread(
   fetcher: Fetcher,
+  inbox: InboxOf,
   handle: string,
   params: { query: string; cursor?: SearchCursor | null },
 ): Promise<SearchPage> {
-  return fetcher(`/admin/support/${encodeURIComponent(handle)}/search`, {
+  return fetcher(`${INBOX[inbox]}/${encodeURIComponent(handle)}/search`, {
     body: { query: params.query, ...(params.cursor ? { cursor: params.cursor } : {}) },
   });
 }
 
-export function postSupportReply(fetcher: Fetcher, handle: string, body: string): Promise<SupportMessage> {
-  return fetcher<{ message: SupportMessage }>(`/admin/support/${encodeURIComponent(handle)}/reply`, { body: { body } }).then((r) => r.message);
+export function postSupportReply(fetcher: Fetcher, inbox: InboxOf, handle: string, body: string): Promise<SupportMessage> {
+  return fetcher<{ message: SupportMessage }>(`${INBOX[inbox]}/${encodeURIComponent(handle)}/reply`, { body: { body } }).then((r) => r.message);
 }
 
 export async function editAdminSupportMessage(
   fetcher: Fetcher,
+  inbox: InboxOf,
   handle: string,
   messageId: string,
   body: string,
 ): Promise<void> {
   await fetcher(
-    `/admin/support/${encodeURIComponent(handle)}/messages/${encodeURIComponent(messageId)}/edit`,
+    `${INBOX[inbox]}/${encodeURIComponent(handle)}/messages/${encodeURIComponent(messageId)}/edit`,
     { body: { body } },
   );
 }
 
 export async function deleteAdminSupportMessage(
   fetcher: Fetcher,
+  inbox: InboxOf,
   handle: string,
   messageId: string,
 ): Promise<void> {
   await fetcher(
-    `/admin/support/${encodeURIComponent(handle)}/messages/${encodeURIComponent(messageId)}/delete`,
+    `${INBOX[inbox]}/${encodeURIComponent(handle)}/messages/${encodeURIComponent(messageId)}/delete`,
     { method: 'POST' },
   );
+}
+
+// For a labor organizer: whether members can write to them yet, and how many conversations wait.
+export interface ProfessionalStatus {
+  open: boolean;
+  awaitingReply: number;
+}
+
+export function fetchProfessionalStatus(fetcher: Fetcher): Promise<ProfessionalStatus> {
+  return fetcher('/admin/professional/status');
 }
 
 // The operator's own profile: the support name, avatar and emblem colour members see, and a real name and
@@ -523,10 +563,19 @@ export function saveSupportNote(fetcher: Fetcher, handle: string, note: string):
   return fetcher(`/admin/support/${encodeURIComponent(handle)}/note`, { method: 'PATCH', body: { note } });
 }
 
-// The operators' own chat. Its links carry only opaque handles and references.
+// The console's chats: the operators' own, the labor organizers' own, and the one they share. A link
+// in one carries only opaque handles and references.
+export type ChatRoom = 'operators' | 'professionals' | 'shared';
+const CHAT: Record<ChatRoom, string> = {
+  operators: '/admin/operator-chat',
+  professionals: '/admin/professional/chat',
+  shared: '/admin/shared-chat',
+};
+
 export interface OperatorChatAuthor {
   adminId: string | null;
   displayName: string;
+  role?: AdminRole | null;
   avatar: string | null;
   emblemColor?: string | null;
 }
@@ -548,20 +597,21 @@ export interface OperatorChatMessage {
   mentions?: string[];
 }
 
-export function listOperatorChatReferences(fetcher: Fetcher) {
+export function listOperatorChatReferences(fetcher: Fetcher, room: ChatRoom) {
   return fetcher<{
     entries: { messageId: string; createdAt: string; kind: 'reply' | 'mention' }[];
     total: number;
     dismissedAt: string | null;
-  }>('/admin/operator-chat/references');
+  }>(`${CHAT[room]}/references`);
 }
 
-export function dismissOperatorChatReferences(fetcher: Fetcher) {
-  return fetcher<{ entries: []; total: number }>('/admin/operator-chat/references/dismiss', { body: {} });
+export function dismissOperatorChatReferences(fetcher: Fetcher, room: ChatRoom) {
+  return fetcher<{ entries: []; total: number }>(`${CHAT[room]}/references/dismiss`, { body: {} });
 }
 
 export function listOperatorChat(
   fetcher: Fetcher,
+  room: ChatRoom,
   opts?: {
     limit?: number;
     before?: { createdAt: string; id: string };
@@ -579,28 +629,29 @@ export function listOperatorChat(
     params.set('afterId', opts.after.id);
   }
   const qs = params.toString();
-  return fetcher<{ messages: OperatorChatMessage[] }>(`/admin/operator-chat${qs ? `?${qs}` : ''}`).then((r) => r.messages);
+  return fetcher<{ messages: OperatorChatMessage[] }>(`${CHAT[room]}${qs ? `?${qs}` : ''}`).then((r) => r.messages);
 }
 
-export function postOperatorChat(fetcher: Fetcher, body: string, replyToId?: string): Promise<{ ok: true; id: string }> {
-  return fetcher(`/admin/operator-chat`, { body: replyToId ? { body, replyToId } : { body } });
+export function postOperatorChat(fetcher: Fetcher, room: ChatRoom, body: string, replyToId?: string): Promise<{ ok: true; id: string }> {
+  return fetcher(CHAT[room], { body: replyToId ? { body, replyToId } : { body } });
 }
 
 export function searchOperatorChat(
   fetcher: Fetcher,
+  room: ChatRoom,
   params: { query: string; cursor?: SearchCursor | null },
 ): Promise<SearchPage> {
-  return fetcher(`/admin/operator-chat/search`, {
+  return fetcher(`${CHAT[room]}/search`, {
     body: { query: params.query, ...(params.cursor ? { cursor: params.cursor } : {}) },
   });
 }
 
-export function getOperatorChatMessage(fetcher: Fetcher, id: string): Promise<OperatorChatMessage> {
-  return fetcher<{ message: OperatorChatMessage }>(`/admin/operator-chat/${id}`).then((r) => r.message);
+export function getOperatorChatMessage(fetcher: Fetcher, room: ChatRoom, id: string): Promise<OperatorChatMessage> {
+  return fetcher<{ message: OperatorChatMessage }>(`${CHAT[room]}/${id}`).then((r) => r.message);
 }
 
-export function getOperatorChatReplies(fetcher: Fetcher, id: string): Promise<OperatorChatMessage[]> {
-  return fetcher<{ messages: OperatorChatMessage[] }>(`/admin/operator-chat/${id}/replies`).then((r) => r.messages);
+export function getOperatorChatReplies(fetcher: Fetcher, room: ChatRoom, id: string): Promise<OperatorChatMessage[]> {
+  return fetcher<{ messages: OperatorChatMessage[] }>(`${CHAT[room]}/${id}/replies`).then((r) => r.messages);
 }
 
 export type OperatorBookmarkScope = 'private' | 'shared';
@@ -613,33 +664,34 @@ export interface OperatorBookmark {
   highPriority: boolean;
 }
 
-export function listOperatorChatBookmarks(fetcher: Fetcher): Promise<OperatorBookmark[]> {
-  return fetcher<{ bookmarks: OperatorBookmark[] }>(`/admin/operator-chat/bookmarks`).then((r) => r.bookmarks);
+export function listOperatorChatBookmarks(fetcher: Fetcher, room: ChatRoom): Promise<OperatorBookmark[]> {
+  return fetcher<{ bookmarks: OperatorBookmark[] }>(`${CHAT[room]}/bookmarks`).then((r) => r.bookmarks);
 }
 
 export function setOperatorChatBookmark(
   fetcher: Fetcher,
+  room: ChatRoom,
   messageId: string,
   name: string,
   scope: OperatorBookmarkScope,
   highPriority = false,
 ): Promise<{ bookmark: OperatorBookmark }> {
-  return fetcher(`/admin/operator-chat/${messageId}/bookmark`, { body: { name, scope, highPriority } });
+  return fetcher(`${CHAT[room]}/${messageId}/bookmark`, { body: { name, scope, highPriority } });
 }
 
-export function removeOperatorChatBookmark(fetcher: Fetcher, messageId: string, scope: OperatorBookmarkScope): Promise<{ removed: boolean }> {
-  return fetcher(`/admin/operator-chat/${messageId}/bookmark/delete`, { body: { scope } });
+export function removeOperatorChatBookmark(fetcher: Fetcher, room: ChatRoom, messageId: string, scope: OperatorBookmarkScope): Promise<{ removed: boolean }> {
+  return fetcher(`${CHAT[room]}/${messageId}/bookmark/delete`, { body: { scope } });
 }
 
-export function editOperatorChat(fetcher: Fetcher, id: string, body: string): Promise<{ ok: true }> {
-  return fetcher(`/admin/operator-chat/${id}`, { method: 'PATCH', body: { body } });
+export function editOperatorChat(fetcher: Fetcher, room: ChatRoom, id: string, body: string): Promise<{ ok: true }> {
+  return fetcher(`${CHAT[room]}/${id}`, { method: 'PATCH', body: { body } });
 }
 
-export function deleteOperatorChat(fetcher: Fetcher, id: string): Promise<void> {
-  return fetcher(`/admin/operator-chat/${id}`, { method: 'DELETE' });
+export function deleteOperatorChat(fetcher: Fetcher, room: ChatRoom, id: string): Promise<void> {
+  return fetcher(`${CHAT[room]}/${id}`, { method: 'DELETE' });
 }
 
-// The operator roster: each operator's public name and avatar, and a real name and email for the team.
+// The Team tab's list: each account's public name and avatar, and a real name and email for the operators.
 export interface TeamMember {
   adminId: string | null;
   displayName: string;
@@ -648,7 +700,20 @@ export interface TeamMember {
   realName: string | null;
   contactEmail: string | null;
   revoked?: boolean;
-  role: 'operator' | 'approver';
+  role: AdminRole;
+}
+
+// Who reads a chat, for its @ picker: names and avatars only, never a real name or an email.
+export interface RoomPerson {
+  adminId: string;
+  displayName: string;
+  avatar: string | null;
+  emblemColor: string | null;
+  role: AdminRole;
+}
+
+export function listRoomPeople(fetcher: Fetcher, room: Exclude<ChatRoom, 'operators'>): Promise<RoomPerson[]> {
+  return fetcher<{ people: RoomPerson[] }>(`${CHAT[room]}/people`).then((r) => r.people);
 }
 
 export function listTeam(fetcher: Fetcher): Promise<TeamMember[]> {

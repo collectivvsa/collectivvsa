@@ -25,7 +25,7 @@ export function CopyRow({ value }: CopyRowProps) {
   return (
     <>
     <div className="font-mono bg-bg border border-border flex items-center justify-between gap-2 rounded px-3 py-2 mt-1">
-      <span className="min-w-0 break-all text-gold text-[15px] tracking-wide">{value}</span>
+      <span className="min-w-0 break-all text-text text-[15px] tracking-wide">{value}</span>
       <button
         type="button"
         onClick={handleCopy}

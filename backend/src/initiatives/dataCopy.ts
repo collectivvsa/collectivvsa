@@ -202,6 +202,7 @@ export const invCopy = {
       you: 'data.inv.titles.who.you',
       organizer: 'data.inv.titles.who.organizer',
       collectivvsaTeam: 'data.inv.titles.who.collectivvsaTeam',
+      professionalOrganizer: 'data.inv.titles.who.professionalOrganizer',
     },
     kind: {
       message: 'data.inv.titles.kind.message',
@@ -259,10 +260,14 @@ export const invCopy = {
     ownTitle: 'data.inv.support.ownTitle',
     teamNoteTitle: 'data.inv.support.teamNoteTitle',
     title: 'data.inv.support.title',
-    description: (isParticipant: boolean): Copy =>
-      isParticipant
-        ? ['data.inv.support.description.base', 'data.inv.support.description.leaveNote', 'data.inv.support.description.tail']
-        : ['data.inv.support.description.base', 'data.inv.support.description.tail'],
+    professionalTitle: 'data.inv.support.professionalTitle',
+    othersProfessionalTitle: 'data.inv.support.othersProfessionalTitle',
+    description: (isParticipant: boolean, professionalOrganizers: boolean): Copy => [
+      'data.inv.support.description.base',
+      ...(isParticipant ? ['data.inv.support.description.leaveNote'] : []),
+      'data.inv.support.description.tail',
+      ...(professionalOrganizers ? ['data.inv.support.description.professional'] : []),
+    ],
   },
   teamThread: {
     title: 'data.inv.teamThread.title',

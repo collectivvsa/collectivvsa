@@ -1,6 +1,7 @@
 // The public page on how the app protects members: what is stored and what is not, the encryption, who can
 // see what, and what is deleted when a group closes. A sign-up bar is shown only when no one is signed in
 // on this page.
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Mark, markFrame, type MarkName } from '../components/marks';
@@ -14,19 +15,22 @@ import { PrivacyDiagram } from '../features/privacy/EncryptionDiagram';
 import { SOURCE_CODE_URL } from '../config/contact';
 import type { EncryptionDiagramName } from '../themes/art';
 
-const DIAGRAMS: Readonly<Record<string, readonly { which: EncryptionDiagramName; after: 'paras' | 'bullets' }[]>> = {
+type DiagramPlace = 'paras' | 'bullets' | 'callout';
+const DIAGRAMS: Readonly<Record<string, readonly { which: EncryptionDiagramName; after: DiagramPlace }[]>> = {
   encryption: [
     { which: 'message', after: 'paras' },
     { which: 'notify', after: 'bullets' },
   ],
   deletion: [{ which: 'shred', after: 'paras' }],
+  transparency: [{ which: 'website', after: 'callout' }],
 };
-const diagramsAfter = (section: string, after: 'paras' | 'bullets') =>
+const diagramsAfter = (section: string, after: DiagramPlace) =>
   (DIAGRAMS[section] ?? []).filter((d) => d.after === after).map((d) => <PrivacyDiagram key={d.which} which={d.which} />);
 
 interface PrivacyDetails {
   paras?: string[];
   bullets?: string[];
+  callout?: string;
 }
 
 interface PrivacySection {
@@ -34,6 +38,7 @@ interface PrivacySection {
   heading: string;
   paras?: string[];
   bullets?: string[];
+  callout?: string;
   details?: PrivacyDetails;
 }
 
@@ -48,8 +53,10 @@ const BULLET_MARKS: Record<string, readonly MarkName[]> = {
   encryption: ['lock', 'keyQuatrefoil', 'eyeOff', 'key1'],
   deletion: ['hourglass', 'hourglass', 'userMinusHat'],
   logs: ['close', 'clock', 'share'],
-  transparency: ['file', 'key1', 'userMinusHat', 'shieldCheck', 'fingerprint'],
+  transparency: ['file', 'key1', 'userMinusHat', 'shieldCheck'],
 };
+
+const CALLOUT_MARK: Record<string, MarkName> = { transparency: 'fingerprint' };
 
 const BULLET_FALLBACK: MarkName = 'info';
 
@@ -64,6 +71,18 @@ function BulletMark({ name }: { name: MarkName }) {
   const { w, h } = markFrame(name);
   const style = w > h ? { width: BULLET_BOX } : { height: BULLET_BOX };
   return <Mark name={name} className="shrink-0 mt-1" style={style} fill={BULLET_FILL[name]} />;
+}
+
+function Callout({ section, className, children }: { section: string; className: string; children: ReactNode }) {
+  return (
+    <div
+      role="note"
+      className={`${className} flex items-start gap-3 bg-note-bg border border-gold/40 text-note-fg rounded-md px-4 py-3 text-sm leading-relaxed`}
+    >
+      <BulletMark name={CALLOUT_MARK[section] ?? BULLET_FALLBACK} />
+      <div className="min-w-0">{children}</div>
+    </div>
+  );
 }
 
 export default function Privacy() {
@@ -156,6 +175,17 @@ export default function Privacy() {
               </ul>
             )}
             {diagramsAfter(s.id, 'bullets')}
+            {s.callout && (
+              <Callout section={s.id} className="mt-5">
+                <p>{s.callout}</p>
+                <p className="mt-2 font-mono text-[13px]">
+                  <a href={SOURCE_CODE_URL} target="_blank" rel="noopener noreferrer" className="text-teal underline underline-offset-2">
+                    {t('siteFooter.openSourceLink')} →
+                  </a>
+                </p>
+              </Callout>
+            )}
+            {diagramsAfter(s.id, 'callout')}
             {s.details && (
               <details className="group mt-4 border-2 border-border rounded-[4px] bg-surface/60 transition-colors has-[summary:hover]:border-gold has-[summary:focus-visible]:border-gold">
                 <summary className="mark-lift flex items-center gap-2 cursor-pointer list-none px-4 py-2.5 font-mono text-[13px] uppercase tracking-wide text-teal">
@@ -174,7 +204,7 @@ export default function Privacy() {
                 <div className="px-4 pb-4 pt-1">
                   {s.details.paras?.map((p, j) => (
                     <p key={j} className="text-[14.5px] leading-relaxed text-text/80 mb-3 last:mb-0">
-                      {withPageLinks(p, [{ label: t('privacyPage.repoLink'), href: SOURCE_CODE_URL }])}
+                      {withGlossary(p)}
                     </p>
                   ))}
                   {s.details.bullets && (
@@ -189,6 +219,11 @@ export default function Privacy() {
                         </li>
                       ))}
                     </ul>
+                  )}
+                  {s.details.callout && (
+                    <Callout section={s.id} className="mt-4">
+                      <p>{withPageLinks(s.details.callout, [{ label: t('privacyPage.repoLink'), href: SOURCE_CODE_URL }])}</p>
+                    </Callout>
                   )}
                 </div>
               </details>

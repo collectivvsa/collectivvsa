@@ -2,16 +2,18 @@
 // member, and moved only forward.
 import type { Fetcher } from './client';
 
-export type ReadChannel = 'feed' | 'room' | 'support' | 'reportThreads' | 'team' | 'verified';
+export type ReadChannel = 'feed' | 'room' | 'support' | 'reportThreads' | 'team' | 'verified' | 'professional';
 export type ReadMarkers = Record<'feed' | 'room' | 'support', string | null> & {
   reportThreads?: string | null;
   team?: string | null;
   verified?: string | null;
+  professional?: string | null;
 };
 export type UnreadCounts = Record<'feed' | 'room' | 'support', number> & {
   reportThreads?: number;
   team?: number;
   verified?: number;
+  professional?: number;
 };
 export type ReadState = ReadMarkers & { unread: UnreadCounts };
 

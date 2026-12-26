@@ -3,7 +3,7 @@
 // encrypted with the contact key. Also what the organizers and other members may read of a member.
 import { deleteTrustForMember, type TrustKeyManager } from '../noShortcuts/trust.js';
 import { answerLink, answerLinkKey, answerSeat, deleteAnswersForMember, seatLink, teamThreadLink, type AnswerKeyManager } from './answerLink.js';
-import { unreadThreadLinks } from '../support/repository.js';
+import { advanceProfessionalRead, professionalReadAt, unreadThreadLinks } from '../support/repository.js';
 import type { Pool, PoolClient } from 'pg';
 import { moveMarkers, readMarkerState, wireTime, type MarkerKeys, type Markers } from './readMarkers.js';
 import { openPasswordHash, sealPasswordHash } from '../auth/passwordAtRest.js';
@@ -1794,7 +1794,7 @@ export async function leadModerationContext(
   };
 }
 
-export const READ_CHANNELS = ['feed', 'room', 'support', 'reportThreads', 'team', 'verified'] as const;
+export const READ_CHANNELS = ['feed', 'room', 'support', 'reportThreads', 'team', 'verified', 'professional'] as const;
 export type ReadChannel = (typeof READ_CHANNELS)[number];
 export async function dismissIdentityNotice(db: Queryable, participantId: string): Promise<string | null> {
   const { rows } = await db.query<{ at: Date }>(
@@ -1808,11 +1808,12 @@ export type ReadMarkers = Record<ReadChannel, string | null>;
 
 const RETIRED_SECTION_MARKER = null;
 
-const NO_MARKERS: ReadMarkers = { feed: null, room: null, support: null, reportThreads: null, team: null, verified: null };
+const NO_MARKERS: ReadMarkers = { feed: null, room: null, support: null, reportThreads: null, team: null, verified: null, professional: null };
 
-function wireMarkers(m: Markers | null): ReadMarkers {
-  if (!m) return NO_MARKERS;
+function wireMarkers(m: Markers | null, professional: string | null): ReadMarkers {
+  if (!m) return { ...NO_MARKERS, professional };
   return {
+    professional,
     feed: wireTime(m.feed),
     room: wireTime(m.room),
     support: wireTime(m.support),
@@ -1824,23 +1825,24 @@ function wireMarkers(m: Markers | null): ReadMarkers {
 
 // A member's read markers: one time per chat, held for that member as one value encrypted with the group's
 // content key, read and moved for that member alone. They only move forward.
-export async function readMarkersFor(db: Queryable, participantId: string, km: MarkerKeys): Promise<ReadMarkers> {
-  return wireMarkers((await readMarkerState(db, km, participantId))?.markers ?? null);
+export async function readMarkersFor(db: Queryable, participantId: string, km: MarkerKeys & AnswerKeyManager): Promise<ReadMarkers> {
+  return wireMarkers((await readMarkerState(db, km, participantId))?.markers ?? null, await professionalReadAt(db, km, participantId));
 }
 
 export async function advanceReadMarkers(
   db: Queryable,
   participantId: string,
   at: Partial<Record<ReadChannel, string>>,
-  km: MarkerKeys,
+  km: MarkerKeys & AnswerKeyManager,
 ): Promise<ReadMarkers> {
+  if (at.professional !== undefined) await advanceProfessionalRead(db, km, participantId, at.professional);
   return wireMarkers(await moveMarkers(db, km, participantId, {
     ...(at.feed !== undefined ? { feed: at.feed } : {}),
     ...(at.room !== undefined ? { room: at.room } : {}),
     ...(at.support !== undefined ? { support: at.support } : {}),
     ...(at.team !== undefined ? { team: at.team } : {}),
     ...(at.verified !== undefined ? { verified: at.verified } : {}),
-  }));
+  }), await professionalReadAt(db, km, participantId));
 }
 
 export interface UnreadCounts {
@@ -1850,6 +1852,7 @@ export interface UnreadCounts {
   reportThreads: number;
   team: number;
   verified: number;
+  professional: number;
 }
 
 // Records when someone on the organizing team opened a member's conversation, for them alone.
@@ -1881,7 +1884,7 @@ export async function unreadCountsFor(
     or p.actor_participant_id is not distinct from $2::uuid
     or ($4 and p.author_type = 'organizer' and p.author_participant_id is null and not p.actor_recorded)
   )`;
-  const { rows } = await db.query<{ feed: string; room: string; support: string; report_threads: string; team: string; verified: string }>(
+  const { rows } = await db.query<{ feed: string; room: string; support: string; report_threads: string; team: string; verified: string; professional: string }>(
     `with me as (select $8::timestamptz as feed_at, $9::timestamptz as room_at, $10::timestamptz as support_at,
                         $11::timestamptz as team_at, $12::timestamptz as verified_at)
      select
@@ -1923,6 +1926,14 @@ export async function unreadCountsFor(
             and (c.author_link = any($6::text[])
                  or ($4 and c.owner_role = 'organizer' and c.author_link is null))
         ) as report_threads,
+       (select count(*) from support_messages m
+          join support_conversations c on c.handle = m.handle
+          where c.initiative_id = $1
+            and m.sender_role = 'admin'
+            and m.created_at >= coalesce(c.member_read_at, to_timestamp(0)) + interval '1 millisecond'
+            and c.kind = 'professional'
+            and c.author_link = any($6::text[])
+        ) as professional,
        (select case when $3 then (
           select count(*) from (
             select distinct on (member_link) member_link, at, from_member from (
@@ -1954,6 +1965,7 @@ export async function unreadCountsFor(
     verified: Number(row?.verified ?? 0),
     support: Number(row?.support ?? 0),
     reportThreads: Number(row?.report_threads ?? 0),
+    professional: Number(row?.professional ?? 0),
     team: Number(row?.team ?? 0),
   };
 }

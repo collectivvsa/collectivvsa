@@ -257,6 +257,7 @@ const readMarkersSchema = {
       reportThreads: { type: 'string', format: 'date-time' },
       team: { type: 'string', format: 'date-time' },
       verified: { type: 'string', format: 'date-time' },
+      professional: { type: 'string', format: 'date-time' },
     },
   },
   params: {

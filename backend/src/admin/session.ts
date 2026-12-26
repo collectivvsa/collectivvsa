@@ -4,7 +4,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { AdminConfig } from '../config.js';
 import { signAdminAccessToken } from './jwt.js';
-import { isAdminRevoked } from './repository.js';
+import { adminStanding } from './repository.js';
 
 type Db = Pool | PoolClient;
 
@@ -32,22 +32,58 @@ function generateRefreshToken(): string {
   return randomBytes(32).toString('base64url');
 }
 
-export async function issueAdminSession(db: Db, admin: AdminConfig, adminId: string): Promise<IssuedAdminSession> {
+export async function lockAdminSessions(client: PoolClient, adminId: string): Promise<void> {
+  await client.query(`select pg_advisory_xact_lock(${REFRESH_ROTATION_LOCK_NS}, hashtext($1))`, [`admin:${adminId}`]);
+}
+
+// A sign-in starts a session only if the account still has the password and authenticator secret it proved.
+export async function issueProvedAdminSession(
+  pool: Pool,
+  admin: AdminConfig,
+  adminId: string,
+  provedGeneration: number,
+): Promise<IssuedAdminSession | null> {
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    await lockAdminSessions(client, adminId);
+    const standing = await adminStanding(client, adminId);
+    if (standing.revoked || standing.credentialGeneration !== provedGeneration) {
+      await client.query('rollback');
+      return null;
+    }
+    const issued = await issueAdminSession(client, admin, adminId, provedGeneration);
+    await client.query('commit');
+    return issued;
+  } catch (err) {
+    await client.query('rollback').catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function issueAdminSession(
+  db: Db,
+  admin: AdminConfig,
+  adminId: string,
+  credentialGeneration = 0,
+): Promise<IssuedAdminSession> {
   const refreshToken = generateRefreshToken();
   const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
   const [accessToken] = await Promise.all([
-    signAdminAccessToken(admin.jwtSigningSecret, adminId),
+    signAdminAccessToken(admin.jwtSigningSecret, adminId, credentialGeneration),
     db.query(
-      `insert into admin_refresh_tokens (admin_id, token_hash, expires_at) values ($1, $2, $3)`,
-      [adminId, hashToken(refreshToken), expiresAt],
+      `insert into admin_refresh_tokens (admin_id, token_hash, expires_at, credential_generation) values ($1, $2, $3, $4)`,
+      [adminId, hashToken(refreshToken), expiresAt, credentialGeneration],
     ),
   ]);
   return { accessToken, refreshToken, refreshExpiresAt: expiresAt };
 }
 
 // A refresh token presented after it was replaced or revoked while still valid signs that operator out
-// everywhere. One unused for more than 30 minutes is ended, and presented again it is only expired. A
-// withdrawn account loses every session.
+// everywhere. One unused for more than 30 minutes, or from before the account's password or authenticator secret
+// was replaced, is ended, and presented again it is only expired. A withdrawn account loses every session.
 export async function rotateAdminRefreshToken(
   pool: Pool,
   admin: AdminConfig,
@@ -66,17 +102,16 @@ export async function rotateAdminRefreshToken(
       await client.query('rollback');
       throw new Error('Unknown admin refresh token');
     }
-    await client.query(`select pg_advisory_xact_lock(${REFRESH_ROTATION_LOCK_NS}, hashtext($1))`, [
-      `admin:${pre.rows[0].admin_id}`,
-    ]);
+    await lockAdminSessions(client, pre.rows[0].admin_id);
     const { rows } = await client.query<{
       id: string;
       admin_id: string;
       expires_at: Date;
       revoked_at: Date | null;
       created_at: Date;
+      credential_generation: number;
     }>(
-      `select id, admin_id, expires_at, revoked_at, created_at from admin_refresh_tokens where token_hash = $1
+      `select id, admin_id, expires_at, revoked_at, created_at, credential_generation from admin_refresh_tokens where token_hash = $1
        for update`,
       [tokenHash],
     );
@@ -110,14 +145,20 @@ export async function rotateAdminRefreshToken(
       throw new Error('Admin refresh token idle-expired');
     }
 
-    if (await isAdminRevoked(client, row.admin_id)) {
+    const standing = await adminStanding(client, row.admin_id);
+    if (standing.revoked) {
       await revokeAllForAdmin(client, row.admin_id);
       await client.query('commit');
       throw new Error('Admin account revoked');
     }
+    if (row.credential_generation !== standing.credentialGeneration) {
+      await client.query('update admin_refresh_tokens set revoked_at = now(), expires_at = now() where id = $1', [row.id]);
+      await client.query('commit');
+      throw new Error('Admin credentials changed since this session began');
+    }
 
     await client.query('update admin_refresh_tokens set revoked_at = now() where id = $1', [row.id]);
-    const issued = await issueAdminSession(client, admin, row.admin_id);
+    const issued = await issueAdminSession(client, admin, row.admin_id, row.credential_generation);
     await client.query('commit');
     return { ...issued, adminId: row.admin_id };
   } catch (err) {
@@ -142,6 +183,10 @@ export async function revokeAllForAdmin(db: Db, adminId: string): Promise<void> 
   );
 }
 
+export async function endAllForAdmin(db: Db, adminId: string): Promise<void> {
+  await db.query('update admin_refresh_tokens set revoked_at = now(), expires_at = now() where admin_id = $1 and revoked_at is null', [adminId]);
+}
+
 // Signing out revokes every session of that operator, on every device.
 export async function revokeAdminRefreshToken(pool: Pool, presentedToken: string): Promise<void> {
   const tokenHash = hashToken(presentedToken);
@@ -156,7 +201,7 @@ export async function revokeAdminRefreshToken(pool: Pool, presentedToken: string
       await client.query('rollback');
       return;
     }
-    await client.query(`select pg_advisory_xact_lock(${REFRESH_ROTATION_LOCK_NS}, hashtext($1))`, [`admin:${pre.rows[0].admin_id}`]);
+    await lockAdminSessions(client, pre.rows[0].admin_id);
     await revokeAllForAdmin(client, pre.rows[0].admin_id);
     await client.query('commit');
   } catch (err) {

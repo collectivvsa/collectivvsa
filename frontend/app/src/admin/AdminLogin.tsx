@@ -11,7 +11,7 @@ import { ThemeToggle } from '../components/ThemeToggle';
 
 export function AdminLogin() {
   const { t } = useTranslation();
-  const { login } = useAdminAuth();
+  const { login, replaced } = useAdminAuth();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [totp, setTotp] = useState('');
@@ -49,6 +49,11 @@ export function AdminLogin() {
         </div>
       </div>
       <p className="text-muted text-[13px] mb-4">{t('admin.login.subheading')}</p>
+      {replaced && !error && (
+        <div role="status" className="bg-note-bg border border-note-fg/30 text-note-fg rounded-md px-4 py-3 mb-5 text-sm">
+          {t(replaced === 'authenticator' ? 'admin.credentials.savedAuthenticator' : 'admin.credentials.savedPassword')}
+        </div>
+      )}
       {error && (
         <div role="alert" className="bg-danger-bg border border-red/40 text-danger-fg rounded-md px-4 py-3 mb-5 text-sm">
           {error}

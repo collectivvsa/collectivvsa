@@ -6,6 +6,12 @@ export const es: LocaleCopy = {
     operatorNotice: {
       contactUsSubject: 'CollectivvsA: una conversación de Contacto está esperando',
       contactUsText: 'Una persona integrante escribió en Contacto, y la conversación está esperando una respuesta.',
+      professionalSubject: 'CollectivvsA: una persona integrante espera tu respuesta',
+      professionalText: 'Una persona integrante escribió a las personas organizadoras laborales, y la conversación está esperando una respuesta.',
+      professionalSummaryText: (waiting: number, begun: number) =>
+        `Conversaciones con integrantes: ${waiting} esperando respuesta, ${begun} ${begun === 1 ? 'nueva' : 'nuevas'} en las últimas 24 horas.`,
+      professionalOpen: 'Abre la consola para verlo.',
+      professionalOpenAt: (url: string) => `Abre la consola para verlo: ${url}`,
       reportSubject: 'CollectivvsA: se denunció una publicación',
       reportText: 'Se denunció una publicación y está esperando en la cola de denuncias.',
       summarySubject: 'CollectivvsA: tu resumen diario',

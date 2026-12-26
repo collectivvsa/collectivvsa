@@ -1,5 +1,5 @@
 // A member's dashboard for one group, also used by co-organizers: the feed, documents, union tools,
-// members, the Data tab, Contact us, and settings with Leave. A co-organizer also gets the organizers'
+// members, the Data tab, the Contact tab, and settings with Leave. A co-organizer also gets the organizers'
 // room and a Manage tab, without closing.
 import { useCallback, useEffect, useState } from 'react';
 import { useHoldPlaceBelow } from './useHoldPlaceBelow';
@@ -60,7 +60,7 @@ import { ReturnRequestsNotice } from '../features/organizer/ReturnRequestsNotice
 import { ReissueSetting } from '../features/organizer/ReissueSetting';
 import { DataTab } from '../features/data/DataTab';
 import { SupportTab } from '../features/support/SupportTab';
-import { SupportChannels } from '../features/support/SupportChannels';
+import { SupportChannels, contactUsHasSections, professionalSection } from '../features/support/SupportChannels';
 import { useReportThreadList } from '../features/support/reportThreadsQuery';
 import { ReportThreads } from '../features/support/ReportThreads';
 import { BroadcastBanner } from '../features/broadcasts/BroadcastBanner';
@@ -266,7 +266,7 @@ export default function ParticipantDashboard() {
       ? { blocked: true, text: t(inPerson ? 'postingLimited.inPerson' : 'postingLimited.verified') }
       : { blocked: false, text: t(inPerson ? 'postingLimited.youShowInPerson' : 'postingLimited.youShowVerified') };
   })();
-  // While a policy acceptance is owed, only the Data, Settings, Manage and Contact us tabs are offered.
+  // While a policy acceptance is owed, only the Data, Settings, Manage and Contact tabs are offered.
   // The server applies its own refusal to other writes.
   const mustAcceptPolicy = selfQuery.data?.policy?.mustAccept === true;
   const WIND_DOWN_TABS: Tab[] = ['data', 'settings', 'manage', 'support'];
@@ -407,7 +407,9 @@ export default function ParticipantDashboard() {
   const verifiedChat = useRoomFeed(initiativeId, readsVerified, markers.verified, 'verified');
 
   const feedUnread = markers.feed.unread;
-  const supportUnread = markers.support.unread + markers.reportThreads.unread;
+  const professional = professionalSection(initiativeQuery.data?.professionalOrganizers, mustAcceptPolicy);
+  const supportUnread =
+    markers.support.unread + markers.reportThreads.unread + (professional === 'open' ? markers.professional.unread : 0);
 
   const hasReportThreads = (useReportThreadList(activeTab === 'support').data?.threads?.length ?? 0) > 0;
 
@@ -694,7 +696,7 @@ export default function ParticipantDashboard() {
 
       <div ref={stripRef}>
       <Tabs
-        className={activeTab === 'feed' || activeTab === 'participants' || (activeTab === 'support' && hasReportThreads) ?'mb-0 rounded-t-md shadow-[3px_3px_0_var(--color-border)]' : undefined}
+        className={activeTab === 'feed' || activeTab === 'participants' || (activeTab === 'support' && contactUsHasSections(professional, hasReportThreads)) ?'mb-0 rounded-t-md shadow-[3px_3px_0_var(--color-border)]' : undefined}
         tab={activeTab}
         onChange={(next) => {
           if (next === 'documents') setDocumentsFocus(null);
@@ -870,7 +872,9 @@ export default function ParticipantDashboard() {
           <div id="support-panel">
             <SupportChannels
               hasReports={hasReportThreads}
+              professional={professional}
               ownUnread={markers.support.unread}
+              professionalUnread={markers.professional.unread}
               reportUnread={markers.reportThreads.unread}
               ownThread={
                 <SupportTab
@@ -878,6 +882,15 @@ export default function ParticipantDashboard() {
                   readAt={markers.support.readAt}
                   markerReady={markers.support.ready}
                   onRead={markers.support.markRead}
+                />
+              }
+              professionalThread={
+                <SupportTab
+                  initiativeId={initiativeId}
+                  who="professional"
+                  readAt={markers.professional.readAt}
+                  markerReady={markers.professional.ready}
+                  onRead={markers.professional.markRead}
                 />
               }
               reportThreads={

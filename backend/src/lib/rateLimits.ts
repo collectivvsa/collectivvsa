@@ -22,6 +22,8 @@ export const MASS_INVITE_INITIATIVE_LIMITS: TokenBucketLimits = { capacity: 2200
 export const SIGNUP_IP_LIMITS: TokenBucketLimits = { capacity: 300, refillPerSecond: 300 / 60 };
 export const SIGNUP_IDENTITY_LIMITS: TokenBucketLimits = { capacity: 20, refillPerSecond: 20 / 600 };
 
+export const CONSOLE_CREDENTIAL_LIMITS: TokenBucketLimits = { capacity: 10, refillPerSecond: 10 / 900 };
+
 export const WRITE_LIMITS: TokenBucketLimits = { capacity: 120, refillPerSecond: 120 / 60 };
 
 // The operator console's request log, per operator: 20 reads, then one every three seconds, so one

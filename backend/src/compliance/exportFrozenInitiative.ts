@@ -10,7 +10,7 @@ import { consumeApprovals, countDistinctApprovals, InsufficientApprovalsError, R
 import type { InitiativeDetailMeta } from '../initiatives/repository.js';
 import { decodeReportMeta } from '../reports/repository.js';
 import { epochStartMs } from '../vouch/epoch.js';
-import { answerLink, answerLinkKey, VERIFIED_KINDS, type AnswerTable } from '../participants/answerLink.js';
+import { answerLink, answerLinkKey, conversationScope, VERIFIED_KINDS, type AnswerTable } from '../participants/answerLink.js';
 
 export interface DekUnwrapper {
   unwrapDek(kmsDekId: string, wrapped: Buffer): Promise<string>;
@@ -738,7 +738,7 @@ export async function exportFrozenInitiative(
       })(),
   });
 
-  // Contact-us conversations between the group's members and the operators, every message decrypted, and
+  // Members' conversations with the operators and with labor organizers, every message decrypted, and
   // the operators' private case notes, labeled as operator work product.
   type ExportConversationRow = {
     handle: string; owner_role: string; created_at_enc: Buffer | null;
@@ -754,14 +754,14 @@ export async function exportFrozenInitiative(
     ).then((r) => r.rows);
   const conversationOwner = (c: ExportConversationRow): string | null => {
     if (!c.author_link) return null;
-    const scope = c.kind === 'report' ? `report:${c.report_handle}` : c.kind === 'takedown' ? `takedown:${c.takedown_post_ref}` : 'member';
-    return answerOwner({ member_link: c.author_link }, ownersFor('support', scope));
+    return answerOwner({ member_link: c.author_link }, ownersFor('support', conversationScope(c)));
   };
   const mapConversation = async (c: ExportConversationRow) => ({
       handle: c.handle,
       owner_role: c.owner_role,
       author_participant_id: conversationOwner(c),
       created_at: await decryptContentField(`support conversation ${c.handle} created_at`, c.created_at_enc),
+      ...(c.kind === 'professional' ? { answered_by: 'labor_organizers' } : {}),
   });
   type ExportSupportMessageRow = {
     id: string; handle: string; sender_role: string; body_enc: Buffer | null; created_at: Date; ks: string;

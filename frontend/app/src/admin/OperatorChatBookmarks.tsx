@@ -1,5 +1,5 @@
-// Bookmarks on messages in the operators' team chat: private ones seen only by the operator who made them,
-// and shared ones any operator can add, rename or remove. Only a shared one can be marked high priority.
+// Bookmarks on messages in the console's chats: private ones seen only by whoever made them, and shared ones
+// anybody in that chat can add, rename or remove. Only a shared one can be marked high priority.
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, TextInput } from '../components/ui';
@@ -9,6 +9,7 @@ import { BookmarkRibbon } from '../features/feed/BookmarkRibbon';
 import { BookmarkColumn } from '../features/feed/BookmarkColumn';
 import type { OperatorBookmark, OperatorBookmarkScope } from '../api/admin';
 import { BookmarkBarFrame } from '../features/feed/BookmarkBarFrame';
+import { useChatRoom } from './chatRoom';
 
 const SLOT_TOP = 4;
 const SLOT_STEP = 50;
@@ -85,6 +86,18 @@ export function OperatorBookmarkableMessage({
   children: ReactNode;
 }) {
   const { t } = useTranslation();
+  const words =
+    useChatRoom() === 'operators'
+      ? {
+          scopeShared: t('operatorChat.bookmarks.scopeShared'),
+          isSharedNote: t('operatorChat.bookmarks.isSharedNote'),
+          highPriorityHint: t('operatorChat.bookmarks.highPriorityHint'),
+        }
+      : {
+          scopeShared: t('professionalConsole.bookmarks.scopeShared'),
+          isSharedNote: t('professionalConsole.bookmarks.isSharedNote'),
+          highPriorityHint: t('professionalConsole.bookmarks.highPriorityHint'),
+        };
   const hasPrivate = bookmarks.some((b) => b.scope === 'private');
   const hasShared = bookmarks.some((b) => b.scope === 'shared');
   const clips = bookmarks;
@@ -181,19 +194,19 @@ export function OperatorBookmarkableMessage({
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input type="radio" name={`opbm-scope-${messageId}`} checked={scope === 'shared'} onChange={() => setScope('shared')} />
-                {t('operatorChat.bookmarks.scopeShared')}
+                {words.scopeShared}
               </label>
             </fieldset>
           )}
           {mode === 'manage' && active && (
-            <p className="text-muted text-xs">{active.scope === 'shared' ? t('operatorChat.bookmarks.isSharedNote') : t('bookmarks.isPrivateNote')}</p>
+            <p className="text-muted text-xs">{active.scope === 'shared' ? words.isSharedNote : t('bookmarks.isPrivateNote')}</p>
           )}
           {scope === 'shared' && (
             <label className="flex items-start gap-2 cursor-pointer text-sm">
               <input type="checkbox" className="mt-0.5" checked={highPriority} onChange={(e) => setHighPriority(e.target.checked)} />
               <span>
                 {t('bookmarks.highPriority')}
-                <span className="block text-muted text-xs">{t('operatorChat.bookmarks.highPriorityHint')}</span>
+                <span className="block text-muted text-xs">{words.highPriorityHint}</span>
               </span>
             </label>
           )}

@@ -30,6 +30,8 @@ interface AdminAuthValue {
   session: { accessToken: string } | null;
   login: (accessToken: string) => void;
   logout: () => Promise<void>;
+  credentialsReplaced: (authenticator: boolean) => void;
+  replaced: 'password' | 'authenticator' | null;
   adminFetch: Fetcher;
   restoreSession: () => Promise<string | null>;
 }
@@ -44,6 +46,7 @@ export function AdminAuthProvider({
   initialAccessToken?: string | null;
 }) {
   const [token, setToken] = useState<string | null>(initialAccessToken);
+  const [replaced, setReplaced] = useState<'password' | 'authenticator' | null>(null);
   const tokenRef = useRef<string | null>(initialAccessToken);
   tokenRef.current = token;
   const refreshRef = useRef<Promise<string> | null>(null);
@@ -53,6 +56,7 @@ export function AdminAuthProvider({
 
   const login = useCallback((accessToken: string) => {
     clearLogoutPending('admin');
+    setReplaced(null);
     purgeAdminCache();
     genRef.current += 1;
     tokenRef.current = accessToken;
@@ -66,6 +70,14 @@ export function AdminAuthProvider({
     tokenRef.current = null;
     setToken(null);
   }, []);
+
+  const credentialsReplaced = useCallback(
+    (authenticator: boolean) => {
+      clear();
+      setReplaced(authenticator ? 'authenticator' : 'password');
+    },
+    [clear],
+  );
 
   // Signing out forgets the token here, then asks the server to revoke the session. A mark in local
   // storage, set before the request and removed when the server confirms, stops a reload from restoring
@@ -150,6 +162,9 @@ export function AdminAuthProvider({
       try {
         return ownAnswer(await apiFetch<T>(path, { ...options, accessToken: current }));
       } catch (err) {
+        if (err instanceof ApiError && err.code === 'own_credentials_required') {
+          void queryClient.invalidateQueries({ queryKey: ['admin', 'account-role'] });
+        }
         if (!(err instanceof ApiError) || err.status !== 401) {
           throw err;
         }
@@ -180,8 +195,8 @@ export function AdminAuthProvider({
   ) as Fetcher;
 
   const value = useMemo<AdminAuthValue>(
-    () => ({ session: token ? { accessToken: token } : null, login, logout, adminFetch, restoreSession }),
-    [token, login, logout, adminFetch, restoreSession],
+    () => ({ session: token ? { accessToken: token } : null, login, logout, credentialsReplaced, replaced, adminFetch, restoreSession }),
+    [token, login, logout, credentialsReplaced, replaced, adminFetch, restoreSession],
   );
 
   return <AdminAuthContext.Provider value={value}>{children}</AdminAuthContext.Provider>;

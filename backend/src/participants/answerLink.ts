@@ -49,6 +49,28 @@ export function seatLink(seat: AnswerSeat, table: AnswerTable, scope = ''): stri
   return answerLink(seat.key, table, scope, seat.participantId);
 }
 
+export interface ConversationScopeRow {
+  kind: string;
+  report_handle: string | null;
+  takedown_post_ref: string | null;
+}
+
+// Each conversation names its member by a fingerprint scoped to that conversation, so a member's
+// conversation with the operators and their one with labor organizers share no value.
+export function conversationScope(t: ConversationScopeRow): string {
+  switch (t.kind) {
+    case 'report':
+      return `report:${t.report_handle}`;
+    case 'takedown':
+      return `takedown:${t.takedown_post_ref}`;
+    case 'member':
+    case 'professional':
+      return t.kind;
+    default:
+      throw new Error('A conversation of an unknown kind has no fingerprint scope');
+  }
+}
+
 // For the organizing team's meeting answers, which are shown by name: works out whose each fingerprint is,
 // trying the organizing team first and the rest of the group only for what is left.
 export async function ownersOfLinks(
@@ -224,16 +246,14 @@ export async function deleteAnswersForMember(client: Queryable, km: AnswerKeyMan
       reportGroups.map((r) => seatLink(seat, 'report', r.post_ref)),
     ]);
   }
-  const { rows: threads } = await client.query<{ kind: string; report_handle: string | null; takedown_post_ref: string | null }>(
+  const { rows: threads } = await client.query<ConversationScopeRow>(
     'select kind, report_handle, takedown_post_ref from support_conversations where initiative_id = $1 and author_link is not null',
     [seat.initiativeId],
   );
   if (threads.length > 0) {
-    const scope = (t: { kind: string; report_handle: string | null; takedown_post_ref: string | null }) =>
-      t.kind === 'report' ? `report:${t.report_handle}` : t.kind === 'takedown' ? `takedown:${t.takedown_post_ref}` : 'member';
     await client.query('delete from support_conversations where initiative_id = $1 and author_link = any($2::text[])', [
       seat.initiativeId,
-      threads.map((t) => seatLink(seat, 'support', scope(t))),
+      threads.map((t) => seatLink(seat, 'support', conversationScope(t))),
     ]);
   }
   const teamLink = seatLink(seat, 'team', '');

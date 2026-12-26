@@ -1,23 +1,24 @@
-// The team chat's list of replies to the signed-in operator's messages and mentions of them. Clearing it
-// moves a mark kept on the server with the operator's account, so it holds after signing out.
+// A chat's list of replies to the signed-in account's messages and mentions of them. Clearing it moves a mark
+// kept on the server with the account, one per chat, so it holds after signing out.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAdminAuth } from './AdminAuthContext';
-import { dismissOperatorChatReferences, listOperatorChatReferences } from '../api/admin';
+import { dismissOperatorChatReferences, listOperatorChatReferences, type ChatRoom } from '../api/admin';
+import { chatKey } from './chatRoom';
 
-export function useOperatorReferences() {
+export function useOperatorReferences(room: ChatRoom) {
   const { adminFetch } = useAdminAuth();
   const queryClient = useQueryClient();
-  const queryKey = ['operator-chat-references'];
+  const queryKey = [...chatKey(room), 'references'];
 
   const query = useQuery({
     queryKey,
-    queryFn: () => listOperatorChatReferences(adminFetch),
+    queryFn: () => listOperatorChatReferences(adminFetch, room),
   });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey });
 
   const dismiss = useMutation({
-    mutationFn: () => dismissOperatorChatReferences(adminFetch),
+    mutationFn: () => dismissOperatorChatReferences(adminFetch, room),
     onMutate: () => {
       const now = new Date().toISOString();
       queryClient.setQueryData<Awaited<ReturnType<typeof listOperatorChatReferences>>>(queryKey, (old) =>

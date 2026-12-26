@@ -1,14 +1,12 @@
-// The operator console after sign-in: the overview, request log, support inbox, reports, broadcasts, team
-// chat, Team tab and settings. The open tab and any case a pasted link opens are kept in the address bar.
+// The operator console after sign-in: the overview, request log, support inbox, reports, broadcasts, the
+// team chat and the one shared with labor organizers, Team tab and settings. The open tab and any case a pasted link opens are kept in the address bar.
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../components/marks';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Card, TabPanel, Tabs } from '../components/ui';
-import { LanguageToggle } from '../components/LanguageToggle';
 import { routeInfoKey } from './routeInfo';
-import { ThemeToggle } from '../components/ThemeToggle';
 import { Tip as TouchTip } from '../components/ui/Tip';
 import { useAnchorReset } from '../features/chat/anchorMode';
 import { ApiError } from '../api/client';
@@ -16,19 +14,19 @@ import {
   fetchAdminMetrics,
   fetchAdminSystem,
   fetchQueueCounts,
-  listOperatorChat,
   type AdminInitiativeActivity,
   type AdminQueueHealth,
 } from '../api/admin';
 import { SupportInbox } from './SupportInbox';
 import { BroadcastTab } from './BroadcastTab';
 import { ReportsInbox } from './ReportsInbox';
-import { OperatorChat, OPERATOR_CHAT_READ_KEY } from './OperatorChat';
+import { OperatorChats } from './OperatorChats';
+import { useUnreadChat } from './useUnreadChat';
 import { OperatorSettings } from './OperatorSettings';
 import { TeamTab } from './TeamTab';
+import { ConsoleHeader } from './ConsoleHeader';
 import { RequestsTab } from './RequestsTab';
 import { AppearancePicks } from './AppearancePicks';
-import { countUnread, peekReadMarker } from '../features/feed/useReadMarker';
 import { useAdminAuth } from './AdminAuthContext';
 import { formatNumber, formatTime } from '../i18n/dates';
 
@@ -174,11 +172,11 @@ function QueueRow({ queue }: { queue: AdminQueueHealth }) {
 type AdminTab = 'overview' | 'requests' | 'support' | 'broadcast' | 'reports' | 'chat' | 'team' | 'settings';
 const ADMIN_TABS: AdminTab[] = ['overview', 'requests', 'support', 'reports', 'broadcast', 'chat', 'team', 'settings'];
 
-// Tab badges are polled every 15 seconds: open reports, threads awaiting a reply, and teammates' messages
-// newer than this browser's read mark.
+// Tab badges are polled every 15 seconds: open reports, threads awaiting a reply, and others' messages in the
+// two chats newer than this browser's read mark.
 export function AdminDashboard() {
   const { t } = useTranslation();
-  const { logout, adminFetch } = useAdminAuth();
+  const { adminFetch } = useAdminAuth();
 
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get('tab');
@@ -206,45 +204,21 @@ export function AdminDashboard() {
     retry: false,
   });
 
-  const chatRecent = useQuery({
-    queryKey: ['admin', 'operator-chat', 'recent'],
-    queryFn: () => listOperatorChat(adminFetch, { limit: 50 }),
-    refetchInterval: REFETCH_MS,
-    retry: false,
-  });
-  const unreadChat = countUnread(
-    chatRecent.data ?? [],
-    peekReadMarker(OPERATOR_CHAT_READ_KEY),
-    (m) => m.createdAt,
-    (m) => !m.own,
-  );
+  const unreadChat = useUnreadChat('operators');
+  const unreadShared = useUnreadChat('shared');
 
   const badges: Partial<Record<AdminTab, number>> = {
     support: counts.data?.awaitingSupport ?? 0,
     reports: counts.data?.openReports ?? 0,
-    chat: unreadChat,
+    chat: unreadChat + unreadShared,
   };
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <h1 className="font-display text-2xl font-bold">{t('admin.dashboard.title')}</h1>
-        <div className="flex items-center gap-3">
-          <LanguageToggle />
-          <ThemeToggle />
-          <button
-            type="button"
-            onClick={() => void logout()}
-            aria-label={t('admin.dashboard.signOut')}
-            title={t('admin.dashboard.signOut')}
-            className="mark-lift flex items-center justify-center gap-1 border-0 bg-transparent p-0 cursor-pointer"
-          >
-            <Mark name="logout" className="h-[30px] w-auto" />
-          </button>
-        </div>
-      </div>
+      <ConsoleHeader title={t('admin.dashboard.title')} />
 
       <Tabs
+        className={tab === 'chat' ? 'mb-0 rounded-t-md shadow-[3px_3px_0_var(--color-border)]' : undefined}
         tab={tab}
         onChange={setTab}
         badges={badges}
@@ -289,7 +263,7 @@ export function AdminDashboard() {
       )}
       {tab === 'chat' && (
         <TabPanel tabKey="chat">
-          <OperatorChat />
+          <OperatorChats unreadTeam={unreadChat} unreadShared={unreadShared} />
         </TabPanel>
       )}
       {tab === 'team' && (

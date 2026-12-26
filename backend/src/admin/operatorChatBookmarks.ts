@@ -1,6 +1,7 @@
-// Bookmarks on team chat messages: private ones only their operator sees, and shared ones any operator
-// can add, rename or remove. At most one shared bookmark is marked high priority.
+// Bookmarks on messages in the console's chats: private ones only their owner sees, and shared ones anybody
+// who reads that chat can add, rename or remove. At most one shared bookmark per chat is high priority.
 import type { Pool } from 'pg';
+import type { ChatRoom } from './chatRooms.js';
 
 export type OperatorBookmarkScope = 'private' | 'shared';
 
@@ -19,17 +20,17 @@ const OPERATOR_BOOKMARK_LOCK = 778_201;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function messageExists(pool: Pool, messageId: string): Promise<boolean> {
+async function messageExists(pool: Pool, room: ChatRoom, messageId: string): Promise<boolean> {
   if (!UUID_RE.test(messageId)) return false;
-  const { rowCount } = await pool.query('select 1 from operator_chat_messages where id = $1', [messageId]);
+  const { rowCount } = await pool.query('select 1 from operator_chat_messages where id = $1 and room = $2', [messageId, room]);
   return (rowCount ?? 0) > 0;
 }
 
 export async function setOperatorChatBookmark(
   pool: Pool,
-  params: { messageId: string; adminId: string; name: string; scope: OperatorBookmarkScope; highPriority?: boolean },
+  params: { room: ChatRoom; messageId: string; adminId: string; name: string; scope: OperatorBookmarkScope; highPriority?: boolean },
 ): Promise<OperatorBookmark | null> {
-  if (!(await messageExists(pool, params.messageId))) return null;
+  if (!(await messageExists(pool, params.room, params.messageId))) return null;
   const { messageId, adminId, name } = params;
   const scope = params.scope;
   const high = params.highPriority === true && scope === 'shared';
@@ -67,7 +68,12 @@ export async function setOperatorChatBookmark(
         createdAt = ins.rows[0]?.created_at;
       }
       if (high) {
-        await client.query("update operator_chat_bookmarks set high_priority = false where scope = 'shared' and high_priority and message_id <> $1", [messageId]);
+        await client.query(
+          `update operator_chat_bookmarks b set high_priority = false
+             from operator_chat_messages m
+            where m.id = b.message_id and m.room = $2 and b.scope = 'shared' and b.high_priority and b.message_id <> $1`,
+          [messageId, params.room],
+        );
       }
     }
 
@@ -83,9 +89,9 @@ export async function setOperatorChatBookmark(
 
 export async function removeOperatorChatBookmark(
   pool: Pool,
-  params: { messageId: string; adminId: string; scope: OperatorBookmarkScope },
+  params: { room: ChatRoom; messageId: string; adminId: string; scope: OperatorBookmarkScope },
 ): Promise<boolean> {
-  if (!UUID_RE.test(params.messageId)) return false;
+  if (!(await messageExists(pool, params.room, params.messageId))) return false;
   const result =
     params.scope === 'private'
       ? await pool.query("delete from operator_chat_bookmarks where message_id = $1 and scope = 'private' and owner_admin_id = $2", [params.messageId, params.adminId])
@@ -93,13 +99,13 @@ export async function removeOperatorChatBookmark(
   return (result.rowCount ?? 0) > 0;
 }
 
-export async function bookmarksForOperator(pool: Pool, adminId: string): Promise<OperatorBookmark[]> {
+export async function bookmarksForOperator(pool: Pool, room: ChatRoom, adminId: string): Promise<OperatorBookmark[]> {
   const { rows } = await pool.query<{ message_id: string; scope: OperatorBookmarkScope; name: string; high_priority: boolean; created_at: Date }>(
-    `select message_id, scope, name, high_priority, created_at
-     from operator_chat_bookmarks
-     where scope = 'shared' or (scope = 'private' and owner_admin_id = $1)
-     order by created_at, message_id`,
-    [adminId],
+    `select b.message_id, b.scope, b.name, b.high_priority, b.created_at
+     from operator_chat_bookmarks b join operator_chat_messages m on m.id = b.message_id and m.room = $2
+     where b.scope = 'shared' or (b.scope = 'private' and b.owner_admin_id = $1)
+     order by b.created_at, b.message_id`,
+    [adminId, room],
   );
   return rows.map((r) => ({
     messageId: r.message_id,

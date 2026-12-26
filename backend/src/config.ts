@@ -138,6 +138,7 @@ export interface Config {
   csamScanner: CsamScannerProvider;
   ncmecReporting: NcmecReportingConfig | null;
   smsNotificationsEnabled: boolean;
+  professionalOrganizersEnabled: boolean;
   v313SealedSince: string | null;
   smsProvider: SmsProvider;
 }
@@ -604,6 +605,14 @@ export function loadConfig(workload: Workload = 'all'): Config {
     );
   }
 
+  // In production, members cannot write to labor organizers until a published policy edition says
+  // who reads those conversations.
+  const professionalOrganizersEnabled = process.env.PROFESSIONAL_ORGANIZERS_ENABLED === 'true';
+  if (professionalOrganizersEnabled && isProduction) {
+    const refusal = professionalOrganizersRefusal(process.env.POLICY_VERSION?.trim() ?? '');
+    if (refusal) throw new Error(refusal);
+  }
+
   const frontendOriginRaw = process.env.FRONTEND_ORIGIN?.trim();
   // The member app's origins. The first is the one named in links and in the sign-in redirect.
   const frontendOrigins = parseOriginList(frontendOriginRaw || 'http://localhost:5173', 'FRONTEND_ORIGIN');
@@ -712,8 +721,20 @@ export function loadConfig(workload: Workload = 'all'): Config {
     ncmecReporting,
     smsNotificationsEnabled,
     smsProvider,
+    professionalOrganizersEnabled,
     v313SealedSince,
   };
+}
+
+export const PROFESSIONAL_ORGANIZERS_POLICY_VERSION: string | null = null;
+
+export function professionalOrganizersRefusal(policyVersion: string, coveredSince: string | null = PROFESSIONAL_ORGANIZERS_POLICY_VERSION): string | null {
+  if (coveredSince === null) {
+    return 'PROFESSIONAL_ORGANIZERS_ENABLED=true is refused in production: no approved policy edition covers labor organizers yet (PROFESSIONAL_ORGANIZERS_POLICY_VERSION is null).';
+  }
+  return policyVersion >= coveredSince
+    ? null
+    : `PROFESSIONAL_ORGANIZERS_ENABLED=true needs POLICY_VERSION ${coveredSince} or later; it is "${policyVersion}".`;
 }
 
 const MOMENT_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:\d{2})$/;

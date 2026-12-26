@@ -1,5 +1,6 @@
-// The operator console's support inbox: members' Contact us threads, each known by an opaque handle with
-// no member or group named, and the open thread with a reply box and the operator's private note.
+// The console's inbox of members' conversations: those with the operators for the operators, or those with
+// labor organizers for them. Each is known by an opaque handle with no member or group named, and the
+// open one has a reply box and, for the operators, their private note.
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -15,6 +16,7 @@ import {
   saveSupportNote,
   searchSupportThread,
   type AdminSupportConversation,
+  type InboxOf,
 } from '../api/admin';
 import { EmojiPickerButton, useCursorInsert } from '../components/EmojiPicker';
 import { AdminNote } from './AdminNote';
@@ -25,7 +27,7 @@ import { ComposerBubble } from '../features/chat/ComposerBubble';
 import { toChatBatch } from '../features/search/chatMatches';
 import { useChatSeek } from '../features/search/useChatSeek';
 import { CopyLinkButton } from './CopyLinkButton';
-import { supportConversationLink } from './deepLinks';
+import { memberConversationLink, supportConversationLink } from './deepLinks';
 import type { SupportThreadPageOpts } from '../api/support';
 import { ChatLog } from '../features/feed/ChatLog';
 import { NewMessagesDivider, NEW_DIVIDER_SELECTOR } from '../features/feed/NewMessagesDivider';
@@ -36,6 +38,7 @@ import { useReadMarker } from '../features/feed/useReadMarker';
 import { useAdminAuth } from './AdminAuthContext';
 import { formatDateTime } from '../i18n/dates';
 import { revealOpenedItem } from './revealOnScreen';
+import { inboxKey } from './inboxKey';
 
 const REFETCH_MS = 15_000;
 const CONVERSATIONS_PAGE = 100;
@@ -48,6 +51,8 @@ function formatTime(iso: string): string {
 function shortHandle(handle: string): string {
   return handle.slice(0, 8);
 }
+
+const badgeKey = (inbox: InboxOf) => (inbox === 'operators' ? ['admin', 'queue-counts'] : ['admin', 'professional-status']);
 
 function ConversationRow({
   convo,
@@ -86,7 +91,7 @@ function ConversationRow({
 
 // One thread. Operators reply, and edit or delete only their own replies. Search covers this thread only.
 // A read mark per thread is kept in this browser's local storage to show where new member messages begin.
-function Thread({ handle, onOpenNext }: { handle: string; onOpenNext?: () => void }) {
+function Thread({ inbox, handle, onOpenNext }: { inbox: InboxOf; handle: string; onOpenNext?: () => void }) {
   const { t } = useTranslation();
   const { adminFetch } = useAdminAuth();
   const queryClient = useQueryClient();
@@ -95,10 +100,10 @@ function Thread({ handle, onOpenNext }: { handle: string; onOpenNext?: () => voi
   const { ref: replyRef, insert: insertEmoji } = useCursorInsert(body, setBody);
   const [postedNonce, setPostedNonce] = useState(0);
 
-  const queryKey = ['admin', 'support', handle];
+  const queryKey = [...inboxKey(inbox), handle];
   const fetchPage = useCallback(
-    (opts: SupportThreadPageOpts) => getSupportThread(adminFetch, handle, opts),
-    [adminFetch, handle],
+    (opts: SupportThreadPageOpts) => getSupportThread(adminFetch, inbox, handle, opts),
+    [adminFetch, inbox, handle],
   );
   const { messages, loadOlder, loadNewer, loadNewest, toPresent, beginWrite, hasMore, hasNewer, isLoadingOlder, isLoadingNewer, query } =
     useSupportThread(queryKey, fetchPage);
@@ -107,6 +112,7 @@ function Thread({ handle, onOpenNext }: { handle: string; onOpenNext?: () => voi
   const goToMessage = useChatSeek({ loadOlder, hasMore });
 
   const noteQuery = useQuery({
+    enabled: inbox === 'operators',
     queryKey: ['admin', 'support-note', handle],
     queryFn: () => getSupportNote(adminFetch, handle),
     retry: false,
@@ -120,11 +126,11 @@ function Thread({ handle, onOpenNext }: { handle: string; onOpenNext?: () => voi
 
   const reply = useMutation({
     onMutate: () => ({ write: beginWrite() }),
-    mutationFn: () => postSupportReply(adminFetch, handle, body.trim()),
+    mutationFn: () => postSupportReply(adminFetch, inbox, handle, body.trim()),
     onSuccess: async (sent, _v, ctx) => {
       ctx.write.set((old) => (old?.some((m) => m.id === sent.id) ? old : [...(old ?? []), sent]));
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'support'], exact: true });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'queue-counts'] });
+      void queryClient.invalidateQueries({ queryKey: inboxKey(inbox), exact: true });
+      void queryClient.invalidateQueries({ queryKey: badgeKey(inbox) });
       setBody('');
       setError('');
       await toPresent();
@@ -142,7 +148,7 @@ function Thread({ handle, onOpenNext }: { handle: string; onOpenNext?: () => voi
 
   const editReply = useMutation({
     mutationFn: ({ id, body: next }: { id: string; body: string }) =>
-      editAdminSupportMessage(adminFetch, handle, id, next),
+      editAdminSupportMessage(adminFetch, inbox, handle, id, next),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey });
       setError('');
@@ -151,10 +157,10 @@ function Thread({ handle, onOpenNext }: { handle: string; onOpenNext?: () => voi
   });
 
   const deleteReply = useMutation({
-    mutationFn: (id: string) => deleteAdminSupportMessage(adminFetch, handle, id),
+    mutationFn: (id: string) => deleteAdminSupportMessage(adminFetch, inbox, handle, id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'support'], exact: true });
+      void queryClient.invalidateQueries({ queryKey: inboxKey(inbox), exact: true });
       setError('');
     },
     onError: (err) => setError(describeError(t, err, 'admin.dashboard.error')),
@@ -166,7 +172,11 @@ function Thread({ handle, onOpenNext }: { handle: string; onOpenNext?: () => voi
         <div className="font-mono text-sm text-muted">
           {t('support.admin.threadHeading')} · <span className="font-bold text-text">{shortHandle(handle)}</span>
         </div>
-        <CopyLinkButton link={supportConversationLink(handle)} label={t('support.admin.copyLink')} />
+        <CopyLinkButton
+          link={inbox === 'operators' ? supportConversationLink(handle) : memberConversationLink(handle)}
+          label={t('support.admin.copyLink')}
+          title={inbox === 'operators' ? undefined : t('professionalConsole.copyLinkTitle')}
+        />
       </div>
 
       <AnchoredChat
@@ -176,7 +186,7 @@ function Thread({ handle, onOpenNext }: { handle: string; onOpenNext?: () => voi
           leading={<AnchorToggle />}
             label={t('search.threadPlaceholder')}
             fetchBatch={(needle, cursor) =>
-              searchSupportThread(adminFetch, handle, { query: needle, cursor }).then((p) => toChatBatch(t, p))
+              searchSupportThread(adminFetch, inbox, handle, { query: needle, cursor }).then((p) => toChatBatch(t, p))
             }
             onOpen={(match) => goToMessage(match.id)}
           />
@@ -192,7 +202,7 @@ function Thread({ handle, onOpenNext }: { handle: string; onOpenNext?: () => voi
               scrollKey={messages.length ? messages[messages.length - 1].id : 'empty'}
               onSeen={markRead}
               isEmpty={messages.length === 0}
-              emptyLabel={t('support.admin.empty')}
+              emptyLabel={inbox === 'operators' ? t('support.admin.empty') : t('professionalConsole.empty')}
               itemCount={messages.length}
               hasMore={hasMore}
               isLoadingOlder={isLoadingOlder}
@@ -209,6 +219,7 @@ function Thread({ handle, onOpenNext }: { handle: string; onOpenNext?: () => voi
                   <SupportMessageRow
                     key={m.id}
                     message={m}
+                    who={inbox === 'professionals' ? 'professional' : 'team'}
                     own={m.senderRole === 'admin'}
                     busy={editReply.isPending || deleteReply.isPending}
                     onEdit={m.mine ? (next) => editReply.mutateAsync({ id: m.id, body: next }) : undefined}
@@ -287,8 +298,10 @@ function oldestWaiting(conversations: AdminSupportConversation[], except: string
 // The list shows threads awaiting a reply first, with a message count and the last time, polled every 15
 // seconds. A link pasted in the team chat opens a thread by its handle.
 export function SupportInbox({
+  inbox = 'operators',
   deepLink,
 }: {
+  inbox?: InboxOf;
   deepLink?: {
     handle?: string;
     openOldestWaiting?: boolean;
@@ -311,8 +324,8 @@ export function SupportInbox({
   }, [deepHandle]);
 
   const listQuery = useInfiniteQuery({
-    queryKey: ['admin', 'support'],
-    queryFn: ({ pageParam }) => listSupportConversations(adminFetch, { limit: CONVERSATIONS_PAGE, offset: pageParam }),
+    queryKey: inboxKey(inbox),
+    queryFn: ({ pageParam }) => listSupportConversations(adminFetch, inbox, { limit: CONVERSATIONS_PAGE, offset: pageParam }),
     initialPageParam: 0,
     getNextPageParam: (lastPage, allPages) => (lastPage.hasMore ? allPages.length * CONVERSATIONS_PAGE : undefined),
     getPreviousPageParam: (_firstPage, _allPages, firstPageParam) =>
@@ -359,11 +372,11 @@ export function SupportInbox({
           {listQuery.isLoading && <p className="text-muted text-sm">{t('admin.dashboard.loading')}</p>}
           {listQuery.isError && (
             <p role="alert" className="text-danger-fg text-sm">
-              {t('support.admin.loadError')}
+              {inbox === 'operators' ? t('support.admin.loadError') : t('professionalConsole.loadError')}
             </p>
           )}
           {!listQuery.isLoading && !listQuery.isError && conversations.length === 0 && (
-            <p className="text-muted text-sm">{t('support.admin.empty')}</p>
+            <p className="text-muted text-sm">{inbox === 'operators' ? t('support.admin.empty') : t('professionalConsole.empty')}</p>
           )}
           <div className="flex flex-col gap-2 max-h-[70vh] overflow-y-auto pr-1">
             {listQuery.hasPreviousPage && (
@@ -400,6 +413,7 @@ export function SupportInbox({
             {selected ? (
               <Thread
                 key={selected}
+                inbox={inbox}
                 handle={selected}
                 onOpenNext={nextWaiting ? () => openThread(nextWaiting.handle) : undefined}
               />

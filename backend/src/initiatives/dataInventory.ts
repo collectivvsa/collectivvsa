@@ -168,6 +168,7 @@ export interface InventoryViewer {
   isLead: boolean;
   verifiedChat: 'reader' | 'outside';
   totalsWindowMs?: number;
+  professionalOrganizers?: boolean;
 }
 
 export interface CategoryPage {
@@ -4778,9 +4779,9 @@ function buildLegalCategory(): DataCategory {
   };
 }
 
-// The viewer's own conversations with the operators (Contact us, report follow-ups, copyright notices),
-// found from the viewer's own seat, never from a handle the app sends. Others' conversations are listed as
-// withheld, and an operator's private note on the viewer's own is listed without its contents.
+// The viewer's own conversations with the operators (report follow-ups and copyright notices too) and with labor
+// organizers, found from the viewer's own seat, never from a handle the app sends. Others' are listed as withheld,
+// and an operator's private note on the viewer's own is listed without its contents.
 async function pageSupport(
   db: Pool,
   initiativeId: string,
@@ -4807,7 +4808,7 @@ async function pageSupport(
   const handles = convRows.map((r) => r.handle);
   const readAtByHandle = new Map(
     convRows
-      .filter((r) => r.owned && (r.kind === 'report' || r.kind === 'takedown'))
+      .filter((r) => r.owned && (r.kind === 'report' || r.kind === 'takedown' || r.kind === 'professional'))
       .map((r) => [r.handle, r.member_read_at]),
   );
 
@@ -4830,8 +4831,13 @@ async function pageSupport(
   const hasMore = rows.length > opts.limit;
   const page = hasMore ? rows.slice(0, opts.limit) : rows;
   const deletedOnLeave = viewer.role === 'participant';
-  const from = (row: { sender_role: string; admin_display_name: string | null }): Copy =>
-    row.sender_role === 'admin'
+  const professional = (row: { handle: string }): boolean => kindByHandle.get(row.handle) === 'professional';
+  const from = (row: { handle: string; sender_role: string; admin_display_name: string | null }): Copy =>
+    row.sender_role === 'admin' && professional(row)
+      ? row.admin_display_name
+        ? { key: 'data.inv.fieldValue.professional-organizer-named', params: { name: row.admin_display_name } }
+        : invCopy.titles.who.professionalOrganizer
+      : row.sender_role === 'admin'
       ? row.admin_display_name
         ? { key: 'data.inv.fieldValue.collectivvsa-team-member', params: { name: row.admin_display_name } }
         : invCopy.titles.who.collectivvsaTeam
@@ -4840,7 +4846,11 @@ async function pageSupport(
     records: await Promise.all(
       page.map(async (row) => ({
         title: row.sender_role === 'admin'
-          ? invCopy.titles.message(invCopy.titles.who.collectivvsaTeam, invCopy.titles.kind.reply, row.created_at.toISOString())
+          ? invCopy.titles.message(
+              professional(row) ? invCopy.titles.who.professionalOrganizer : invCopy.titles.who.collectivvsaTeam,
+              invCopy.titles.kind.reply,
+              row.created_at.toISOString(),
+            )
           : invCopy.titles.message(invCopy.titles.who.you, invCopy.titles.kind.message, row.created_at.toISOString()),
         fields: [
           visible('data.inv.field.from', from(row)),
@@ -4851,7 +4861,9 @@ async function pageSupport(
                 ? 'data.inv.fieldValue.about-a-report-you-filed'
                 : k === 'takedown'
                   ? 'data.inv.fieldValue.about-a-copyright-claim-against-your-post'
-                  : 'data.inv.fieldValue.contact-us')(kindByHandle.get(row.handle)),
+                  : k === 'professional'
+                    ? 'data.inv.fieldValue.professional-organizers'
+                    : 'data.inv.fieldValue.contact-us')(kindByHandle.get(row.handle)),
           ),
           enc(visible('data.inv.field.message', row.body_enc ? await decryptContent(row.body_enc).catch(() => '[unavailable]') : 'data.inv.fieldValue.unavailable'), 1),
           dateField('data.inv.field.sent', row.created_at),
@@ -4861,7 +4873,9 @@ async function pageSupport(
                 dateField(
                   'data.inv.field.last-read-this-conversation',
                   readAtByHandle.get(row.handle) ?? null,
-                  'data.inv.fieldNote.the-moment-you-last-had-this-conversations-messages',
+                  professional(row)
+                    ? 'data.inv.fieldNote.the-moment-you-last-had-the-professional-organizers-messages'
+                    : 'data.inv.fieldNote.the-moment-you-last-had-this-conversations-messages',
                 ),
               ]
             : []),
@@ -4881,6 +4895,13 @@ function supportDisclosureRecord(): DataRecord {
       hiddenFromYou('data.inv.field.other-members-conversations','data.inv.fieldNote.every-participant-and-the-organizer-can',
       ),
     ],
+  };
+}
+
+function professionalDisclosureRecord(): DataRecord {
+  return {
+    title: invCopy.support.othersProfessionalTitle,
+    fields: [hiddenFromYou('data.inv.field.other-members-conversations', 'data.inv.fieldNote.every-member-can-write-to-professional-organizers')],
   };
 }
 
@@ -4904,7 +4925,7 @@ async function buildSupportCategory(
   decryptContent: DecryptContent,
   km: ContentDecryptor,
 ): Promise<DataCategory> {
-  const [page, hasNote, convRow] = await Promise.all([
+  const [page, hasNote, convRow, professionalRow] = await Promise.all([
     pageSupport(db, initiativeId, viewer, { limit: DATA_PAGE_SIZE, cursor: null }, decryptContent, km),
     hasOwnSupportNote(db, initiativeId, viewer, km),
     db
@@ -4916,11 +4937,20 @@ async function buildSupportCategory(
         [viewer.role === 'organizer' ? initiativeId : null, await ownThreadLinks(db, km, viewer.participantId)],
       )
       .then((r) => r.rows[0] ?? null),
+    db
+      .query<{ created_at_enc: Buffer | null }>(
+        `select created_at_enc from support_conversations where kind = 'professional' and author_link = any($1::text[])`,
+        [await ownThreadLinks(db, km, viewer.participantId)],
+      )
+      .then((r) => r.rows[0] ?? null),
   ]);
-  const startedIso = convRow?.created_at_enc ? await decryptContent(convRow.created_at_enc).catch(() => null) : null;
-  const startedRecord: DataRecord[] = convRow
-    ? [{ title: invCopy.support.ownTitle, fields: [encIfPresent(dateField('data.inv.field.started', startedIso ? new Date(startedIso) : null), 1)], deletedOnLeave: viewer.role === 'participant' }]
-    : [];
+  const started = async (row: { created_at_enc: Buffer | null } | null, title: Copy): Promise<DataRecord[]> => {
+    if (!row) return [];
+    const iso = row.created_at_enc ? await decryptContent(row.created_at_enc).catch(() => null) : null;
+    return [{ title, fields: [encIfPresent(dateField('data.inv.field.started', iso ? new Date(iso) : null), 1)], deletedOnLeave: viewer.role === 'participant' }];
+  };
+  const startedRecord = await started(convRow, invCopy.support.ownTitle);
+  const professionalRecord = await started(professionalRow, invCopy.support.professionalTitle);
   const noteRecord: DataRecord = {
     title: invCopy.support.teamNoteTitle,
     fields: [
@@ -4941,8 +4971,15 @@ async function buildSupportCategory(
   return {
     key: 'support',
     title: invCopy.support.title,
-    description: invCopy.support.description(viewer.role === 'participant'),
-    records: [supportDisclosureRecord(), ...startedRecord, noteRecord, ...page.records],
+    description: invCopy.support.description(viewer.role === 'participant', viewer.professionalOrganizers === true || professionalRow !== null),
+    records: [
+      supportDisclosureRecord(),
+      ...(viewer.professionalOrganizers === true ? [professionalDisclosureRecord()] : []),
+      ...startedRecord,
+      ...professionalRecord,
+      noteRecord,
+      ...page.records,
+    ],
     note: page.records.length === 0 && !page.hasMore ? invCopy.support.emptyNote : undefined,
     pagination: { hasMore: page.hasMore, cursor: page.cursor },
   };

@@ -1,4 +1,4 @@
-// Reply chains in the operators' team chat: the message a reply answers and the replies under a message,
+// Reply chains in the console's chats: the message a reply answers and the replies under a message,
 // each fetched only when opened.
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -14,6 +14,8 @@ const TREE_CHEVRON = 'h-3 w-auto shrink-0';
 import { getOperatorChatMessage, getOperatorChatReplies, type OperatorChatMessage, type OperatorChatReplyRef } from '../api/admin';
 import { COLLAPSE_AFTER_MS, getScrollParent, shortWhen } from '../features/feed/threadView';
 import { useAdminAuth } from './AdminAuthContext';
+import { chatKey, useChatRoom } from './chatRoom';
+import { useChatAuthorName } from './chatAuthor';
 
 function useOutOfViewCollapse(enabled: boolean, ref: React.RefObject<HTMLDivElement | null>, collapse: () => void) {
   useEffect(() => {
@@ -62,12 +64,14 @@ export function OperatorReplyReference({
   const jumpToOriginal = () => jumpToOperatorMessage(replyTo.id, seek);
   const { t } = useTranslation();
   const { adminFetch } = useAdminAuth();
+  const room = useChatRoom();
+  const authorName = useChatAuthorName();
   const [expanded, setExpanded] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   const parentQuery = useQuery({
-    queryKey: ['admin', 'operator-chat', 'message', replyTo.id],
-    queryFn: () => getOperatorChatMessage(adminFetch, replyTo.id),
+    queryKey: [...chatKey(room), 'message', replyTo.id],
+    queryFn: () => getOperatorChatMessage(adminFetch, room, replyTo.id),
     enabled: expanded,
     refetchInterval: REPLIES_LOOK_EVERY_MS,
   });
@@ -88,7 +92,7 @@ export function OperatorReplyReference({
               {parent.replyTo && <OperatorReplyReference replyTo={parent.replyTo} />}
               <div className="rounded border border-border/50 bg-surface/40 px-2 py-1.5">
                 <div className="text-[11px] text-muted mb-0.5">
-                  {parent.author.displayName} · {shortWhen(parent.createdAt)}
+                  {authorName(parent.author)} · {shortWhen(parent.createdAt)}
                 </div>
                 <QuoteBody body={parent.body} />
               </div>
@@ -105,7 +109,7 @@ export function OperatorReplyReference({
           className="min-w-0 flex-1 flex items-center gap-1.5 rounded border border-border/50 bg-transparent px-1.5 py-1 text-[11px] text-muted hover:bg-border/5 cursor-pointer"
         >
           <Mark name="replyArrow" className={TREE_ARROW} fill="var(--mark-quiet)" />
-          <span className="min-w-0 flex-1 truncate text-left">{t('feed.replyingToRef', { author: replyTo.author.displayName, when: shortWhen(replyTo.createdAt) })}</span>
+          <span className="min-w-0 flex-1 truncate text-left">{t('feed.replyingToRef', { author: authorName(replyTo.author), when: shortWhen(replyTo.createdAt) })}</span>
           <Mark name={expanded ? 'chevronUp' : 'chevronDown'} className={TREE_CHEVRON} fill="var(--mark-quiet)" />
         </button>
         <button
@@ -124,6 +128,7 @@ export function OperatorReplyReference({
 
 export function OperatorRepliesRow({ messageId, replyCount, autoCollapse = false }: { messageId: string; replyCount: number; autoCollapse?: boolean }) {
   const { t } = useTranslation();
+  const authorName = useChatAuthorName();
   const [expanded, setExpanded] = useState(false);
   const [path, setPath] = useState<OperatorChatMessage[]>([]);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -161,7 +166,7 @@ export function OperatorRepliesRow({ messageId, replyCount, autoCollapse = false
               key={`${level}-${nodeId}`}
               nodeId={nodeId}
               openId={path[level]?.id ?? null}
-              parentLabel={level === 0 ? null : path[level - 1]!.author.displayName}
+              parentLabel={level === 0 ? null : authorName(path[level - 1]!.author)}
               onOpen={(reply) => openAt(level, reply)}
             />
           ))}
@@ -185,9 +190,11 @@ function OperatorReplyLevelList({
   const { t } = useTranslation();
   const seek = useSeekPostContext();
   const { adminFetch } = useAdminAuth();
+  const room = useChatRoom();
+  const authorName = useChatAuthorName();
   const q = useQuery({
-    queryKey: ['admin', 'operator-chat', 'replies', nodeId],
-    queryFn: () => getOperatorChatReplies(adminFetch, nodeId),
+    queryKey: [...chatKey(room), 'replies', nodeId],
+    queryFn: () => getOperatorChatReplies(adminFetch, room, nodeId),
     refetchInterval: REPLIES_LOOK_EVERY_MS,
   });
   const replies = q.data ?? [];
@@ -216,7 +223,7 @@ function OperatorReplyLevelList({
               >
                 <div className="flex items-center gap-1 mb-0.5">
                   <span className="text-[11px] text-muted min-w-0 flex-1 truncate">
-                    {reply.author.displayName} · {shortWhen(reply.createdAt)}
+                    {authorName(reply.author)} · {shortWhen(reply.createdAt)}
                   </span>
                   <button
                     type="button"

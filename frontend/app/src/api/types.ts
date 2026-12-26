@@ -47,6 +47,7 @@ export interface InitiativeSummary {
   autoDeleteDays: number;
   frozen: boolean;
   pauseReference?: string | null;
+  professionalOrganizers?: boolean;
   codeIsEnough?: boolean;
   codeJoinPaused?: boolean;
   postingConfirmedOnly?: boolean;

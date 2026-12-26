@@ -1,9 +1,17 @@
-// Support threads between members and the operators: each member's own thread, report threads that
-// ask reporters a follow-up question, and takedown threads that tell an author their post was withheld.
-// Every message, and the operator's note on a thread, is encrypted with the group's content key.
+// Support threads: each member's own with the operators, follow-up questions to someone who reported a post, notices that
+// a post was withheld, and each member's own with the labor organizers, which the operators do not read. Every message, and the
+// operator's note on a thread, is encrypted with the group's content key.
 import type { Pool, PoolClient } from 'pg';
 import { adminAvatarRefSql } from '../admin/avatarRef.js';
-import { answerLinkKey, answerSeat, ownersOfLinks, seatLink, type AnswerKeyManager } from '../participants/answerLink.js';
+import {
+  answerLinkKey,
+  answerSeat,
+  conversationScope,
+  ownersOfLinks,
+  seatLink,
+  type AnswerKeyManager,
+  type ConversationScopeRow,
+} from '../participants/answerLink.js';
 import type { ReportReason } from '../reports/repository.js';
 
 type Queryable = Pool | PoolClient;
@@ -13,6 +21,7 @@ const FOREIGN_KEY_VIOLATION = '23503';
 
 export type SupportSenderRole = 'member' | 'admin';
 export type SupportOwnerRole = 'participant' | 'organizer';
+export type StandingKind = 'member' | 'professional';
 
 export interface SupportKeyManager extends AnswerKeyManager {
   wrapDek(dekRef: string, plaintext: string): Promise<Buffer>;
@@ -20,14 +29,8 @@ export interface SupportKeyManager extends AnswerKeyManager {
 }
 
 // Each conversation names the member it belongs to by a keyed fingerprint scoped to that conversation, so
-// one member's conversations share no value: their Contact-us thread, each report's follow-up and each
-// takedown case.
-function threadScope(t: { kind: string; report_handle: string | null; takedown_post_ref: string | null }): string {
-  if (t.kind === 'report') return `report:${t.report_handle}`;
-  if (t.kind === 'takedown') return `takedown:${t.takedown_post_ref}`;
-  return 'member';
-}
-
+// one member's conversations share no value: the one with the operators, the one with labor
+// organizers, each report's follow-up and each takedown case.
 async function threadLink(client: Queryable, km: AnswerKeyManager, participantId: string | null, scope: string): Promise<string | null> {
   if (!participantId) return null;
   const seat = await answerSeat(client, km, participantId);
@@ -38,26 +41,27 @@ export async function caseThreadLinks(client: Queryable, km: AnswerKeyManager, p
   if (!participantId) return [];
   const seat = await answerSeat(client, km, participantId);
   if (!seat) return [];
-  const { rows } = await client.query<{ kind: string; report_handle: string | null; takedown_post_ref: string | null }>(
+  const { rows } = await client.query<ConversationScopeRow>(
     `select kind, report_handle, takedown_post_ref from support_conversations
       where initiative_id = $1 and kind in ('report', 'takedown') and author_link is not null`,
     [seat.initiativeId],
   );
-  return rows.map((r) => seatLink(seat, 'support', threadScope(r)));
+  return rows.map((r) => seatLink(seat, 'support', conversationScope(r)));
 }
 
 export async function ownThreadLinks(client: Queryable, km: AnswerKeyManager, participantId: string | null): Promise<string[]> {
-  const standing = await threadLink(client, km, participantId, 'member');
-  return [...(standing ? [standing] : []), ...(await caseThreadLinks(client, km, participantId))];
+  const seat = participantId ? await answerSeat(client, km, participantId) : null;
+  if (!seat) return [];
+  return [seatLink(seat, 'support', 'member'), seatLink(seat, 'support', 'professional'), ...(await caseThreadLinks(client, km, participantId))];
 }
 
-// For the unread counts: the member's fingerprint for their Contact-us thread, and for the case
-// conversations holding an answer their owner has not read, which is all an unread count needs.
+// For the unread counts: the member's fingerprints for the two conversations they start themselves, and for
+// the case conversations holding an answer their owner has not read, which is all an unread count needs.
 export async function unreadThreadLinks(client: Queryable, km: AnswerKeyManager, participantId: string | null): Promise<string[]> {
   if (!participantId) return [];
   const seat = await answerSeat(client, km, participantId);
   if (!seat) return [];
-  const { rows } = await client.query<{ kind: string; report_handle: string | null; takedown_post_ref: string | null }>(
+  const { rows } = await client.query<ConversationScopeRow>(
     `select c.kind, c.report_handle, c.takedown_post_ref from support_conversations c
       where c.initiative_id = $1 and c.kind in ('report', 'takedown') and c.author_link is not null
         and exists (select 1 from support_messages m
@@ -65,15 +69,15 @@ export async function unreadThreadLinks(client: Queryable, km: AnswerKeyManager,
                        and m.created_at >= coalesce(c.member_read_at, to_timestamp(0)) + interval '1 millisecond')`,
     [seat.initiativeId],
   );
-  return [seatLink(seat, 'support', 'member'), ...rows.map((r) => seatLink(seat, 'support', threadScope(r)))];
+  return [seatLink(seat, 'support', 'member'), seatLink(seat, 'support', 'professional'), ...rows.map((r) => seatLink(seat, 'support', conversationScope(r)))];
 }
 
 async function linkForHandle(client: Queryable, km: AnswerKeyManager, handle: string, participantId: string | null): Promise<string | null> {
-  const { rows } = await client.query<{ kind: string; report_handle: string | null; takedown_post_ref: string | null }>(
+  const { rows } = await client.query<ConversationScopeRow>(
     'select kind, report_handle, takedown_post_ref from support_conversations where handle = $1',
     [handle],
   );
-  return rows[0] ? threadLink(client, km, participantId, threadScope(rows[0])) : null;
+  return rows[0] ? threadLink(client, km, participantId, conversationScope(rows[0])) : null;
 }
 
 async function contentDekRefForInitiative(client: Queryable, initiativeId: string): Promise<string> {
@@ -190,21 +194,30 @@ interface ConversationKey {
   viewerParticipantId?: string | null;
 }
 
+interface StandingKey extends ConversationKey {
+  kind: StandingKind;
+}
+
+export async function conversationIsKind(client: Queryable, handle: string, kind: StandingKind): Promise<boolean> {
+  const { rowCount } = await client.query('select 1 from support_conversations where handle = $1 and kind = $2', [handle, kind]);
+  return (rowCount ?? 0) > 0;
+}
+
 // A member's own thread is found from their session, never from a handle the browser sends. A session
 // that resolves to no member owns no thread.
-export async function handleForViewer(client: Queryable, key: ConversationKey, km: AnswerKeyManager): Promise<string | null> {
+export async function handleForViewer(client: Queryable, key: StandingKey, km: AnswerKeyManager): Promise<string | null> {
   return findConversationHandle(client, key, km);
 }
 
-async function findConversationHandle(client: Queryable, key: ConversationKey, km: AnswerKeyManager): Promise<string | null> {
+async function findConversationHandle(client: Queryable, key: StandingKey, km: AnswerKeyManager): Promise<string | null> {
   const viewer = key.viewerParticipantId ?? key.participantId ?? null;
   if (!viewer) return null;
   const { rows: mine } = await client.query<{ handle: string }>(
-    "select handle from support_conversations where kind = 'member' and author_link = $1",
-    [await threadLink(client, km, viewer, 'member')],
+    'select handle from support_conversations where kind = $2 and author_link = $1',
+    [await threadLink(client, km, viewer, key.kind), key.kind],
   );
   if (mine[0]) return mine[0].handle;
-  if (key.ownerRole !== 'organizer') return null;
+  if (key.kind !== 'member' || key.ownerRole !== 'organizer') return null;
   const { rows } = await client.query<{ handle: string }>(
     `select handle from support_conversations
       where initiative_id = $1 and owner_role = 'organizer' and kind = 'member'
@@ -217,21 +230,21 @@ async function findConversationHandle(client: Queryable, key: ConversationKey, k
 // A member's own thread is made at their first message and always names the member who owns it.
 export async function findOrCreateConversation(
   client: Queryable,
-  key: ConversationKey,
+  key: StandingKey,
   km: Pick<SupportKeyManager, 'wrapDek' | 'deriveDekSubkey'>,
 ): Promise<string> {
   const owner = key.viewerParticipantId ?? key.participantId ?? null;
   if (!owner) throw new Error('A support conversation must name the member who owns it');
   const existing = await findConversationHandle(client, key, km);
   if (existing) return existing;
-  const ownerLink = await threadLink(client, km, owner, 'member');
+  const ownerLink = await threadLink(client, km, owner, key.kind);
   if (!ownerLink) throw new Error('A support conversation must name the member who owns it');
   const createdAtEnc = await km.wrapDek(await contentDekRefForInitiative(client, key.initiativeId), new Date().toISOString());
   try {
     const { rows } = await client.query<{ handle: string }>(
-      `insert into support_conversations (initiative_id, author_link, owner_role, created_at_enc)
-       values ($1, $2, $3, $4) returning handle`,
-      [key.initiativeId, ownerLink, key.ownerRole, createdAtEnc],
+      `insert into support_conversations (initiative_id, author_link, owner_role, created_at_enc, kind)
+       values ($1, $2, $3, $4, $5) returning handle`,
+      [key.initiativeId, ownerLink, key.ownerRole, createdAtEnc, key.kind],
     );
     const handle = rows[0]?.handle;
     if (!handle) throw new Error('Failed to create support conversation');
@@ -248,7 +261,7 @@ export async function findOrCreateConversation(
 // A member's message is encrypted with the group's content key before it is stored.
 export async function sendMemberMessage(
   client: Queryable,
-  key: ConversationKey,
+  key: StandingKey,
   body: string,
   km: SupportKeyManager,
 ): Promise<{ message: SupportMessage; startedWaiting: boolean }> {
@@ -282,7 +295,7 @@ export async function sendMemberMessage(
 }
 
 // A member may delete only their own messages in their own thread, never an operator's reply.
-export async function deleteMemberMessage(client: Queryable, key: ConversationKey, messageId: string, km: AnswerKeyManager): Promise<boolean> {
+export async function deleteMemberMessage(client: Queryable, key: StandingKey, messageId: string, km: AnswerKeyManager): Promise<boolean> {
   const handle = await findConversationHandle(client, key, km);
   if (!handle) return false;
   const { rowCount } = await client.query(
@@ -331,7 +344,7 @@ async function queryThreadPageEnc(
 // A member may edit only their own messages, and an edit is marked with its time.
 export async function editMemberMessage(
   client: Queryable,
-  key: ConversationKey,
+  key: StandingKey,
   messageId: string,
   body: string,
   km: SupportKeyManager,
@@ -398,7 +411,7 @@ export async function deleteAdminReply(
 // A member's own thread, decrypted for them, without any operator's account ID.
 export async function getThreadForMember(
   client: Queryable,
-  key: ConversationKey,
+  key: StandingKey,
   km: SupportKeyManager,
   opts?: { limit?: number; before?: ThreadCursor; after?: ThreadCursor },
 ): Promise<SupportMessage[]> {
@@ -422,10 +435,11 @@ export async function getThreadForMember(
   );
 }
 
-// The operator inbox: members' own threads by handle, with message counts, the last time and whether
-// a reply is awaited. Report and takedown threads are read on their case instead.
+// The console's inbox for one kind of conversation: threads by handle, with message counts, the last time and
+// whether a reply is awaited. Report and takedown threads are read on their case instead.
 export async function listConversationsForAdmin(
   client: Queryable,
+  kind: StandingKind,
   opts?: { limit?: number; offset?: number },
 ): Promise<{ conversations: SupportConversationSummary[]; hasMore: boolean }> {
   const limit = opts?.limit ?? DEFAULT_CONVERSATIONS_LIMIT;
@@ -436,12 +450,12 @@ export async function listConversationsForAdmin(
             max(m.created_at) as last_at,
             (array_agg(m.sender_role order by m.created_at desc, m.id desc))[1] as last_sender
      from support_messages m
-     join support_conversations c on c.handle = m.handle and c.kind = 'member'
+     join support_conversations c on c.handle = m.handle and c.kind = $3
      group by m.handle
      order by ((array_agg(m.sender_role order by m.created_at desc, m.id desc))[1] = 'member') desc,
               max(m.created_at) desc
      limit $1 offset $2`,
-    [limit + 1, offset],
+    [limit + 1, offset, kind],
   );
   const hasMore = rows.length > limit;
   const page = hasMore ? rows.slice(0, limit) : rows;
@@ -465,14 +479,15 @@ export async function getThreadByHandle(
   return queryThreadPageEnc(client, handle, opts);
 }
 
-export async function countConversationsAwaitingReply(client: Queryable): Promise<number> {
+export async function countConversationsAwaitingReply(client: Queryable, kind: StandingKind): Promise<number> {
   const { rows } = await client.query<{ count: string }>(
     `select count(*)::int as count from (
        select (array_agg(m.sender_role order by m.created_at desc, m.id desc))[1] as last_sender
        from support_messages m
-       join support_conversations c on c.handle = m.handle and c.kind = 'member'
+       join support_conversations c on c.handle = m.handle and c.kind = $1
        group by m.handle
      ) t where t.last_sender = 'member'`,
+    [kind],
   );
   return Number(rows[0]?.count ?? 0);
 }
@@ -657,7 +672,7 @@ export async function notifyMember(
   km: SupportKeyManager,
 ): Promise<SupportMessage | null> {
   if (!key.participantId) return null;
-  const handle = await findOrCreateConversation(client, key, km);
+  const handle = await findOrCreateConversation(client, { ...key, kind: 'member' }, km);
   return insertAdminReply(client, handle, body, admin, km);
 }
 
@@ -985,6 +1000,28 @@ export async function advanceReportThreadRead(
     [handle, at, await linkForHandle(client, km, handle, key.viewerParticipantId ?? key.participantId ?? null)],
   );
   return rows[0]?.member_read_at ? rows[0].member_read_at.toISOString() : null;
+}
+
+// How far a member has read in their conversation with labor organizers: one time on that
+// conversation, for them alone. It only moves forward, and the console's database role cannot read it.
+export async function professionalReadAt(client: Queryable, km: AnswerKeyManager, participantId: string | null): Promise<string | null> {
+  const link = await threadLink(client, km, participantId, 'professional');
+  if (!link) return null;
+  const { rows } = await client.query<{ member_read_at: Date | null }>(
+    "select member_read_at from support_conversations where kind = 'professional' and author_link = $1",
+    [link],
+  );
+  return rows[0]?.member_read_at?.toISOString() ?? null;
+}
+
+export async function advanceProfessionalRead(client: Queryable, km: AnswerKeyManager, participantId: string, at: string): Promise<void> {
+  const link = await threadLink(client, km, participantId, 'professional');
+  if (!link) return;
+  await client.query(
+    `update support_conversations set member_read_at = greatest(member_read_at, $2::timestamptz)
+      where kind = 'professional' and author_link = $1`,
+    [link, at],
+  );
 }
 
 // Checks that a thread handle sent by the browser is one of the caller's own report or takedown threads.

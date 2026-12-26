@@ -1,11 +1,11 @@
-// Links to views of the operator console (a report case, a cluster of reports, a support thread), for
-// pasting into the team chat. They carry only the console's opaque references, never a group, post or
-// member ID.
+// Links to views of the console (a report case, a cluster of reports, a support thread, or a member's
+// conversation with labor organizers), for pasting into its chats. They carry only the console's opaque
+// references, never a group, post or member ID, and each opens only for the side the server lets read it.
 
 export type AdminTabKey = 'overview' | 'support' | 'reports' | 'broadcast' | 'chat';
 
 export interface AdminDeepLink {
-  tab: 'reports' | 'support';
+  tab: 'reports' | 'support' | 'conversations';
   ref?: string;
   cluster?: 'author' | 'initiative' | 'organizer';
   authorRef?: string;
@@ -42,6 +42,10 @@ export const organizerClusterLink = (initiativeRef: string): AdminDeepLink => ({
   initiativeRef,
 });
 export const supportConversationLink = (handle: string): AdminDeepLink => ({ tab: 'support', handle });
+export const memberConversationLink = (handle: string): AdminDeepLink => ({ tab: 'conversations', handle });
+
+export const opensFor = (link: AdminDeepLink, viewer: 'operator' | 'professional'): boolean =>
+  (link.tab === 'conversations') === (viewer === 'professional');
 
 export const DEEP_LINK_RE = /(?:https?:\/\/[^\s/]+)?\/admin\?[^\s]+/g;
 
@@ -51,9 +55,9 @@ export function parseDeepLink(raw: string): AdminDeepLink | null {
   const query = raw.slice(q + 1).replace(/[).,;]+$/, '');
   const params = new URLSearchParams(query);
   const tab = params.get('tab');
-  if (tab === 'support') {
+  if (tab === 'support' || tab === 'conversations') {
     const handle = params.get('handle');
-    return handle ? { tab: 'support', handle } : null;
+    return handle ? { tab, handle } : null;
   }
   if (tab === 'reports') {
     const cluster = params.get('cluster');
@@ -84,8 +88,9 @@ export function extractReportRef(raw: string): string | null {
   return bare ? bare[0].toLowerCase() : null;
 }
 
-export function deepLinkLabelKey(link: AdminDeepLink): 'support' | 'ticket' | 'author' | 'initiative' | 'organizer' {
+export function deepLinkLabelKey(link: AdminDeepLink): 'support' | 'member' | 'ticket' | 'author' | 'initiative' | 'organizer' {
   if (link.tab === 'support') return 'support';
+  if (link.tab === 'conversations') return 'member';
   if (link.cluster) return link.cluster;
   return 'ticket';
 }

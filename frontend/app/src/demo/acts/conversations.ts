@@ -1,5 +1,5 @@
 // In the demo: a member's conversation with the organizing team (messages, meeting invitations and their
-// answers) and Contact us, each shown until a reload and sent nowhere. Nobody answers in the demo. Each can
+// answers) and the Contact tab, each shown until a reload and sent nowhere. Nobody answers in the demo. Each can
 // be searched, as in the app.
 import type { DemoAction, DemoOverlay } from '../server';
 import type { DemoSession } from '../recording';

@@ -436,6 +436,7 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
       // say which. The banner's reference looks the same either way.
       frozen: initiative.frozen || initiative.legalHold,
       pauseReference: initiative.pauseReference,
+      professionalOrganizers: config.professionalOrganizersEnabled,
       createdAt: initiative.createdAt,
     };
   });
@@ -462,7 +463,7 @@ export async function registerInitiativeRoutes(app: FastifyInstance, config: Con
         app.log.warn({ err }, 'poll collapse-on-data-tab failed'),
       );
       reply.header('Cache-Control', 'private, no-store');
-      return buildDataInventory(app.db, initiative, { role: auth.role, subjectId: auth.subjectId, participantId: await memberParticipantId(app.db, auth, initiative.id), isLead: await isLead(app.db, auth, initiative.id), verifiedChat: await verifiedChatStanding(app.db, app.keyManager, auth, initiative.id), totalsWindowMs: config.rosterVisibilityWindowMs }, config.mediaUploadsEnabled, app.keyManager);
+      return buildDataInventory(app.db, initiative, { role: auth.role, subjectId: auth.subjectId, participantId: await memberParticipantId(app.db, auth, initiative.id), isLead: await isLead(app.db, auth, initiative.id), verifiedChat: await verifiedChatStanding(app.db, app.keyManager, auth, initiative.id), totalsWindowMs: config.rosterVisibilityWindowMs, professionalOrganizers: config.professionalOrganizersEnabled }, config.mediaUploadsEnabled, app.keyManager);
     },
   );
 

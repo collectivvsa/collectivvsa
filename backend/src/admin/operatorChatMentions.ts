@@ -1,6 +1,8 @@
-// Which operators a team chat message names. Names are read from the text on the server and matched to
-// an operator's username or support name. The author and withdrawn accounts are never named.
+// Whom a message in one of the console's chats names. Names are read from the text on the server and
+// matched to the username or support name of somebody who can read that chat. The author and withdrawn
+// accounts are never named.
 import type { Pool, PoolClient } from 'pg';
+import { ROOM_ROLES, type ChatRoom } from './chatRooms.js';
 
 type Queryable = Pool | PoolClient;
 
@@ -18,19 +20,20 @@ export function extractOperatorMentions(body: string | null | undefined): string
 
 export async function resolveOperatorMentions(
   client: Queryable,
-  params: { names: string[]; authorAdminId: string | null },
+  params: { room: ChatRoom; names: string[]; authorAdminId: string | null },
 ): Promise<string[]> {
   if (params.names.length === 0) return [];
   const { rows } = await client.query<{ id: string }>(
     `select id
        from admin_accounts
       where revoked_at is null
+        and role = any($3::text[])
         and ($2::uuid is null or id <> $2)
         and (
-          lower(username) = any($1::text[])
+          ($4 and lower(username) = any($1::text[]))
           or (support_display_name is not null and lower(support_display_name) = any($1::text[]))
         )`,
-    [params.names, params.authorAdminId],
+    [params.names, params.authorAdminId, [...ROOM_ROLES[params.room]], params.room !== 'shared'],
   );
   return rows.map((r) => r.id);
 }
@@ -60,23 +63,27 @@ export interface OperatorReferenceEntry {
 
 export const MAX_OPERATOR_REFERENCES = 50;
 
-// Replies to an operator's messages and mentions of them since they last cleared them, oldest first,
-// at most 50 listed. Clearing moves that mark to now.
+const markColumn = (room: ChatRoom): 'refs_chat_at' | 'refs_shared_chat_at' => (room === 'shared' ? 'refs_shared_chat_at' : 'refs_chat_at');
+
+// Replies to an account's messages in one chat and mentions of them there since they last cleared them,
+// oldest first, at most 50 listed. Clearing moves that chat's mark to now.
 export async function listOperatorReferences(
   client: Queryable,
+  room: ChatRoom,
   adminId: string,
 ): Promise<{ entries: OperatorReferenceEntry[]; total: number; dismissedAt: string | null }> {
-  const markRes = await client.query<{ refs_chat_at: Date | null }>(
-    'select refs_chat_at from admin_accounts where id = $1',
+  const markRes = await client.query<{ mark: Date | null }>(
+    `select ${markColumn(room)} as mark from admin_accounts where id = $1`,
     [adminId],
   );
-  const since = markRes.rows[0]?.refs_chat_at ?? null;
+  const since = markRes.rows[0]?.mark ?? null;
 
   const arms = `
     select child.id, child.created_at, 'reply' as kind
       from operator_chat_messages child
       join operator_chat_messages parent on parent.id = child.reply_to_message_id
      where parent.admin_id = $1::uuid
+       and child.room = $3 and parent.room = $3
        and child.admin_id is distinct from $1::uuid
        and ($2::timestamptz is null or child.created_at > $2::timestamptz)
     union all
@@ -84,9 +91,10 @@ export async function listOperatorReferences(
       from operator_chat_messages m
       join operator_chat_mentions mm on mm.message_id = m.id
      where mm.admin_id = $1::uuid
+       and m.room = $3
        and m.admin_id is distinct from $1::uuid
        and ($2::timestamptz is null or m.created_at > $2::timestamptz)`;
-  const params = [adminId, since];
+  const params = [adminId, since, room];
 
   const { rows } = await client.query<{ id: string; created_at: Date; kind: OperatorReferenceKind }>(
     `with refs as (${arms}),
@@ -106,9 +114,10 @@ export async function listOperatorReferences(
   };
 }
 
-export async function dismissOperatorReferences(client: Queryable, adminId: string): Promise<void> {
+export async function dismissOperatorReferences(client: Queryable, room: ChatRoom, adminId: string): Promise<void> {
+  const mark = markColumn(room);
   await client.query(
-    'update admin_accounts set refs_chat_at = greatest(coalesce(refs_chat_at, now()), now()) where id = $1',
+    `update admin_accounts set ${mark} = greatest(coalesce(${mark}, now()), now()) where id = $1`,
     [adminId],
   );
 }

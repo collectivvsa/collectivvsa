@@ -1,11 +1,10 @@
-// The operator console's Team tab: every operator and approver account with the support name and avatar
-// members see, and the real name and contact email each operator set for the team. It shows no member or
-// group data.
+// The console's Team tab: every operator, approver and labor organizer account, with the support name and avatar members
+// see, and the real name and contact email each one set for the team. It shows no member or group data.
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Card } from '../components/ui';
 import { Avatar, DEFAULT_AVATAR } from '../components/avatars';
-import { operatorEmblem } from '../components/emblems';
+import { operatorEmblem, professionalEmblem } from '../components/emblems';
 import { listTeam } from '../api/admin';
 import { useAdminAuth } from './AdminAuthContext';
 
@@ -36,16 +35,18 @@ export function TeamTab() {
               <Avatar
                 avatarKey={m.avatar || DEFAULT_AVATAR}
                 size={48}
-                emblem={operatorEmblem(m.emblemColor)}
+                emblem={(m.role === 'professional' ? professionalEmblem : operatorEmblem)(m.emblemColor)}
               />
               <div className="min-w-0">
                 <div className="font-display text-base font-semibold truncate">{m.displayName}</div>
-                {m.role === 'approver' && (
+                {m.role !== 'operator' && (
                   <div className="mt-0.5">
                     <span className="inline-block text-[9px] font-body font-bold uppercase tracking-wide text-muted border-2 border-border rounded-sm px-1.5 py-0.5">
-                      {t('team.roleApprover')}
+                      {m.role === 'professional' ? t('team.roleProfessional') : t('team.roleApprover')}
                     </span>
-                    <p className="text-[12px] text-muted leading-snug mt-1">{t('team.roleApproverNote')}</p>
+                    <p className="text-[12px] text-muted leading-snug mt-1">
+                      {m.role === 'professional' ? t('team.roleProfessionalNote') : t('team.roleApproverNote')}
+                    </p>
                   </div>
                 )}
                 <div className="text-[13px] text-muted truncate">{m.realName || t('team.realNameUnset')}</div>

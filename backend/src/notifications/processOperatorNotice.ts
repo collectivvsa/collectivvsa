@@ -1,9 +1,9 @@
-// Sends operators their own notices: an email to each operator who chose it when a Contact us conversation
-// starts waiting or a post is reported, and each one's daily summary once their chosen hour has come in
-// their time zone. The emails name nothing about any group, member or post.
+// Emails each operator who chose it when a Contact conversation starts waiting or a post is reported, and sends their
+// daily summary at the hour they chose. A conversation waiting for the labor organizers is told to them alone, and their summary
+// counts only those. The emails name nothing about any group, member or post.
 import type { Pool } from 'pg';
 import type { NotificationWorkerDeps } from './processDigest.js';
-import type { OperatorCaseCounts } from './emailSender.js';
+import type { OperatorCaseCounts, ProfessionalCaseCounts } from './emailSender.js';
 import type { OperatorAlert } from './queue.js';
 import { resolveLocale } from '../i18n/locale.js';
 
@@ -12,12 +12,15 @@ type Deps = Pick<NotificationWorkerDeps, 'db' | 'emailSender' | 'logger' | 'oper
 const CHOICE: Record<OperatorAlert, 'notify_contact_us' | 'notify_reports'> = {
   contact_us: 'notify_contact_us',
   report: 'notify_reports',
+  professional: 'notify_contact_us',
 };
+const TOLD: Record<OperatorAlert, 'operator' | 'professional'> = { contact_us: 'operator', report: 'operator', professional: 'professional' };
 
 export async function processOperatorAlert(deps: Deps, alert: OperatorAlert): Promise<void> {
   const { rows } = await deps.db.query<{ notify_email: string; notify_lang: string | null }>(
     `select notify_email, notify_lang from admin_accounts
-      where role = 'operator' and revoked_at is null and notify_email is not null and ${CHOICE[alert]}`,
+      where role = $1 and revoked_at is null and notify_email is not null and ${CHOICE[alert]}`,
+    [TOLD[alert]],
   );
   let failed = 0;
   for (const row of rows) {
@@ -71,20 +74,27 @@ export async function operatorCaseCounts(db: Pool, now: Date): Promise<OperatorC
   };
 }
 
+export async function professionalCaseCounts(db: Pool, now: Date): Promise<ProfessionalCaseCounts> {
+  const { rows } = await db.query<ProfessionalCaseCounts>('select * from professional_case_counts($1)', [new Date(now.getTime() - 24 * 60 * 60 * 1000)]);
+  return { waiting: rows[0]?.waiting ?? 0, begun: rows[0]?.begun ?? 0 };
+}
+
 export async function processOperatorSummarySweep(deps: Deps, now: Date = new Date()): Promise<void> {
   const { rows } = await deps.db.query<{
     id: string;
+    role: 'operator' | 'professional';
     notify_email: string;
     notify_lang: string | null;
     summary_hour: number;
     summary_time_zone: string;
     sent_on: string | null;
   }>(
-    `select id, notify_email, notify_lang, summary_hour, summary_time_zone, to_char(summary_sent_on, 'YYYY-MM-DD') as sent_on
+    `select id, role, notify_email, notify_lang, summary_hour, summary_time_zone, to_char(summary_sent_on, 'YYYY-MM-DD') as sent_on
        from admin_accounts
-      where role = 'operator' and revoked_at is null and notify_email is not null and summary_hour is not null`,
+      where role in ('operator', 'professional') and revoked_at is null and notify_email is not null and summary_hour is not null`,
   );
   let counts: OperatorCaseCounts | null = null;
+  let theirs: ProfessionalCaseCounts | null = null;
   let sent = 0;
   let failed = 0;
   for (const row of rows) {
@@ -96,13 +106,15 @@ export async function processOperatorSummarySweep(deps: Deps, now: Date = new Da
       [row.id, local.date],
     );
     if (rowCount !== 1) continue;
-    counts ??= await operatorCaseCounts(deps.db, now);
+    const about =
+      row.role === 'professional'
+        ? ({ kind: 'professional_summary', counts: (theirs ??= await professionalCaseCounts(deps.db, now)) } as const)
+        : ({ kind: 'summary', counts: (counts ??= await operatorCaseCounts(deps.db, now)) } as const);
     try {
       await deps.emailSender.sendOperatorNotice({
         to: row.notify_email,
         locale: resolveLocale(row.notify_lang),
-        kind: 'summary',
-        counts,
+        ...about,
         consoleUrl: deps.operatorConsoleOrigin ?? null,
       });
       sent += 1;

@@ -1,4 +1,4 @@
-// In the demo's Data tab, the records of conversations, Contact us, reports, documents and suggestions,
+// In the demo's Data tab, the records of conversations, Contact messages, reports, documents and suggestions,
 // bookmarks, nominations and blocked addresses, each written the way the server writes it.
 import { isObject, type Json } from './kit';
 import { dateField, enc, encIfPresent, fieldOf, finished, hiddenFromYou, keyedOneWay, notStored, openable, visible, type DataRecord, type Field } from './dataFields';
