@@ -18,6 +18,7 @@ interface ParticipantLoginLocationState {
   username?: string;
   justSignedUp?: boolean;
   recoveryCode?: string | null;
+  prefillCode?: string;
 }
 
 export default function ParticipantLogin() {
@@ -40,7 +41,7 @@ export default function ParticipantLogin() {
   const usernameLocked = Boolean(handoff.username);
   const params = useParams<{ code?: string }>();
 
-  const [initiativeId, setInitiativeId] = useState(handoff.initiativeId ?? params.code ?? '');
+  const [initiativeId, setInitiativeId] = useState(handoff.initiativeId ?? params.code ?? handoff.prefillCode ?? '');
   const [username, setUsername] = useState(handoff.username ?? '');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -105,7 +106,7 @@ export default function ParticipantLogin() {
 
   return (
     <Card>
-      <div className="font-display text-xl font-semibold mb-1">{t('participantLogin.heading')}</div>
+      <h1 className={`font-display text-xl font-semibold ${notice ? 'mb-1' : 'mb-4'}`}>{t('participantLogin.heading')}</h1>
       {notice && <p className="text-muted text-[13px] mb-4">{notice}</p>}
       {recoveryCode && (
         <RecoveryCodeCard

@@ -8,9 +8,11 @@ import { UpdateNotice } from './pwa/UpdateNotice';
 import { useUpdateReady } from './pwa/updateStore';
 import { OfflineDataNotice } from './pwa/OfflineDataNotice';
 import { NavigationPending } from './routes/routeStatus';
+import { usePageName } from './routes/usePageName';
 
 export default function App() {
   const updateReady = useUpdateReady();
+  usePageName();
   return (
     <div className="min-h-screen">
       <div className="max-w-3xl mx-auto px-4 py-8 md:py-12">

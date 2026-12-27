@@ -75,6 +75,7 @@ export const routes: RouteObject[] = [
         element: <RequireRole forRole="participant" preload={importParticipantDashboard} />,
         children: [{ index: true, element: <ParticipantDashboard /> }],
       },
+      split('*', () => import('./NotFound')),
     ],
   },
 ];

@@ -1,26 +1,12 @@
 // The health check of the notification sender and the closing process: /livez answers without touching
 // anything, /readyz checks the database and Redis. GET only, and nothing else is served.
 import { createServer, type Server } from 'node:http';
+import { HEALTH_CHECK_MS, settleWithin } from './timeLimits.js';
 
 export interface WorkerHealthDeps {
   query: (sql: string) => Promise<unknown>;
   ping: () => Promise<unknown>;
   logger: { info: (obj: unknown, msg?: string) => void; error: (obj: unknown, msg?: string) => void };
-}
-
-const CHECK_TIMEOUT_MS = 2_000;
-
-async function settleWithin<T>(promise: Promise<T>, ms: number): Promise<'fulfilled' | 'rejected'> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<'rejected'>((resolve) => {
-    timer = setTimeout(() => resolve('rejected'), ms);
-  });
-  try {
-    const outcome = await Promise.race([promise.then(() => 'fulfilled' as const).catch(() => 'rejected' as const), timeout]);
-    return outcome;
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
 }
 
 export function resolveWorkerHealthPort(
@@ -68,8 +54,8 @@ export async function startWorkerHealthServer(
     if (path === '/readyz' || path === '/healthz') {
       void (async () => {
         const [db, redis] = await Promise.all([
-          settleWithin(Promise.resolve(deps.query('select 1')), CHECK_TIMEOUT_MS),
-          settleWithin(Promise.resolve(deps.ping()), CHECK_TIMEOUT_MS),
+          settleWithin(Promise.resolve(deps.query('select 1')), HEALTH_CHECK_MS),
+          settleWithin(Promise.resolve(deps.ping()), HEALTH_CHECK_MS),
         ]);
         const ok = db === 'fulfilled' && redis === 'fulfilled';
         send(ok ? 200 : 503, { status: ok ? 'ok' : 'degraded', db, redis });

@@ -7,7 +7,7 @@ import { Card } from '../components/ui';
 import { parseVouchFragment } from '../features/vouch/phone';
 import { scanVouch, type ScanResult } from '../features/vouch/scan';
 
-type State = 'saving' | ScanResult;
+type State = 'saving' | 'noCode' | ScanResult;
 
 export default function VouchScan() {
   const { t } = useTranslation();
@@ -20,7 +20,7 @@ export default function VouchScan() {
     const parsed = parseVouchFragment(window.location.hash);
     window.history.replaceState(null, '', window.location.pathname);
     if (!parsed) {
-      setState('error');
+      setState('noCode');
       return;
     }
     void scanVouch(parsed).then(setState);
@@ -33,11 +33,13 @@ export default function VouchScan() {
     used: t('vouchScan.used'),
     alreadyVouched: t('vouchScan.alreadyVouched'),
     error: t('vouchScan.error'),
+    noCode: t('vouchScan.noCode'),
   };
   const bad = state === 'expired' || state === 'used' || state === 'error';
 
   return (
     <Card>
+      <h1 className="sr-only">{t('vouch.cta')}</h1>
       <p role="status" aria-live="polite" className={`text-[15px] leading-relaxed ${bad ? 'text-danger-fg' : ''}`}>
         {text[state]}
       </p>

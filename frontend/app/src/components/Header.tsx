@@ -13,11 +13,12 @@ import { ThemeToggle } from './ThemeToggle';
 import { Mark } from './marks';
 import { Button, Dialog } from './ui';
 import { deleteVouchesFor, waitingVouches } from '../features/vouch/tokenStore';
+import { pushIsOnHere, turnPushOffHere } from '../features/push/pushHere';
 import { useWordmark } from '../themes/brand';
 
 export function Header() {
   const { t } = useTranslation();
-  const { session, logout } = useAuth();
+  const { session, logout, authFetch } = useAuth();
   const { theme } = useTheme();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -31,9 +32,11 @@ export function Header() {
 
   const [pendingFor, setPendingFor] = useState<string | null>(null);
   const [pendingVerify, setPendingVerify] = useState(false);
+  const [pushAsk, setPushAsk] = useState<'closed' | 'open' | 'busy' | 'failed'>('closed');
 
   // When a vouch or verification waits on this device, signing out first asks whether to keep or delete
-  // it. Then the session ends and the data the app fetched and holds in memory is cleared.
+  // it. When notifications are on in this browser, it then asks whether to turn them off. Then the session
+  // ends and the data the app fetched and holds in memory is cleared.
   async function handleSignOut() {
     const waiting = session?.role === 'participant' ? await waitingVouches(session.initiativeId) : [];
     if (session && waiting.length > 0) {
@@ -41,6 +44,25 @@ export function Header() {
       setPendingFor(session.initiativeId);
       return;
     }
+    await askAboutPush();
+  }
+
+  async function askAboutPush() {
+    if (await pushIsOnHere()) setPushAsk('open');
+    else await signOut();
+  }
+
+  async function finishPushAsk(turnOff: boolean) {
+    if (turnOff) {
+      setPushAsk('busy');
+      try {
+        await turnPushOffHere(authFetch);
+      } catch {
+        setPushAsk('failed');
+        return;
+      }
+    }
+    setPushAsk('closed');
     await signOut();
   }
 
@@ -48,7 +70,7 @@ export function Header() {
     const initiativeId = pendingFor;
     setPendingFor(null);
     if (deleteVouch && initiativeId) await deleteVouchesFor(initiativeId);
-    await signOut();
+    await askAboutPush();
   }
 
   async function signOut() {
@@ -105,6 +127,22 @@ export function Header() {
           {t('signOutPending.delete')}
         </Button>
         <Button variant="ghost" onClick={() => setPendingFor(null)}>
+          {t('common.cancel')}
+        </Button>
+      </div>
+    </Dialog>
+    <Dialog open={pushAsk !== 'closed'} onClose={() => setPushAsk((now) => (now === 'busy' ? now : 'closed'))}>
+      <div className="font-display text-base font-semibold mb-2">{t('signOutPush.title')}</div>
+      <p className="text-[13px] leading-relaxed mb-4">{t('signOutPush.body')}</p>
+      {pushAsk === 'failed' && <p role="alert" className="text-danger-fg text-[13px] mb-4">{t('push.errorGeneric')}</p>}
+      <div className="flex flex-wrap gap-3">
+        <Button onClick={() => void finishPushAsk(false)} disabled={pushAsk === 'busy'} autoFocus>
+          {t('signOutPush.keep')}
+        </Button>
+        <Button variant="secondary" onClick={() => void finishPushAsk(true)} disabled={pushAsk === 'busy'}>
+          {t('signOutPush.off')}
+        </Button>
+        <Button variant="ghost" onClick={() => setPushAsk('closed')} disabled={pushAsk === 'busy'}>
           {t('common.cancel')}
         </Button>
       </div>

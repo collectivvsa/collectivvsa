@@ -684,6 +684,9 @@
   "privacyPage": {
     "hosting": "Los servidores y la base de datos de CollectivvsA están en Estados Unidos."
   },
+  "siteFooter": {
+    "madeBy": "CollectivvsA es obra de CollectivvsA LLC, en California."
+  },
   "attestations": {
     "us": "Me encuentro en Estados Unidos."
   },
@@ -729,7 +732,7 @@
     "privacyPage.nlraRights": "Según la Sección 7 de la Ley Nacional de Relaciones Laborales (NLRA) de Estados Unidos, muchas personas empleadas en el sector privado tienen el derecho federal de actuar en conjunto sobre el sueldo y las condiciones de trabajo, con sindicato o sin él. Que una persona o una acción concreta esté cubierta depende de la persona trabajadora, del empleador, de la actividad y de las circunstancias.",
     "privacyPage.voterList": "En una elección sindical formal, tu empleador debe entregar a la junta laboral y al sindicato una lista de personas con derecho a voto, normalmente con nombres, domicilios y cualquier teléfono o correo personal que tenga. Esa lista sale de los registros de tu empleador, no de CollectivvsA. Nosotros no guardamos nombres ni domicilios.",
     "privacyPage.nlrbElection": "La Junta Nacional de Relaciones Laborales (NLRB), la agencia federal que supervisa las elecciones sindicales, puede aprobar un acuerdo de elección u ordenar una. El empleador debe entonces entregar una lista oficial de votantes a la dirección regional de la Junta y a las demás partes.",
-    "employerPage.legalProcess.sections": "Tu empleador no puede obligarnos directamente, porque no tiene ninguna autoridad sobre nosotros. Solo un proceso legal válido puede hacerlo, y que no le guste que la gente se organice no es un reclamo legal: bajo la Ley Nacional de Relaciones Laborales, muchas personas empleadas del sector privado tienen el derecho federal de actuar en conjunto sobre el salario y las condiciones de trabajo. Un proceso legal solo puede alcanzar lo que guardamos, por eso guardamos tan poco, y la página de privacidad explica lo limitado que está ese acceso. Lo que escriben las personas del grupo tiene cifrado de extremo a extremo, así que incluso entonces solo se puede leer dentro del grupo.",
+    "employerPage.legalProcess.sections": "Tu empleador no puede obligarnos directamente, porque no tiene ninguna autoridad sobre nosotros. Solo un proceso legal válido puede hacerlo, y que no le guste que la gente se organice no es un reclamo legal: bajo la Ley Nacional de Relaciones Laborales, muchas personas empleadas del sector privado tienen el derecho federal de actuar en conjunto sobre el salario y las condiciones de trabajo. Un proceso legal solo puede alcanzar lo que guardamos, por eso guardamos tan poco, y la página de privacidad explica lo limitado que está ese acceso. Lo que escribe tu grupo tiene cifrado de extremo a extremo, así que incluso entonces solo se puede leer dentro del grupo. Las excepciones son el título del grupo, una publicación que alguien nos reportó y los mensajes que envías a nuestro equipo.",
     "employerPage.stepForward": "Esta aplicación está hecha para la etapa discreta que viene antes. Los pasos que dan fuerza legal a un sindicato llegan después, y cada paso de ese camino ocurre fuera de esta aplicación, con nombres reales: las tarjetas de autorización se firman con un sindicato y la petición se presenta ante la NLRB. Una adhesión aquí no es una tarjeta. Si se programa una elección, tu empleador debe entregar a la junta laboral y al sindicato una lista oficial de las personas con derecho a votar, sacada de sus propios registros. No tenemos ningún nombre que agregarle."
   }
 }

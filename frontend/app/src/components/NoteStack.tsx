@@ -49,15 +49,17 @@ export function NoteStack({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation();
   const notes = t('landing.notes', { returnObjects: true }) as NoteCopy[];
   const [current, setCurrent] = useState(0);
+  const [chosen, setChosen] = useState(false);
 
   useEffect(() => {
+    if (chosen) return;
     const reduced =
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced) return;
     const id = setInterval(() => setCurrent((c) => (c + 1) % notes.length), 3600);
     return () => clearInterval(id);
-  }, [notes.length]);
+  }, [notes.length, chosen]);
 
   if (compact) {
     return (
@@ -114,16 +116,21 @@ export function NoteStack({ compact = false }: { compact?: boolean }) {
           );
         })}
       </div>
-      <div className="flex gap-2 justify-center mt-8">
+      <div className="flex justify-center mt-6">
         {notes.map((_, i) => (
           <button
             key={i}
             type="button"
             aria-label={t('landing.showNote', { n: i + 1 })}
             aria-current={i === current}
-            onClick={() => setCurrent(i)}
-            className={`w-2.5 h-2.5 rounded-full border-2 border-border cursor-pointer ${i === current ? 'bg-border' : 'bg-transparent'}`}
-          />
+            onClick={() => {
+              setCurrent(i);
+              setChosen(true);
+            }}
+            className="w-6 h-6 grid place-items-center bg-transparent border-0 p-0 cursor-pointer"
+          >
+            <span aria-hidden="true" className={`w-2.5 h-2.5 rounded-full border-2 border-border ${i === current ? 'bg-border' : 'bg-transparent'}`} />
+          </button>
         ))}
       </div>
     </div>

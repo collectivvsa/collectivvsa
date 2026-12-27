@@ -33,7 +33,12 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><p class="starting">Collectivvs<span>A</span></p></div>
+    <noscript>
+      <style>#root { height: auto } .starting { animation: none }</style>
+      <p class="needs-script" lang="en">CollectivvsA needs JavaScript to run. Its code is public, so anyone can check what it does.</p>
+      <p class="needs-script" lang="es">CollectivvsA necesita JavaScript para funcionar. Su código es público, así que cualquiera puede revisar qué hace.</p>
+    </noscript>
     <script type="module" src="/src/demoMain.tsx"></script>
   </body>
 </html>

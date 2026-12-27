@@ -13,6 +13,7 @@ import { SupportTheTeam } from '../components/SupportTheTeam';
 import { withGlossary, withPageLinks } from '../components/ui';
 import { PrivacyDiagram } from '../features/privacy/EncryptionDiagram';
 import { SOURCE_CODE_URL } from '../config/contact';
+import { jumpToSection } from '../lib/jumpToSection';
 import type { EncryptionDiagramName } from '../themes/art';
 
 type DiagramPlace = 'paras' | 'bullets' | 'callout';
@@ -27,10 +28,15 @@ const DIAGRAMS: Readonly<Record<string, readonly { which: EncryptionDiagramName;
 const diagramsAfter = (section: string, after: DiagramPlace) =>
   (DIAGRAMS[section] ?? []).filter((d) => d.after === after).map((d) => <PrivacyDiagram key={d.which} which={d.which} />);
 
-interface PrivacyDetails {
+interface PrivacyDetailsPart {
+  heading?: string;
   paras?: string[];
-  bullets?: string[];
   callout?: string;
+}
+
+interface PrivacyDetails {
+  label?: string;
+  parts: PrivacyDetailsPart[];
 }
 
 interface PrivacySection {
@@ -58,6 +64,8 @@ const BULLET_MARKS: Record<string, readonly MarkName[]> = {
 
 const CALLOUT_MARK: Record<string, MarkName> = { transparency: 'fingerprint' };
 
+const PART_MARKS: Record<string, readonly MarkName[]> = { transparency: ['file', 'fingerprint'] };
+
 const BULLET_FALLBACK: MarkName = 'info';
 
 const BULLET_FILL: Partial<Record<MarkName, string>> = {
@@ -73,13 +81,13 @@ function BulletMark({ name }: { name: MarkName }) {
   return <Mark name={name} className="shrink-0 mt-1" style={style} fill={BULLET_FILL[name]} />;
 }
 
-function Callout({ section, className, children }: { section: string; className: string; children: ReactNode }) {
+function Callout({ section, className = '', bare = false, children }: { section: string; className?: string; bare?: boolean; children: ReactNode }) {
   return (
     <div
       role="note"
       className={`${className} flex items-start gap-3 bg-note-bg border border-gold/40 text-note-fg rounded-md px-4 py-3 text-sm leading-relaxed`}
     >
-      <BulletMark name={CALLOUT_MARK[section] ?? BULLET_FALLBACK} />
+      {!bare && <BulletMark name={CALLOUT_MARK[section] ?? BULLET_FALLBACK} />}
       <div className="min-w-0">{children}</div>
     </div>
   );
@@ -142,7 +150,7 @@ export default function Privacy() {
         <ol className="font-display text-[15px] sm:columns-2 sm:gap-x-6">
           {sections.map((s, i) => (
             <li key={s.id} className="mb-2 break-inside-avoid last:mb-0">
-              <a href={`#${s.id}`} className="underline-offset-2 hover:text-teal hover:underline">
+              <a href={`#${s.id}`} onClick={(e) => jumpToSection(e, s.id)} className="underline-offset-2 hover:text-teal hover:underline">
                 <span className="font-mono text-teal text-[13px] mr-2">{num(i)}</span>
                 {s.heading}
               </a>
@@ -153,7 +161,7 @@ export default function Privacy() {
 
       <div className="flex flex-col gap-10">
         {sections.map((s, i) => (
-          <section key={s.id} id={s.id} className="scroll-mt-8">
+          <section key={s.id} id={s.id} className="scroll-mt-8 outline-none">
             <h2 className="font-display font-bold text-[22px] leading-snug mb-4 flex items-baseline gap-3">
               <span className="font-mono text-teal text-[15px]">{num(i)}</span>
               <span>{s.heading}</span>
@@ -199,32 +207,32 @@ export default function Privacy() {
                     className="hidden h-3.5 w-auto shrink-0 group-open:block"
                     fill="var(--color-teal)"
                   />
-                  {t('privacyPage.detailsLabel')}
+                  {s.details.label ?? t('privacyPage.detailsLabel')}
                 </summary>
-                <div className="px-4 pb-4 pt-1">
-                  {s.details.paras?.map((p, j) => (
-                    <p key={j} className="text-[14.5px] leading-relaxed text-text/80 mb-3 last:mb-0">
-                      {withGlossary(p)}
-                    </p>
-                  ))}
-                  {s.details.bullets && (
-                    <ul className="mt-2 flex flex-col gap-2.5">
-                      {s.details.bullets.map((b, j) => (
-                        <li
-                          key={j}
-                          className="flex items-start gap-2.5 text-[14.5px] leading-relaxed text-text/80"
-                        >
-                          <Mark name="info" className="h-5 w-auto shrink-0 mt-1" fill="var(--mark-neutral)" />
-                          <span>{withGlossary(b)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {s.details.callout && (
-                    <Callout section={s.id} className="mt-4">
-                      <p>{withPageLinks(s.details.callout, [{ label: t('privacyPage.repoLink'), href: SOURCE_CODE_URL }])}</p>
-                    </Callout>
-                  )}
+                <div className="px-4 pb-4 pt-1 flex flex-col gap-5">
+                  {s.details.parts.map((part, j) => {
+                    const mark = PART_MARKS[s.id]?.[j];
+                    return (
+                      <div key={j}>
+                        {part.heading && (
+                          <h3 className="font-display font-bold text-base leading-snug mb-1.5 flex items-center gap-2">
+                            {mark && <Mark name={mark} className="h-5 w-auto shrink-0" />}
+                            <span>{part.heading}</span>
+                          </h3>
+                        )}
+                        {part.paras?.map((p, k) => (
+                          <p key={k} className="text-[14.5px] leading-relaxed text-text/80 mb-3 last:mb-0">
+                            {withGlossary(p)}
+                          </p>
+                        ))}
+                        {part.callout && (
+                          <Callout section={s.id} bare={mark !== undefined}>
+                            <p>{withPageLinks(part.callout, [{ label: t('privacyPage.repoLink'), href: SOURCE_CODE_URL }])}</p>
+                          </Callout>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </details>
             )}

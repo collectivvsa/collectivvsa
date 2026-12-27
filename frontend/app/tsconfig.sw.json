@@ -18,6 +18,6 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src/pwa/serviceWorker.ts"]
+  "include": ["src/pwa/serviceWorker.ts", "src/virtual-copy.d.ts"]
 }
 

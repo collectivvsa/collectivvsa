@@ -72,6 +72,7 @@ function Step({
   heading,
   mark,
   cornerMark,
+  wideOnPhone = false,
   children,
   below,
 }: {
@@ -79,6 +80,7 @@ function Step({
   heading: string;
   mark?: ReactNode;
   cornerMark?: ReactNode;
+  wideOnPhone?: boolean;
   children: ReactNode;
   below?: ReactNode;
 }) {
@@ -101,7 +103,13 @@ function Step({
       {cornerMark && (
         <div className="float-right ml-3 sm:float-none sm:ml-0 sm:absolute sm:top-6 sm:right-6">{cornerMark}</div>
       )}
-      {mark ? (
+      {mark && wideOnPhone ? (
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4">
+          <div className="min-w-0">{head}</div>
+          <div className="sm:row-span-2">{mark}</div>
+          <div className="min-w-0 mt-4 col-span-2 sm:col-span-1">{children}</div>
+        </div>
+      ) : mark ? (
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
           <div className="min-w-0">
             {head}
@@ -494,6 +502,7 @@ export default function CreateInitiative() {
         <Step
           n="01"
           heading={t('createInitiative.stepWorkplace')}
+          wideOnPhone
           mark={
             <NoteMark
               name="factory"

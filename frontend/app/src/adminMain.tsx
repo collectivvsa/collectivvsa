@@ -5,7 +5,9 @@ import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './api/queryClient';
-import './i18n/config';
+import { startTranslations } from './i18n/start';
+import { alsoLoad } from './i18n/loadCopy';
+import { CONSOLE_COPY } from './admin/consoleCopy';
 import './index.css';
 import './theme/theme';
 import AdminPage from './admin/AdminPage';
@@ -15,7 +17,8 @@ const router = createBrowserRouter([
   { path: '*', element: <AdminPage /> },
 ]);
 
-createRoot(document.getElementById('root')!).render(
+alsoLoad(CONSOLE_COPY);
+void startTranslations().then(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <AnchorProvider>
@@ -23,4 +26,4 @@ createRoot(document.getElementById('root')!).render(
       </AnchorProvider>
     </QueryClientProvider>
   </StrictMode>,
-);
+));

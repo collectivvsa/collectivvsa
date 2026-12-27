@@ -3,36 +3,13 @@
 import { useSyncExternalStore } from 'react';
 import i18next from 'i18next';
 import { onDisplayReset } from '../display/reset';
+import { heldCopy } from './copies';
+import { fromBrowser, LANGUAGES, readStored, STORAGE_KEY, type Language } from './detect';
+import { loadCopy } from './loadCopy';
 
-export const LANGUAGES = ['en', 'es'] as const;
-export type Language = (typeof LANGUAGES)[number];
-
-const STORAGE_KEY = 'collectivvsa-language';
+export { LANGUAGES, type Language };
 
 const listeners = new Set<() => void>();
-
-function fromBrowser(): Language {
-  try {
-    const tags = navigator.languages?.length ? navigator.languages : [navigator.language];
-    for (const tag of tags) {
-      const base = tag.toLowerCase().split('-')[0];
-      const match = LANGUAGES.find((lang) => lang === base);
-      if (match) return match;
-    }
-  } catch {
-  }
-  return 'en';
-}
-
-function readStored(): Language {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    const match = LANGUAGES.find((lang) => lang === stored);
-    if (match) return match;
-  } catch {
-  }
-  return fromBrowser();
-}
 
 function applyDocumentLanguage(language: Language): void {
   try {
@@ -48,25 +25,41 @@ export function getLanguage(): Language {
   return current;
 }
 
-export function setLanguage(language: Language): void {
+let wanted: Language = current;
+
+async function show(language: Language, keep: () => void): Promise<void> {
+  wanted = language;
+  if (!heldCopy(language)) {
+    try {
+      await loadCopy(language);
+    } catch {
+      if (wanted === language) wanted = current;
+      return;
+    }
+    if (wanted !== language) return;
+  }
   if (language === current) return;
   current = language;
-  try {
-    localStorage.setItem(STORAGE_KEY, language);
-  } catch {
-  }
-  void i18next.changeLanguage(language);
+  keep();
+  if (i18next.isInitialized) void i18next.changeLanguage(language);
   applyDocumentLanguage(language);
   listeners.forEach((notify) => notify());
 }
 
+export function setLanguage(language: Language): Promise<void> {
+  if (language === current && wanted === current) return Promise.resolve();
+  return show(language, () => {
+    try {
+      localStorage.setItem(STORAGE_KEY, language);
+    } catch {
+    }
+  });
+}
+
 onDisplayReset(() => {
   const next = fromBrowser();
-  if (next === current) return;
-  current = next;
-  void i18next.changeLanguage(next);
-  applyDocumentLanguage(next);
-  listeners.forEach((notify) => notify());
+  if (next === current && wanted === current) return;
+  void show(next, () => undefined);
 });
 
 function subscribe(listener: () => void): () => void {

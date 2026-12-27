@@ -273,7 +273,7 @@
       "deviceStorage": {
         "title": "En este dispositivo",
         "description": "Tu navegador guarda algunas cosas en este dispositivo, no nosotros. No podemos leerlas, y salen del dispositivo solo cuando las envías o cuando un aval o una confirmación se añade a tu pertenencia. Un registro de asistencia sin conexión guarda su código y la cuenta que lo dejó en espera hasta que vuelves a tener conexión. Un aval escaneado guarda el aval, su momento al azar y un pase de un solo uso para un grupo lleno, hasta que el aval se envía la primera vez que inicias sesión aquí después de ese momento. Una confirmación con tu cuenta o tu correo del trabajo guarda lo mismo, sin pase, y esta pestaña la guarda sin terminar mientras inicias sesión con Google o Microsoft. Si no se usan, se eliminan a los 30 días. Las palabras de un correo de confirmación que envías se quedan en esta pestaña hasta que se confirma, se acaban los intentos o se cierra la pestaña, 30 minutos como máximo. Mientras tu sesión está abierta, una copia de tu clave privada que solo se abre durante esta sesión te evita la contraseña al recargar. Cerrar la sesión la borra, y una copia que deje una aplicación cerrada sin cerrar la sesión ya no puede abrirse y se borra la próxima vez que se abra aquí un grupo. Mientras te unes con un enlace o un código QR, esta pestaña guarda las palabras de desbloqueo y, si vienen de un cartel, la huella de la clave de quien lo hizo en el equipo de organización, una hora como máximo. Tras restablecer tu contraseña por correo, guarda una marca que explica por qué se te vuelven a pedir las palabras, hasta que se muestra. El navegador también recuerda qué publicaciones leíste, qué avisos descartaste, si quien organiza plegó la guía, y tus ajustes de visualización: modo claro u oscuro, idioma y tema.",
-        "note": "Cerrar la sesión lo borra todo, también los ajustes de visualización, para que un ordenador compartido o del trabajo no muestre que esta iniciativa se usó en él. La excepción es un aval o una confirmación en espera: al cerrar la sesión se te pregunta si conservarlo, y el cierre automático tras 30 minutos de inactividad lo conserva. Cerrar la iniciativa no llega a tu dispositivo. Si alguien se lo queda con tu sesión abierta, da por expuesto lo que muestra la aplicación."
+        "note": "Cerrar la sesión lo borra todo, también los ajustes de visualización, para que un ordenador compartido o del trabajo no muestre que esta iniciativa se usó en él. La excepción es un aval o una confirmación en espera: al cerrar la sesión se te pregunta si conservarlo, y el cierre automático tras 30 minutos de inactividad lo conserva. Al cerrar sesión también se te pregunta si quieres desactivar las notificaciones que activaste aquí. El cierre de sesión automático las deja activadas. Cerrar la iniciativa no llega a tu dispositivo. Si alguien se lo queda con tu sesión abierta, da por expuesto lo que muestra la aplicación."
       },
       "platformTotals": {
         "title": "Totales anónimos de la plataforma",
@@ -1161,6 +1161,7 @@
   "siteFooter": {
     "openSource": "CollectivvsA es de código abierto, así que cualquiera puede ver cómo maneja la información de las personas integrantes.",
     "openSourceLink": "Ver el código",
+    "madeBy": "@country",
     "openSourceLicenses": "Licencias de código abierto"
   },
   "nav": {
@@ -1279,8 +1280,8 @@
   "employerPage": {
     "eyebrow": "Antes de empezar",
     "title": "Qué puede ver tu empleador y qué no",
-    "intro": "CollectivvsA nunca guarda tu nombre ni tu correo electrónico del trabajo. Participas con un nombre de usuario que tú eliges. A nadie de tu grupo se le muestra quién está detrás, ni siquiera a quien organiza. Lo que escribe tu grupo tiene <e>cifrado de extremo a extremo</e>, así que nadie fuera del grupo puede leerlo, ni siquiera en nuestros servidores. Hay tres cosas que quedan fuera de lo que cualquier aplicación puede controlar: el dispositivo y la red que usas, el momento en que confirmas tu acceso al trabajo, si lo haces, y las personas que están en el grupo contigo. Aquí está cada una, sin rodeos.",
-    "advice": "Usa un dispositivo personal en una conexión personal, como tu propio celular con datos móviles. Un celular con un perfil de trabajo o con una aplicación de administración de la empresa puede no ser del todo personal. Frente a los sistemas de tu empleador, este solo hábito te protege más que cualquier otra cosa.",
+    "intro": "CollectivvsA nunca pide tu nombre y nunca guarda tu correo electrónico del trabajo. Participas con un nombre de usuario que tú eliges. A nadie de tu grupo se le muestra quién está detrás, ni siquiera a quien organiza. Lo que escribe tu grupo tiene <e>cifrado de extremo a extremo</e>, así que nadie fuera del grupo puede leerlo, ni siquiera en nuestros servidores. El resto está en tus manos: el dispositivo que usas, la forma en que te unes y lo que decides compartir.",
+    "advice": "En tu propio celular, con datos móviles, tu empleador no ve que visitas CollectivvsA. Nada te protege más. Si el celular o su navegador están configurados con tu cuenta del trabajo, es posible que tu empleador administre una parte.",
     "ctaHeading": "Cuando quieras, empezamos.",
     "startCta": "Crear iniciativa",
     "joinCta": "Unirme a una iniciativa",
@@ -1291,28 +1292,43 @@
     "sections": [
       {
         "id": "device",
-        "heading": "Tu dispositivo y tu red son lo que más importa, y los eliges tú",
+        "heading": "Tu dispositivo es lo que más importa, y lo eliges tú",
         "paras": [
-          "Ninguna aplicación puede controlar esta parte, ni siquiera la nuestra, y está totalmente en tus manos."
+          "Esta parte está totalmente en tus manos."
         ],
         "bullets": [
           "Todo lo que viaja entre tu dispositivo y CollectivvsA va cifrado, como en el sitio web de un banco, así que ninguna red, ni la de la empresa, puede leerlo.",
-          "En una computadora o un celular de la empresa, o en el wifi o la VPN de la empresa, tu empleador puede ver que tu dispositivo visitó CollectivvsA, como ve cualquier sitio web.",
-          "Un dispositivo que administra tu empleador puede ir más allá: puede leer incluso el tráfico cifrado, y es posible que un software de monitoreo grabe la pantalla y lo que tecleas, incluido todo lo que escribes aquí. Ninguna aplicación puede evitarlo.",
-          "Al cerrar sesión se borra lo que la aplicación guardó en ese navegador. El historial propio del navegador es aparte."
+          "En una computadora o un celular de la empresa, o en el wifi o la VPN de la empresa, tu empleador puede ver que tu dispositivo visitó CollectivvsA, como ve cualquier sitio web. En un dispositivo que administra, puede leer incluso el tráfico cifrado, y es posible que grabe la pantalla y lo que tecleas. Ninguna aplicación puede evitarlo.",
+          "Al cerrar sesión se borra lo que la aplicación guardó sobre ti en ese navegador y, si ahí hay notificaciones activadas, se te pregunta si quieres desactivarlas. El historial propio del navegador es aparte."
         ]
       },
       {
         "id": "verify",
-        "heading": "Los sistemas de tu empleador intervienen una vez como mucho, cuando confirmas tu acceso al trabajo",
+        "heading": "Los sistemas de tu empleador intervienen una vez como mucho",
         "paras": [
-          "Confirmar el acceso al trabajo es lo que le da fuerza a un grupo. Sabes que estás entre personas de tu propio lugar de trabajo, y que el apoyo y los problemas que ves son reales y compartidos. Comprueba una vez que tienes una cuenta de la empresa de tu empleador, para que una sola persona no pueda confirmar una y otra vez e inflar un apoyo que ninguna persona real dio. Los grupos que también dejan unirse solo con el código muestran, aparte, cuántas confirmaron."
+          "Confirmar que tienes una cuenta de la empresa de tu empleador es lo que le da fuerza a un grupo. Sabes que estás entre personas de tu propio lugar de trabajo, y que el apoyo y los problemas que ves son reales y compartidos. Una sola persona no puede confirmar una y otra vez para inflar el apoyo. Algunos grupos también te dejan unirte solo con el código de invitación, y eso no pasa por ningún sistema de tu empleador. Esto es lo que deja en ellos cada forma."
+        ],
+        "rows": [
+          {
+            "way": "Envías un correo, la forma principal",
+            "leaves": "Un correo cotidiano desde tu dirección del trabajo a tu correo personal, con las palabras de verificación. Nunca menciona a CollectivvsA, y a tu buzón del trabajo no llega nada nuestro."
+          },
+          {
+            "way": "Te enviamos un código",
+            "leaves": "Un mensaje en tu buzón del trabajo que no menciona a CollectivvsA. El sistema de correo de tu empleador puede registrarlo o filtrarlo, y la dirección de quien lo envía muestra de dónde viene."
+          },
+          {
+            "way": "Inicias sesión con Google o Microsoft",
+            "leaves": "Normalmente, un registro de que iniciaste sesión en CollectivvsA, que no podemos borrar. No pedimos nombre y no guardamos ningún correo."
+          },
+          {
+            "way": "Te unes solo con el código de invitación",
+            "leaves": "Nada."
+          }
         ],
         "bullets": [
-          "La forma principal, un correo que te envías tú, es la que menos deja atrás. Escribes un mensaje cotidiano desde tu dirección del trabajo a tu correo personal, con las palabras de verificación en cualquier parte. El sistema de correo de tu empleador lo registra como cualquier otro correo que envías, y nada en ese registro menciona a CollectivvsA. A tu buzón del trabajo no llega nada nuestro.",
-          "Si confirmas recibiendo un código, llega a un buzón que administra tu empleador, y su sistema de correo puede registrar o filtrar ese mensaje como cualquier otro. El mensaje nunca menciona a CollectivvsA, pero la dirección de quien lo envía muestra de dónde viene.",
-          "Si confirmas con Google o Microsoft, ese inicio de sesión lo administra tu empleador, y sus registros normalmente mostrarán que iniciaste sesión en CollectivvsA. No pedimos nombre, ni archivos, ni directorio, y no guardamos ningún correo. No podemos borrar ese inicio de sesión de los registros de tu empleador. Si una pantalla dice que CollectivvsA necesita la aprobación de la administración, detente ahí y no envíes ninguna solicitud: les llega a quienes administran los sistemas de tu empleador, con tu nombre. Crea el grupo con Correo del trabajo. No necesita aprobación.",
-          "Es la única vez, por cada grupo al que te unes. Después inicias sesión aquí con tu propio nombre de usuario y contraseña, o con tu clave de organización, y los sistemas de tu empleador no vuelven a intervenir."
+          "Con el inicio de sesión de Google o Microsoft, una pantalla puede decir que CollectivvsA necesita la aprobación de la administración. Detente ahí y no envíes ninguna solicitud, porque lleva tu nombre. Crea el grupo con Correo del trabajo, que no necesita aprobación.",
+          "Basta con una vez por grupo. Después inicias sesión aquí con tu propio nombre de usuario y contraseña, o con tu clave de organización, y los sistemas de tu empleador no vuelven a intervenir."
         ]
       },
       {
@@ -1332,13 +1348,13 @@
         "id": "inside",
         "heading": "Qué pueden ver las personas dentro de tu grupo",
         "paras": [
-          "La represalia muchas veces empieza con una persona y no con un sistema, así que esto es lo que pueden ver las personas con quienes te organizas."
+          "Tú eliges cuánto sabe de ti el grupo."
         ],
         "bullets": [
-          "Puedes leer todo antes de decir una sola palabra. El resto de integrantes solo ve tu nombre de usuario una vez que publicas en el muro general o eliges un nivel de visibilidad que lo muestre. Hasta entonces solo lo ve quien organiza, y nunca junto con tu correo. Elige un nombre de usuario que no te identifique, si eso te importa.",
+          "Puedes leer todo antes de decir una sola palabra. Hasta que escribas algo o elijas mostrarlo, solo quien organiza ve tu nombre de usuario, y nunca junto con tu correo. Elige uno que no te identifique, si eso te importa.",
           "Tus decisiones se quedan en privado. Los votos, los acuerdos, las adhesiones, los compromisos, las confirmaciones de asistencia y los registros de asistencia solo aparecen como totales, nunca con tu nombre, ni siquiera para quien organiza. Nadie más puede ver qué has leído.",
           "En un grupo que confirma el acceso al trabajo, cualquier persona con una cuenta de la empresa de tu empleador y el código de invitación puede unirse, incluso alguien de la gerencia. Vale la pena tenerlo en cuenta al publicar. Los grupos que confirman el acceso por correo electrónico del trabajo pueden bloquear direcciones conocidas de la gerencia, un filtro útil y no una garantía.",
-          "Algunos grupos te dejan unirte solo con el código, así que unirte no deja nada en los sistemas de inicio de sesión ni de correo de tu empleador. En esos grupos, quien tenga el código puede leer lo que se publica.",
+          "Los grupos que te dejan unirte solo con el código muestran aparte cuántas personas confirmaron una cuenta de la empresa. En esos grupos, quien tenga el código y las palabras de desbloqueo impresas con él puede leer lo que se publica. Quien organiza puede cambiar un código que llegó a quien no debía.",
           "Para lo que necesita más confianza, cada grupo tiene un Chat verificado, abierto solo al equipo de organización y a las personas con quienes se reunió en persona y comprobó que no son de la gerencia."
         ]
       },
@@ -1351,11 +1367,11 @@
       },
       {
         "id": "actions",
-        "heading": "Cuatro cosas que puedes hacer ya",
+        "heading": "Cuatro cosas que siempre dependen de ti",
         "bullets": [
           "Únete desde un dispositivo personal, en una conexión personal.",
-          "Para las notificaciones, usa un correo personal, no el del trabajo. Cada notificación menciona CollectivvsA y el tipo de novedad, como una encuesta nueva, pero nunca lo que dice.",
-          "Comparte a tu ritmo. Lo que publicas llega a todo el grupo, así que guarda los detalles que podrían identificarte para cuando quieras darlos, o para el Chat verificado.",
+          "Las notificaciones son opcionales. Usa para ellas un correo personal, no el del trabajo. Mencionan a CollectivvsA y el tipo de novedad, como una encuesta nueva, pero nunca lo que dice.",
+          "Comparte a tu ritmo. Lo que publicas llega a todo el grupo, así que los detalles que podrían identificarte pueden esperar a que quieras darlos, o ir en el Chat verificado.",
           "Si cambias de opinión, puedes salir del grupo. Tu cuenta y tus publicaciones se eliminan de inmediato, salvo unas pocas cosas que enumera la Política de Privacidad, y a nadie se le dice quién salió."
         ]
       },
@@ -1408,10 +1424,25 @@
           "Nada de lo que publicas es público. Cada grupo muestra cómo se une la gente antes de que te unas, y avisa en el muro a sus integrantes si eso cambia alguna vez."
         ],
         "details": {
-          "paras": [
-            "@country:privacyPage.nlraRights",
-            "El muro admite solo texto y enlaces. Sin fotos ni archivos, hay menos información tuya que guardar y menos margen para que alguien use mal la aplicación.",
-            "Cuando alguien reporta una publicación, su aplicación le envía al equipo de CollectivvsA una copia, con el motivo y cualquier nota que haya agregado. Podemos comprobar que la copia es, palabra por palabra, lo que publicó quien la escribió, así que una copia cambiada no puede pasar por la verdadera. No se nos dice quién la reportó, quién la escribió ni de qué iniciativa viene."
+          "parts": [
+            {
+              "heading": "Tus derechos legales",
+              "paras": [
+                "@country:privacyPage.nlraRights"
+              ]
+            },
+            {
+              "heading": "Sin fotos ni archivos",
+              "paras": [
+                "El muro admite solo texto y enlaces. Sin fotos ni archivos, hay menos información tuya que guardar y menos margen para que alguien use mal la aplicación."
+              ]
+            },
+            {
+              "heading": "Qué nos llega con un reporte",
+              "paras": [
+                "Cuando alguien reporta una publicación, su aplicación le envía al equipo de CollectivvsA una copia, con el motivo y cualquier nota que haya agregado. Podemos comprobar que la copia es, palabra por palabra, lo que publicó quien la escribió, así que una copia cambiada no puede pasar por la verdadera. No se nos dice quién la reportó, quién la escribió ni de qué iniciativa viene."
+              ]
+            }
           ]
         }
       },
@@ -1423,15 +1454,35 @@
         ],
         "bullets": [
           "La forma principal es un correo que envías desde tu dirección del trabajo a tu correo personal, con las palabras de verificación dentro. Un grupo puede usar en su lugar un código de un solo uso que enviamos a tu dirección del trabajo, o el inicio de sesión de Google o de Microsoft de tu empresa.",
-          "De esa comprobación no se guarda nada, salvo una huella de un solo sentido: ni tu correo, ni tu nombre, ni tu identificador de cuenta.",
+          "De esa comprobación no se guarda nada, salvo una huella de un solo sentido: ni tu correo, ni tu identificador de cuenta.",
           "Conviene saberlo: un correo que envías tú solo deja en los sistemas de tu empleador un mensaje normal que nunca nos menciona, mientras que un código nuestro o un inicio de sesión de Google o de Microsoft deja más. Nuestra guía Qué puede ver tu empleador explica exactamente qué deja cada uno."
         ],
         "details": {
-          "paras": [
-            "Si confirmas enviando un correo, tu empleador ve un mensaje normal que enviaste a una dirección tuya. Si inicias sesión con Google o Microsoft o recibes un código, es posible que vea que iniciaste sesión o que lo recibiste, y sus registros de inicio de sesión suelen nombrar la aplicación que lo pidió, así que pedir lo mínimo no oculta que ocurrió. En un dispositivo o una red administrados por la empresa, pueden ver más. Una vez que estás dentro, la aplicación cumple: nunca guardamos tu correo del trabajo, quien organiza nunca recibe tu identidad real y los inicios de sesión posteriores nunca pasan por tu empleador.",
-            "A Microsoft le pedimos solo openid, así que no recibimos ningún nombre, correo, número de teléfono ni perfil. A Google le pedimos también el correo, porque es la única forma en que Google confirma el dominio de tu empresa, y descartamos la dirección sin guardarla. Del token firmado leemos solo dos cosas: un identificador de cuenta opaco, que se convierte en tu huella, y el dominio comprobado de tu empresa, si es Google, o el tenant del trabajo, si es Microsoft. Con Microsoft, el dominio que ves es la etiqueta que escribió quien organiza, porque Microsoft confirma que comparten un tenant del trabajo, no a quién pertenece un dominio.",
-            "Las palabras de verificación enviadas desde tu dirección del trabajo demuestran que puedes enviar correo desde ella, en el dominio de la empresa: el sistema de correo de tu empleador firma el correo que sale, y comprobamos esa firma con la clave que publica tu empleador. Solo leemos lo que firmó ese sistema, lo usamos para la comprobación y no guardamos nada. Un código enviado a esa dirección demuestra lo mismo en sentido contrario: que la dirección existe, que puedes leerla y que está en el dominio de la empresa.",
-            "En un grupo que confirma el acceso al trabajo, exigir una cuenta del trabajo hace más difícil que alguien de fuera o un bot lo cree, o se una a él, en nombre de tu empresa. Ningún método comprueba el cargo, así que alguien de la gerencia con una cuenta de la empresa puede unirse como cualquier otra persona. Si un grupo deja unirse solo con el código, puede unirse cualquiera que lo tenga, y sus recuentos muestran aparte cuántas personas confirmaron. En todos los grupos, quien puede unirse puede leer lo que se publica."
+          "parts": [
+            {
+              "heading": "Qué podría ver tu empleador",
+              "paras": [
+                "Si confirmas enviando un correo, tu empleador ve un mensaje normal desde tu dirección del trabajo a tu correo personal. Si inicias sesión con Google o Microsoft o recibes un código, es posible que vea que iniciaste sesión o que lo recibiste, y sus registros de inicio de sesión suelen nombrar la aplicación que lo pidió, así que pedir lo mínimo no oculta que ocurrió. En un dispositivo o una red administrados por la empresa, pueden ver más. Una vez que estás dentro, la aplicación cumple: nunca guardamos tu correo del trabajo, quien organiza nunca recibe tu identidad real y los inicios de sesión posteriores nunca pasan por tu empleador."
+              ]
+            },
+            {
+              "heading": "Qué les pedimos a Google y a Microsoft",
+              "paras": [
+                "A Microsoft le pedimos solo openid, así que no recibimos ningún nombre, correo, número de teléfono ni perfil. A Google le pedimos también el correo, porque es la única forma en que Google confirma el dominio de tu empresa, y descartamos la dirección sin guardarla. Del token firmado leemos solo dos cosas: un identificador de cuenta opaco, que se convierte en tu huella, y el dominio comprobado de tu empresa, si es Google, o el tenant del trabajo, si es Microsoft. Con Microsoft, el dominio que ves es la etiqueta que escribió quien organiza, porque Microsoft confirma que comparten un tenant del trabajo, no a quién pertenece un dominio."
+              ]
+            },
+            {
+              "heading": "Qué demuestra un correo o un código",
+              "paras": [
+                "Las palabras de verificación enviadas desde tu dirección del trabajo demuestran que puedes enviar correo desde ella, en el dominio de la empresa: el sistema de correo de tu empleador firma el correo que sale, y comprobamos esa firma con la clave que publica tu empleador. Solo leemos lo que firmó ese sistema, lo usamos para la comprobación y no guardamos nada. Un código enviado a esa dirección demuestra lo mismo en sentido contrario: que la dirección existe, que puedes leerla y que está en el dominio de la empresa."
+              ]
+            },
+            {
+              "heading": "Quién puede unirse",
+              "paras": [
+                "En un grupo que confirma el acceso al trabajo, exigir una cuenta del trabajo hace más difícil que alguien de fuera o un bot lo cree, o se una a él, en nombre de tu empresa. Ningún método comprueba el cargo, así que alguien de la gerencia con una cuenta de la empresa puede unirse como cualquier otra persona. Si un grupo deja unirse solo con el código, puede unirse cualquiera que lo tenga, y sus recuentos muestran aparte cuántas personas confirmaron. En todos los grupos, quien puede unirse puede leer lo que se publica."
+              ]
+            }
           ]
         }
       },
@@ -1439,7 +1490,7 @@
         "id": "identity",
         "heading": "Qué guardamos y qué dejamos fuera",
         "paras": [
-          "No guardamos tu correo del trabajo, ni tu nombre, ni el identificador de cuenta que envía el inicio de sesión de tu empresa. Una vez que demuestras que perteneces, ese identificador se convierte en una <f>huella</f>, un sustituto ilegible que no se puede convertir de nuevo en el original, y el original se descarta. Si te unes solo con el código, no se usa ninguna identidad del trabajo."
+          "Nunca pedimos tu nombre, y no guardamos tu correo del trabajo ni el identificador de cuenta que envía el inicio de sesión de tu empresa. Una vez que demuestras que perteneces, ese identificador se convierte en una <f>huella</f>, un sustituto ilegible que no se puede convertir de nuevo en el original, y el original se descarta. Si te unes solo con el código, no se usa ninguna identidad del trabajo."
         ],
         "bullets": [
           "Tu huella es distinta en cada iniciativa, así que nada vincula tu lugar en un grupo con tu lugar en otro.",
@@ -1448,10 +1499,26 @@
           "Cerrar una iniciativa retira sus huellas de forma permanente. Después de eso, nadie puede comprobar si una persona concreta fue alguna vez integrante."
         ],
         "details": {
-          "paras": [
-            "Una huella sigue siendo información sobre ti, así que la llamamos seudónima y no anónima. Tu código de inicio de sesión solo se guarda en forma codificada, caduca en diez minutos y se elimina en cuanto lo usas. Tu contraseña nunca nos llega: tu dispositivo la convierte en un valor de inicio de sesión aparte, y solo guardamos un hash de un solo sentido de ese valor. Las palabras de verificación que envías se guardan durante treinta minutos y se eliminan al usarse.",
-            "Técnicamente, la huella es HMAC(clave, identificador), un hash de un solo sentido con clave. La clave de cada iniciativa se forma con la propia clave de contenido de esa iniciativa más un valor maestro guardado en un gestor de secretos. Solo el servidor de la aplicación y las herramientas restringidas de cumplimiento llegan a usar el valor maestro. Las partes del sistema que envían notificaciones o cierran iniciativas nunca lo reciben, y ningún dispositivo lo recibe jamás. Como cada iniciativa tiene su propia clave de contenido, tu huella es distinta en cada una. Cerrar una iniciativa destruye su clave de contenido, lo que retira la huella para siempre. El valor maestro por sí solo no puede comprobar a nadie. Para quien se unió solo con el código, el identificador son 32 bytes aleatorios.",
-            "En el día a día, la huella impide que una misma cuenta del trabajo se una o confirme dos veces en la misma iniciativa, y confirma que alguien que organizaba antes y pide volver a unirse es la misma persona. En los grupos que usan códigos por correo, también permite que quienes organizan bloqueen direcciones concretas guardando solo sus huellas. Si uno de esos grupos también deja unirse solo con el código, el bloqueo deja esas direcciones fuera del recuento con confirmación, y nada más. Mientras una iniciativa está activa, existe además un proceso muy acotado para solicitudes legales válidas: con dos aprobaciones y un registro de auditoría, puede responder sí o no sobre un identificador concreto, y si se usó para confirmar una pertenencia, nunca cuál. Nunca produce una lista, nunca registra el identificador por el que se le preguntó y deja de funcionar en cuanto la iniciativa se cierra."
+          "parts": [
+            {
+              "heading": "Cómo funciona una huella",
+              "paras": [
+                "Una huella sigue siendo información sobre ti, así que la llamamos seudónima y no anónima.",
+                "Técnicamente, la huella es HMAC(clave, identificador), un hash de un solo sentido con clave. La clave de cada iniciativa se forma con la propia clave de contenido de esa iniciativa más un valor maestro guardado en un gestor de secretos. Solo el servidor de la aplicación y las herramientas restringidas de cumplimiento llegan a usar el valor maestro. Las partes del sistema que envían notificaciones o cierran iniciativas nunca lo reciben, y ningún dispositivo lo recibe jamás. Como cada iniciativa tiene su propia clave de contenido, tu huella es distinta en cada una. Cerrar una iniciativa destruye su clave de contenido, lo que retira la huella para siempre. El valor maestro por sí solo no puede comprobar a nadie. Para quien se unió solo con el código, el identificador son 32 bytes aleatorios."
+              ]
+            },
+            {
+              "heading": "Para qué se usa",
+              "paras": [
+                "En el día a día, la huella impide que una misma cuenta del trabajo se una o confirme dos veces en la misma iniciativa, y confirma que alguien que organizaba antes y pide volver a unirse es la misma persona. En los grupos que usan códigos por correo, también permite que quienes organizan bloqueen direcciones concretas guardando solo sus huellas. Si uno de esos grupos también deja unirse solo con el código, el bloqueo deja esas direcciones fuera del recuento con confirmación, y nada más. Mientras una iniciativa está activa, existe además un proceso muy acotado para solicitudes legales válidas: con dos aprobaciones y un registro de auditoría, puede responder sí o no sobre un identificador concreto, y si se usó para confirmar una pertenencia, nunca cuál. Nunca produce una lista, nunca registra el identificador por el que se le preguntó y deja de funcionar en cuanto la iniciativa se cierra."
+              ]
+            },
+            {
+              "heading": "Códigos y contraseñas",
+              "paras": [
+                "Tu código de inicio de sesión solo se guarda en forma codificada, caduca en diez minutos y se elimina en cuanto lo usas. Tu contraseña nunca nos llega: tu dispositivo la convierte en un valor de inicio de sesión aparte, y solo guardamos un hash de un solo sentido de ese valor. Las palabras de verificación que envías se guardan durante treinta minutos y se eliminan al usarse."
+              ]
+            }
           ]
         }
       },
@@ -1468,14 +1535,38 @@
           "Las dos <k>claves</k> que guardamos, la de contenido y la de contacto, se guardan en una bóveda cerrada, separada de la base de datos de la aplicación."
         ],
         "details": {
-          "paras": [
-            "Las publicaciones, las respuestas, las encuestas, los documentos, los nombres de usuario, la sala de organización, el chat verificado y la conversación de cada persona con el equipo de organización tienen cifrado de extremo a extremo: se cifran en los dispositivos de las personas del grupo con claves creadas allí, y solo esos dispositivos pueden abrirlos. La clave del grupo solo se guarda en copias selladas con la clave propia de cada persona, que no podemos abrir. Todo lo que guardamos, eso incluido, también se cifra en reposo con la <k>clave</k> de contenido de tu iniciativa, igual que los mensajes al equipo de CollectivvsA y los datos que la aplicación necesita para hacer funcionar el grupo, así que una base de datos o una copia de respaldo robadas no revelan nada sin ella. La aplicación en marcha quita esa capa exterior para servir cada elemento: lo que escribieron las personas del grupo sigue cerrado por debajo, y lo único que puede leer es lo que no tiene cifrado de extremo a extremo, como los mensajes de soporte, el título del grupo y los datos que necesita para hacer funcionar el grupo.",
-            "Algunos datos de trabajo no se cifran, porque la aplicación los necesita para funcionar, por ejemplo las fechas de los eventos programados y hasta dónde leyó cada persona. El acceso a ellos en la base de datos está restringido, y tu historial de lectura nunca se le muestra a quien organiza ni al equipo de CollectivvsA.",
-            "Algunas cosas siguen siendo legibles para la aplicación, porque las necesita para hacer funcionar el grupo y para contar sin mostrarle a nadie quién eligió qué: quién es integrante y con qué rol, y cómo participó cada persona, por ejemplo los votos, guardados como el número de la opción elegida, los compromisos, las confirmaciones de asistencia y los registros de asistencia. La aplicación los muestra solo como totales, como se explica arriba.",
-            "Las funciones del sistema están separadas a propósito. La aplicación puede guardar un contacto de notificación, pero no tiene acceso en la base de datos para volver a leerlo. Un componente de notificaciones aparte puede descifrarlo solo mientras envía, y no puede destruir claves. El componente que destruye las claves cuando una iniciativa se cierra no puede leerlas. Así, una parte comprometida del sistema no lo entrega todo.",
-            "Las notificaciones dicen solo qué tipo de cosa pasó, nunca los detalles, por ejemplo «Se publicó una nueva encuesta en tu iniciativa. Abre la aplicación para responder.» Así, los servicios de correo y de notificaciones push que las entregan ven quién recibe un mensaje y si llegó, nunca lo que dice tu grupo. Incluso el correo con el código de inicio de sesión deja el nombre de la aplicación fuera del asunto y del texto, aunque la dirección de quien lo envía sigue mostrando de dónde viene.",
-            "Tu huella y el hash de tu contraseña son de un solo sentido: ninguna clave puede convertirlos de nuevo en tu correo o en tu contraseña. Tu huella se hace con la clave de contenido de la iniciativa, así que destruir esa clave retira la huella para siempre. Ver «Qué guardamos y qué dejamos fuera».",
-            "Las claves de cada persona están protegidas con su propia contraseña, así que una contraseña sólida ayuda a mantener seguras las palabras de todo el grupo."
+          "parts": [
+            {
+              "heading": "Qué se cifra y cómo",
+              "paras": [
+                "Las publicaciones, las respuestas, las encuestas, los documentos, los nombres de usuario, la sala de organización, el chat verificado y la conversación de cada persona con el equipo de organización tienen cifrado de extremo a extremo: se cifran en los dispositivos de las personas del grupo con claves creadas allí, y solo esos dispositivos pueden abrirlos. La clave del grupo solo se guarda en copias selladas con la clave propia de cada persona, que no podemos abrir. Todo lo que guardamos, eso incluido, también se cifra en reposo con la <k>clave</k> de contenido de tu iniciativa, igual que los mensajes al equipo de CollectivvsA y los datos que la aplicación necesita para hacer funcionar el grupo, así que una base de datos o una copia de respaldo robadas no revelan nada sin ella. La aplicación en marcha quita esa capa exterior para servir cada elemento: lo que escribieron las personas del grupo sigue cerrado por debajo, y lo único que puede leer es lo que no tiene cifrado de extremo a extremo, como los mensajes de soporte, el título del grupo y los datos que necesita para hacer funcionar el grupo."
+              ]
+            },
+            {
+              "heading": "Qué necesita leer la aplicación",
+              "paras": [
+                "Algunos datos de trabajo no se cifran, porque la aplicación los necesita para funcionar, por ejemplo las fechas de los eventos programados y hasta dónde leyó cada persona. El acceso a ellos en la base de datos está restringido, y tu historial de lectura nunca se le muestra a quien organiza ni al equipo de CollectivvsA.",
+                "Algunas cosas siguen siendo legibles para la aplicación, porque las necesita para hacer funcionar el grupo y para contar sin mostrarle a nadie quién eligió qué: quién es integrante y con qué rol, y cómo participó cada persona, por ejemplo los votos, guardados como el número de la opción elegida, los compromisos, las confirmaciones de asistencia y los registros de asistencia. La aplicación los muestra solo como totales. Ver «Impulso sin una lista de quién hizo qué»."
+              ]
+            },
+            {
+              "heading": "Quién puede usar las claves",
+              "paras": [
+                "Las funciones del sistema están separadas a propósito. La aplicación puede guardar un contacto de notificación, pero no tiene acceso en la base de datos para volver a leerlo. Un componente de notificaciones aparte puede descifrarlo solo mientras envía, y no puede destruir claves. El componente que destruye las claves cuando una iniciativa se cierra no puede leerlas. Así, una parte comprometida del sistema no lo entrega todo."
+              ]
+            },
+            {
+              "heading": "Qué dice una notificación",
+              "paras": [
+                "Las notificaciones dicen solo qué tipo de cosa pasó, nunca los detalles, por ejemplo «Se publicó una nueva encuesta en tu iniciativa. Abre la aplicación para responder.» Así, los servicios de correo y de notificaciones push que las entregan ven quién recibe un mensaje y si llegó, nunca lo que dice tu grupo. Incluso el correo con el código de inicio de sesión deja el nombre de la aplicación fuera del asunto y del texto, aunque la dirección de quien lo envía sigue mostrando de dónde viene."
+              ]
+            },
+            {
+              "heading": "Tu contraseña",
+              "paras": [
+                "Las claves de cada persona están protegidas con su propia contraseña, así que una contraseña sólida ayuda a mantener seguras las palabras de todo el grupo."
+              ]
+            }
           ]
         }
       },
@@ -1491,12 +1582,37 @@
           "Quien organiza puede invitar a integrantes a co-organizar, y esas personas reciben las herramientas de organización. Solo quien organiza ve la lista completa de nombres de usuario."
         ],
         "details": {
-          "paras": [
-            "Solo quien organiza ve la lista completa de nombres de usuario, cada uno con el avatar que eligió su integrante y un periodo aproximado de ingreso (hoy, esta semana, este mes o antes). Nunca muestra un nombre, un correo ni la hora exacta en que alguien se unió. La lista se actualiza en intervalos de cinco minutos, así que nadie puede saber al minuto cuándo se unió alguien con solo mirarla.",
-            "En los grupos que dejan unirse solo con el código, solo pueden co-organizar integrantes que confirmaron su acceso al trabajo o recibieron un aval, así que una invitación puede mostrarle a quien organiza si una persona lo hizo.",
-            "Quienes co-organizan ven la misma cuadrícula de integrantes que todo el mundo. Las personas del grupo ven los avatares que cada quien eligió, y un nombre de usuario aparece solo cuando esa persona ya publicó en el muro general o eligió que el grupo lo sepa. Si alguien elige estar disponible para hablar en persona, solo quien organiza y quienes co-organizan ven su nombre de usuario. Quien organiza y quienes co-organizan se muestran siempre con su nombre de usuario, para que todo el mundo sepa quién puede moderar. Más allá de eso, la gente ve las publicaciones, cuándo se escribieron y lo que otras personas revelan en la conversación. Eso a veces permite que un grupo deduzca quién es alguien, aunque la aplicación nunca lo muestre.",
-            "Marcar tu acuerdo con una publicación suma a un contador, no a una lista de nombres. Cuando una encuesta se cierra, los votos individuales se eliminan y solo quedan los totales finales.",
-            "El rol de quien organiza nunca cambia de manos sin aviso. Quien organiza puede cederlo directamente a una persona de la co-organización. Si quien organiza pierde el acceso o deja de responder, una persona de la co-organización puede pedir el rol y otra tiene que aprobarlo, y después hay que esperar siete días. Durante esa semana, quien organiza o cualquier persona de la co-organización puede detenerlo, todas esas personas lo ven en la aplicación, y a quien organiza también se le avisa por correo o por notificación push si tiene esos avisos activados."
+          "parts": [
+            {
+              "heading": "La lista de nombres de usuario",
+              "paras": [
+                "Solo quien organiza ve la lista completa de nombres de usuario, cada uno con el avatar que eligió su integrante y un periodo aproximado de ingreso (hoy, esta semana, este mes o antes). Nunca muestra un nombre, un correo ni la hora exacta en que alguien se unió. La lista se actualiza en intervalos de cinco minutos, así que nadie puede saber al minuto cuándo se unió alguien con solo mirarla."
+              ]
+            },
+            {
+              "heading": "Quién puede co-organizar",
+              "paras": [
+                "En los grupos que dejan unirse solo con el código, solo pueden co-organizar integrantes que confirmaron su acceso al trabajo o recibieron un aval, así que una invitación puede mostrarle a quien organiza si una persona lo hizo."
+              ]
+            },
+            {
+              "heading": "Qué ven las demás personas",
+              "paras": [
+                "Quienes co-organizan ven la misma cuadrícula de integrantes que todo el mundo. Las personas del grupo ven los avatares que cada quien eligió, y un nombre de usuario aparece solo cuando esa persona ya publicó en el muro general o eligió que el grupo lo sepa. Si alguien elige estar disponible para hablar en persona, solo quien organiza y quienes co-organizan ven su nombre de usuario. Quien organiza y quienes co-organizan se muestran siempre con su nombre de usuario, para que todo el mundo sepa quién puede moderar. Más allá de eso, la gente ve las publicaciones, cuándo se escribieron y lo que otras personas revelan en la conversación. Eso a veces permite que un grupo deduzca quién es alguien, aunque la aplicación nunca lo muestre."
+              ]
+            },
+            {
+              "heading": "Votos y encuestas",
+              "paras": [
+                "Marcar tu acuerdo con una publicación suma a un contador, no a una lista de nombres. Cuando una encuesta se cierra, los votos individuales se eliminan y solo quedan los totales finales."
+              ]
+            },
+            {
+              "heading": "Si cambia quien organiza",
+              "paras": [
+                "El rol de quien organiza nunca cambia de manos sin aviso. Quien organiza puede cederlo directamente a una persona de la co-organización. Si quien organiza pierde el acceso o deja de responder, una persona de la co-organización puede pedir el rol y otra tiene que aprobarlo, y después hay que esperar siete días. Durante esa semana, quien organiza o cualquier persona de la co-organización puede detenerlo, todas esas personas lo ven en la aplicación, y a quien organiza también se le avisa por correo o por notificación push si tiene esos avisos activados."
+              ]
+            }
           ]
         }
       },
@@ -1512,12 +1628,32 @@
           "Cerrar una iniciativa destruye las <k>claves</k> que guardamos, y desde ese momento nadie puede leer nada de lo que escribió el grupo, ni siquiera los dispositivos de sus integrantes."
         ],
         "details": {
-          "paras": [
-            "Los permisos de la base de datos hacen cumplir estos límites. La cuenta que usa el equipo de CollectivvsA no puede leer nombres de usuario, datos de contacto ni hasta dónde leyó cada persona. Solo un componente de notificaciones aparte puede descifrar un contacto, y solo mientras te envía una notificación.",
-            "Cuando se reporta una publicación, también podemos deshabilitar el acceso a ella por una notificación de derechos de autor, o retirar del grupo a quien la escribió.",
-            "El acceso legal está muy restringido. Solo puede alcanzar datos que todavía existen, solo con un proceso legal válido y aprobaciones internas, y cada uso queda escrito en un registro de auditoría a prueba de manipulaciones. Lo que escriben las personas en su grupo tiene cifrado de extremo a extremo, así que solo podría entregarse en una forma que nadie aquí puede leer. Las excepciones son lo que el equipo de CollectivvsA ya puede leer: el título del grupo, los mensajes de «Contacto» y una publicación reportada tal como la envió la aplicación de quien la reporta. El contenido que quedó ilegible al destruir las claves no se puede recuperar ni entregar a nadie.",
-            "Quien organiza no puede revertir un silencio que aplica el equipo de CollectivvsA, ni siquiera cuando la persona silenciada es quien organiza. También funciona al revés: un silencio aplicado por quien organiza o por alguien de la co-organización solo pueden cambiarlo esas mismas personas.",
-            "Un congelamiento de seguridad pausa las publicaciones, las salidas y el cierre mientras el equipo de CollectivvsA revisa un reporte de seguridad o de abuso, y cada integrante ve un aviso de que el grupo está en pausa. Una retención legal es un proceso aparte que conserva registros concretos cuando la ley lo exige. Ninguno de los dos significa que se haya demostrado que un reporte es cierto, y ninguno envía nada a las autoridades de forma automática."
+          "parts": [
+            {
+              "heading": "Cómo se hacen cumplir los límites",
+              "paras": [
+                "Los permisos de la base de datos limitan a qué puede acceder el equipo de CollectivvsA. La cuenta que usa el equipo de CollectivvsA no puede leer nombres de usuario, datos de contacto ni hasta dónde leyó cada persona. Solo un componente de notificaciones aparte puede descifrar un contacto, y solo mientras te envía una notificación."
+              ]
+            },
+            {
+              "heading": "Qué podemos hacer tras un reporte",
+              "paras": [
+                "Cuando se reporta una publicación, también podemos deshabilitar el acceso a ella por una notificación de derechos de autor, o retirar del grupo a quien la escribió.",
+                "Quien organiza no puede revertir un silencio que aplica el equipo de CollectivvsA, ni siquiera cuando la persona silenciada es quien organiza. También funciona al revés: un silencio aplicado por quien organiza o por alguien de la co-organización solo pueden cambiarlo esas mismas personas."
+              ]
+            },
+            {
+              "heading": "Solicitudes legales",
+              "paras": [
+                "El acceso legal está muy restringido. Solo puede alcanzar datos que todavía existen, solo con un proceso legal válido y aprobaciones internas, y cada uso queda escrito en un registro de auditoría a prueba de manipulaciones. Lo que escriben las personas en su grupo tiene cifrado de extremo a extremo, así que solo podría entregarse en una forma que nadie aquí puede leer. Las excepciones son lo que el equipo de CollectivvsA ya puede leer: el título del grupo, los mensajes de «Contacto» y una publicación reportada tal como la envió la aplicación de quien la reporta. El contenido que quedó ilegible al destruir las claves no se puede recuperar ni entregar a nadie."
+              ]
+            },
+            {
+              "heading": "Congelamientos de seguridad y retenciones legales",
+              "paras": [
+                "Un congelamiento de seguridad pausa las publicaciones, las salidas y el cierre mientras el equipo de CollectivvsA revisa un reporte de seguridad o de abuso, y cada integrante ve un aviso de que el grupo está en pausa. Una retención legal es un proceso aparte que conserva registros concretos cuando la ley lo exige. Ninguno de los dos significa que se haya demostrado que un reporte es cierto, y ninguno envía nada a las autoridades de forma automática."
+              ]
+            }
           ]
         }
       },
@@ -1533,11 +1669,31 @@
           "Puedes salir desde Ajustes, sin dar motivos y sin necesitar aprobación. Salir elimina tu cuenta y tus publicaciones. Nada lo anuncia, aunque alguien que recuerde tus publicaciones puede notar cuando desaparecen."
         ],
         "details": {
-          "paras": [
-            "En los sistemas modernos, borrar datos casi nunca significa que desaparezcan. Borrar libera el espacio, pero deja los bytes hasta que algo los sobrescribe, y los centros de datos guardan respaldos y réplicas que un borrado directo no alcanza. Por eso el contenido y los contactos se cifran desde el principio, con <k>claves</k> guardadas en una bóveda aparte. Destruir esas claves deja ilegible cada copia, activa o de respaldo. Cada clave tiene 256 bits aleatorios, demasiadas posibilidades para adivinarla. Eso es lo que hace que el borrado sea real, una técnica llamada borrado criptográfico, y la pestaña de Datos te muestra exactamente qué abarca.",
-            "Lo que queda es limitado y temporal. Las copias de respaldo de la base de datos se guardan siete días. Hasta que caducan, todavía contienen el texto cifrado, que nadie puede leer sin las claves destruidas, y algunos datos de trabajo sin cifrar, como las posiciones de lectura, los enlaces de las menciones y las huellas guardadas. Una huella que quede en un respaldo ya no se puede comprobar contra nadie. Algunos registros de trabajos en segundo plano también pueden conservar el identificador de una iniciativa después de que se cierra, como explica la Política de Privacidad.",
-            "Algunos registros siguen sus propias reglas, y la pestaña de Datos los enumera: los registros de auditoría de accesos exigidos legalmente y todo lo que se conserve bajo una retención legal. Las publicaciones reportadas y las conversaciones de soporte se eliminan con la iniciativa.",
-            "Cuando sales, la copia de una de tus publicaciones que otra persona reportó se queda con su reporte hasta que esa persona salga o el grupo se cierre. Mientras un grupo está bajo un congelamiento de seguridad o una retención legal, nadie puede salir de él y no se puede cerrar."
+          "parts": [
+            {
+              "heading": "Por qué destruimos las claves",
+              "paras": [
+                "En los sistemas modernos, borrar datos casi nunca significa que desaparezcan. Borrar libera el espacio, pero deja los bytes hasta que algo los sobrescribe, y los centros de datos guardan respaldos y réplicas que un borrado directo no alcanza. Por eso el contenido y los contactos se cifran desde el principio, con <k>claves</k> guardadas en una bóveda aparte. Destruir esas claves deja ilegible cada copia, activa o de respaldo. Cada clave tiene 256 bits aleatorios, demasiadas posibilidades para adivinarla. Eso es lo que hace que el borrado sea real, una técnica llamada borrado criptográfico, y la pestaña de Datos te muestra exactamente qué abarca."
+              ]
+            },
+            {
+              "heading": "Qué queda en los respaldos",
+              "paras": [
+                "Lo que queda es limitado y temporal. Las copias de respaldo de la base de datos se guardan siete días. Hasta que caducan, todavía contienen el texto cifrado, que nadie puede leer sin las claves destruidas, y algunos datos de trabajo sin cifrar, como las posiciones de lectura, los enlaces de las menciones y las huellas guardadas. Una huella que quede en un respaldo ya no se puede comprobar contra nadie. Algunos registros de trabajos en segundo plano también pueden conservar el identificador de una iniciativa después de que se cierra, como explica la Política de Privacidad."
+              ]
+            },
+            {
+              "heading": "Registros que se guardan más tiempo",
+              "paras": [
+                "Algunos registros siguen sus propias reglas, y la pestaña de Datos los enumera: los registros de auditoría de accesos exigidos legalmente y todo lo que se conserve bajo una retención legal. Las publicaciones reportadas y las conversaciones de soporte se eliminan con la iniciativa."
+              ]
+            },
+            {
+              "heading": "Si sales del grupo",
+              "paras": [
+                "Cuando sales, la copia de una de tus publicaciones que otra persona reportó se queda con su reporte hasta que esa persona salga o el grupo se cierre. Mientras un grupo está bajo un congelamiento de seguridad o una retención legal, nadie puede salir de él y no se puede cerrar."
+              ]
+            }
           ]
         }
       },
@@ -1553,9 +1709,19 @@
           "Servicios externos entregan las notificaciones por correo y push. Ven quién recibe un mensaje y si llegó. Las notificaciones en sí no llevan nada del contenido de tu grupo."
         ],
         "details": {
-          "paras": [
-            "Los intentos repetidos de inicio de sesión y las oleadas de tráfico son ejemplos de los ataques que estas protecciones atienden. Cada línea del registro anota el método de la solicitud, el patrón de ruta que coincidió, el estado y los tiempos. Un patrón como /initiatives/:id/strike/commit nunca contiene el identificador real de la iniciativa, y una solicitud que no coincide con ninguna ruta se registra por su ruta sin la cadena de consulta. Tu dirección IP se usa solo un momento, para frenar esos ataques, y nunca se guarda. Cuando un límite necesita recordar algo, guarda un hash de un solo sentido con clave en lugar de la dirección. La plataforma de alojamiento escribe su propio registro de solicitudes con direcciones IP y direcciones web completas, y nuestro sistema de registros está configurado para descartarlo en lugar de guardarlo.",
-            "Nuestros proveedores de alojamiento, inicio de sesión, correo, DNS, notificaciones push, informes de errores y colas mantienen sus propios registros de seguridad y de entrega, con sus propios plazos. Los configuramos para que recojan lo menos posible. Por ejemplo, los informes de errores no llevan el contenido de las solicitudes. Pero sus registros son suyos: no podemos borrarlos, y no desaparecen cuando una iniciativa se cierra."
+          "parts": [
+            {
+              "heading": "Qué anotan nuestros registros",
+              "paras": [
+                "Los registros de solicitudes nos ayudan a detectar ataques, como los intentos repetidos de inicio de sesión y las oleadas de tráfico. Cada línea del registro anota el método de la solicitud, el patrón de ruta que coincidió, el estado y los tiempos. Un patrón como /initiatives/:id/strike/commit nunca contiene el identificador real de la iniciativa, y una solicitud que no coincide con ninguna ruta se registra por su ruta sin la cadena de consulta. Tu dirección IP se usa solo un momento, para frenar esos ataques, y nunca se guarda. Cuando un límite necesita recordar algo, guarda un hash de un solo sentido con clave en lugar de la dirección. La plataforma de alojamiento escribe su propio registro de solicitudes con direcciones IP y direcciones web completas, y nuestro sistema de registros está configurado para descartarlo en lugar de guardarlo."
+              ]
+            },
+            {
+              "heading": "Qué guardan los servicios externos",
+              "paras": [
+                "Nuestros proveedores de alojamiento, inicio de sesión, correo, DNS, notificaciones push, informes de errores y colas mantienen sus propios registros de seguridad y de entrega, con sus propios plazos. Los configuramos para que recojan lo menos posible. Por ejemplo, los informes de errores no llevan el contenido de las solicitudes. Pero sus registros son suyos: no podemos borrarlos, y no desaparecen cuando una iniciativa se cierra."
+              ]
+            }
           ]
         }
       },
@@ -1573,12 +1739,20 @@
         ],
         "callout": "El código de la aplicación es público, y cada versión publica una huella de cada archivo que envía el sitio web, que cambia si el archivo se altera de cualquier forma. Las huellas son una forma de comprobar que tu navegador recibe exactamente el código que se puede auditar públicamente.",
         "details": {
-          "paras": [
-            "Cada fila muestra cómo está protegido su dato: una clave para los valores cifrados, una flecha de un solo sentido para las huellas que no se pueden revertir, y un engranaje para los datos de trabajo de la aplicación.",
-            "Si un valor no te corresponde verlo, el servidor nunca lo envía a tu navegador. Se deja fuera, no se esconde en la página, así que las herramientas de desarrollo no pueden sacarlo a la luz.",
-            "Puedes recorrer cualquier lista hasta su último registro, y cada sección muestra su total real. La pestaña de Datos también describe lo que queda fuera de los registros propios de la iniciativa, como los registros de solicitudes, los contadores de seguridad de corta duración y los totales de toda la plataforma, y señala los registros que siguen sus propias reglas de retención después de que una iniciativa se cierra."
-          ],
-          "callout": "Las huellas son hashes SHA-256. La lista de archivos y sus huellas está en el repositorio público en GitHub, con un script que la compara con lo que el sitio envía a tu computadora y otro que reconstruye el sitio web a partir del código público y compara cada archivo. Una comprobación abarca lo que el sitio envía a la computadora que la ejecuta, en ese momento."
+          "parts": [
+            {
+              "heading": "La pestaña de Datos",
+              "paras": [
+                "Cada fila de la pestaña de Datos muestra cómo está protegido su dato: una clave para los valores cifrados, una flecha de un solo sentido para las huellas que no se pueden revertir, y un engranaje para los datos de trabajo de la aplicación.",
+                "Si un valor no te corresponde verlo, el servidor nunca lo envía a tu navegador. Se deja fuera, no se esconde en la página, así que las herramientas de desarrollo no pueden sacarlo a la luz.",
+                "Puedes recorrer cualquier lista hasta su último registro, y cada sección muestra su total real. La pestaña de Datos también describe lo que queda fuera de los registros propios de la iniciativa, como los registros de solicitudes, los contadores de seguridad de corta duración y los totales de toda la plataforma, y señala los registros que siguen sus propias reglas de retención después de que una iniciativa se cierra."
+              ]
+            },
+            {
+              "heading": "Comprobar el sitio web",
+              "callout": "Las huellas son hashes SHA-256. La lista de archivos y sus huellas está en el repositorio público en GitHub, con un script que la compara con lo que el sitio envía a tu computadora y otro que reconstruye el sitio web a partir del código público y compara cada archivo. Una comprobación abarca lo que el sitio envía a la computadora que la ejecuta, en ese momento."
+            }
+          ]
         }
       },
       {
@@ -1590,9 +1764,14 @@
           "Antes de una elección formal, pregunta a alguien con experiencia en organización o a una persona especializada en temas laborales qué se vuelve público o compartido, y en qué momento."
         ],
         "details": {
-          "paras": [
-            "@country:privacyPage.nlrbElection",
-            "CollectivvsA no crea ni transmite esa lista de votantes. Sus protecciones de privacidad cubren la etapa de organización, no un proceso legal aparte."
+          "label": "Más sobre la lista de votantes",
+          "parts": [
+            {
+              "paras": [
+                "@country:privacyPage.nlrbElection",
+                "CollectivvsA no crea ni transmite esa lista de votantes. Sus protecciones de privacidad cubren la etapa de organización, no un proceso legal aparte."
+              ]
+            }
           ]
         }
       }
@@ -1958,7 +2137,7 @@
       "rows": {
         "records": {
           "label": "Qué registran los sistemas de tu empleador",
-          "email": "Si envías el correo: un mensaje cotidiano a tu propia dirección, sin nombrar nada. Si enviamos un código: nuestro mensaje en el buzón del trabajo",
+          "email": "Si envías el correo: un mensaje cotidiano desde tu dirección del trabajo a tu correo personal, sin nombrar nada. Si enviamos un código: nuestro mensaje en el buzón del trabajo",
           "google": "Normalmente, un inicio de sesión en CollectivvsA",
           "microsoft": "Normalmente, un inicio de sesión en CollectivvsA",
           "inPerson": "Nada"
@@ -2723,6 +2902,7 @@
     "subtitle": "CollectivvsA ayuda a que los colegas se conecten en privado, tanteen el terreno y sumen apoyo para cambiar las cosas en el trabajo.",
     "startTitle": "Crear iniciativa",
     "joinTitle": "Unirme a una iniciativa",
+    "freeLine": "Es gratis, y siempre lo será. Su código es abierto.",
     "tutorialLink": "Mira cómo funciona →",
     "privacyLink": "Lee sobre la privacidad →",
     "employerLink": "Qué puede ver tu empleador →",
@@ -2773,6 +2953,13 @@
       }
     ]
   },
+  "pageNames": {
+    "home": "CollectivvsA: tu gente está aquí, la unión es fuerza",
+    "tutorial": "Cómo funciona CollectivvsA",
+    "employer": "Qué puede ver tu empleador y qué no | CollectivvsA",
+    "privacy": "Diseñada para saber menos de ti | CollectivvsA",
+    "policy": "{{title}} | CollectivvsA"
+  },
   "unionLearn": "@country",
   "union": "@country",
   "search": {
@@ -2812,17 +2999,17 @@
     "teamNote": "El chat se revisa página por página, así que puedes detenerte o seguir. No se guarda nada de lo que buscas."
   },
   "supportTeam": {
-    "eyebrow": "Apoya el proyecto",
-    "heading": "Ayúdanos a que esto siga adelante",
+    "eyebrow": "Del equipo de CollectivvsA",
+    "heading": "¿Te gusta lo que construimos?",
     "body": "Construimos CollectivvsA para poner el poder colectivo al alcance de cualquier persona trabajadora. Por eso CollectivvsA será siempre gratuita para quien trabaja. Mantenerla en marcha cuesta dinero: servidores, correo y seguridad. Si crees en lo que estamos construyendo, puedes apoyarnos con un aporte voluntario o mirando anuncios en una página aparte, que mantiene los rastreadores y las distracciones lejos de tu organización. Ninguna de las dos cosas afecta el acceso a la aplicación completa. También puedes aportar código, compartir ideas o sumarte al equipo de CollectivvsA. Agradecemos de corazón cada aporte. Nos encantaría saber de ti.",
-    "bodyTipsOnly": "Construimos CollectivvsA para poner el poder colectivo al alcance de cualquier persona trabajadora, así que siempre será gratuita para quienes trabajan. Mantenerla en marcha cuesta dinero: servidores, correo y seguridad. Si crees en lo que estamos construyendo, una propina opcional ayuda a que siga adelante, y no cambia en nada tu acceso a la aplicación. También puedes escribir al equipo de CollectivvsA con tus ideas. Nos encantaría saber de ti.",
+    "bodyTipsOnly": "Construimos CollectivvsA para poner el poder colectivo al alcance de cualquier persona trabajadora. Es gratis para todo el mundo, y siempre lo será. Si te gusta, puedes dejarnos una propina. Es opcional y no cambia en nada tu acceso a la aplicación. También nos encantaría conocer tus ideas.",
     "noteTipsOnly": "El correo llega al equipo de CollectivvsA fuera de la aplicación, así que escribe desde una dirección que te resulte cómoda. La plataforma de pago ve quién deja la propina, nunca tu grupo ni tu cuenta.",
-    "collaborateHeading": "Participar",
+    "collaborateHeading": "Comparte una idea",
     "contactCta": "Escribir al equipo de CollectivvsA",
-    "developerHeading": "Apoyar al equipo de CollectivvsA",
+    "developerHeading": "Deja una propina",
     "donateCta": "Dejar una propina al equipo de CollectivvsA",
     "adsCta": "Ver anuncios",
-    "emailSubject": "Quiero participar",
+    "emailSubject": "Una idea para CollectivvsA",
     "note": "El correo llega al equipo de CollectivvsA fuera del sistema privado de las iniciativas, así que usa una dirección con la que te sientas cómodo. Los proveedores de pago ven quién paga. Los proveedores de anuncios recogen datos y pueden reconocer tu navegador con sus propias señales. Ninguno recibe tu iniciativa ni tu cuenta, y los anuncios se abren en una página aparte."
   },
   "adsPage": {
@@ -2932,6 +3119,7 @@
     "alreadyOrganizerBody": "Esta cuenta del trabajo ya está registrada como la que organiza, así que no puede volver a unirse. Inicia sesión con tu clave de organización.",
     "alreadyOrganizerCta": "Iniciar sesión como organización",
     "notFound": "No se encontró ninguna iniciativa con ese código.",
+    "noSuchGroup": "Ningún grupo tiene este código. Compáralo con el cartel o pregúntale a quien te lo dio. Si el grupo se cerró, su código ya no funciona.",
     "emailMethodIntroTwoWays": "Esta iniciativa confirma el acceso al trabajo con tu correo del trabajo, de una de dos formas.",
     "wayInbound": "Te enviamos un código a tu correo del trabajo",
     "wayInboundHint": "Lo escribes aquí. Tu buzón del trabajo recibe un mensaje nuestro.",
@@ -3335,7 +3523,9 @@
     "staleHeading": "La aplicación se actualizó",
     "staleBody": "Hay una versión más nueva de la aplicación, así que parte de esta página ya no se pudo descargar. Vuelve a cargarla para obtenerla. Nada de lo que ya guardaste se ve afectado.",
     "reload": "Volver a cargar",
-    "home": "Ir a la página de inicio"
+    "home": "Ir a la página de inicio",
+    "noPageHeading": "No hay ninguna página en esta dirección",
+    "noPageBody": "Quizá buscabas una de estas:"
   },
   "autoDelete": {
     "countdown_one": "Cierra en {{count}} día si quienes organizan no actúan.",
@@ -3680,6 +3870,7 @@
   },
   "joinInitiative": {
     "heading": "Unirme a una iniciativa",
+    "whatThisIs": "CollectivvsA es un espacio privado para que colegas del trabajo hablen del sueldo y las condiciones. Es gratis. Te unes con un nombre de usuario que eliges, y a nadie del grupo se le muestra quién está detrás.",
     "intro": "Escribe el código que te dio un colega o que viste en un cartel. Algunos grupos confirman después tu acceso al trabajo, y otros te dejan unirte solo con el código. Ninguna de las dos formas pide tu nombre.",
     "codeHint": "Pídeselo a un colega, o búscalo junto al código QR del cartel.",
     "codeLabel": "Código de invitación",
@@ -4938,7 +5129,7 @@
       },
       "memberJoin": {
         "title": "Unirte",
-        "body": "Únete como lo permita el grupo. La aplicación no guarda tu nombre ni tu correo del trabajo, y a partir de ahí solo necesitas tu nombre de usuario y tu contraseña.",
+        "body": "Únete como lo permita el grupo. La aplicación nunca pide tu nombre y nunca guarda tu correo del trabajo. A partir de ahí solo necesitas tu nombre de usuario y tu contraseña.",
         "alt": "La pantalla de confirmación por correo del trabajo."
       },
       "memberAbout": {
@@ -5159,9 +5350,16 @@
     "used": "Este código ya se usó. Pide uno nuevo y avísale a quien te lo mostró.",
     "alreadyVouched": "Tu pertenencia ya tiene aval. No necesitas otro.",
     "error": "No se pudo guardar el aval. Revisa tu conexión y pide un código nuevo.",
+    "noCode": "Aquí no hay ningún código de aval que leer. Si tu aval ya se guardó, no tienes que hacer nada más. Si no, pide un código nuevo y escanéalo.",
     "cameraBlocked": "La cámara no se inició, así que el código no se puede leer aquí. El acceso a la cámara se configura en los ajustes de este navegador o de este dispositivo.",
     "cameraMissing": "Este dispositivo no tiene una cámara que la app pueda usar. Un aval escaneado en un teléfono donde tienes la sesión iniciada cuenta para tu pertenencia en todos tus dispositivos.",
     "readerFailed": "La cámara se inició, pero el código no se puede leer en este navegador. Volver a cargar la página puede ayudar. Un aval escaneado en un teléfono donde tienes la sesión iniciada cuenta para tu pertenencia en todos tus dispositivos."
+  },
+  "signOutPush": {
+    "title": "Las notificaciones están activadas en este navegador",
+    "body": "Siguen llegando después de cerrar sesión. Desactívalas si otra persona usa este dispositivo.",
+    "keep": "Mantenerlas y cerrar sesión",
+    "off": "Desactivarlas y cerrar sesión"
   },
   "signOutPending": {
     "titleVouch": "Hay un aval esperando en este teléfono",

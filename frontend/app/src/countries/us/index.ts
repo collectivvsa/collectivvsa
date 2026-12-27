@@ -1,13 +1,10 @@
-// The United States: wording, date formats, currency, the union gauge's marks (30%, the support needed to
-// petition the NLRB for an election, and 70% as guidance), a few starting points for reaching a union, and
-// the guide's reading list.
+// The United States: date formats, currency, the union gauge's marks (30%, the support needed to petition
+// the NLRB for an election, and 70% as guidance), a few starting points for reaching a union, and the
+// guide's reading list. Its wording is in copy.ts.
 import type { CountryDefinition } from '../types';
-import en from './en.json';
-import es from './es.json';
 
 const us = {
   id: 'us',
-  copy: { en, es },
   dateTags: { en: ['en-US', 'en'], es: ['es-419', 'es'] },
   currency: 'USD',
   union: {

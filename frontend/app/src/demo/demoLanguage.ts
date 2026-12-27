@@ -18,9 +18,9 @@ export function demoPageIn(language: Language): string {
   return `${DEMO_PAGE}?lang=${language}`;
 }
 
-export function takeLanguageFromAddress(): void {
+export async function takeLanguageFromAddress(): Promise<void> {
   const asked = new URLSearchParams(window.location.search).get('lang');
-  if (isLanguage(asked)) setLanguage(asked);
+  if (isLanguage(asked)) await setLanguage(asked);
 }
 
 export function followLanguage(router: DemoRouterView, loaded: Language): () => void {

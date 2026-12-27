@@ -73,6 +73,7 @@
   "siteFooter": {
     "openSource": "CollectivvsA is open source, so anyone can see how it handles members' information.",
     "openSourceLink": "See the code",
+    "madeBy": "@country",
     "openSourceLicenses": "Open-source licenses"
   },
   "nav": {
@@ -1023,7 +1024,7 @@
       },
       "deviceStorage": {
         "description": "Your browser keeps a few things on this device, not us. We cannot read them, and they leave the device only when you send them or when a vouch or a confirmation is added to your membership. An offline check-in keeps its code and the account that queued it until you reconnect. A scanned vouch keeps the vouch, its random time and a one-time pass for a full group, until the vouch is sent at your first sign-in here after that time. A confirmation with your work account or email keeps the same, without a pass, and this tab keeps it unfinished while you are away signing in with Google or Microsoft. Unused, these go after 30 days. The words for a confirmation email you send stay in this tab until it is confirmed, the tries run out or the tab closes, 30 minutes at most. While you are signed in, a copy of your private key that opens only during this session spares you your password after a reload. Signing out deletes it, and a copy left by an app closed without signing out can never be opened and is deleted the next time a group opens here. While you join by link or QR code, this tab keeps the unlock words and, from a flyer, the key fingerprint of whoever on the organizing team made it, for an hour at most. After a password reset by email, it keeps a mark saying why the words are asked again, until shown. The browser also remembers which posts you read, which notices you dismissed, whether an organizer collapsed the guide, and your display settings: light or dark, language and theme.",
-        "note": "Signing out clears all of it, display settings included, so a shared or work computer does not show this initiative was used there. The exception is a vouch or a confirmation still waiting: signing out asks whether to keep it, and the automatic sign-out after 30 minutes idle keeps it. Closing the initiative cannot reach your device. If someone takes it while you are signed in, treat what the app shows as exposed.",
+        "note": "Signing out clears all of it, display settings included, so a shared or work computer does not show this initiative was used there. The exception is a vouch or a confirmation still waiting: signing out asks whether to keep it, and the automatic sign-out after 30 minutes idle keeps it. Signing out also asks whether to turn off notifications you turned on here. The automatic sign-out leaves them on. Closing the initiative cannot reach your device. If someone takes it while you are signed in, treat what the app shows as exposed.",
         "title": "On this device"
       },
       "documents": {
@@ -1366,6 +1367,7 @@
     "subtitle": "CollectivvsA helps coworkers connect privately, test the waters, and build support for change at work.",
     "startTitle": "Start an initiative",
     "joinTitle": "Join an initiative",
+    "freeLine": "It is free, and always will be. Its code is open source.",
     "tutorialLink": "See how it works →",
     "privacyLink": "Learn about privacy here →",
     "employerLink": "What your employer can see →",
@@ -1415,6 +1417,13 @@
         "text": "Win what none of you could alone."
       }
     ]
+  },
+  "pageNames": {
+    "home": "CollectivvsA: find your people, build your power",
+    "tutorial": "How CollectivvsA works",
+    "employer": "What your employer can and cannot see | CollectivvsA",
+    "privacy": "Built to know less about you | CollectivvsA",
+    "policy": "{{title}} | CollectivvsA"
   },
   "glossary": {
     "fingerprint": {
@@ -1546,7 +1555,7 @@
       },
       "memberJoin": {
         "title": "Joining",
-        "body": "Join the way the group allows. The app keeps neither your name nor your work email, and from then on your username and password are all you need.",
+        "body": "Join the way the group allows. The app never asks your name and never keeps your work email. From then on, your username and password are all you need.",
         "alt": "The work email confirmation screen."
       },
       "memberAbout": {
@@ -1604,8 +1613,8 @@
   "employerPage": {
     "eyebrow": "Before you start",
     "title": "What your employer can and cannot see",
-    "intro": "CollectivvsA never keeps your name or your work email. You take part under a username you choose. Nobody in your group is shown who is behind it, the organizer included. What your group writes is <e>end-to-end encrypted</e>, so nobody outside the group can read it, not even on our servers. Three things sit outside what any app controls: the device and network you use, the moment you confirm workplace access, if you do, and the people in the group with you. Here is each one, plainly.",
-    "advice": "Use a personal device on a personal connection, such as your own phone on mobile data. A phone with a work profile or a company management app may not be fully personal. Against your employer's systems, this one habit protects you more than anything else.",
+    "intro": "CollectivvsA never asks your name and never keeps your work email. You take part under a username you choose. Nobody in your group is shown who is behind it, the organizer included. What your group writes is <e>end-to-end encrypted</e>, so nobody outside the group can read it, not even on our servers. The rest is in your hands: the device you use, the way you join, and what you choose to share.",
+    "advice": "On your own phone, with mobile data, your employer does not see that you visit CollectivvsA. Nothing protects you more. If the phone or its browser is set up with your work account, your employer may manage part of it.",
     "ctaHeading": "Ready when you are.",
     "startCta": "Start an initiative",
     "joinCta": "Join an initiative",
@@ -1616,28 +1625,43 @@
     "sections": [
       {
         "id": "device",
-        "heading": "Your device and your network matter most, and you choose them",
+        "heading": "Your device matters most, and you choose it",
         "paras": [
-          "No app can control this part, ours included, and it is fully in your hands."
+          "This part is fully in your hands."
         ],
         "bullets": [
           "Everything between your device and CollectivvsA travels encrypted, as on a bank's website, so no network, the company's included, can read it.",
-          "On a work laptop or phone, or on company wifi or a company VPN, your employer can see that your device visited CollectivvsA, as it sees any website.",
-          "A device your employer manages can go further: it can read even encrypted traffic, and monitoring software may record the screen and what you type, including everything you write here. No app can prevent it.",
-          "Signing out clears what the app saved in that browser. Your browser's own history is separate."
+          "On a work laptop or phone, or on company wifi or a company VPN, your employer can see that your device visited CollectivvsA, as it sees any website. On a device it manages, it can read even encrypted traffic and may record the screen and what you type. No app can prevent it.",
+          "Signing out clears what the app saved about you in that browser and, if notifications are on there, asks whether to turn them off. Your browser's own history is separate."
         ]
       },
       {
         "id": "verify",
-        "heading": "Your employer's systems are involved once at most, when you confirm workplace access",
+        "heading": "Your employer's systems are involved once at most",
         "paras": [
-          "Confirming workplace access is what gives a group its strength. You know you are among people from your own workplace, and that the support and the problems you see are real and shared. It checks once that you have a company account at your employer, so one person cannot confirm again and again to inflate support that real people never gave. Groups that also let people join with the code alone show, separately, how many confirmed."
+          "Confirming that you have a company account at your employer is what gives a group its strength. You know you are among people from your own workplace, and that the support and the problems you see are real and shared. One person cannot confirm again and again to inflate the support. Some groups also let you join with just the invite code, which involves none of your employer's systems. Here is what each way leaves in them."
+        ],
+        "rows": [
+          {
+            "way": "You send an email, the main way",
+            "leaves": "An everyday email from your work address to your personal email, with the verification words in it. It never names CollectivvsA, and nothing from us reaches your work mailbox."
+          },
+          {
+            "way": "We send you a code",
+            "leaves": "A message in your work mailbox that does not name CollectivvsA. Your employer's mail system can record or filter it, and its sender's address shows where it came from."
+          },
+          {
+            "way": "You sign in with Google or Microsoft",
+            "leaves": "Usually a record that you signed in to CollectivvsA, which we cannot remove. We ask for no name and keep no email."
+          },
+          {
+            "way": "You join with the invite code alone",
+            "leaves": "Nothing."
+          }
         ],
         "bullets": [
-          "The main way, an email you send yourself, leaves the least behind. You write an everyday message from your work address to your personal email, with the verification words anywhere in it. Your employer's mail system records it like any other email you send, and nothing in that record names CollectivvsA. Nothing from us reaches your work mailbox.",
-          "If you confirm by receiving a code instead, it arrives in a mailbox your employer runs, and its mail system can record or filter that message like any other. The message never names CollectivvsA, but its sender's address shows where it came from.",
-          "If you confirm with Google or Microsoft, your employer runs that sign-in, and its records will usually show that you signed in to CollectivvsA. We ask for no name, no files and no directory, and keep no email. We cannot remove the sign-in from your employer's records. If a screen says an administrator must approve CollectivvsA, stop there and do not send a request: it goes to your employer's administrators with your name on it. Start the group with Work email instead. It needs no approval.",
-          "That is the only time, for each group you join. After that you sign in here with your own username and password, or your organizer key, and your employer's systems are not involved again."
+          "With a Google or Microsoft sign-in, a screen may say that an administrator must approve CollectivvsA. Stop there and do not send a request, because it carries your name. Start the group with Work email instead, which needs no approval.",
+          "Once is enough for each group. After that, you sign in here with your own username and password, or your organizer key, and your employer's systems are not involved again."
         ]
       },
       {
@@ -1657,13 +1681,13 @@
         "id": "inside",
         "heading": "What people inside your group can see",
         "paras": [
-          "Retaliation often starts with a person rather than a system, so here is what the people you organize with can see."
+          "You choose how much the group learns about you."
         ],
         "bullets": [
-          "You can read along before you say a word. Other members see your username only once you post in the general feed or choose a visibility level that shows it. Until then only the organizer sees it, never with your email. Pick a username that does not identify you, if that matters to you.",
+          "You can read along before you say a word. Until you write something or choose to show it, only the organizer sees your username, and never with your email. Pick one that does not identify you, if that matters to you.",
           "Your choices stay private. Votes, agreements, pledges, commitments, RSVPs and check-ins show only as totals, never by name, the organizer included. Nobody else can see what you have read.",
           "In a group that confirms workplace access, anyone with a company account at your employer and the invite code can join, including a manager. It is worth keeping in mind when you post. Groups that confirm workplace access by work email can block known management addresses, a helpful filter rather than a guarantee.",
-          "Some groups let you join with the code alone, so joining leaves nothing in your employer's sign-in or email systems. In those groups, whoever has the code can read what is posted.",
+          "Groups that let you join with the code alone show separately how many members confirmed a company account. In those groups, whoever has the code and the unlock words printed with it can read what is posted. The organizer can change a code that reached the wrong person.",
           "For what needs more trust, every group has a Verified chat, open only to the organizing team and to members it has met in person and confirmed are not management."
         ]
       },
@@ -1676,11 +1700,11 @@
       },
       {
         "id": "actions",
-        "heading": "Four things you can do right now",
+        "heading": "Four things that are always up to you",
         "bullets": [
           "Join from a personal device, on a personal connection.",
-          "For notifications, use a personal email, not your work one. Each notification names CollectivvsA and the kind of update, such as a new poll, but never what it says.",
-          "Share at your own pace. What you post reaches the whole group, so keep details that could identify you for when you are ready, or for the Verified chat.",
+          "Notifications are optional. Use a personal email for them, not your work one. They name CollectivvsA and the kind of update, such as a new poll, but never what it says.",
+          "Share at your own pace. What you post reaches the whole group, so details that could identify you can wait until you are ready, or go in the Verified chat.",
           "If you change your mind, you can leave. Your account and your posts are deleted at once, apart from a few things the Privacy Policy lists, and nobody is told who left."
         ]
       },
@@ -1729,10 +1753,25 @@
           "Nothing you post is public. Each group shows how people join it before you join, and tells its members in the feed if that ever changes."
         ],
         "details": {
-          "paras": [
-            "@country:privacyPage.nlraRights",
-            "The feed is text and links only. With no photo or file uploads, there is less about you to store and less room for anyone to misuse the app.",
-            "When someone reports a post, their app sends the CollectivvsA team a copy of it, with the reason and any note they added. We can check that the copy is word for word what its author posted, so a changed copy cannot pass for the real one. We are not told who reported it, who wrote it, or which initiative it came from."
+          "parts": [
+            {
+              "heading": "Your legal rights",
+              "paras": [
+                "@country:privacyPage.nlraRights"
+              ]
+            },
+            {
+              "heading": "No photos or files",
+              "paras": [
+                "The feed is text and links only. With no photo or file uploads, there is less about you to store and less room for anyone to misuse the app."
+              ]
+            },
+            {
+              "heading": "What a report sends us",
+              "paras": [
+                "When someone reports a post, their app sends the CollectivvsA team a copy of it, with the reason and any note they added. We can check that the copy is word for word what its author posted, so a changed copy cannot pass for the real one. We are not told who reported it, who wrote it, or which initiative it came from."
+              ]
+            }
           ]
         }
       },
@@ -1744,15 +1783,35 @@
         ],
         "bullets": [
           "The main way is an email you send from your work address to your personal email, with the verification words in it. A group can instead use a one-time code we send to your work address, or your company's Google or Microsoft sign-in.",
-          "Nothing from that check is stored except a one-way fingerprint: not your email, not your name, not your account ID.",
+          "Nothing from that check is stored except a one-way fingerprint: not your email, not your account ID.",
           "Worth knowing: an email you send leaves your employer's systems only an ordinary message that never names us, while a code from us or a Google or Microsoft sign-in leaves more. Our guide What your employer can see explains exactly what each one leaves."
         ],
         "details": {
-          "paras": [
-            "If you confirm by sending an email, your employer sees an ordinary message you sent to an address of yours. If you sign in with Google or Microsoft or receive a code, it may see that you signed in or received one, and its sign-in logs usually name the app that asked, so keeping our request minimal does not hide that it happened. On a company-managed device or network, they may see more. Once you are in, the app holds the line: we never keep your work email, organizers never receive your real identity, and later sign-ins never go through your employer.",
-            "From Microsoft we ask only for openid, so we receive no name, email, phone number or profile. From Google we also ask for email, because that is the only way Google will confirm your company's domain, and we discard the address without storing it. From the signed token we read just two things: an opaque account ID, which becomes your fingerprint, and your company's domain as checked by Google, or work tenant from Microsoft. With Microsoft, the domain you see is the label the organizer typed, because Microsoft confirms that you share a work tenant, not who owns a domain.",
-            "Verification words sent from your work address prove you can send mail from it, on the company domain: your employer's mail system signs the mail that leaves it, and we check that signature against the key your employer publishes. We read only what that system signed, use it for the check and keep none of it. A code sent to the address proves the same from the other direction: that the address is real, that you can read it, and that it is on the company domain.",
-            "In a group that confirms workplace access, requiring a work account makes it harder for an outsider or a bot to start or join it in your company's name. No method checks job titles, so a manager with a company account can join like anyone else. Where a group lets people join with the code alone, anyone with the code can join, and its counts show separately how many confirmed. In every group, whoever can join can read what is posted."
+          "parts": [
+            {
+              "heading": "What your employer may see",
+              "paras": [
+                "If you confirm by sending an email, your employer sees an ordinary message from your work address to your personal email. If you sign in with Google or Microsoft or receive a code, it may see that you signed in or received one, and its sign-in logs usually name the app that asked, so keeping our request minimal does not hide that it happened. On a company-managed device or network, they may see more. Once you are in, the app holds the line: we never keep your work email, organizers never receive your real identity, and later sign-ins never go through your employer."
+              ]
+            },
+            {
+              "heading": "What we ask Google and Microsoft for",
+              "paras": [
+                "From Microsoft we ask only for openid, so we receive no name, email, phone number or profile. From Google we also ask for email, because that is the only way Google will confirm your company's domain, and we discard the address without storing it. From the signed token we read just two things: an opaque account ID, which becomes your fingerprint, and your company's domain as checked by Google, or work tenant from Microsoft. With Microsoft, the domain you see is the label the organizer typed, because Microsoft confirms that you share a work tenant, not who owns a domain."
+              ]
+            },
+            {
+              "heading": "What an email or code proves",
+              "paras": [
+                "Verification words sent from your work address prove you can send mail from it, on the company domain: your employer's mail system signs the mail that leaves it, and we check that signature against the key your employer publishes. We read only what that system signed, use it for the check and keep none of it. A code sent to the address proves the same from the other direction: that the address is real, that you can read it, and that it is on the company domain."
+              ]
+            },
+            {
+              "heading": "Who can join",
+              "paras": [
+                "In a group that confirms workplace access, requiring a work account makes it harder for an outsider or a bot to start or join it in your company's name. No method checks job titles, so a manager with a company account can join like anyone else. Where a group lets people join with the code alone, anyone with the code can join, and its counts show separately how many confirmed. In every group, whoever can join can read what is posted."
+              ]
+            }
           ]
         }
       },
@@ -1760,7 +1819,7 @@
         "id": "identity",
         "heading": "What we keep, and what we leave out",
         "paras": [
-          "We don't keep your work email, your name, or the account ID your company's sign-in sends. Once you've shown you belong, that ID becomes a <f>fingerprint</f>, a scrambled stand-in that cannot be turned back into the original, and the original is thrown away. If you join with the code alone, no work identity is used at all."
+          "We never ask your name, and we don't keep your work email or the account ID your company's sign-in sends. Once you've shown you belong, that ID becomes a <f>fingerprint</f>, a scrambled stand-in that cannot be turned back into the original, and the original is thrown away. If you join with the code alone, no work identity is used at all."
         ],
         "bullets": [
           "Your fingerprint is different in every initiative, so nothing links your place in one group to your place in another.",
@@ -1769,10 +1828,26 @@
           "Closing an initiative permanently retires its fingerprints. After that, nobody can test whether a particular person was ever a member."
         ],
         "details": {
-          "paras": [
-            "A fingerprint is still information about you, so we call it pseudonymous rather than anonymous. Your sign-in code is only ever stored in scrambled form, expires in ten minutes, and is deleted the moment you use it. Your password never reaches us: your device turns it into a separate sign-in value, and we keep only a one-way hash of that. Verification words you send are kept for thirty minutes and deleted once used.",
-            "Technically, the fingerprint is HMAC(key, identifier), a keyed one-way hash. Each initiative's key is built from that initiative's own content key plus a master value held in a secrets manager. Only the app's server and the restricted compliance tools ever use the master value. The parts of the system that send notifications or close initiatives never receive it, and no device ever does. Because every initiative has its own content key, your fingerprint is different in each one. Closing an initiative destroys its content key, which retires the fingerprint for good. The master value alone cannot test anyone. For a member who joined with the code alone, the identifier is 32 random bytes.",
-            "Day to day, the fingerprint stops one work account from joining or confirming in the same initiative twice, and confirms that a former organizer asking to rejoin is the same person. In groups that use email codes, it also lets organizers block specific addresses while keeping only their fingerprints. Where such a group also lets people join with the code alone, a block keeps those addresses out of the confirmed count only. While an initiative is live, one narrow process also exists for valid legal requests: with two approvals and an audit log, it can answer yes or no for one specific identifier, and whether it was used to confirm a membership, never which one. It never produces a list, never records the identifier it was asked about, and stops working the moment the initiative closes."
+          "parts": [
+            {
+              "heading": "How a fingerprint works",
+              "paras": [
+                "A fingerprint is still information about you, so we call it pseudonymous rather than anonymous.",
+                "Technically, the fingerprint is HMAC(key, identifier), a keyed one-way hash. Each initiative's key is built from that initiative's own content key plus a master value held in a secrets manager. Only the app's server and the restricted compliance tools ever use the master value. The parts of the system that send notifications or close initiatives never receive it, and no device ever does. Because every initiative has its own content key, your fingerprint is different in each one. Closing an initiative destroys its content key, which retires the fingerprint for good. The master value alone cannot test anyone. For a member who joined with the code alone, the identifier is 32 random bytes."
+              ]
+            },
+            {
+              "heading": "What it is used for",
+              "paras": [
+                "Day to day, the fingerprint stops one work account from joining or confirming in the same initiative twice, and confirms that a former organizer asking to rejoin is the same person. In groups that use email codes, it also lets organizers block specific addresses while keeping only their fingerprints. Where such a group also lets people join with the code alone, a block keeps those addresses out of the confirmed count only. While an initiative is live, one narrow process also exists for valid legal requests: with two approvals and an audit log, it can answer yes or no for one specific identifier, and whether it was used to confirm a membership, never which one. It never produces a list, never records the identifier it was asked about, and stops working the moment the initiative closes."
+              ]
+            },
+            {
+              "heading": "Codes and passwords",
+              "paras": [
+                "Your sign-in code is only ever stored in scrambled form, expires in ten minutes, and is deleted the moment you use it. Your password never reaches us: your device turns it into a separate sign-in value, and we keep only a one-way hash of that. Verification words you send are kept for thirty minutes and deleted once used."
+              ]
+            }
           ]
         }
       },
@@ -1789,14 +1864,38 @@
           "The two <k>keys</k> we hold, the content key and the contact key, are kept in a locked vault, separate from the app's database."
         ],
         "details": {
-          "paras": [
-            "Posts, replies, polls, documents, usernames, the organizers' room, the Verified chat and each member's conversation with the organizing team are end-to-end encrypted: they are encrypted on members' devices with keys made there, and only members' devices can open them. The group's key is stored only in copies sealed to each member's own key, which we cannot open. Everything we store, those included, is also encrypted at rest with your initiative's content <k>key</k>, as are messages to the CollectivvsA team and the details the app needs to run the group, so a stolen database or backup reveals nothing without it. The running app removes that outer layer to serve each item: what members wrote is still locked underneath, and what it can read is only what is not end-to-end encrypted, such as support messages, the group's title and the details it needs to run the group.",
-            "Some working details are not encrypted, because the app needs them to run, for example the dates of scheduled events and how far each person has read. Database access to them is restricted, and your reading history is never shown to the organizer or the CollectivvsA team.",
-            "Some things stay readable to the app, because it needs them to run the group and to count without showing anyone who chose what: who is a member and in which role, and how each person took part, such as votes, kept as the number of the choice made, commitments, RSVPs and check-ins. The app shows them only as totals, as described above.",
-            "System duties are deliberately split. The app can save a notification contact but has no database access to read it back. A separate notification component can decrypt it only while sending, and cannot destroy keys. The component that destroys keys when an initiative closes cannot read them. So one compromised part of the system does not hand over everything.",
-            "Notifications say only what kind of thing happened, never the details, for example \"A new poll was posted in your organizing initiative. Open the app to respond.\" So the email and push services that deliver them see who gets a message and whether it arrived, never what your group is saying. Even the sign-in code email leaves the app's name out of its subject and text, though its sender address still shows where it came from.",
-            "Your fingerprint and your password hash are one-way: no key can turn either back into your email or your password. Your fingerprint is made with the initiative's content key, so destroying that key retires the fingerprint for good. See ‘What we keep, and what we leave out.’",
-            "Each member's keys are locked with their own password, so a strong password helps keep the whole group's words safe."
+          "parts": [
+            {
+              "heading": "What is encrypted, and how",
+              "paras": [
+                "Posts, replies, polls, documents, usernames, the organizers' room, the Verified chat and each member's conversation with the organizing team are end-to-end encrypted: they are encrypted on members' devices with keys made there, and only members' devices can open them. The group's key is stored only in copies sealed to each member's own key, which we cannot open. Everything we store, those included, is also encrypted at rest with your initiative's content <k>key</k>, as are messages to the CollectivvsA team and the details the app needs to run the group, so a stolen database or backup reveals nothing without it. The running app removes that outer layer to serve each item: what members wrote is still locked underneath, and what it can read is only what is not end-to-end encrypted, such as support messages, the group's title and the details it needs to run the group."
+              ]
+            },
+            {
+              "heading": "What the app needs to read",
+              "paras": [
+                "Some working details are not encrypted, because the app needs them to run, for example the dates of scheduled events and how far each person has read. Database access to them is restricted, and your reading history is never shown to the organizer or the CollectivvsA team.",
+                "Some things stay readable to the app, because it needs them to run the group and to count without showing anyone who chose what: who is a member and in which role, and how each person took part, such as votes, kept as the number of the choice made, commitments, RSVPs and check-ins. The app shows them only as totals. See ‘Momentum without a list of who did what.’"
+              ]
+            },
+            {
+              "heading": "Who can use the keys",
+              "paras": [
+                "System duties are deliberately split. The app can save a notification contact but has no database access to read it back. A separate notification component can decrypt it only while sending, and cannot destroy keys. The component that destroys keys when an initiative closes cannot read them. So one compromised part of the system does not hand over everything."
+              ]
+            },
+            {
+              "heading": "What a notification says",
+              "paras": [
+                "Notifications say only what kind of thing happened, never the details, for example \"A new poll was posted in your organizing initiative. Open the app to respond.\" So the email and push services that deliver them see who gets a message and whether it arrived, never what your group is saying. Even the sign-in code email leaves the app's name out of its subject and text, though its sender address still shows where it came from."
+              ]
+            },
+            {
+              "heading": "Your password",
+              "paras": [
+                "Each member's keys are locked with their own password, so a strong password helps keep the whole group's words safe."
+              ]
+            }
           ]
         }
       },
@@ -1812,12 +1911,37 @@
           "The organizer can invite members to become co-organizers, who get the organizing tools. Only the organizer sees the full list of usernames."
         ],
         "details": {
-          "paras": [
-            "Only the organizer sees the full list of usernames, each with the avatar its member picked and a rough join period (today, this week, this month or earlier). It never shows a name, an email or an exact join time. The list updates in five-minute steps, so nobody can pin a join to the minute by watching it.",
-            "In groups that let people join with the code alone, only members who confirmed workplace access or were vouched for can become co-organizers, so an invitation can show the organizer whether a member did.",
-            "Co-organizers see the same member grid as everyone else. Members see the avatars people chose, and a username appears only once that person has posted in the general feed, or has chosen to let the group know. Someone who chooses to be open to an in-person talk is shown by username to the organizer and co-organizers only. The organizer and co-organizers are always shown by username, so everyone knows who can moderate. Beyond that, people see posts, when they were written, and whatever others reveal in conversation. That can sometimes let a group work out who someone is, even though the app never shows it.",
-            "Agreeing with a post adds to a count, not to a list of names. When a poll closes, the individual votes are deleted and only the final totals remain.",
-            "The organizer seat never changes hands quietly. The organizer can hand it to a co-organizer directly. If an organizer loses access or stops responding, one co-organizer can request the seat and another must approve, and then it waits seven days. During that week the organizer or any co-organizer can stop it, all of them see it in the app, and the organizer is also told by email or push if they have set those up."
+          "parts": [
+            {
+              "heading": "The list of usernames",
+              "paras": [
+                "Only the organizer sees the full list of usernames, each with the avatar its member picked and a rough join period (today, this week, this month or earlier). It never shows a name, an email or an exact join time. The list updates in five-minute steps, so nobody can pin a join to the minute by watching it."
+              ]
+            },
+            {
+              "heading": "Who can become a co-organizer",
+              "paras": [
+                "In groups that let people join with the code alone, only members who confirmed workplace access or were vouched for can become co-organizers, so an invitation can show the organizer whether a member did."
+              ]
+            },
+            {
+              "heading": "What everyone else sees",
+              "paras": [
+                "Co-organizers see the same member grid as everyone else. Members see the avatars people chose, and a username appears only once that person has posted in the general feed, or has chosen to let the group know. Someone who chooses to be open to an in-person talk is shown by username to the organizer and co-organizers only. The organizer and co-organizers are always shown by username, so everyone knows who can moderate. Beyond that, people see posts, when they were written, and whatever others reveal in conversation. That can sometimes let a group work out who someone is, even though the app never shows it."
+              ]
+            },
+            {
+              "heading": "Votes and polls",
+              "paras": [
+                "Agreeing with a post adds to a count, not to a list of names. When a poll closes, the individual votes are deleted and only the final totals remain."
+              ]
+            },
+            {
+              "heading": "If the organizer changes",
+              "paras": [
+                "The organizer seat never changes hands quietly. The organizer can hand it to a co-organizer directly. If an organizer loses access or stops responding, one co-organizer can request the seat and another must approve, and then it waits seven days. During that week the organizer or any co-organizer can stop it, all of them see it in the app, and the organizer is also told by email or push if they have set those up."
+              ]
+            }
           ]
         }
       },
@@ -1833,12 +1957,32 @@
           "Closing an initiative destroys the <k>keys</k> we hold, and after that nothing the group wrote can be read by anyone, members' own devices included."
         ],
         "details": {
-          "paras": [
-            "Database permissions enforce these limits. The account the CollectivvsA team uses cannot read usernames, contact details or how far anyone has read. Only a separate notification component can unlock a contact, and only while it is sending you a notification.",
-            "When a post is reported, we can also withhold it under a copyright notice, or remove its author from the group.",
-            "Lawful access is tightly restricted. It can reach only data that still exists, only with valid legal process and internal approvals, and every use is written to a tamper-evident audit log. What members write in their group is end-to-end encrypted, so it could be produced only in a form nobody here can read. The exceptions are what the CollectivvsA team can already read: the group's title, messages sent to it in the Contact tab, and a reported post as the reporter's app sent it. Content made unreadable by key destruction cannot be recovered or handed over to anyone.",
-            "Organizers cannot undo a mute the CollectivvsA team applies, even when an organizer is the one muted. It works the other way too: a mute set by the organizer or a co-organizer can only be changed by them.",
-            "A safety freeze pauses posting, leaving and closing while the CollectivvsA team looks into a safety or abuse report, and every member sees a notice that the group is paused. A legal hold is a separate process that preserves specific records when the law requires it. Neither one means a report was proved true, and neither sends anything to law enforcement automatically."
+          "parts": [
+            {
+              "heading": "How the limits are enforced",
+              "paras": [
+                "Database permissions limit what the CollectivvsA team can reach. The account the CollectivvsA team uses cannot read usernames, contact details or how far anyone has read. Only a separate notification component can unlock a contact, and only while it is sending you a notification."
+              ]
+            },
+            {
+              "heading": "What we can do after a report",
+              "paras": [
+                "When a post is reported, we can also withhold it under a copyright notice, or remove its author from the group.",
+                "Organizers cannot undo a mute the CollectivvsA team applies, even when an organizer is the one muted. It works the other way too: a mute set by the organizer or a co-organizer can only be changed by them."
+              ]
+            },
+            {
+              "heading": "Legal requests",
+              "paras": [
+                "Lawful access is tightly restricted. It can reach only data that still exists, only with valid legal process and internal approvals, and every use is written to a tamper-evident audit log. What members write in their group is end-to-end encrypted, so it could be produced only in a form nobody here can read. The exceptions are what the CollectivvsA team can already read: the group's title, messages sent to it in the Contact tab, and a reported post as the reporter's app sent it. Content made unreadable by key destruction cannot be recovered or handed over to anyone."
+              ]
+            },
+            {
+              "heading": "Safety freezes and legal holds",
+              "paras": [
+                "A safety freeze pauses posting, leaving and closing while the CollectivvsA team looks into a safety or abuse report, and every member sees a notice that the group is paused. A legal hold is a separate process that preserves specific records when the law requires it. Neither one means a report was proved true, and neither sends anything to law enforcement automatically."
+              ]
+            }
           ]
         }
       },
@@ -1854,11 +1998,31 @@
           "You can leave from Settings, with no reason and no approval needed. Leaving deletes your account and your posts. Nothing announces it, though someone who remembers your posts may notice when they disappear."
         ],
         "details": {
-          "paras": [
-            "On modern systems, deleting data rarely means it is gone. Deleting frees the space but leaves the bytes until something overwrites them, and data centers keep backups and replicas that a direct delete cannot reach. So content and contacts are encrypted from the start, with <k>keys</k> kept in a separate vault. Destroying those keys makes every live and backup copy unreadable. Each key is 256 random bits, far too many possibilities to guess. That is what makes the deletion real, a technique called crypto shredding, and the Data tab shows you exactly what it covers.",
-            "What stays behind is limited and temporary. Database backups are kept for seven days. Until they expire, they still hold the encrypted text, which nobody can read without the destroyed keys, and a few unencrypted working details such as read positions, mention links and stored fingerprints. A fingerprint left in a backup can no longer be tested against anyone. Some background job records can also keep an initiative's ID after it closes, as the Privacy Policy explains.",
-            "A few records follow their own rules, and the Data tab lists them: audit records of legally compelled access, and anything preserved under a legal hold. Reported posts and support conversations are deleted with the initiative.",
-            "When you leave, a copy of one of your posts that someone else reported stays with their report until they leave or the group closes. While a group is under a safety freeze or a legal hold, nobody can leave it and it cannot be closed."
+          "parts": [
+            {
+              "heading": "Why we destroy the keys",
+              "paras": [
+                "On modern systems, deleting data rarely means it is gone. Deleting frees the space but leaves the bytes until something overwrites them, and data centers keep backups and replicas that a direct delete cannot reach. So content and contacts are encrypted from the start, with <k>keys</k> kept in a separate vault. Destroying those keys makes every live and backup copy unreadable. Each key is 256 random bits, far too many possibilities to guess. That is what makes the deletion real, a technique called crypto shredding, and the Data tab shows you exactly what it covers."
+              ]
+            },
+            {
+              "heading": "What stays in backups",
+              "paras": [
+                "What stays behind is limited and temporary. Database backups are kept for seven days. Until they expire, they still hold the encrypted text, which nobody can read without the destroyed keys, and a few unencrypted working details such as read positions, mention links and stored fingerprints. A fingerprint left in a backup can no longer be tested against anyone. Some background job records can also keep an initiative's ID after it closes, as the Privacy Policy explains."
+              ]
+            },
+            {
+              "heading": "Records kept longer",
+              "paras": [
+                "A few records follow their own rules, and the Data tab lists them: audit records of legally compelled access, and anything preserved under a legal hold. Reported posts and support conversations are deleted with the initiative."
+              ]
+            },
+            {
+              "heading": "If you leave",
+              "paras": [
+                "When you leave, a copy of one of your posts that someone else reported stays with their report until they leave or the group closes. While a group is under a safety freeze or a legal hold, nobody can leave it and it cannot be closed."
+              ]
+            }
           ]
         }
       },
@@ -1874,9 +2038,19 @@
           "Outside services deliver email and push notifications. They see who gets a message and whether it arrived. The notifications themselves carry none of your group's content."
         ],
         "details": {
-          "paras": [
-            "Repeated login attempts and traffic floods are examples of the attacks these safeguards address. Each log line records the request method, the matched route pattern, the status and the timing. A pattern like /initiatives/:id/strike/commit never contains the real initiative ID, and a request that matches no route is logged by its path without the query string. Your IP address is used only briefly, to slow those attacks down, and is never stored. When a limit has to remember something, it keeps a keyed, one-way hash instead of the address. The hosting platform writes its own request log with IP addresses and full web addresses, and our logging is set to discard it rather than store it.",
-            "Our hosting, sign-in, email, DNS, push, error-reporting and queue providers keep their own security and delivery records on their own schedules. We set them up to collect as little as possible. For example, error reports carry no request contents. But their records are theirs: we cannot delete them, and they do not vanish when an initiative closes."
+          "parts": [
+            {
+              "heading": "What our logs record",
+              "paras": [
+                "Request logs help us spot attacks, such as repeated sign-in attempts and traffic floods. Each log line records the request method, the matched route pattern, the status and the timing. A pattern like /initiatives/:id/strike/commit never contains the real initiative ID, and a request that matches no route is logged by its path without the query string. Your IP address is used only briefly, to slow those attacks down, and is never stored. When a limit has to remember something, it keeps a keyed, one-way hash instead of the address. The hosting platform writes its own request log with IP addresses and full web addresses, and our logging is set to discard it rather than store it."
+              ]
+            },
+            {
+              "heading": "What outside services keep",
+              "paras": [
+                "Our hosting, sign-in, email, DNS, push, error-reporting and queue providers keep their own security and delivery records on their own schedules. We set them up to collect as little as possible. For example, error reports carry no request contents. But their records are theirs: we cannot delete them, and they do not vanish when an initiative closes."
+              ]
+            }
           ]
         }
       },
@@ -1894,12 +2068,20 @@
         ],
         "callout": "The app's code is public, and each release publishes a fingerprint of every file the website sends, which changes if the file is altered in any way. The fingerprints are a way to check that your browser gets exactly the publicly auditable code.",
         "details": {
-          "paras": [
-            "Every row shows how its data is protected: a key for encrypted values, a one-way arrow for fingerprints that cannot be reversed, and a cog for the app's working data.",
-            "If a value is not yours to see, the server never sends it to your browser. It is left out, not hidden in the page, so developer tools cannot uncover it.",
-            "You can page through any list to its last record, and every section shows its true total. The Data tab also describes what sits outside the initiative's own records, such as request logs, short-lived safety counters and platform-wide totals, and flags the records that follow their own retention rules after an initiative closes."
-          ],
-          "callout": "The fingerprints are SHA-256 hashes. The list of files and their fingerprints is in the public repository on GitHub, with a script that compares it with what the site sends your computer, and another that rebuilds the website from the public code and compares every file. A check covers what the site sends to the computer that runs it, at that moment."
+          "parts": [
+            {
+              "heading": "The Data tab",
+              "paras": [
+                "Every row in the Data tab shows how its data is protected: a key for encrypted values, a one-way arrow for fingerprints that cannot be reversed, and a cog for the app's working data.",
+                "If a value is not yours to see, the server never sends it to your browser. It is left out, not hidden in the page, so developer tools cannot uncover it.",
+                "You can page through any list to its last record, and every section shows its true total. The Data tab also describes what sits outside the initiative's own records, such as request logs, short-lived safety counters and platform-wide totals, and flags the records that follow their own retention rules after an initiative closes."
+              ]
+            },
+            {
+              "heading": "Checking the website",
+              "callout": "The fingerprints are SHA-256 hashes. The list of files and their fingerprints is in the public repository on GitHub, with a script that compares it with what the site sends your computer, and another that rebuilds the website from the public code and compares every file. A check covers what the site sends to the computer that runs it, at that moment."
+            }
+          ]
         }
       },
       {
@@ -1911,9 +2093,14 @@
           "Before a formal election, ask an experienced organizer or a labor professional what becomes public or shared, and when."
         ],
         "details": {
-          "paras": [
-            "@country:privacyPage.nlrbElection",
-            "CollectivvsA neither creates nor transmits the voter list. Its privacy protections cover the organizing phase, not a separate legal process."
+          "label": "More about the voter list",
+          "parts": [
+            {
+              "paras": [
+                "@country:privacyPage.nlrbElection",
+                "CollectivvsA neither creates nor transmits the voter list. Its privacy protections cover the organizing phase, not a separate legal process."
+              ]
+            }
           ]
         }
       }
@@ -2717,7 +2904,7 @@
       "rows": {
         "records": {
           "label": "What your employer's systems record",
-          "email": "If you send the email: an everyday message to your own address, naming nothing. If we send a code: our message in the work mailbox",
+          "email": "If you send the email: an everyday message from your work address to your personal email, naming nothing. If we send a code: our message in the work mailbox",
           "google": "Usually a sign-in to CollectivvsA",
           "microsoft": "Usually a sign-in to CollectivvsA",
           "inPerson": "Nothing"
@@ -2805,6 +2992,7 @@
   },
   "joinInitiative": {
     "heading": "Join an initiative",
+    "whatThisIs": "CollectivvsA is a private place for coworkers to talk about pay and conditions. It is free. You join under a username you choose, and nobody in the group is shown who is behind it.",
     "intro": "Enter the code from a coworker or a flyer. Some groups then confirm your workplace access, and others let you join with the code alone. Neither way asks for your name.",
     "codeHint": "Ask a coworker, or find it beside the QR code on the flyer.",
     "codeLabel": "Invite code",
@@ -2844,6 +3032,7 @@
     "alreadyOrganizerBody": "This workplace account is already registered as the organizer, so it cannot join again. Sign in with your organizer key.",
     "alreadyOrganizerCta": "Sign in as organizer",
     "notFound": "No initiative found with that code.",
+    "noSuchGroup": "No group has this code. Check it against the flyer, or ask the person who gave it to you. If the group has closed, its code no longer works.",
     "emailMethodIntroTwoWays": "This initiative confirms workplace access with your work email, in one of two ways.",
     "wayInbound": "We send a code to your work email",
     "wayInboundHint": "You type it here. Your work mailbox receives a message from us.",
@@ -3364,7 +3553,9 @@
     "staleHeading": "The app was updated",
     "staleBody": "A newer version of the app is available, so part of this page could no longer be downloaded. Reload to pick it up. Nothing you've already saved is affected.",
     "reload": "Reload",
-    "home": "Go to the home page"
+    "home": "Go to the home page",
+    "noPageHeading": "There is no page at this address",
+    "noPageBody": "You may be looking for one of these:"
   },
   "documents": {
     "verifiedOnlyLabel": "Share only with members verified in person and the organizing team",
@@ -4339,17 +4530,17 @@
     }
   },
   "supportTeam": {
-    "eyebrow": "Support the project",
-    "heading": "Help us keep this going",
+    "eyebrow": "From the CollectivvsA team",
+    "heading": "Like what we're building?",
     "body": "We're building CollectivvsA to put collective power within every worker's reach. That is why CollectivvsA will always be free for workers. Running it still costs money, including servers, email, and security. If you believe in what we're building, you can support us with an optional tip or by watching ads on a separate page, keeping trackers and distractions away from your organizing. Neither affects access to the full app. You can also contribute code, share ideas, or join the CollectivvsA team. Every contribution is deeply appreciated. We'd love to hear from you.",
-    "bodyTipsOnly": "We're building CollectivvsA to put collective power within every worker's reach, so it will always be free for workers. Running it still costs money: servers, email and security. If you believe in what we're building, an optional tip helps keep it going, and it changes nothing about your access to the app. You can also write to the CollectivvsA team with ideas. We'd love to hear from you.",
+    "bodyTipsOnly": "We're building CollectivvsA to put collective power within every worker's reach. It is free for everyone, and always will be. If you like it, you can leave us a tip. A tip is optional and changes nothing about your access to the app. We'd love to hear your ideas, too.",
     "noteTipsOnly": "Email reaches the CollectivvsA team outside the app, so write from an address you are comfortable with. The payment provider sees who tips, never your group or your account.",
-    "collaborateHeading": "Get involved",
+    "collaborateHeading": "Share an idea",
     "contactCta": "Email the CollectivvsA team",
-    "developerHeading": "Support the CollectivvsA team",
+    "developerHeading": "Leave a tip",
     "donateCta": "Tip the CollectivvsA team",
     "adsCta": "Watch ads",
-    "emailSubject": "Getting involved",
+    "emailSubject": "An idea for CollectivvsA",
     "note": "Email reaches the CollectivvsA team outside the private initiative system, so use an address you are comfortable with. Payment providers see who pays. Ad providers collect data and may recognize your browser through their own signals. Neither receives your initiative or account, and ads open on a separate page."
   },
   "adsPage": {
@@ -5166,9 +5357,16 @@
     "used": "This code was already used. Ask for a fresh one, and tell the person who showed it.",
     "alreadyVouched": "Your membership already has a vouch. You don't need another.",
     "error": "The vouch couldn't be saved. Check your connection and ask for a fresh code.",
+    "noCode": "There is no vouch code to read here. If your vouch was already saved, there is nothing more to do. If not, ask for a fresh code and scan it.",
     "cameraBlocked": "The camera didn't start, so the code can't be read here. Camera access is set in the settings of this browser or this device.",
     "cameraMissing": "This device has no camera the app can use. A vouch scanned on a phone where you're signed in counts for your membership on every device.",
     "readerFailed": "The camera started, but the code can't be read in this browser. Reloading the page may help. A vouch scanned on a phone where you're signed in counts for your membership on every device."
+  },
+  "signOutPush": {
+    "title": "Notifications are on in this browser",
+    "body": "They keep coming after you sign out. Turn them off if someone else uses this device.",
+    "keep": "Keep them and sign out",
+    "off": "Turn them off and sign out"
   },
   "signOutPending": {
     "titleVouch": "A vouch is waiting on this phone",

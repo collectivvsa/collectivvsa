@@ -8,7 +8,7 @@ interface FieldProps {
   labelClassName?: string;
 }
 
-const labelTextClass = 'font-mono text-text text-[11px] font-semibold tracking-[0.5px] uppercase block mb-1.5';
+const labelTextClass = 'font-mono text-text text-[12px] font-semibold tracking-[0.5px] uppercase block mb-1.5';
 
 export function Field({ label, htmlFor, children, labelClassName = '' }: FieldProps) {
   if (htmlFor) {

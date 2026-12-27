@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.js';
 import { createBullMqRedisClient } from '../lib/redis.js';
 import { closeQueueGracefully } from '../lib/queueShutdown.js';
+import { limitQueueWait } from '../lib/timeLimits.js';
 import { createPollCollapseQueue } from '../posts/pollCollapseQueue.js';
 
 export async function registerPollCollapseQueue(
@@ -11,7 +12,7 @@ export async function registerPollCollapseQueue(
   config: Pick<Config, 'redisUrl' | 'queuePrefix'>,
 ): Promise<void> {
   const connection = createBullMqRedisClient(config.redisUrl);
-  const queue = createPollCollapseQueue(connection, config.queuePrefix);
+  const queue = limitQueueWait(createPollCollapseQueue(connection, config.queuePrefix));
 
   app.decorate('pollCollapseQueue', queue);
   app.addHook('onClose', async () => {

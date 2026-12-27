@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './api/queryClient';
-import './i18n/config';
+import { startTranslations } from './i18n/start';
 import './index.css';
 import './theme/theme';
 import { router } from './routes/router';
@@ -15,7 +15,7 @@ import { purgeExpiredCheckins } from './pwa/checkinQueue';
 
 void purgeExpiredCheckins();
 
-createRoot(document.getElementById('root')!).render(
+void startTranslations().then(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
@@ -25,5 +25,5 @@ createRoot(document.getElementById('root')!).render(
       </AuthProvider>
     </QueryClientProvider>
   </StrictMode>,
-);
+));
 

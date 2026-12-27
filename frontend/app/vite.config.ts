@@ -9,6 +9,9 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { createReadStream, existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { serviceWorkerShipsOnlyProduction, thirdPartyNotices } from './scripts/third-party-notices.ts';
+import { withHead } from './scripts/page-heads.mjs';
+import { builtCopy, countryFile, sharedFile } from './scripts/built-copy.mjs';
+import { PUBLIC_PAGES } from './src/routes/publicPages.mjs';
 
 // Every wording file loses its "_" notes for editors, so only the app's wording ships.
 export const isLocaleFile = (id: string): boolean =>
@@ -280,7 +283,7 @@ export function sortPrecacheEntries<T extends { url: string }>(entries: T[]): { 
 
 // The demo page registers no service worker: a visitor there never downloads the app's offline copy.
 export function withoutWorkerRegistration(html: string): string {
-  const tag = /\s*<script id="vite-plugin-pwa:register-sw" src="\/registerSW\.js"><\/script>/;
+  const tag = /\s*<script id="vite-plugin-pwa:register-sw" src="\/registerSW\.js"(?: defer)?><\/script>/;
   if (!tag.test(html)) throw new Error('demo.html: the service worker registration script was not where it is removed from');
   return html.replace(tag, '');
 }
@@ -296,6 +299,72 @@ function demoPageWithoutWorker(): PluginOption {
     },
   };
 }
+
+// Gives the app its wording one language at a time, and the operator console's wording apart.
+const COPY_MODULE = /^\0?virtual:(app|console)-copy\/(en|es)$/;
+const copyByLanguage = (): PluginOption => ({
+  name: 'cva-app-copy',
+  enforce: 'pre',
+  resolveId: (id) => (COPY_MODULE.test(id) ? `\0${id}` : null),
+  load(id) {
+    const asked = id.startsWith('\0') ? id.match(COPY_MODULE) : null;
+    if (!asked) return null;
+    const [, part, language] = asked;
+    for (const l of ['en', language!]) for (const file of [sharedFile(l), countryFile(l)]) this.addWatchFile(file);
+    const copy = builtCopy(language!)[part as 'app' | 'console'];
+    return `export default JSON.parse(${JSON.stringify(JSON.stringify(copy))});`;
+  },
+});
+
+// The reader's language starts downloading with the page (src/i18n/early.ts).
+const EARLY = 'src/i18n/early.ts';
+const earlyCopy = (): PluginOption => ({
+  name: 'cva-early-copy',
+  apply: 'build',
+  transformIndexHtml: {
+    order: 'post',
+    handler(_html, ctx) {
+      if (!resolve(ctx.filename).endsWith(`${sep}index.html`)) return [];
+      const chunk = Object.values(ctx.bundle ?? {}).find((c) => c.type === 'chunk' && c.isEntry && c.name === 'early');
+      if (!chunk) throw new Error(`cva-early-copy: ${EARLY} was not built`);
+      return [{ tag: 'script', attrs: { type: 'module', async: true, crossorigin: true, src: `/${chunk.fileName}` }, injectTo: 'head-prepend' }];
+    },
+  },
+});
+
+// Asks for the lettering of the first screen together with the code, so the page does not move when it comes.
+const FIRST_FONTS = [/^assets\/space-grotesk-latin-700-normal-[\w-]+\.woff2$/, /^assets\/ibm-plex-sans-latin-400-normal-[\w-]+\.woff2$/, /^assets\/ibm-plex-mono-latin-400-normal-[\w-]+\.woff2$/];
+const firstFonts = (): PluginOption => ({
+  name: 'cva-first-fonts',
+  apply: 'build',
+  transformIndexHtml: {
+    order: 'post',
+    handler(_html, ctx) {
+      const files = Object.keys(ctx.bundle ?? {});
+      return FIRST_FONTS.flatMap((wanted) => files.filter((file) => wanted.test(file))).map((file) => ({
+        tag: 'link',
+        attrs: { rel: 'preload', href: `/${file}`, as: 'font', type: 'font/woff2', crossorigin: true },
+        injectTo: 'head-prepend' as const,
+      }));
+    },
+  },
+});
+
+// The front page's and the demo page's files get their own name and link preview (scripts/page-heads.mjs).
+const pageHeads = (): PluginOption => {
+  let root = process.cwd();
+  return {
+    name: 'cva-page-heads',
+    apply: 'build',
+    configResolved(config) {
+      root = config.root;
+    },
+    transformIndexHtml(html, ctx) {
+      const page = PUBLIC_PAGES.find((p) => resolve(root, p.file) === resolve(ctx.filename));
+      return page ? withHead(html, page) : html;
+    },
+  };
+};
 
 export default defineConfig(({ command, mode }) => {
   const siteChrome = readThemeChrome(
@@ -321,20 +390,25 @@ export default defineConfig(({ command, mode }) => {
   return {
   plugins: [
     themes(),
+    copyByLanguage(),
+    firstFonts(),
+    earlyCopy(),
+    pageHeads(),
     stripCopyDocs(),
     react(),
     tailwindcss(),
     thirdPartyNotices(),
     // The service worker stores the app's built files for offline use, but not avatars, tutorial pictures,
-    // the operator console's files or the demo page's.
+    // the operator console's files, the demo page's, or the reading pages' own files and their link picture.
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: 'script-defer',
       strategies: 'injectManifest',
       srcDir: 'src/pwa',
       filename: 'serviceWorker.ts',
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,wasm}'],
-        globIgnores: ['avatars/**', 'tutorial/**', 'admin.html', 'admin-*.png', 'assets/admin-*.js', 'demo.html', 'assets/demo-*.js'],
+        globIgnores: ['app.html', 'page-*.html', 'link-preview.png', 'avatars/**', 'tutorial/**', 'admin.html', 'admin-*.png', 'assets/admin-*.js', 'demo.html', 'assets/demo-*.js'],
         buildPlugins: { vite: [serviceWorkerShipsOnlyProduction()] },
         manifestTransforms: [sortPrecacheEntries],
       },
@@ -370,12 +444,16 @@ export default defineConfig(({ command, mode }) => {
         main: new URL('./index.html', import.meta.url).pathname,
         admin: new URL('./admin.html', import.meta.url).pathname,
         demo: new URL('./demo.html', import.meta.url).pathname,
+        early: new URL(`./${EARLY}`, import.meta.url).pathname,
       },
       output: {
-        chunkFileNames: (chunk) =>
-          chunk.moduleIds.length > 0 && chunk.moduleIds.every((id) => id.replace(/\\/g, '/').includes('/src/demo/'))
+        chunkFileNames: (chunk) => {
+          const copy = chunk.moduleIds.length === 1 ? chunk.moduleIds[0]!.match(COPY_MODULE) : null;
+          if (copy) return `assets/${copy[1] === 'console' ? 'admin-' : ''}copy-${copy[2]}-[hash].js`;
+          return chunk.moduleIds.length > 0 && chunk.moduleIds.every((id) => id.replace(/\\/g, '/').includes('/src/demo/'))
             ? 'assets/demo-[name]-[hash].js'
-            : 'assets/[name]-[hash].js',
+            : 'assets/[name]-[hash].js';
+        },
       },
     },
   },

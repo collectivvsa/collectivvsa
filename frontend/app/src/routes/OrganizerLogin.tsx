@@ -13,6 +13,7 @@ import { OrganizerReturnFlow } from '../features/organizer/OrganizerReturnFlow';
 
 interface OrganizerLoginLocationState {
   initiativeId?: string;
+  prefillCode?: string;
 }
 
 export default function OrganizerLogin() {
@@ -24,7 +25,7 @@ export default function OrganizerLogin() {
   const handoff = (location.state as OrganizerLoginLocationState | null) ?? {};
   const initiativeIdLocked = Boolean(handoff.initiativeId);
 
-  const [initiativeId, setInitiativeId] = useState(handoff.initiativeId ?? '');
+  const [initiativeId, setInitiativeId] = useState(handoff.initiativeId ?? handoff.prefillCode ?? '');
   const [organizerKey, setOrganizerKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -84,7 +85,7 @@ export default function OrganizerLogin() {
 
   return (
     <Card>
-      <div className="font-display text-xl font-semibold mb-5">{t('organizerLogin.heading')}</div>
+      <h1 className="font-display text-xl font-semibold mb-5">{t('organizerLogin.heading')}</h1>
       {error && (
         <div role="alert" className="bg-danger-bg border border-red/40 text-danger-fg rounded-md px-4 py-3 mb-5 text-sm">{error}</div>
       )}

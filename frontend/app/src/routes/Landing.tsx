@@ -76,6 +76,7 @@ export default function Landing() {
               {t('landing.joinTitle')}
             </Link>
           </div>
+          <p className="mt-5 text-[14.5px] leading-relaxed text-text/80">{t('landing.freeLine')}</p>
           <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2">
             <Link to="/tutorial" className="font-mono text-[13px] text-teal underline underline-offset-2">
               {t('landing.tutorialLink')}

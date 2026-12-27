@@ -6,6 +6,10 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { POLICY_VERSION } from '../config/policy';
 import { usePolicyGate } from '../api/usePolicyVersion';
 import { formatDate } from '../i18n/dates';
+import { OnThisPage } from '../components/OnThisPage';
+
+const LISTED_FROM = 9;
+const sectionId = (i: number) => `section-${i + 1}`;
 
 export type LegalDocKey = 'terms' | 'privacyPolicy' | 'acceptableUse' | 'communityStandards';
 
@@ -64,6 +68,13 @@ export default function LegalDoc({ docKey }: { docKey: LegalDocKey }) {
 
       <p className="text-[13px] leading-relaxed text-muted mb-7 max-w-[680px]">{t('legal.languageNote')}</p>
 
+      {doc.sections.length >= LISTED_FROM && (
+        <OnThisPage
+          className="mb-8 max-w-[680px]"
+          sections={doc.sections.flatMap((s, i) => (s.heading ? [{ id: sectionId(i), heading: s.heading }] : []))}
+        />
+      )}
+
       {doc.lead?.map((p, i) => (
         <p key={i} className="text-[15px] leading-relaxed text-text/85 max-w-[680px] mb-3">
           {p}
@@ -72,7 +83,7 @@ export default function LegalDoc({ docKey }: { docKey: LegalDocKey }) {
 
       <div className="flex flex-col gap-5 mt-1">
         {doc.sections.map((s, i) => (
-          <section key={i} className="max-w-[680px]">
+          <section key={i} id={sectionId(i)} className="max-w-[680px] scroll-mt-8 outline-none">
             {s.heading && <h2 className="font-display text-[16px] font-semibold mb-1.5">{s.heading}</h2>}
             {(() => {
               const paras = s.paras ?? [];

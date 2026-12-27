@@ -122,7 +122,7 @@ export default function ParticipantRecover() {
   if (done) {
     return (
       <Card>
-        <div className="font-display text-xl font-semibold mb-1">{t('recoveryCode.recoverHeading')}</div>
+        <h1 className="font-display text-xl font-semibold mb-1">{t('recoveryCode.recoverHeading')}</h1>
         <p className="text-muted text-[13px] mb-4">{t('recoveryCode.recoverDone')}</p>
         <RecoveryCodeCard code={done.recoveryCode} />
         <Button
@@ -141,7 +141,7 @@ export default function ParticipantRecover() {
   if (sent) {
     return (
       <Card>
-        <div className="font-display text-xl font-semibold mb-1">{t('recoveryCode.contactHeading')}</div>
+        <h1 className="font-display text-xl font-semibold mb-1">{t('recoveryCode.contactHeading')}</h1>
         <p className="text-[13px] leading-relaxed mb-4">{t('recoveryCode.contactSent')}</p>
         <p className="text-[12px] leading-relaxed text-danger-fg mb-5">{t('recoveryCode.contactWorkWarning')}</p>
         <Button variant="ghost" onClick={() => navigate('/participant/login')}>
@@ -162,7 +162,7 @@ export default function ParticipantRecover() {
 
   return (
     <Card>
-      <div className="font-display text-xl font-semibold mb-1">{heading}</div>
+      <h1 className="font-display text-xl font-semibold mb-1">{heading}</h1>
       <p className="text-muted text-[13px] mb-4">{body}</p>
       {mode === 'link' && <p className="text-[12px] leading-relaxed text-danger-fg mb-4">{t('inviteWords.resetWarning')}</p>}
       {error && (

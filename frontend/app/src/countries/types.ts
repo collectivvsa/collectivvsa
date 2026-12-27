@@ -1,4 +1,4 @@
-// What a country supplies: its wording, date and number conventions, currency, the union gauge's
+// What a country supplies beside its wording: date and number conventions, currency, the union gauge's
 // thresholds, a few starting points for reaching a union, and the organizer guide's reading list.
 import type { Language } from '../i18n/language';
 import type { NoteMarkName } from '../components/noteMarks';
@@ -6,7 +6,6 @@ import type { Industry } from '../features/union/industries';
 
 export interface CountryDefinition {
   readonly id: string;
-  readonly copy: Readonly<Record<Language, Readonly<Record<string, unknown>>>>;
   readonly dateTags: Readonly<Record<Language, readonly string[]>>;
   readonly currency: string;
   readonly union: CountryUnion;

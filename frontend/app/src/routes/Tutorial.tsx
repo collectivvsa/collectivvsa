@@ -11,6 +11,7 @@ import { TUTORIAL_SHOTS } from '../themes/registry';
 import { SiteFooter } from '../components/SiteFooter';
 import { SupportTheTeam } from '../components/SupportTheTeam';
 import { Tabs } from '../components/ui/Tabs';
+import { tabId, tabPanelId } from '../components/ui/tabIds';
 import { Dialog } from '../components/ui/Dialog';
 import { demoOffered } from '../demo/offered';
 import { DEMO_PAGE } from '../demo/DemoRoute';
@@ -75,7 +76,7 @@ export default function Tutorial() {
         className="rounded-t-md"
       />
 
-      <div className="border-2 border-border rounded-md rounded-t-none bg-surface shadow-lg p-5">
+      <div role="tabpanel" id={tabPanelId(track)} aria-labelledby={tabId(track)} className="border-2 border-border rounded-md rounded-t-none bg-surface shadow-lg p-5">
         <div className="flex items-baseline justify-between gap-4 mb-1">
           <h2 className="font-display text-lg font-semibold">{t(`tutorial.steps.${step.key}.title`)}</h2>
           <span className="font-mono text-xs text-muted shrink-0" aria-hidden="true">

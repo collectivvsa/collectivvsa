@@ -18,10 +18,11 @@ export interface TutorialStep {
   mode: 'crop' | 'viewport' | 'spotlight';
   pad?: number;
   until?: string;
+  untilMargin?: number;
 }
 
 export const TUTORIAL_STEPS: TutorialStep[] = [
-  { key: 'orgCreate', track: 'organizer', role: 'public', path: '/create', selector: 'main', mode: 'viewport' },
+  { key: 'orgCreate', track: 'organizer', role: 'public', path: '/create', selector: 'main', mode: 'viewport', until: 'label:has(#create-way-inbound)', untilMargin: 12 },
   { key: 'orgStart', track: 'organizer', role: 'organizer', path: '/organizer/:code', selector: '[data-tutorial="description"]', mode: 'spotlight' },
   { key: 'orgFlyer', track: 'organizer', role: 'organizer', path: '/organizer/:code', tab: 'manage', selector: '[data-tutorial="flyer"]', mode: 'viewport' },
   { key: 'orgTeam', track: 'organizer', role: 'organizer', path: '/organizer/:code', tab: 'feed', subTab: 'channel-members', openThread: true, selector: '#tabpanel-channel-members', mode: 'viewport' },

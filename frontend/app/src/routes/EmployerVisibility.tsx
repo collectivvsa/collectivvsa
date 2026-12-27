@@ -7,31 +7,38 @@ import { SiteFooter } from '../components/SiteFooter';
 import { SignUpInviteBar } from '../components/SignUpInviteBar';
 import { withGlossary, withPageLinks } from '../components/ui';
 import { useAuth } from '../auth/AuthContext';
+import { OnThisPage } from '../components/OnThisPage';
 
 interface EmployerSection {
   id: string;
   heading: string;
   paras?: string[];
+  rows?: { way: string; leaves: string }[];
   bullets?: string[];
 }
 
 const num = (i: number) => String(i + 1).padStart(2, '0');
 
 const BULLET_MARKS: Record<string, MarkName[]> = {
-  device: ['lock', 'warning', 'lockOpen', 'logout'],
-  verify: ['send', 'download', 'login', 'check'],
+  device: ['lock', 'warning', 'logout'],
+  verify: ['login', 'check'],
   limits: ['eyeOff', 'search', 'shieldCheck', 'shredder'],
   inside: ['userPlusHat', 'chart', 'warning', 'eyeOff', 'check'],
   actions: ['lock', 'send', 'edit', 'userMinusHat'],
 };
 const BULLET_FALLBACK: MarkName = 'info';
 
+const WAY_MARKS: MarkName[] = ['send', 'download', 'login', 'eyeOff'];
+
 export default function EmployerVisibility() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { session } = useAuth();
   const sections = t('employerPage.sections', { returnObjects: true }) as EmployerSection[];
-  const PAGE_LINKS = [{ label: t('employerPage.privacyPageLink'), to: '/privacy' }];
+  const PAGE_LINKS = [
+    { label: t('employerPage.privacyPageLink'), to: '/privacy' },
+    { label: t('legal.privacyPolicy.title'), to: '/privacy-policy' },
+  ];
 
   return (
     <div className="max-w-3xl mx-auto">
@@ -52,18 +59,33 @@ export default function EmployerVisibility() {
       </h1>
       <p className="text-[17px] leading-relaxed text-text/80 mb-8">{withGlossary(t('employerPage.intro'))}</p>
 
+      <OnThisPage className="mb-10" sections={sections.map((s, i) => ({ id: s.id, heading: s.heading, number: num(i) }))} />
+
       <div className="flex flex-col gap-10">
         {sections.map((s, i) => (
-          <section key={s.id} id={s.id} className="scroll-mt-8">
+          <section key={s.id} id={s.id} className="scroll-mt-8 outline-none">
             <h2 className="font-display font-bold text-[22px] leading-snug mb-4 flex items-baseline gap-3">
               <span className="font-mono text-teal text-[15px]">{num(i)}</span>
               <span>{s.heading}</span>
             </h2>
             {s.paras?.map((p, j) => (
               <p key={j} className="text-[15.5px] leading-relaxed text-text/85 mb-3">
-                {withGlossary(p)}
+                {withPageLinks(p, PAGE_LINKS)}
               </p>
             ))}
+            {s.rows && (
+              <dl className="mt-4 mb-5 border-b border-border/40">
+                {s.rows.map((row, j) => (
+                  <div key={row.way} className="grid gap-x-5 gap-y-1 border-t border-border/40 py-3 text-[15px] leading-relaxed sm:grid-cols-[2fr_3fr]">
+                    <dt className="flex min-w-0 items-start gap-2.5 font-semibold">
+                      <Mark name={WAY_MARKS[j] ?? BULLET_FALLBACK} className="h-5 w-auto shrink-0 mt-0.5" fill="var(--mark-neutral)" />
+                      <span>{row.way}</span>
+                    </dt>
+                    <dd className="min-w-0 text-text/85">{row.leaves}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
             {s.bullets && (
               <ul className="mt-3 flex flex-col gap-2.5">
                 {s.bullets.map((b, j) => (

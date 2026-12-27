@@ -1,5 +1,5 @@
-// The footer at the end of the app's pages: a link to the public source code, where the service is hosted,
-// the four policies and the open-source licenses.
+// The footer at the end of the app's pages: a link to the public source code, where the service is hosted, the
+// company that runs it, the four policies and the open-source licenses.
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -19,6 +19,7 @@ export function SiteFooter({ className = '', children }: { className?: string; c
         </a>
       </p>
       <p className="mt-1">{t('privacyPage.hosting')}</p>
+      <p className="mt-1">{t('siteFooter.madeBy')}</p>
       <nav aria-label={t('legal.index.title')} className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1.5">
         <Link to="/terms" className="text-teal underline underline-offset-2">
           {t('legal.terms.title')}

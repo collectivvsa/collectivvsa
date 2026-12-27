@@ -684,6 +684,9 @@
   "privacyPage": {
     "hosting": "CollectivvsA's servers and database are in the United States."
   },
+  "siteFooter": {
+    "madeBy": "CollectivvsA is made by CollectivvsA LLC in California."
+  },
   "attestations": {
     "us": "I am located in the United States."
   },
@@ -729,7 +732,7 @@
     "privacyPage.nlraRights": "Under Section 7 of the National Labor Relations Act (NLRA), many private-sector employees have a federal right to act together over pay and working conditions, with or without a union. Whether a particular person or action is covered depends on the worker, the employer, the activity and the circumstances.",
     "privacyPage.voterList": "In a formal union election, your employer must give the labor board and the union a list of eligible voters, usually with names, home addresses and any personal phone numbers or emails it has. That list comes from your employer's records, not from CollectivvsA. We hold no names or home addresses.",
     "privacyPage.nlrbElection": "The National Labor Relations Board (NLRB), the federal agency overseeing union elections, may approve an election agreement or direct an election. The employer must then provide an official voter list to the Board's Regional Director and the other parties.",
-    "employerPage.legalProcess.sections": "Your employer cannot compel us directly, because it has no authority over us. Only valid legal process can, and disliking that people organize is not a legal claim: under the National Labor Relations Act, many private-sector employees have a federal right to act together over pay and working conditions. Legal process can reach only what we hold, which is why we hold so little, and the privacy page explains how tightly that access is limited. What members write is end-to-end encrypted, so even then it stays readable only inside the group.",
+    "employerPage.legalProcess.sections": "Your employer cannot compel us directly, because it has no authority over us. Only valid legal process can, and disliking that people organize is not a legal claim: under the National Labor Relations Act, many private-sector employees have a federal right to act together over pay and working conditions. Legal process can reach only what we hold, which is why we hold so little, and the privacy page explains how tightly that access is limited. What your group writes is end-to-end encrypted, so even then it stays readable only inside the group. The exceptions are the group's title, a post someone reported to us, and messages you send to our team.",
     "employerPage.stepForward": "This app is built for the quiet stage that comes first. The steps that give a union legal force come later, and every step of that path happens outside this app, under real names: authorization cards are signed with a union, and a petition is filed with the NLRB. A pledge here is not a card. If an election is scheduled, your employer must give the labor board and the union an official list of eligible voters, drawn from its own records. We hold no names to add to it."
   }
 }

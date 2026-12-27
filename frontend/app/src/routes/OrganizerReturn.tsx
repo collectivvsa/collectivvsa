@@ -66,7 +66,7 @@ export default function OrganizerReturn() {
 
   return (
     <Card>
-      <div className="font-display text-xl font-semibold mb-3">{t('organizerReturn.landingHeading')}</div>
+      <h1 className="font-display text-xl font-semibold mb-3">{t('organizerReturn.landingHeading')}</h1>
       {failure ? (
         <>
           <div role="alert" className="bg-danger-bg border border-red/40 text-danger-fg rounded-md px-4 py-3 mb-5 text-sm">

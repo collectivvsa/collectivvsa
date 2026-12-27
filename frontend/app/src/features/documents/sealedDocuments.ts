@@ -14,7 +14,7 @@ import { heldRoomKeys, loadRoomKeys } from '../../crypto/roomKeyStore';
 import { heldTeamKeys, loadTeamKeys, sealingEpoch, type OwnKeys } from '../../crypto/teamKeyStore';
 import { openSuggestionEnvelope, sealSuggestionEnvelope, teamMessageEpoch } from '../../crypto/teamKeys';
 import { heldVerifiedKeys } from '../../crypto/verifiedKeyStore';
-import i18n from '../../i18n/config';
+import i18n from 'i18next';
 import { refuseTooLong, SEALING_AUTHOR_UNKNOWN, SEALING_LOCKED, withOwnKey } from '../feed/sealedComposer';
 import { withoutOurFlags } from '../e2ee/ourFlags';
 

@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './api/queryClient';
-import './i18n/config';
+import { startTranslations } from './i18n/start';
 import './index.css';
 import './theme/theme';
 import { routes } from './routes/router';
@@ -19,8 +19,6 @@ import { DemoBar } from './demo/DemoBar';
 import { DemoMissNotice } from './demo/DemoMissNotice';
 import { installNotInDemoMessage } from './demo/notInDemoMessage';
 import { DEMO_FRONT_PATH, followLanguage, takeLanguageFromAddress } from './demo/demoLanguage';
-
-installNotInDemoMessage();
 
 const router = createMemoryRouter(routes, { initialEntries: [DEMO_FRONT_PATH] });
 
@@ -39,10 +37,13 @@ const draw = () =>
     </StrictMode>,
   );
 
-takeLanguageFromAddress();
-showTimesIn('UTC');
-const loaded = getLanguage();
-void installDemo(loaded).finally(() => {
+void (async () => {
+  await takeLanguageFromAddress();
+  await startTranslations({ also: ['en'] });
+  installNotInDemoMessage();
+  showTimesIn('UTC');
+  const loaded = getLanguage();
+  await installDemo(loaded).catch(() => undefined);
   draw();
   followLanguage(router, loaded);
-});
+})();

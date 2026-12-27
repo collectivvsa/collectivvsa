@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AttestationFields, attestationsComplete, EMPTY_ATTESTATIONS, type AttestationState } from '../components/AttestationFields';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, ConfirmEmailField, emailConfirmed, Field, TextInput } from '../components/ui';
 import { IdentityPrivacyNote } from '../components/IdentityPrivacyNote';
@@ -120,7 +120,7 @@ export default function VerifyAndJoin() {
   if (alreadyOrganizer) {
     return (
       <Card>
-        <h2 className="font-display text-xl mb-2">{t('verifyAndJoin.alreadyOrganizerTitle')}</h2>
+        <h1 className="font-display text-xl mb-2">{t('verifyAndJoin.alreadyOrganizerTitle')}</h1>
         <p className="text-muted text-sm mb-4">{t('verifyAndJoin.alreadyOrganizerBody')}</p>
         <Button onClick={() => navigate('/organizer/login', { state: { initiativeId } })}>
           {t('verifyAndJoin.alreadyOrganizerCta')}
@@ -136,12 +136,19 @@ export default function VerifyAndJoin() {
   }
 
   if (isError || !initiative) {
+    const noSuchGroup = !previewError || (previewError instanceof ApiError && previewError.status === 404);
     return (
       <Card>
-        <p className="text-muted text-sm mb-4">{t('verifyAndJoin.notFound')}</p>
-        <Button variant="ghost" onClick={() => navigate('/')}>
-          {t('joinInitiative.backCta')}
-        </Button>
+        <h1 className="sr-only">{t('joinInitiative.heading')}</h1>
+        <p className="text-[15px] leading-relaxed mb-4">
+          {noSuchGroup ? t('verifyAndJoin.noSuchGroup') : describeError(t, previewError, 'verifyAndJoin.errorGeneric')}
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button onClick={() => navigate('/join')}>{t('joinInitiative.notCurrentRetry')}</Button>
+          <Button variant="ghost" onClick={() => navigate('/')}>
+            {t('joinInitiative.backCta')}
+          </Button>
+        </div>
       </Card>
     );
   }
@@ -355,10 +362,12 @@ export default function VerifyAndJoin() {
   if (initiative.codeIsEnough) {
     const optionBox = 'border-2 border-border rounded-md p-4 shadow-[3px_3px_0_var(--color-border)] min-w-0';
     return (
+      <>
+      <WhatThisIs />
       <Card>
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
           <div className="min-w-0">
-            <div className="font-display text-xl font-semibold mb-2">{initiative.title}</div>
+            <h1 className="font-display text-xl font-semibold mb-2">{initiative.title}</h1>
             <p className="text-[14px] leading-snug">{t('joinInitiative.twoWays')}</p>
           </div>
           {factoryMark}
@@ -366,7 +375,7 @@ export default function VerifyAndJoin() {
 
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           <section aria-labelledby="join-verified-heading" className={optionBox}>
-            <h3 id="join-verified-heading" className="flex items-center gap-2 font-display text-base font-semibold mb-3">
+            <h2 id="join-verified-heading" className="flex items-center gap-2 font-display text-base font-semibold mb-3">
               <NoteMark
                 name="userCheckHat"
                 size={36}
@@ -378,7 +387,7 @@ export default function VerifyAndJoin() {
                 shadow="var(--mark-shadow)"
               />
               {t('joinInitiative.verifiedHeading')}
-            </h3>
+            </h2>
             {errorAlert}
             <p className="text-muted text-[13px] leading-snug">{methodIntro}</p>
             <p className="text-[13px] leading-snug mt-1 mb-4">{t('joinInitiative.verifiedFromStart')}</p>
@@ -389,7 +398,7 @@ export default function VerifyAndJoin() {
           </section>
 
           <section aria-labelledby="join-unverified-heading" className={optionBox}>
-            <h3 id="join-unverified-heading" className="flex items-center gap-2 font-display text-base font-semibold mb-3">
+            <h2 id="join-unverified-heading" className="flex items-center gap-2 font-display text-base font-semibold mb-3">
               <NoteMark
                 name="eyeOff"
                 size={36}
@@ -399,21 +408,24 @@ export default function VerifyAndJoin() {
                 shadow="var(--mark-shadow)"
               />
               {t('joinInitiative.unverifiedHeading')}
-            </h3>
+            </h2>
             <p className="text-[13px] leading-snug">{t('joinInitiative.unverifiedNoSignIn')}</p>
             <p className="text-[13px] leading-snug mt-2">{t('joinInitiative.codeOnlyBody')}</p>
             <CodeOnlyJoin initiativeId={initiativeId} inviteEnding={inviteEnding} inPerson={false} paused={initiative.codeJoinPaused === true} onSignupToken={takeCodeOnlyToken} />
           </section>
         </div>
       </Card>
+      </>
     );
   }
 
   return (
+    <>
+    <WhatThisIs />
     <Card>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
         <div className="min-w-0">
-          <div className="font-display text-xl font-semibold mb-2">{initiative.title}</div>
+          <h1 className="font-display text-xl font-semibold mb-2">{initiative.title}</h1>
           <p className="text-muted text-[13px]">{methodIntro}</p>
         </div>
         {factoryMark}
@@ -429,6 +441,28 @@ export default function VerifyAndJoin() {
 
       <div className="mt-4">{verifyAction}</div>
     </Card>
+    </>
+  );
+}
+
+function WhatThisIs() {
+  const { t } = useTranslation();
+  const link = 'font-mono text-[13px] text-teal underline underline-offset-2';
+  return (
+    <div className="mb-7">
+      <p className="text-[15.5px] leading-relaxed text-text/85 max-w-[620px]">{t('joinInitiative.whatThisIs')}</p>
+      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
+        <Link to="/tutorial" target="_blank" rel="noreferrer" className={link}>
+          {t('landing.tutorialLink')}
+        </Link>
+        <Link to="/privacy" target="_blank" rel="noreferrer" className={link}>
+          {t('landing.privacyLink')}
+        </Link>
+        <Link to="/what-your-employer-sees" target="_blank" rel="noreferrer" className={link}>
+          {t('landing.employerLink')}
+        </Link>
+      </div>
+    </div>
   );
 }
 
@@ -439,7 +473,7 @@ function NotCurrentCode({ initiativeId }: { initiativeId: string }) {
     <Card>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
         <div className="min-w-0">
-          <h2 className="font-display text-xl font-semibold mb-2">{t('joinInitiative.notCurrentTitle')}</h2>
+          <h1 className="font-display text-xl font-semibold mb-2">{t('joinInitiative.notCurrentTitle')}</h1>
           <p className="text-[14px] leading-snug mb-4">{t('joinInitiative.notCurrentBody')}</p>
           <Button onClick={() => navigate('/join')}>{t('joinInitiative.notCurrentRetry')}</Button>
         </div>
@@ -571,7 +605,7 @@ function SignupForm({
 
   return (
     <Card>
-      <div className="font-display text-xl font-semibold mb-1">{initiativeTitle}</div>
+      <h1 className="font-display text-xl font-semibold mb-1">{initiativeTitle}</h1>
       {codeOnly ? <div className="mb-4" /> : <p className="text-muted text-[13px] mb-5">{t('participantSignup.intro')}</p>}
       {error && (
         <div role="alert" className="bg-danger-bg border border-red/40 text-danger-fg rounded-md px-4 py-3 mb-4 text-sm">{error}</div>

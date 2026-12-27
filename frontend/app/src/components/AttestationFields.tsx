@@ -57,7 +57,7 @@ function TermsLine({ version }: { version?: string }) {
   const docs = t('attestations.termsDocs');
   const at = sentence.indexOf(docs);
   const link = (
-    <Link to="/legal" className="text-gold underline underline-offset-2">
+    <Link to="/legal" target="_blank" rel="noreferrer" className="text-teal underline underline-offset-2">
       {docs}
     </Link>
   );

@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "build": "tsc -b && vite build && node scripts/fix-admin-manifest.mjs && node scripts/inject-csp-origin.mjs",
+    "build": "tsc -b && vite build && node scripts/fix-admin-manifest.mjs && node scripts/page-files.mjs && node scripts/inject-csp-origin.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

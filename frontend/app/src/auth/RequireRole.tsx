@@ -19,6 +19,9 @@ export function RequireRole({ forRole, preload }: { forRole: SubjectRole; preloa
   const { session, restoreSession } = useAuth();
   const { code } = useParams<{ code: string }>();
   const [restoring, setRestoring] = useState(() => !session);
+  const allowed = Boolean(session && session.role === forRole && session.initiativeId === code);
+  const [opened, setOpened] = useState(allowed);
+  if (allowed && !opened) setOpened(true);
 
   useEffect(() => {
     void preload?.().catch(() => undefined);
@@ -46,8 +49,8 @@ export function RequireRole({ forRole, preload }: { forRole: SubjectRole; preloa
     );
   }
 
-  if (!session || session.role !== forRole || session.initiativeId !== code) {
-    return <Navigate to={LOGIN_PATH[forRole]} replace />;
+  if (!allowed) {
+    return <Navigate to={LOGIN_PATH[forRole]} replace state={opened ? undefined : { prefillCode: code }} />;
   }
 
   return (
