@@ -1,8 +1,9 @@
 // The public list of the four policy documents, with a link to the plain-language privacy page.
 import { useTranslation } from 'react-i18next';
 import { Mark } from '../components/marks';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import type { LegalDocKey } from './LegalDoc';
+import { useGoBack } from './useGoBack';
 
 const DOCS: { to: string; key: LegalDocKey }[] = [
   { to: '/terms', key: 'terms' },
@@ -13,9 +14,7 @@ const DOCS: { to: string; key: LegalDocKey }[] = [
 
 export default function LegalIndex() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const goBack = () => (location.key === 'default' ? navigate('/') : navigate(-1));
+  const goBack = useGoBack();
 
   return (
     <div>

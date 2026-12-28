@@ -1,7 +1,8 @@
 // The public page on what an employer can and cannot see when a worker uses the app. A sign-up bar is
 // shown only when no one is signed in on this page.
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useGoBack } from './useGoBack';
 import { Mark, type MarkName } from '../components/marks';
 import { SiteFooter } from '../components/SiteFooter';
 import { SignUpInviteBar } from '../components/SignUpInviteBar';
@@ -32,7 +33,7 @@ const WAY_MARKS: MarkName[] = ['send', 'download', 'login', 'eyeOff'];
 
 export default function EmployerVisibility() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
+  const goBack = useGoBack();
   const { session } = useAuth();
   const sections = t('employerPage.sections', { returnObjects: true }) as EmployerSection[];
   const PAGE_LINKS = [
@@ -44,7 +45,7 @@ export default function EmployerVisibility() {
     <div className="max-w-3xl mx-auto">
       <button
         type="button"
-        onClick={() => navigate(-1)}
+        onClick={goBack}
         className="mark-lift mb-6 inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 font-mono text-[13px] text-teal underline underline-offset-2"
       >
         {t('employerPage.backCta')}

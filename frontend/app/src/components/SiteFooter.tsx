@@ -1,12 +1,14 @@
 // The footer at the end of the app's pages: a link to the public source code, where the service is hosted, the
 // company that runs it, the four policies and the open-source licenses.
-import { type ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { SOURCE_CODE_URL } from '../config/contact';
+import { InReadOver } from '../routes/inReadOver';
 
 export function SiteFooter({ className = '', children }: { className?: string; children?: ReactNode }) {
   const { t } = useTranslation();
+  const overAForm = useContext(InReadOver);
   return (
     <div
       className={`border-t-2 border-border pt-6 font-mono text-[12px] text-text/70 ${className}`}
@@ -33,9 +35,11 @@ export function SiteFooter({ className = '', children }: { className?: string; c
         <Link to="/community-standards" className="text-teal underline underline-offset-2">
           {t('legal.communityStandards.title')}
         </Link>
-        <Link to="/open-source-licenses" className="text-teal underline underline-offset-2">
-          {t('siteFooter.openSourceLicenses')}
-        </Link>
+        {!overAForm && (
+          <Link to="/open-source-licenses" className="text-teal underline underline-offset-2">
+            {t('siteFooter.openSourceLicenses')}
+          </Link>
+        )}
       </nav>
     </div>
   );

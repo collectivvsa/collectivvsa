@@ -1,14 +1,15 @@
 // Asks a signed-in member or organizer to accept the policies again when the version in force changes. It
 // sends the version, the language and a digest of the texts this app shows.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../auth/AuthContext';
 import { acceptPolicy, getSelf } from '../../api/participants';
 import { usePolicyGate } from '../../api/usePolicyVersion';
 import { ApiError, describeError } from '../../api/client';
 import { reloadForUpdate } from '../../pwa/updateStore';
+import { warmPolicies } from '../../routes/readOver';
+import { ReadOverLink } from '../../components/ReadOverLink';
 import { Button } from '../../components/ui';
 import { Dialog } from '../../components/ui/Dialog';
 
@@ -29,7 +30,11 @@ export function PolicyReacceptanceGate() {
   });
 
   const policy = selfQuery.data?.policy;
-  if (!policy?.mustAccept || dismissed) return null;
+  const asking = policy?.mustAccept === true && !dismissed;
+  useEffect(() => {
+    if (asking) warmPolicies();
+  }, [asking]);
+  if (!asking) return null;
 
   // When the server refuses because the texts shown are not the ones in force, the only offer is to
   // reload.
@@ -42,9 +47,9 @@ export function PolicyReacceptanceGate() {
       <h2 className="font-display text-xl mb-3">{t('policyReacceptance.title')}</h2>
       <p className="text-sm mb-3">{t('policyReacceptance.body')}</p>
       <p className="text-sm mb-4">
-        <Link className="underline" to="/terms" target="_blank" rel="noreferrer">
+        <ReadOverLink className="underline" to="/terms">
           {t('policyReacceptance.readThem')}
-        </Link>
+        </ReadOverLink>
       </p>
       {accept.isError && (
         <p className="text-danger-fg text-sm mb-3" role="alert">

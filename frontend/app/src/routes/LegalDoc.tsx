@@ -2,11 +2,12 @@
 // version is in effect yet.
 import { useTranslation } from 'react-i18next';
 import type { ReactNode } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { POLICY_VERSION } from '../config/policy';
 import { usePolicyGate } from '../api/usePolicyVersion';
 import { formatDate } from '../i18n/dates';
 import { OnThisPage } from '../components/OnThisPage';
+import { useGoBack } from './useGoBack';
 
 const LISTED_FROM = 9;
 const sectionId = (i: number) => `section-${i + 1}`;
@@ -27,8 +28,6 @@ interface LegalContent {
 
 export default function LegalDoc({ docKey }: { docKey: LegalDocKey }) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const location = useLocation();
   const doc = t(`legal.${docKey}`, { returnObjects: true }) as LegalContent;
   const { policyInEffect, effectiveDate } = usePolicyGate();
   const shownDate = effectiveDate
@@ -41,7 +40,7 @@ export default function LegalDoc({ docKey }: { docKey: LegalDocKey }) {
       ? 'legal.versionLabelInEffect'
       : 'legal.versionLabel';
 
-  const goBack = () => (location.key === 'default' ? navigate('/legal') : navigate(-1));
+  const goBack = useGoBack('/legal');
 
   return (
     <div>

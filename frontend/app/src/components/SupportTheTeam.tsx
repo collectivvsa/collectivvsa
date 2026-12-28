@@ -50,51 +50,40 @@ export function SupportTheTeam({ className = '' }: { className?: string }) {
         {t(ADS_PAGE_ENABLED ? 'supportTeam.body' : 'supportTeam.bodyTipsOnly')}
       </p>
 
-      <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
-        <div>
-          <h3 className="font-display font-bold text-[14px] leading-snug mb-3">{t('supportTeam.collaborateHeading')}</h3>
-          <div className="flex flex-wrap gap-3">
-            <a href={mailto} className={`${linkBtn} bg-surface text-text`}>
-              <NoteMark
-                name="letter"
-                className={`shrink-0 ${CTA_MARKS.letter.pull}`}
-                fill="var(--mark-solo)"
-                size={CTA_MARKS.letter.size}
-              />{' '}
-              {t('supportTeam.contactCta')}
-            </a>
-          </div>
-        </div>
-
-        <div>
-          <h3 className="font-display font-bold text-[14px] leading-snug mb-3">{t('supportTeam.developerHeading')}</h3>
-          <div className="flex flex-wrap gap-3">
-            {DONATE_URL && (
-            <a href={DONATE_URL} target="_blank" rel="noopener noreferrer" className={`${linkBtn} bg-gold text-on-gold`}>
-              <NoteMark
-                name="heart"
-                className={`shrink-0 ${CTA_MARKS.heart.pull}`}
-                fill="var(--color-red)"
-                size={CTA_MARKS.heart.size}
-              />{' '}
-              {t('supportTeam.donateCta')}
-            </a>
-            )}
-            {ADS_PAGE_ENABLED && (
-            <button type="button" onClick={showAdsDialog} className={`${linkBtn} bg-surface text-text`}>
-              <NoteMark
-                name="picture"
-                className={`shrink-0 ${CTA_MARKS.picture.pull}`}
-                fill="var(--mark-neutral)"
-                secondaryFill="var(--color-surface)"
-                quaternaryFill="var(--mark-gold)"
-                size={CTA_MARKS.picture.size}
-              />{' '}
-              {t('supportTeam.adsCta')}
-            </button>
-            )}
-          </div>
-        </div>
+      <div className="flex flex-wrap gap-3">
+        <a href={mailto} className={`${linkBtn} bg-surface text-text`}>
+          <NoteMark
+            name="letter"
+            className={`shrink-0 ${CTA_MARKS.letter.pull}`}
+            fill="var(--mark-solo)"
+            size={CTA_MARKS.letter.size}
+          />{' '}
+          {t('supportTeam.contactCta')}
+        </a>
+        {DONATE_URL && (
+        <a href={DONATE_URL} target="_blank" rel="noopener noreferrer" className={`${linkBtn} bg-gold text-on-gold`}>
+          <NoteMark
+            name="heart"
+            className={`shrink-0 ${CTA_MARKS.heart.pull}`}
+            fill="var(--color-red)"
+            size={CTA_MARKS.heart.size}
+          />{' '}
+          {t('supportTeam.donateCta')}
+        </a>
+        )}
+        {ADS_PAGE_ENABLED && (
+        <button type="button" onClick={showAdsDialog} className={`${linkBtn} bg-surface text-text`}>
+          <NoteMark
+            name="picture"
+            className={`shrink-0 ${CTA_MARKS.picture.pull}`}
+            fill="var(--mark-neutral)"
+            secondaryFill="var(--color-surface)"
+            quaternaryFill="var(--mark-gold)"
+            size={CTA_MARKS.picture.size}
+          />{' '}
+          {t('supportTeam.adsCta')}
+        </button>
+        )}
       </div>
 
       <p className="text-muted text-[12px] mt-5 max-w-[640px]">

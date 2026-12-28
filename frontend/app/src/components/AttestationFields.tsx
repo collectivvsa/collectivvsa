@@ -1,9 +1,10 @@
 // The three statements a person must tick to join or create a group: their age, their location, and that
 // they accept the current policies, whose version is shown. The server refuses a join or a new group
 // unless all three are ticked.
-import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { warmPolicies } from '../routes/readOver';
+import { ReadOverLink } from './ReadOverLink';
 
 export interface AttestationState {
   age: boolean;
@@ -53,13 +54,14 @@ export function AttestationFields({
 
 function TermsLine({ version }: { version?: string }) {
   const { t } = useTranslation();
+  useEffect(warmPolicies, []);
   const sentence = t('attestations.terms');
   const docs = t('attestations.termsDocs');
   const at = sentence.indexOf(docs);
   const link = (
-    <Link to="/legal" target="_blank" rel="noreferrer" className="text-teal underline underline-offset-2">
+    <ReadOverLink to="/legal" className="text-teal underline underline-offset-2">
       {docs}
-    </Link>
+    </ReadOverLink>
   );
   return (
     <>

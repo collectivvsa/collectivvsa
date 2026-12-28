@@ -4,12 +4,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { AttestationFields, attestationsComplete, EMPTY_ATTESTATIONS, type AttestationState } from '../components/AttestationFields';
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, ConfirmEmailField, emailConfirmed, Field, TextInput } from '../components/ui';
 import { IdentityPrivacyNote } from '../components/IdentityPrivacyNote';
 import { WarningTip, WithWarning } from '../components/WarningTip';
 import { NoteMark } from '../components/noteMarks';
+import { ReadOverLink } from '../components/ReadOverLink';
 import { cardMark } from '../components/cardMark';
 import { ApiError, describeError } from '../api/client';
 import { emailConfirm, emailStart, getSsoAvailability, sentCodeConfirm, sentCodeStart } from '../api/auth';
@@ -452,15 +453,15 @@ function WhatThisIs() {
     <div className="mb-7">
       <p className="text-[15.5px] leading-relaxed text-text/85 max-w-[620px]">{t('joinInitiative.whatThisIs')}</p>
       <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
-        <Link to="/tutorial" target="_blank" rel="noreferrer" className={link}>
+        <ReadOverLink to="/tutorial" className={link}>
           {t('landing.tutorialLink')}
-        </Link>
-        <Link to="/privacy" target="_blank" rel="noreferrer" className={link}>
+        </ReadOverLink>
+        <ReadOverLink to="/privacy" className={link}>
           {t('landing.privacyLink')}
-        </Link>
-        <Link to="/what-your-employer-sees" target="_blank" rel="noreferrer" className={link}>
+        </ReadOverLink>
+        <ReadOverLink to="/what-your-employer-sees" className={link}>
           {t('landing.employerLink')}
-        </Link>
+        </ReadOverLink>
       </div>
     </div>
   );

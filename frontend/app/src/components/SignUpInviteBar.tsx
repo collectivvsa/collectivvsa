@@ -1,10 +1,11 @@
 // A bar at the bottom of the long privacy and employer pages, with links to start or join a group. It can
-// be folded away and keeps nothing.
-import { useId, useState } from 'react';
+// be folded away and keeps nothing. It is left out when the page is read on top of a form.
+import { useContext, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Mark } from './marks';
 import { heroButton } from './ui';
+import { InReadOver } from '../routes/inReadOver';
 
 export const PHONE_QUERY = '(max-width: 639px), (max-height: 500px)';
 
@@ -25,6 +26,7 @@ export function SignUpInviteBar({
   const [collapsed, setCollapsed] = useState(startsFolded);
   const ctasId = useId();
   const label = collapsed ? t('common.showOptions') : t('common.hideOptions');
+  if (useContext(InReadOver)) return null;
 
   return (
     <div

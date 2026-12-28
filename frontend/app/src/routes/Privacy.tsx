@@ -3,7 +3,8 @@
 // on this page.
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useGoBack } from './useGoBack';
 import { Mark, markFrame, type MarkName } from '../components/marks';
 import { useActiveTheme } from '../themes/store';
 import { useAuth } from '../auth/AuthContext';
@@ -16,14 +17,14 @@ import { SOURCE_CODE_URL } from '../config/contact';
 import { jumpToSection } from '../lib/jumpToSection';
 import type { EncryptionDiagramName } from '../themes/art';
 
-type DiagramPlace = 'paras' | 'bullets' | 'callout';
+type DiagramPlace = 'paras' | 'bullets';
 const DIAGRAMS: Readonly<Record<string, readonly { which: EncryptionDiagramName; after: DiagramPlace }[]>> = {
   encryption: [
     { which: 'message', after: 'paras' },
     { which: 'notify', after: 'bullets' },
   ],
   deletion: [{ which: 'shred', after: 'paras' }],
-  transparency: [{ which: 'website', after: 'callout' }],
+  transparency: [{ which: 'website', after: 'bullets' }],
 };
 const diagramsAfter = (section: string, after: DiagramPlace) =>
   (DIAGRAMS[section] ?? []).filter((d) => d.after === after).map((d) => <PrivacyDiagram key={d.which} which={d.which} />);
@@ -81,11 +82,11 @@ function BulletMark({ name }: { name: MarkName }) {
   return <Mark name={name} className="shrink-0 mt-1" style={style} fill={BULLET_FILL[name]} />;
 }
 
-function Callout({ section, className = '', bare = false, children }: { section: string; className?: string; bare?: boolean; children: ReactNode }) {
+function Callout({ section, bare = false, children }: { section: string; bare?: boolean; children: ReactNode }) {
   return (
     <div
       role="note"
-      className={`${className} flex items-start gap-3 bg-note-bg border border-gold/40 text-note-fg rounded-md px-4 py-3 text-sm leading-relaxed`}
+      className={`-mx-2.5 px-2.5 py-2.5 flex items-start gap-2.5 bg-note-bg rounded-md leading-relaxed ${bare ? 'text-[14.5px] text-text/80' : 'text-[15px] text-text/85'}`}
     >
       {!bare && <BulletMark name={CALLOUT_MARK[section] ?? BULLET_FALLBACK} />}
       <div className="min-w-0">{children}</div>
@@ -95,18 +96,10 @@ function Callout({ section, className = '', bare = false, children }: { section:
 
 export default function Privacy() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const location = useLocation();
   const { session } = useAuth();
   const sections = t('privacyPage.sections', { returnObjects: true }) as PrivacySection[];
 
-  const goBack = () => {
-    if (location.key === 'default') {
-      navigate('/');
-    } else {
-      navigate(-1);
-    }
-  };
+  const goBack = useGoBack();
 
   return (
     <div>
@@ -180,20 +173,21 @@ export default function Privacy() {
                     <span>{withPageLinks(b, [{ label: t('privacyPage.employerLink'), to: '/what-your-employer-sees' }])}</span>
                   </li>
                 ))}
+                {s.callout && (
+                  <li>
+                    <Callout section={s.id}>
+                      <p>{s.callout}</p>
+                      <p className="mt-1.5 font-mono text-[13px]">
+                        <a href={SOURCE_CODE_URL} target="_blank" rel="noopener noreferrer" className="text-teal underline underline-offset-2">
+                          {t('siteFooter.openSourceLink')} →
+                        </a>
+                      </p>
+                    </Callout>
+                  </li>
+                )}
               </ul>
             )}
             {diagramsAfter(s.id, 'bullets')}
-            {s.callout && (
-              <Callout section={s.id} className="mt-5">
-                <p>{s.callout}</p>
-                <p className="mt-2 font-mono text-[13px]">
-                  <a href={SOURCE_CODE_URL} target="_blank" rel="noopener noreferrer" className="text-teal underline underline-offset-2">
-                    {t('siteFooter.openSourceLink')} →
-                  </a>
-                </p>
-              </Callout>
-            )}
-            {diagramsAfter(s.id, 'callout')}
             {s.details && (
               <details className="group mt-4 border-2 border-border rounded-[4px] bg-surface/60 transition-colors has-[summary:hover]:border-gold has-[summary:focus-visible]:border-gold">
                 <summary className="mark-lift flex items-center gap-2 cursor-pointer list-none px-4 py-2.5 font-mono text-[13px] uppercase tracking-wide text-teal">

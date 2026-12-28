@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { heroButton } from '../components/ui';
 import { useTranslation } from 'react-i18next';
 import { useLanguage } from '../i18n/language';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useGoBack } from './useGoBack';
 import { Mark } from '../components/marks';
 import { useTheme } from '../theme/theme';
 import { TUTORIAL_SHOTS } from '../themes/registry';
@@ -29,7 +30,7 @@ import {
 export default function Tutorial() {
   const { t } = useTranslation();
   const { language } = useLanguage();
-  const navigate = useNavigate();
+  const goBack = useGoBack();
   const { theme } = useTheme();
   const shots = TUTORIAL_SHOTS;
   const [track, setTrack] = useState<TutorialTrack>('organizer');
@@ -48,7 +49,7 @@ export default function Tutorial() {
     <div>
       <button
         type="button"
-        onClick={() => navigate(-1)}
+        onClick={goBack}
         className="inline-flex items-center gap-1.5 font-mono text-[13px] text-teal underline underline-offset-2 mb-6 bg-transparent border-0 p-0 cursor-pointer"
       >
         {t('tutorial.back')}
@@ -58,7 +59,7 @@ export default function Tutorial() {
       <h1 className="font-display text-2xl font-bold mb-5">{t('tutorial.heading')}</h1>
       {demoOffered && (
         <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3 mb-6">
-          <p className="text-[14px] leading-relaxed text-text/85 flex-1 min-w-[16rem] m-0">{t('tutorial.demoInvite')}</p>
+          <p className="text-[14px] leading-relaxed text-text/85 flex-1 min-w-[min(16rem,100%)] m-0">{t('tutorial.demoInvite')}</p>
           <a href={DEMO_PAGE} className={`${heroButton} bg-surface text-text inline-flex items-center no-underline shrink-0`}>
             {t('tutorial.demoOpen')}
           </a>
@@ -76,7 +77,7 @@ export default function Tutorial() {
         className="rounded-t-md"
       />
 
-      <div role="tabpanel" id={tabPanelId(track)} aria-labelledby={tabId(track)} className="border-2 border-border rounded-md rounded-t-none bg-surface shadow-lg p-5">
+      <div role="tabpanel" id={tabPanelId(track)} aria-labelledby={tabId(track)} className="border-2 border-border rounded-md rounded-t-none bg-surface shadow-lg p-4 sm:p-5">
         <div className="flex items-baseline justify-between gap-4 mb-1">
           <h2 className="font-display text-lg font-semibold">{t(`tutorial.steps.${step.key}.title`)}</h2>
           <span className="font-mono text-xs text-muted shrink-0" aria-hidden="true">
@@ -86,7 +87,7 @@ export default function Tutorial() {
         <p data-tut="body" className="text-[13px] leading-relaxed text-text/85 mb-4 sm:min-h-[4rem]">{t(`tutorial.steps.${step.key}.body`)}</p>
 
         <div className="mb-5">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-4">
             <button
               type="button"
               onClick={() => setIndex((i) => Math.max(0, i - 1))}

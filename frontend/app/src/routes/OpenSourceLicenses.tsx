@@ -2,7 +2,8 @@
 // site.
 import { useLayoutEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLoaderData, useLocation, useNavigate } from 'react-router-dom';
+import { useLoaderData } from 'react-router-dom';
+import { useGoBack } from './useGoBack';
 
 export const NOTICES_PATH = '/third-party-notices.txt';
 
@@ -20,15 +21,13 @@ export async function loader(): Promise<string> {
 
 export default function OpenSourceLicenses() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const location = useLocation();
   const text = useLoaderData() as string;
 
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
   }, []);
 
-  const goBack = () => (location.key === 'default' ? navigate('/') : navigate(-1));
+  const goBack = useGoBack();
   const back = (
     <button
       type="button"
