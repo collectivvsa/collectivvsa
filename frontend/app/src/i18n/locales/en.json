@@ -1367,7 +1367,7 @@
     "subtitle": "CollectivvsA helps coworkers connect privately, test the waters, and build support for change at work.",
     "startTitle": "Start an initiative",
     "joinTitle": "Join an initiative",
-    "freeLine": "It is free, and always will be. Its code is open source.",
+    "freeLine": "It's free, and always will be. Its code is open source.",
     "tutorialLink": "See how it works →",
     "privacyLink": "Learn about privacy here →",
     "employerLink": "What your employer can see →",
@@ -1467,7 +1467,10 @@
     "heading": "How CollectivvsA works",
     "tracksLabel": "Choose your view",
     "demoInvite": "Go through each step below, as the organizer or as a member, or look around the same made-up group in the demo. No account needed.",
-    "demoOpen": "Open the demo",
+    "demoAs": {
+      "organizer": "Organizer demo",
+      "member": "Member demo"
+    },
     "tracks": {
       "organizer": "As the organizer",
       "participant": "As a member"
@@ -1613,8 +1616,8 @@
   "employerPage": {
     "eyebrow": "Before you start",
     "title": "What your employer can and cannot see",
-    "intro": "CollectivvsA never asks your name and never keeps your work email. You take part under a username you choose. Nobody in your group is shown who is behind it, the organizer included. What your group writes is <e>end-to-end encrypted</e>, so nobody outside the group can read it, not even on our servers. The rest is in your hands: the device you use, the way you join, and what you choose to share.",
-    "advice": "On your own phone, with mobile data, your employer does not see that you visit CollectivvsA. Nothing protects you more. If the phone or its browser is set up with your work account, your employer may manage part of it.",
+    "intro": "CollectivvsA never asks your name and never keeps your work email. You take part under a username you choose. Nobody in your group is shown who is behind it, not even the organizer. When you're ready, you can meet them in person, which is how trust grows. What your group writes is <e>end-to-end encrypted</e>, so nobody outside the group can read it, not even on our servers. The rest is in your hands: the device you use, the way you join, and what you choose to share.",
+    "advice": "Your own phone on mobile data is your best protection: your employer does not see that you visit CollectivvsA. If the phone or its browser is set up with your work account, your employer may manage part of it.",
     "ctaHeading": "Ready when you are.",
     "startCta": "Start an initiative",
     "joinCta": "Join an initiative",
@@ -1639,7 +1642,7 @@
         "id": "verify",
         "heading": "Your employer's systems are involved once at most",
         "paras": [
-          "Confirming that you have a company account at your employer is what gives a group its strength. You know you are among people from your own workplace, and that the support and the problems you see are real and shared. One person cannot confirm again and again to inflate the support. Some groups also let you join with just the invite code, which involves none of your employer's systems. Here is what each way leaves in them."
+          "Confirming a company account, once per person, means you are among people from your own workplace, and that the support and the problems you see are real and shared. Some groups also let you join with just the invite code, which involves none of your employer's systems. Here is what each way leaves in them."
         ],
         "rows": [
           {
@@ -1660,7 +1663,7 @@
           }
         ],
         "bullets": [
-          "With a Google or Microsoft sign-in, a screen may say that an administrator must approve CollectivvsA. Stop there and do not send a request, because it carries your name. Start the group with Work email instead, which needs no approval.",
+          "Work email needs no administrator's approval. If Google or Microsoft asks for one, start the group with Work email instead.",
           "Once is enough for each group. After that, you sign in here with your own username and password, or your organizer key, and your employer's systems are not involved again."
         ]
       },
@@ -2992,7 +2995,7 @@
   },
   "joinInitiative": {
     "heading": "Join an initiative",
-    "whatThisIs": "CollectivvsA is a private place for coworkers to talk about pay and conditions. It is free. You join under a username you choose, and nobody in the group is shown who is behind it.",
+    "whatThisIs": "CollectivvsA is a private place for coworkers to talk about pay and conditions. It's free. You join under a username you choose, and nobody in the group is shown who is behind it.",
     "intro": "Enter the code from a coworker or a flyer. Some groups then confirm your workplace access, and others let you join with the code alone. Neither way asks for your name.",
     "codeHint": "Ask a coworker, or find it beside the QR code on the flyer.",
     "codeLabel": "Invite code",
@@ -4533,8 +4536,8 @@
     "eyebrow": "From the CollectivvsA team",
     "heading": "Like what we're building?",
     "body": "We're building CollectivvsA to put collective power within every worker's reach. That is why CollectivvsA will always be free for workers. Running it still costs money, including servers, email, and security. If you believe in what we're building, you can support us with an optional tip or by watching ads on a separate page, keeping trackers and distractions away from your organizing. Neither affects access to the full app. You can also contribute code, share ideas, or join the CollectivvsA team. Every contribution is deeply appreciated. We'd love to hear from you.",
-    "bodyTipsOnly": "We're building CollectivvsA to put collective power within every worker's reach. It is free for everyone, and always will be. If you like it, you can leave us a tip. A tip is optional and changes nothing about your access to the app. You can also write to the CollectivvsA team with ideas. We'd love to hear from you.",
-    "noteTipsOnly": "Email reaches the CollectivvsA team outside the app, so write from an address you are comfortable with. The payment provider sees who tips, never your group or your account.",
+    "bodyTipsOnly": "We're building CollectivvsA to put collective power within every worker's reach. It's free for everyone, and always will be. If you like it, you can leave us a tip. A tip is optional and changes nothing about your access to the app. You can also write to the CollectivvsA team with ideas. We'd love to hear from you.",
+    "noteTipsOnly": "Emails and tips go outside the app, and neither is linked to your group or your account.",
     "contactCta": "Email the CollectivvsA team",
     "donateCta": "Tip the CollectivvsA team",
     "adsCta": "Watch ads",

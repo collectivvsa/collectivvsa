@@ -18,9 +18,10 @@ import { installDemo } from './demo/install';
 import { DemoBar } from './demo/DemoBar';
 import { DemoMissNotice } from './demo/DemoMissNotice';
 import { installNotInDemoMessage } from './demo/notInDemoMessage';
-import { DEMO_FRONT_PATH, followLanguage, takeLanguageFromAddress } from './demo/demoLanguage';
+import { DEMO_FRONT_PATH, followLanguage, takeLanguageFromAddress, wayInFromAddress, type DemoFrontState } from './demo/demoLanguage';
 
-const router = createMemoryRouter(routes, { initialEntries: [DEMO_FRONT_PATH] });
+const front: DemoFrontState = { enterAs: wayInFromAddress() };
+const router = createMemoryRouter(routes, { initialEntries: [{ pathname: DEMO_FRONT_PATH, state: front }] });
 
 const draw = () =>
   createRoot(document.getElementById('root')!).render(

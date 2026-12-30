@@ -1280,8 +1280,8 @@
   "employerPage": {
     "eyebrow": "Antes de empezar",
     "title": "Qué puede ver tu empleador y qué no",
-    "intro": "CollectivvsA nunca pide tu nombre y nunca guarda tu correo electrónico del trabajo. Participas con un nombre de usuario que tú eliges. A nadie de tu grupo se le muestra quién está detrás, ni siquiera a quien organiza. Lo que escribe tu grupo tiene <e>cifrado de extremo a extremo</e>, así que nadie fuera del grupo puede leerlo, ni siquiera en nuestros servidores. El resto está en tus manos: el dispositivo que usas, la forma en que te unes y lo que decides compartir.",
-    "advice": "En tu propio celular, con datos móviles, tu empleador no ve que visitas CollectivvsA. Nada te protege más. Si el celular o su navegador están configurados con tu cuenta del trabajo, es posible que tu empleador administre una parte.",
+    "intro": "CollectivvsA nunca pide tu nombre y nunca guarda tu correo electrónico del trabajo. Participas con un nombre de usuario que tú eliges. A nadie de tu grupo se le muestra quién está detrás, ni siquiera a quien organiza. Cuando quieras, pueden conocerse en persona, y así crece la confianza. Lo que escribe tu grupo tiene <e>cifrado de extremo a extremo</e>, así que nadie fuera del grupo puede leerlo, ni siquiera en nuestros servidores. El resto está en tus manos: el dispositivo que usas, la forma en que te unes y lo que decides compartir.",
+    "advice": "Tu propio celular con datos móviles es tu mejor protección: tu empleador no ve que visitas CollectivvsA. Si el celular o su navegador están configurados con tu cuenta del trabajo, es posible que tu empleador administre una parte.",
     "ctaHeading": "Cuando quieras, empezamos.",
     "startCta": "Crear iniciativa",
     "joinCta": "Unirme a una iniciativa",
@@ -1306,7 +1306,7 @@
         "id": "verify",
         "heading": "Los sistemas de tu empleador intervienen una vez como mucho",
         "paras": [
-          "Confirmar que tienes una cuenta de la empresa de tu empleador es lo que le da fuerza a un grupo. Sabes que estás entre personas de tu propio lugar de trabajo, y que el apoyo y los problemas que ves son reales y compartidos. Una sola persona no puede confirmar una y otra vez para inflar el apoyo. Algunos grupos también te dejan unirte solo con el código de invitación, y eso no pasa por ningún sistema de tu empleador. Esto es lo que deja en ellos cada forma."
+          "Confirmar una cuenta de la empresa, una sola vez por persona, significa que estás entre personas de tu propio lugar de trabajo, y que el apoyo y los problemas que ves son reales y compartidos. Algunos grupos también te dejan unirte solo con el código de invitación, y eso no pasa por ningún sistema de tu empleador. Esto es lo que deja en ellos cada forma."
         ],
         "rows": [
           {
@@ -1327,7 +1327,7 @@
           }
         ],
         "bullets": [
-          "Con el inicio de sesión de Google o Microsoft, una pantalla puede decir que CollectivvsA necesita la aprobación de la administración. Detente ahí y no envíes ninguna solicitud, porque lleva tu nombre. Crea el grupo con Correo del trabajo, que no necesita aprobación.",
+          "Correo del trabajo no necesita la aprobación de la administración. Si Google o Microsoft la piden, crea el grupo con Correo del trabajo.",
           "Basta con una vez por grupo. Después inicias sesión aquí con tu propio nombre de usuario y contraseña, o con tu clave de organización, y los sistemas de tu empleador no vuelven a intervenir."
         ]
       },
@@ -3003,7 +3003,7 @@
     "heading": "¿Te gusta lo que construimos?",
     "body": "Construimos CollectivvsA para poner el poder colectivo al alcance de cualquier persona trabajadora. Por eso CollectivvsA será siempre gratuita para quien trabaja. Mantenerla en marcha cuesta dinero: servidores, correo y seguridad. Si crees en lo que estamos construyendo, puedes apoyarnos con un aporte voluntario o mirando anuncios en una página aparte, que mantiene los rastreadores y las distracciones lejos de tu organización. Ninguna de las dos cosas afecta el acceso a la aplicación completa. También puedes aportar código, compartir ideas o sumarte al equipo de CollectivvsA. Agradecemos de corazón cada aporte. Nos encantaría saber de ti.",
     "bodyTipsOnly": "Construimos CollectivvsA para poner el poder colectivo al alcance de cualquier persona trabajadora. Es gratis para todo el mundo, y siempre lo será. Si te gusta, puedes dejarnos una propina. Es opcional y no cambia en nada tu acceso a la aplicación. También puedes escribir al equipo de CollectivvsA con tus ideas. Nos encantaría saber de ti.",
-    "noteTipsOnly": "El correo llega al equipo de CollectivvsA fuera de la aplicación, así que escribe desde una dirección que te resulte cómoda. La plataforma de pago ve quién deja la propina, nunca tu grupo ni tu cuenta.",
+    "noteTipsOnly": "Los correos y las propinas van fuera de la aplicación, y nada de eso se vincula a tu grupo ni a tu cuenta.",
     "contactCta": "Escribir al equipo de CollectivvsA",
     "donateCta": "Dejar una propina al equipo de CollectivvsA",
     "adsCta": "Ver anuncios",
@@ -5039,7 +5039,10 @@
     "heading": "Cómo funciona CollectivvsA",
     "tracksLabel": "Elige tu punto de vista",
     "demoInvite": "Recorre cada paso aquí abajo, como quien organiza o como integrante, o explora el mismo grupo inventado en la demostración. No necesitas una cuenta.",
-    "demoOpen": "Abrir la demostración",
+    "demoAs": {
+      "organizer": "Demo de quien organiza",
+      "member": "Demo de integrante"
+    },
     "tracks": {
       "organizer": "Como quien organiza",
       "participant": "Como integrante"

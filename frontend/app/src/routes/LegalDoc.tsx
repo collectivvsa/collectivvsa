@@ -7,7 +7,7 @@ import { POLICY_VERSION } from '../config/policy';
 import { usePolicyGate } from '../api/usePolicyVersion';
 import { formatDate } from '../i18n/dates';
 import { OnThisPage } from '../components/OnThisPage';
-import { useGoBack } from './useGoBack';
+import { PageBack } from './PageBack';
 
 const LISTED_FROM = 9;
 const sectionId = (i: number) => `section-${i + 1}`;
@@ -40,17 +40,9 @@ export default function LegalDoc({ docKey }: { docKey: LegalDocKey }) {
       ? 'legal.versionLabelInEffect'
       : 'legal.versionLabel';
 
-  const goBack = useGoBack('/legal');
-
   return (
     <div>
-      <button
-        type="button"
-        onClick={goBack}
-        className="inline-flex items-center gap-1.5 font-mono text-[13px] text-teal underline underline-offset-2 mb-6 bg-transparent border-0 p-0 cursor-pointer"
-      >
-        {t('legal.backCta')}
-      </button>
+      <PageBack fallback="/legal" className="mb-6">{t('legal.backCta')}</PageBack>
 
       <h1 className="font-display font-bold leading-[1.1] tracking-tight mb-2" style={{ fontSize: 'clamp(24px, 4vw, 34px)' }}>
         {doc.title}

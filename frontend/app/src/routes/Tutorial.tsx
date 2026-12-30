@@ -5,7 +5,7 @@ import { heroButton } from '../components/ui';
 import { useTranslation } from 'react-i18next';
 import { useLanguage } from '../i18n/language';
 import { Link } from 'react-router-dom';
-import { useGoBack } from './useGoBack';
+import { PageBack } from './PageBack';
 import { Mark } from '../components/marks';
 import { useTheme } from '../theme/theme';
 import { TUTORIAL_SHOTS } from '../themes/registry';
@@ -15,7 +15,7 @@ import { Tabs } from '../components/ui/Tabs';
 import { tabId, tabPanelId } from '../components/ui/tabIds';
 import { Dialog } from '../components/ui/Dialog';
 import { demoOffered } from '../demo/offered';
-import { DEMO_PAGE } from '../demo/DemoRoute';
+import { demoPageAs } from '../demo/DemoRoute';
 import {
   TRACK_FINISH_HREF,
   TUTORIAL_TRACKS,
@@ -30,7 +30,6 @@ import {
 export default function Tutorial() {
   const { t } = useTranslation();
   const { language } = useLanguage();
-  const goBack = useGoBack();
   const { theme } = useTheme();
   const shots = TUTORIAL_SHOTS;
   const [track, setTrack] = useState<TutorialTrack>('organizer');
@@ -47,22 +46,20 @@ export default function Tutorial() {
 
   return (
     <div>
-      <button
-        type="button"
-        onClick={goBack}
-        className="inline-flex items-center gap-1.5 font-mono text-[13px] text-teal underline underline-offset-2 mb-6 bg-transparent border-0 p-0 cursor-pointer"
-      >
-        {t('tutorial.back')}
-      </button>
+      <PageBack className="mb-6">{t('tutorial.back')}</PageBack>
 
       <p className="font-mono text-[12px] uppercase tracking-wide text-teal mb-2">{t('tutorial.eyebrow')}</p>
       <h1 className="font-display text-2xl font-bold mb-5">{t('tutorial.heading')}</h1>
       {demoOffered && (
         <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3 mb-6">
           <p className="text-[14px] leading-relaxed text-text/85 flex-1 min-w-[min(16rem,100%)] m-0">{t('tutorial.demoInvite')}</p>
-          <a href={DEMO_PAGE} className={`${heroButton} bg-surface text-text inline-flex items-center no-underline shrink-0`}>
-            {t('tutorial.demoOpen')}
-          </a>
+          <div className="flex flex-wrap grow sm:grow-0 gap-3">
+            {(['organizer', 'member'] as const).map((as) => (
+              <a key={as} href={demoPageAs(as)} className={`${heroButton} bg-surface text-text inline-flex grow items-center justify-center no-underline`}>
+                {t(`tutorial.demoAs.${as}`)}
+              </a>
+            ))}
+          </div>
         </div>
       )}
       <Tabs

@@ -2,7 +2,7 @@
 // shown only when no one is signed in on this page.
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useGoBack } from './useGoBack';
+import { PageBack } from './PageBack';
 import { Mark, type MarkName } from '../components/marks';
 import { SiteFooter } from '../components/SiteFooter';
 import { SignUpInviteBar } from '../components/SignUpInviteBar';
@@ -33,7 +33,6 @@ const WAY_MARKS: MarkName[] = ['send', 'download', 'login', 'eyeOff'];
 
 export default function EmployerVisibility() {
   const { t } = useTranslation();
-  const goBack = useGoBack();
   const { session } = useAuth();
   const sections = t('employerPage.sections', { returnObjects: true }) as EmployerSection[];
   const PAGE_LINKS = [
@@ -43,13 +42,7 @@ export default function EmployerVisibility() {
 
   return (
     <div className="max-w-3xl mx-auto">
-      <button
-        type="button"
-        onClick={goBack}
-        className="mark-lift mb-6 inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 font-mono text-[13px] text-teal underline underline-offset-2"
-      >
-        {t('employerPage.backCta')}
-      </button>
+      <PageBack className="mark-lift mb-6">{t('employerPage.backCta')}</PageBack>
 
       <p className="font-mono text-xs uppercase tracking-wide text-teal mb-2">{t('employerPage.eyebrow')}</p>
       <h1

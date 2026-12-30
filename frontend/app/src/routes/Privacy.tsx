@@ -4,7 +4,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useGoBack } from './useGoBack';
+import { PageBack } from './PageBack';
 import { Mark, markFrame, type MarkName } from '../components/marks';
 import { useActiveTheme } from '../themes/store';
 import { useAuth } from '../auth/AuthContext';
@@ -14,7 +14,7 @@ import { SupportTheTeam } from '../components/SupportTheTeam';
 import { withGlossary, withPageLinks } from '../components/ui';
 import { PrivacyDiagram } from '../features/privacy/EncryptionDiagram';
 import { SOURCE_CODE_URL } from '../config/contact';
-import { jumpToSection } from '../lib/jumpToSection';
+import { OnThisPage } from '../components/OnThisPage';
 import type { EncryptionDiagramName } from '../themes/art';
 
 type DiagramPlace = 'paras' | 'bullets';
@@ -99,17 +99,9 @@ export default function Privacy() {
   const { session } = useAuth();
   const sections = t('privacyPage.sections', { returnObjects: true }) as PrivacySection[];
 
-  const goBack = useGoBack();
-
   return (
     <div>
-      <button
-        type="button"
-        onClick={goBack}
-        className="inline-flex items-center gap-1.5 font-mono text-[13px] text-teal underline underline-offset-2 mb-8 bg-transparent border-0 p-0 cursor-pointer"
-      >
-        {t('privacyPage.backCta')}
-      </button>
+      <PageBack className="mb-8">{t('privacyPage.backCta')}</PageBack>
 
       <p className="font-mono text-xs uppercase tracking-wide text-teal mb-3.5">{t('privacyPage.eyebrow')}</p>
       <h1
@@ -135,22 +127,7 @@ export default function Privacy() {
         </p>
       </div>
 
-      <nav
-        aria-label={t('privacyPage.tocLabel')}
-        className="mb-12 p-5 border-2 border-border rounded-[4px] bg-surface shadow-[6px_6px_0_var(--color-border)]"
-      >
-        <p className="font-mono text-xs uppercase tracking-wide text-teal mb-3">{t('privacyPage.tocLabel')}</p>
-        <ol className="font-display text-[15px] sm:columns-2 sm:gap-x-6">
-          {sections.map((s, i) => (
-            <li key={s.id} className="mb-2 break-inside-avoid last:mb-0">
-              <a href={`#${s.id}`} onClick={(e) => jumpToSection(e, s.id)} className="underline-offset-2 hover:text-teal hover:underline">
-                <span className="font-mono text-teal text-[13px] mr-2">{num(i)}</span>
-                {s.heading}
-              </a>
-            </li>
-          ))}
-        </ol>
-      </nav>
+      <OnThisPage className="mb-12" sections={sections.map((s, i) => ({ id: s.id, heading: s.heading, number: num(i) }))} />
 
       <div className="flex flex-col gap-10">
         {sections.map((s, i) => (
@@ -176,9 +153,14 @@ export default function Privacy() {
                 {s.callout && (
                   <li>
                     <Callout section={s.id}>
-                      <p>{s.callout}</p>
-                      <p className="mt-1.5 font-mono text-[13px]">
-                        <a href={SOURCE_CODE_URL} target="_blank" rel="noopener noreferrer" className="text-teal underline underline-offset-2">
+                      <p>
+                        {s.callout}{' '}
+                        <a
+                          href={SOURCE_CODE_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-block font-mono text-[13px] text-teal underline underline-offset-2"
+                        >
                           {t('siteFooter.openSourceLink')} →
                         </a>
                       </p>
