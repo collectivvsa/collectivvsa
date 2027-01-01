@@ -681,11 +681,8 @@
       "source": "Folletos gratuitos de Labor Notes sobre cómo mapear el lugar de trabajo: labornotes.org/secrets/handouts"
     }
   },
-  "privacyPage": {
-    "hosting": "Los servidores y la base de datos de CollectivvsA están en Estados Unidos."
-  },
   "siteFooter": {
-    "madeBy": "CollectivvsA es obra de CollectivvsA LLC, en California."
+    "madeBy": "Obra de CollectivvsA LLC, en California. Servidores y base de datos en Estados Unidos."
   },
   "attestations": {
     "us": "Me encuentro en Estados Unidos."

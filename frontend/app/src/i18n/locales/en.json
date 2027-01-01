@@ -71,6 +71,7 @@
     "communityStandards": "@country"
   },
   "siteFooter": {
+    "encryption": "What members write is <e>end-to-end encrypted</e>, and the initiative's content and contact <k>keys</k> are destroyed when it closes.",
     "openSource": "CollectivvsA is open source, so anyone can see how it handles members' information.",
     "openSourceLink": "See the code",
     "madeBy": "@country",
@@ -1374,8 +1375,6 @@
     "installLink": "Install the app →",
     "whyEyebrow": "Protected by law doesn't mean risk-free.",
     "whyText": "Many workers have a legal right to join with coworkers to improve pay and working conditions, and retaliation for protected collective action is unlawful. However, retaliation is easy to disguise and hard to prove. A cut shift or a frozen promotion rarely comes with a paper trail. CollectivvsA buys you room to find your numbers before anyone has to stand alone.",
-    "footer": "What members write is <e>end-to-end encrypted</e>",
-    "footerErased": "The initiative's content and contact <k>keys</k> are destroyed when it closes",
     "showNote": "Show highlight {{n}}",
     "closedNotice": "The initiative is closing. Its content and contact <k>keys</k> will be destroyed shortly, so what they protected can no longer be read.",
     "leftNotice": "You've left the initiative. Your account and everything you posted there have been removed.",
@@ -1618,13 +1617,11 @@
     "title": "What your employer can and cannot see",
     "intro": "CollectivvsA never asks your name and never keeps your work email. You take part under a username you choose. Nobody in your group is shown who is behind it, not even the organizer. When you're ready, you can meet them in person, which is how trust grows. What your group writes is <e>end-to-end encrypted</e>, so nobody outside the group can read it, not even on our servers. The rest is in your hands: the device you use, the way you join, and what you choose to share.",
     "advice": "Your own phone on mobile data is your best protection: your employer does not see that you visit CollectivvsA. If the phone or its browser is set up with your work account, your employer may manage part of it.",
-    "ctaHeading": "Ready when you are.",
+    "ctaHeading": "It starts with you.",
     "startCta": "Start an initiative",
     "joinCta": "Join an initiative",
     "privacyPageLink": "privacy page",
     "backCta": "← Back",
-    "privacyLink": "How privacy works",
-    "notLegal": "This page explains how the app handles your data. It is not legal advice. Your rights and risks depend on your workplace and your situation.",
     "sections": [
       {
         "id": "device",
@@ -2108,12 +2105,10 @@
         }
       }
     ],
-    "hosting": "@country",
-    "notLegal": "This page explains how the software handles your data. It is not legal advice. Your rights and risks depend on your workplace and location.",
     "termsLink": "Read the Terms of Service →",
     "policiesLink": "All policies →",
     "backCta": "← Back",
-    "ctaHeading": "Ready when you are.",
+    "ctaHeading": "It starts with you.",
     "startCta": "Start an initiative",
     "joinCta": "Join an initiative",
     "diagrams": {
@@ -2853,8 +2848,6 @@
   "createInitiative": {
     "methodUnavailable": "Not available right now. Use Work email instead, or write to us if your workplace needs this one.",
     "heading": "Start an initiative",
-    "intro": "Four short steps. Nothing is created until your workplace access is confirmed.",
-    "introInPerson": "Four short steps.",
     "stepWorkplace": "What are you organizing, and where?",
     "titleLabel": "What are you calling this?",
     "titlePlaceholder": "e.g. Warehouse pay initiative",
@@ -3542,6 +3535,7 @@
     "retry": "Clear it now"
   },
   "common": {
+    "notLegal": "This page explains how the app handles your data. It is not legal advice. Your rights and risks depend on your workplace, your location and your situation.",
     "closeAndBack": "Close and go back",
     "hideOptions": "Hide these options",
     "showOptions": "Show these options",

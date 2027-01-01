@@ -1,6 +1,6 @@
 // The rotating notes about the app's aims, on the landing page and in the dashboards' header. Fixed text
 // only.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NoteMark, type NoteMarkName } from './noteMarks';
 
@@ -19,6 +19,8 @@ const NOTE_STYLES = [
   { className: 'bg-teal text-bg', fill: 'var(--color-teal)' },
   { className: 'bg-red text-bg', fill: 'var(--color-red)' },
 ];
+
+const NOTE_INK = { '--mark-ink': 'currentColor' } as CSSProperties;
 
 const NOTE_MARKS: readonly NoteMarkName[] = [
   'rose',
@@ -72,7 +74,7 @@ export function NoteStack({ compact = false }: { compact?: boolean }) {
               key={i}
               aria-hidden={i !== current}
               className={`absolute inset-x-0 top-0 flex h-[72px] items-center gap-2 overflow-hidden px-3 py-2 border-2 border-border rounded-[3px] shadow-[3px_3px_0_var(--color-border)] font-display font-bold text-[12px] leading-tight transition-all duration-500 ${style.className} ${i === current ? 'opacity-100 rotate-[-1.5deg] scale-100' : 'opacity-0 scale-95 pointer-events-none'}`}
-              style={{ zIndex: i === current ? 10 : 1 }}
+              style={{ ...NOTE_INK, zIndex: i === current ? 10 : 1 }}
             >
               <div className="min-w-0 flex-1">
                 {n.tag && (
@@ -101,7 +103,7 @@ export function NoteStack({ compact = false }: { compact?: boolean }) {
               key={i}
               aria-hidden={i !== current}
               className={`relative col-start-1 row-start-1 min-h-[210px] p-6 border-2 border-border rounded-[4px] shadow-[7px_7px_0_var(--color-border)] font-display font-bold text-[21px] leading-snug transition-all duration-500 ${style.className} ${i === current ? 'opacity-100 rotate-[-1.5deg] scale-100' : 'opacity-0 scale-95 pointer-events-none'}`}
-              style={{ zIndex: i === current ? 10 : 1 }}
+              style={{ ...NOTE_INK, zIndex: i === current ? 10 : 1 }}
             >
               {mark && <NoteMark name={mark} fill={style.fill} className="absolute top-5 right-5" />}
               <div className={mark ? 'pr-14' : undefined}>

@@ -4,7 +4,7 @@ import { useContext, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Mark } from './marks';
-import { heroButton } from './ui';
+import { ButtonRow, heroButton } from './ui';
 import { InReadOver } from '../routes/inReadOver';
 
 export const PHONE_QUERY = '(max-width: 639px), (max-height: 500px)';
@@ -37,14 +37,14 @@ export function SignUpInviteBar({
       }
     >
       <p className={`font-display font-bold ${collapsed ? 'text-[15px]' : 'text-[17px]'}`}>{heading}</p>
-      <div id={ctasId} hidden={collapsed} className="flex flex-wrap gap-3.5">
+      <ButtonRow id={ctasId} hidden={collapsed} className="gap-3.5 text-center">
         <Link to="/create" className={`${heroButton} bg-gold text-on-gold`}>
           {startLabel}
         </Link>
         <Link to="/join" className={`${heroButton} bg-bg text-text`}>
           {joinLabel}
         </Link>
-      </div>
+      </ButtonRow>
       <button
         type="button"
         onClick={() => setCollapsed((prev) => !prev)}

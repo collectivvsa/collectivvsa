@@ -44,7 +44,6 @@ export default function JoinInitiative() {
         {t('joinInitiative.backCta')}
       </button>
 
-      <p className="font-mono text-[12px] uppercase tracking-wide text-teal mb-2">{t('app.name')}</p>
       <h1
         className="font-display font-bold leading-[1.1] tracking-tight mb-3"
         style={{ fontSize: 'clamp(24px, 4vw, 34px)' }}

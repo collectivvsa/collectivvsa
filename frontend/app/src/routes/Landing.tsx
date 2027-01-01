@@ -7,7 +7,7 @@ import { InstallLink } from '../pwa/InstallLink';
 import { NoteStack } from '../components/NoteStack';
 import { SiteFooter } from '../components/SiteFooter';
 import { SupportTheTeam } from '../components/SupportTheTeam';
-import { heroButton, withGlossary } from '../components/ui';
+import { ButtonRow, heroButton, withGlossary } from '../components/ui';
 
 const START_AGAIN_SSO_ERRORS: ReadonlySet<string> = new Set([
   'access_denied',
@@ -68,14 +68,14 @@ export default function Landing() {
             </span>
           </h1>
           <p className="text-[17px] leading-relaxed text-text/80 max-w-[460px] mb-8">{t('landing.subtitle')}</p>
-          <div className="flex gap-3.5 flex-wrap">
+          <ButtonRow className="gap-3.5 text-center">
             <Link to="/create" className={`${heroButton} bg-gold text-on-gold`}>
               {t('landing.startTitle')}
             </Link>
             <Link to="/join" className={`${heroButton} bg-bg text-text`}>
               {t('landing.joinTitle')}
             </Link>
-          </div>
+          </ButtonRow>
           <p className="mt-5 text-[14.5px] leading-relaxed text-text/80">{t('landing.freeLine')}</p>
           <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2">
             <Link to="/tutorial" className="font-mono text-[13px] text-teal underline underline-offset-2">
@@ -104,12 +104,7 @@ export default function Landing() {
         <p className="font-display font-medium text-[18px] leading-snug max-w-[640px]">{t('landing.whyText')}</p>
       </div>
 
-      <SiteFooter className="mt-14">
-        <div className="flex flex-wrap justify-between gap-2.5">
-          <span>{withGlossary(t('landing.footer'))}</span>
-          <span>{withGlossary(t('landing.footerErased'))}</span>
-        </div>
-      </SiteFooter>
+      <SiteFooter className="mt-14" />
 
       <SupportTheTeam className="mt-12" />
     </div>

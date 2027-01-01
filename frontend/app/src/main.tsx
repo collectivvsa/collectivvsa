@@ -1,5 +1,5 @@
 // The member app's entry point. At start it deletes offline check-ins and their results older than 24
-// hours, then mounts the app with the member session.
+// hours, then mounts the app with the member session, unless the page is leaving for collectivvsa.com.
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router-dom';
@@ -12,10 +12,11 @@ import { router } from './routes/router';
 import { AuthProvider } from './auth/AuthContext';
 import { AnchorProvider } from './features/chat/anchorMode';
 import { purgeExpiredCheckins } from './pwa/checkinQueue';
+import { leaveForOwnAddress } from './lib/ownAddress';
 
 void purgeExpiredCheckins();
 
-void startTranslations().then(() => createRoot(document.getElementById('root')!).render(
+if (!leaveForOwnAddress('site')) void startTranslations().then(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <AuthProvider>

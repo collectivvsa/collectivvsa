@@ -1,6 +1,7 @@
 // The shared screen parts (buttons, cards, fields, dialogs, tips, tabs), gathered in one place.
 export { Button } from './Button';
 export type { ButtonVariant } from './Button';
+export { ButtonRow } from './ButtonRow';
 export { Card } from './Card';
 export { ConfirmEmailField, emailConfirmed, emailsAgree } from './ConfirmEmail';
 export { CopyRow } from './CopyRow';

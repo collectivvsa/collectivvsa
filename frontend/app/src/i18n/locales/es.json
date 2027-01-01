@@ -1159,6 +1159,7 @@
     "deletionNoteOrganizer": "Cuando cierras la iniciativa, sus datos se eliminan, también los reportes y las conversaciones de soporte, y sus <k>claves</k> se destruyen, así que nada de lo que protegían se puede volver a leer, ni siquiera desde un respaldo, y una <f>huella</f> de identidad guardada ya no sirve. Lo que escriben las personas en su grupo nunca fue legible para nosotros. Lo mismo ocurre tras dos semanas sin actividad tuya ni de quienes co-organizan contigo, salvo que haya una huelga o una reunión programada. Un congelamiento de seguridad o una retención legal pausa el cierre mientras dure. Los registros de accesos exigidos legalmente se guardan aparte, igual que los registros de solicitudes, que caducan en una semana y no identifican a nadie."
   },
   "siteFooter": {
+    "encryption": "Lo que escriben las personas del grupo tiene <e>cifrado de extremo a extremo</e>, y las <k>claves</k> del contenido y de los contactos de la iniciativa se destruyen cuando se cierra.",
     "openSource": "CollectivvsA es de código abierto, así que cualquiera puede ver cómo maneja la información de las personas integrantes.",
     "openSourceLink": "Ver el código",
     "madeBy": "@country",
@@ -1242,6 +1243,7 @@
     "close": "Cerrar"
   },
   "common": {
+    "notLegal": "Esta página explica cómo la aplicación maneja tus datos. No es asesoría legal. Tus derechos y tus riesgos dependen de tu lugar de trabajo, de dónde estés y de tu situación.",
     "closeAndBack": "Cerrar y volver",
     "hideOptions": "Ocultar estas opciones",
     "showOptions": "Ver estas opciones",
@@ -1282,13 +1284,11 @@
     "title": "Qué puede ver tu empleador y qué no",
     "intro": "CollectivvsA nunca pide tu nombre y nunca guarda tu correo electrónico del trabajo. Participas con un nombre de usuario que tú eliges. A nadie de tu grupo se le muestra quién está detrás, ni siquiera a quien organiza. Cuando quieras, pueden conocerse en persona, y así crece la confianza. Lo que escribe tu grupo tiene <e>cifrado de extremo a extremo</e>, así que nadie fuera del grupo puede leerlo, ni siquiera en nuestros servidores. El resto está en tus manos: el dispositivo que usas, la forma en que te unes y lo que decides compartir.",
     "advice": "Tu propio celular con datos móviles es tu mejor protección: tu empleador no ve que visitas CollectivvsA. Si el celular o su navegador están configurados con tu cuenta del trabajo, es posible que tu empleador administre una parte.",
-    "ctaHeading": "Cuando quieras, empezamos.",
+    "ctaHeading": "Todo empieza contigo.",
     "startCta": "Crear iniciativa",
     "joinCta": "Unirme a una iniciativa",
     "privacyPageLink": "página de privacidad",
     "backCta": "← Volver",
-    "privacyLink": "Cómo funciona la privacidad",
-    "notLegal": "Esta página explica cómo la aplicación maneja tus datos. No es asesoría legal. Tus derechos y tus riesgos dependen de tu lugar de trabajo y de tu situación.",
     "sections": [
       {
         "id": "device",
@@ -1404,8 +1404,6 @@
     "repoLink": "el repositorio público en GitHub",
     "tocLabel": "En esta página",
     "detailsLabel": "Ver los detalles",
-    "hosting": "@country",
-    "notLegal": "Esta página explica cómo el software maneja tus datos. No es asesoría legal. Tus derechos y tus riesgos dependen de tu lugar de trabajo y de dónde estés.",
     "termsLink": "Leer los Términos de Servicio →",
     "policiesLink": "Todas las políticas →",
     "backCta": "← Volver",
@@ -1779,7 +1777,7 @@
     "eyebrow": "Privacidad por diseño",
     "title": "Diseñada para saber menos de ti.",
     "intro": "CollectivvsA da a tus colegas espacio para hablar antes de que nadie tenga que dar la cara. Guarda lo menos posible sobre ti y te muestra exactamente lo que tiene. Lo que escribe tu grupo tiene <e>cifrado de extremo a extremo</e>, así que nadie fuera del grupo puede leerlo, ni siquiera nosotros. Aquí te contamos qué guardamos, qué dejamos fuera y dónde están los límites.",
-    "ctaHeading": "Cuando quieras, empezamos.",
+    "ctaHeading": "Todo empieza contigo.",
     "diagrams": {
       "message": {
         "caption": "Un mensaje se sella en tu teléfono, viaja por HTTPS, se cierra por segunda vez con la clave 1 mientras lo guardamos y solo se abre en los teléfonos de las personas del grupo.",
@@ -2083,8 +2081,6 @@
   "createInitiative": {
     "methodUnavailable": "No está disponible ahora. Usa Correo del trabajo, o escríbenos si tu lugar de trabajo necesita este método.",
     "heading": "Crear una iniciativa",
-    "intro": "Cuatro pasos breves. No se crea nada hasta que se confirme tu acceso al trabajo.",
-    "introInPerson": "Cuatro pasos breves.",
     "stepWorkplace": "¿Qué están organizando, y dónde?",
     "titleLabel": "¿Cómo van a llamarla?",
     "titlePlaceholder": "p. ej. Iniciativa salarial del almacén",
@@ -2909,8 +2905,6 @@
     "installLink": "Instala la aplicación →",
     "whyEyebrow": "Que la ley te proteja no significa que no haya riesgo.",
     "whyText": "Muchas personas trabajadoras tienen el derecho legal de unirse a sus colegas para mejorar el sueldo y las condiciones de trabajo, y las represalias por una acción colectiva protegida son ilegales. Sin embargo, una represalia es fácil de disfrazar y difícil de probar. Un turno recortado o un ascenso congelado casi nunca deja rastro por escrito. CollectivvsA te da margen para reunir a los tuyos antes de que alguien tenga que dar la cara en solitario.",
-    "footer": "Lo que escriben las personas del grupo tiene <e>cifrado de extremo a extremo</e>",
-    "footerErased": "Las <k>claves</k> del contenido y de los contactos de la iniciativa se destruyen cuando se cierra",
     "showNote": "Ver el mensaje {{n}}",
     "closedNotice": "La iniciativa está cerrándose. Sus <k>claves</k> de contenido y de contactos se destruirán en breve, así que lo que protegían ya no se podrá leer.",
     "leftNotice": "Saliste de la iniciativa. Tu cuenta y todo lo que publicaste allí se eliminaron.",

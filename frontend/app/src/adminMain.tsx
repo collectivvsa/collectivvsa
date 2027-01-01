@@ -1,5 +1,6 @@
 // The operator console's entry point, for the console's own web address. It mounts only the console page,
-// with no member screens and no member session: the console has its own sign-in.
+// with no member screens and no member session: the console has its own sign-in. Opened at the hosting
+// provider's address, it leaves for the console's own.
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
@@ -12,13 +13,14 @@ import './index.css';
 import './theme/theme';
 import AdminPage from './admin/AdminPage';
 import { AnchorProvider } from './features/chat/anchorMode';
+import { leaveForOwnAddress } from './lib/ownAddress';
 
 const router = createBrowserRouter([
   { path: '*', element: <AdminPage /> },
 ]);
 
 alsoLoad(CONSOLE_COPY);
-void startTranslations().then(() => createRoot(document.getElementById('root')!).render(
+if (!leaveForOwnAddress('console')) void startTranslations().then(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <AnchorProvider>

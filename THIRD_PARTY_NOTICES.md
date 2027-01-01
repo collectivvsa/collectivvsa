@@ -39,7 +39,7 @@ frontend build also writes the licence texts of everything it bundles next to th
 | @fastify/helmet | 13.1.0 | MIT |
 | @fastify/merge-json-schemas | 0.2.1 | MIT |
 | @fastify/proxy-addr | 5.1.0 | MIT |
-| @fastify/websocket | 11.3.0 | MIT |
+| @fastify/websocket | 11.3.8 | MIT |
 | @google-cloud/secret-manager | 8.0.0 | Apache-2.0 |
 | @grpc/grpc-js | 1.14.7 | Apache-2.0 |
 | @grpc/proto-loader | 0.8.1 | Apache-2.0 |
@@ -333,7 +333,7 @@ frontend build also writes the licence texts of everything it bundles next to th
 | wrap-ansi | 6.2.0 | MIT |
 | wrap-ansi | 7.0.0 | MIT |
 | wrappy | 1.0.2 | ISC |
-| ws | 8.23.0 | MIT |
+| ws | 8.23.4 | MIT |
 | xtend | 4.0.2 | MIT |
 | y18n | 4.0.3 | ISC |
 | y18n | 5.0.8 | ISC |

@@ -8,6 +8,7 @@ import { PageBack } from './PageBack';
 import { Mark, markFrame, type MarkName } from '../components/marks';
 import { useActiveTheme } from '../themes/store';
 import { useAuth } from '../auth/AuthContext';
+import { NotLegalAdvice } from '../components/NotLegalAdvice';
 import { SiteFooter } from '../components/SiteFooter';
 import { SignUpInviteBar } from '../components/SignUpInviteBar';
 import { SupportTheTeam } from '../components/SupportTheTeam';
@@ -216,11 +217,7 @@ export default function Privacy() {
         ))}
       </div>
 
-      <SiteFooter className="mt-12">
-        <p>{t('privacyPage.notLegal')}</p>
-      </SiteFooter>
-
-      <SupportTheTeam className="mt-12" />
+      <NotLegalAdvice />
 
       {!session && (
         <SignUpInviteBar
@@ -229,6 +226,9 @@ export default function Privacy() {
           joinLabel={t('privacyPage.joinCta')}
         />
       )}
+
+      <SiteFooter className="mt-12" />
+      <SupportTheTeam className="mt-12" />
     </div>
   );
 }

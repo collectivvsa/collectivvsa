@@ -1,11 +1,12 @@
 // The public page on what an employer can and cannot see when a worker uses the app. A sign-up bar is
 // shown only when no one is signed in on this page.
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import { PageBack } from './PageBack';
 import { Mark, type MarkName } from '../components/marks';
+import { NotLegalAdvice } from '../components/NotLegalAdvice';
 import { SiteFooter } from '../components/SiteFooter';
 import { SignUpInviteBar } from '../components/SignUpInviteBar';
+import { SupportTheTeam } from '../components/SupportTheTeam';
 import { withGlossary, withPageLinks } from '../components/ui';
 import { useAuth } from '../auth/AuthContext';
 import { OnThisPage } from '../components/OnThisPage';
@@ -107,6 +108,8 @@ export default function EmployerVisibility() {
         ))}
       </div>
 
+      <NotLegalAdvice />
+
       {!session && (
         <SignUpInviteBar
           heading={t('employerPage.ctaHeading')}
@@ -115,14 +118,8 @@ export default function EmployerVisibility() {
         />
       )}
 
-      <SiteFooter className="mt-12">
-        <p>{t('employerPage.notLegal')}</p>
-        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 font-mono text-[13px]">
-          <Link to="/privacy" className="text-teal underline underline-offset-2">
-            {t('employerPage.privacyLink')}
-          </Link>
-        </p>
-      </SiteFooter>
+      <SiteFooter className="mt-12" />
+      <SupportTheTeam className="mt-12" />
     </div>
   );
 }

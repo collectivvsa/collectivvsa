@@ -195,9 +195,9 @@ export interface RequestHour {
 
 export function fetchRequestLog(
   fetcher: Fetcher,
-  opts: { answer: RequestLogAnswer; operator: boolean; uptime: boolean; pageToken?: string | null },
+  opts: { answer: RequestLogAnswer; operator: boolean; uptime: boolean; from: string; pageToken?: string | null },
 ): Promise<RequestLogPage> {
-  const params = new URLSearchParams({ answer: opts.answer });
+  const params = new URLSearchParams({ answer: opts.answer, from: opts.from });
   if (opts.operator) params.set('operator', '1');
   if (opts.uptime) params.set('uptime', '1');
   if (opts.pageToken) params.set('pageToken', opts.pageToken);

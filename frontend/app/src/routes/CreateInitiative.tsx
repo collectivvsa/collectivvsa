@@ -469,17 +469,12 @@ export default function CreateInitiative() {
         {t('createInitiative.backCta')}
       </button>
 
-      <p className="font-mono text-[12px] uppercase tracking-wide text-teal mb-2">{t('app.name')}</p>
       <h1
-        className="font-display font-bold leading-[1.1] tracking-tight mb-3"
+        className="font-display font-bold leading-[1.1] tracking-tight mb-8"
         style={{ fontSize: 'clamp(24px, 4vw, 34px)' }}
       >
         {t('createInitiative.heading')}
       </h1>
-      <p className="text-[15.5px] leading-relaxed text-text/85 mb-8">
-        {t(inPerson ? 'createInitiative.introInPerson' : 'createInitiative.intro')}
-      </p>
-
       {ssoError && !notice && (
         <div role="alert" className="bg-danger-bg border border-red/40 text-danger-fg rounded-md px-4 py-3 mb-5 text-sm">
           {ssoError === 'domain_mismatch' && resumed?.method === 'sso_microsoft'

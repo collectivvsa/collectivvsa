@@ -681,11 +681,8 @@
       "source": "Free handouts on mapping the workplace, from Labor Notes: labornotes.org/secrets/handouts"
     }
   },
-  "privacyPage": {
-    "hosting": "CollectivvsA's servers and database are in the United States."
-  },
   "siteFooter": {
-    "madeBy": "CollectivvsA is made by CollectivvsA LLC in California."
+    "madeBy": "Made by CollectivvsA LLC in California. Servers and database in the United States."
   },
   "attestations": {
     "us": "I am located in the United States."

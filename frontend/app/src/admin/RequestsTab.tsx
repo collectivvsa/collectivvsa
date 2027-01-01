@@ -12,6 +12,7 @@ import { useAdminAuth } from './AdminAuthContext';
 import { scrollToSection } from './revealOnScreen';
 
 const FOLD_GAP_MS = 60_000;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type LogLine =
   | { kind: 'row'; row: RequestLogRow }
@@ -113,10 +114,19 @@ export function RequestsTab() {
 
   const log = useInfiniteQuery({
     queryKey: ['admin', 'request-log', answer, includeConsole, includeUptime],
-    queryFn: ({ pageParam }) =>
-      fetchRequestLog(adminFetch, { answer, operator: includeConsole, uptime: includeUptime, pageToken: pageParam }),
-    initialPageParam: null as string | null,
-    getNextPageParam: (last) => last.nextPageToken,
+    queryFn: async ({ pageParam }) => {
+      const from = pageParam?.from ?? new Date(Date.now() - WEEK_MS).toISOString();
+      const page = await fetchRequestLog(adminFetch, {
+        answer,
+        operator: includeConsole,
+        uptime: includeUptime,
+        from,
+        pageToken: pageParam?.token ?? null,
+      });
+      return { ...page, from };
+    },
+    initialPageParam: null as { from: string; token: string } | null,
+    getNextPageParam: (last) => (last.nextPageToken ? { from: last.from, token: last.nextPageToken } : null),
     retry: false,
   });
   const hours = useQuery({
@@ -192,7 +202,7 @@ export function RequestsTab() {
 
       {log.isLoading ? (
         <p className="text-muted text-sm">{t('admin.dashboard.loading')}</p>
-      ) : log.isError ? (
+      ) : !log.data ? (
         <p role="alert" className="text-danger-fg text-sm">
           {t('requestLog.readFailed')}
         </p>
@@ -232,6 +242,11 @@ export function RequestsTab() {
                 </tbody>
               </table>
             </div>
+          )}
+          {log.isError && (
+            <p role="alert" className="text-danger-fg text-sm">
+              {t('requestLog.readFailed')}
+            </p>
           )}
           {log.hasNextPage && (
             <div>

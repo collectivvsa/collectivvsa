@@ -10,6 +10,7 @@ import { createReadStream, existsSync, readdirSync, readFileSync, realpathSync }
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { serviceWorkerShipsOnlyProduction, thirdPartyNotices } from './scripts/third-party-notices.ts';
 import { withHead } from './scripts/page-heads.mjs';
+import { textOf, withText } from './scripts/page-text.mjs';
 import { builtCopy, countryFile, sharedFile } from './scripts/built-copy.mjs';
 import { PUBLIC_PAGES } from './src/routes/publicPages.mjs';
 
@@ -350,18 +351,24 @@ const firstFonts = (): PluginOption => ({
   },
 });
 
-// The front page's and the demo page's files get their own name and link preview (scripts/page-heads.mjs).
+// The front page's and the demo page's files get their own name and link preview (scripts/page-heads.mjs), and
+// their own words, for whoever reads them without JavaScript (scripts/page-text.mjs).
 const pageHeads = (): PluginOption => {
   let root = process.cwd();
+  let mode = 'production';
+  let text: Record<string, string> | undefined;
   return {
     name: 'cva-page-heads',
     apply: 'build',
     configResolved(config) {
       root = config.root;
+      mode = config.mode;
     },
     transformIndexHtml(html, ctx) {
       const page = PUBLIC_PAGES.find((p) => resolve(root, p.file) === resolve(ctx.filename));
-      return page ? withHead(html, page) : html;
+      if (!page) return html;
+      text ??= textOf(PUBLIC_PAGES.filter((p) => !p.file.startsWith('page-')).map((p) => p.path), mode);
+      return withText(withHead(html, page), text[page.path]!);
     },
   };
 };

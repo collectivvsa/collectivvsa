@@ -1,5 +1,6 @@
 // The demo page's entry point (collectivvsa.com/demo): it keeps the page's storage in memory, starts the
-// recorded group for the visitor's language, then mounts the same app as the member page, at /demo.
+// recorded group for the visitor's language, then mounts the same app as the member page, at /demo. Opened
+// at the hosting provider's address, it leaves for collectivvsa.com/demo.
 import './demo/isolate';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -18,6 +19,7 @@ import { installDemo } from './demo/install';
 import { DemoBar } from './demo/DemoBar';
 import { DemoMissNotice } from './demo/DemoMissNotice';
 import { installNotInDemoMessage } from './demo/notInDemoMessage';
+import { leaveForOwnAddress } from './lib/ownAddress';
 import { DEMO_FRONT_PATH, followLanguage, takeLanguageFromAddress, wayInFromAddress, type DemoFrontState } from './demo/demoLanguage';
 
 const front: DemoFrontState = { enterAs: wayInFromAddress() };
@@ -39,6 +41,7 @@ const draw = () =>
   );
 
 void (async () => {
+  if (leaveForOwnAddress('site')) return;
   await takeLanguageFromAddress();
   await startTranslations({ also: ['en'] });
   installNotInDemoMessage();
