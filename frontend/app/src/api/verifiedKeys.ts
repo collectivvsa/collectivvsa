@@ -1,6 +1,8 @@
 // The Verified chat key's calls, for the organizing team and the members it verified in person. Every key
 // is sent sealed so the server cannot open it.
 import type { Fetcher } from './client';
+import { noteRequests } from './groupKeys';
+import type { SecondHalfPublic } from '../crypto/secondHalf';
 
 type Copy = { epoch: number; sealedKey: string };
 
@@ -36,9 +38,9 @@ export function askForNextVerifiedKeyInAdvance(fetcher: Fetcher, initiativeId: s
 
 export function getVerifiedKeyAdvanceRequests(fetcher: Fetcher, initiativeId: string) {
   return fetcher<{
-    leadRequests: Array<{ handle: string; publicKey: string; roomEpoch: number; proof: string }>;
-    requests: Array<{ handle: string; publicKey: string; proofEpoch: number; proof: string }>;
-  }>(`/initiatives/${initiativeId}/verified-keys/advance-requests`);
+    leadRequests: Array<{ handle: string; publicKey: string; roomEpoch: number; proof: string; second?: SecondHalfPublic }>;
+    requests: Array<{ handle: string; publicKey: string; proofEpoch: number; proof: string; second?: SecondHalfPublic }>;
+  }>(`/initiatives/${initiativeId}/verified-keys/advance-requests`).then(noteRequests);
 }
 
 export function restartVerifiedKeyRequest(fetcher: Fetcher, initiativeId: string, body: Copy) {
@@ -63,7 +65,7 @@ export function askForVerifiedKeys(fetcher: Fetcher, initiativeId: string, body:
 
 export function getVerifiedKeyRequests(fetcher: Fetcher, initiativeId: string) {
   return fetcher<{
-    requests: Array<{ handle: string; publicKey: string; proofEpoch: number; proof: string }>;
-    leadRequests: Array<{ handle: string; publicKey: string; roomEpoch: number; proof: string }>;
-  }>(`/initiatives/${initiativeId}/verified-keys/requests`);
+    requests: Array<{ handle: string; publicKey: string; proofEpoch: number; proof: string; second?: SecondHalfPublic }>;
+    leadRequests: Array<{ handle: string; publicKey: string; roomEpoch: number; proof: string; second?: SecondHalfPublic }>;
+  }>(`/initiatives/${initiativeId}/verified-keys/requests`).then(noteRequests);
 }

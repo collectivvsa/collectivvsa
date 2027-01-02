@@ -11,7 +11,8 @@ import {
   redeemRecoveryLinkWithKeys,
   regenerateRecoveryCodeWithKey,
 } from '../api/participants';
-import { deriveFromPassword, deriveFromSecret, lockPrivateKey, unlockPrivateKey } from '../crypto/e2ee';
+import { deriveFromPassword, deriveFromSecret, lockPrivateKey, publicKeyOf, unlockPrivateKey } from '../crypto/e2ee';
+import { carrySecondHalf } from '../crypto/secondHalf';
 import { newKeys } from '../crypto/memberCredential';
 import { newRecoveryCode, parseRecoveryCode } from '../crypto/recoveryCode';
 
@@ -54,17 +55,20 @@ export async function recoverWithCode(code: string, newPassword: string): Promis
   const key = await unlockPrivateKey(begun.privateKeyByRecovery, fromCode.lockKey, 'recovery-code', true);
   const password = await deriveFromPassword(newPassword, begun.salt);
   const privateKeyByPassword = await lockPrivateKey(key, password.lockKey, 'password');
+  const second = await carrySecondHalf(begun.second, fromCode.secondLock, 'recovery-code', await publicKeyOf(key));
+  const secondByPassword = second ? await second.under(password.secondLock, 'password') : undefined;
   return withFreshSelector(async () => {
     const next = newRecoveryCode();
     const fromNext = await deriveFromSecret(next.secret, 'recovery-code');
     const body = {
       selector: parsed.selector,
       signIn: fromCode.signIn,
-      newPassword: { signIn: password.signIn, privateKeyByPassword },
+      newPassword: { signIn: password.signIn, privateKeyByPassword, ...(secondByPassword ? { secondByPassword } : {}) },
       newRecovery: {
         selector: next.selector,
         signIn: fromNext.signIn,
         privateKeyByRecovery: await lockPrivateKey(key, fromNext.lockKey, 'recovery-code'),
+        ...(second ? { secondByRecovery: await second.under(fromNext.secondLock, 'recovery-code') } : {}),
       },
     };
     const done = await sendTwiceIfLost(() => redeemRecoveryCodeKeepingKey(body));
@@ -78,10 +82,10 @@ export async function resetWithLink(token: string, newPassword: string): Promise
   requireNewPassword(newPassword);
   for (let attempt = 0; ; attempt += 1) {
     const { salt } = await beginRecoveryLink({ token });
-    const { signIn, lockKey } = await deriveFromPassword(newPassword, salt);
+    const derived = await deriveFromPassword(newPassword, salt);
     try {
       return await withFreshSelector(async () => {
-        const fresh = await newKeys({ salt, signIn, lockKey });
+        const fresh = await newKeys({ salt, ...derived });
         const done = await redeemRecoveryLinkWithKeys({ token, credential: fresh.body });
         return { ...done, recoveryCode: fresh.recoveryCode };
       });
@@ -112,8 +116,10 @@ export async function newCodeFromSettings(fetcher: Fetcher, initiativeId: string
   const keys = await getMyKeys(fetcher, initiativeId);
   const derived = await deriveFromPassword(password, keys.passwordSalt);
   let key: CryptoKey;
+  let second: Awaited<ReturnType<typeof carrySecondHalf>>;
   try {
     key = await unlockPrivateKey(keys.privateKeyByPassword, derived.lockKey, 'password', true);
+    second = await carrySecondHalf(keys.second, derived.secondLock, 'password', await publicKeyOf(key));
   } catch {
     throw new ApiError(403, PASSWORD_INCORRECT);
   }
@@ -126,6 +132,7 @@ export async function newCodeFromSettings(fetcher: Fetcher, initiativeId: string
         selector: next.selector,
         signIn: fromNext.signIn,
         privateKeyByRecovery: await lockPrivateKey(key, fromNext.lockKey, 'recovery-code'),
+        ...(second ? { secondByRecovery: await second.under(fromNext.secondLock, 'recovery-code') } : {}),
       },
     });
     return next.code;

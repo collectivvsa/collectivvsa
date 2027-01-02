@@ -28,11 +28,11 @@ export const SEALED_BOOKMARK_NAME_MAX = 465;
 
 export const SEALED_BLOCKLIST_LABEL_MAX = 465;
 
-export const OWN_SEALED_BOOKMARK_NAME = '^s1\\.[A-Za-z0-9_-]{16}\\.[A-Za-z0-9_-]{22,343}$';
+export const OWN_SEALED_BOOKMARK_NAME = '^s[12]\\.[A-Za-z0-9_-]{16}\\.[A-Za-z0-9_-]{22,343}$';
 
 export const SEALED_USERNAME_MAX = 273;
 
-export const SELF_SEALED_USERNAME = '^s1\\.[A-Za-z0-9_-]{16}\\.[A-Za-z0-9_-]{22,152}$';
+export const SELF_SEALED_USERNAME = '^s[12]\\.[A-Za-z0-9_-]{16}\\.[A-Za-z0-9_-]{22,152}$';
 
 export const SEALED_DOCUMENT_TITLE_MAX = 945;
 export const SEALED_DOCUMENT_BODY_MAX = 400_145;
@@ -40,7 +40,7 @@ export const SEALED_DOCUMENT_NOTE_MAX = 8_145;
 
 const SUGGESTION_ENVELOPE_JSON_MAX = 2 * SEALED_DOCUMENT_BODY_MAX + SEALED_DOCUMENT_NOTE_MAX + 20;
 export const SEALED_SUGGESTION_MAX =
-  't1.'.length + 9 + 1 + 16 + 1 + Math.ceil(((SUGGESTION_ENVELOPE_JSON_MAX + 16) * 4) / 3) + 4 + 2 * (200 + 120);
+  't1.'.length + 9 + 1 + 16 + 1 + Math.ceil(((SUGGESTION_ENVELOPE_JSON_MAX + 16) * 4) / 3) + 6 + 2 * (200 + 1451 + 120);
 export const SUGGESTION_BODY_LIMIT = 2 * 1024 * 1024;
 
 export const SEALED_MEETING_WHERE_MAX = 1_345;

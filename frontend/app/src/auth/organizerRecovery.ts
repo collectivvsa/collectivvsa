@@ -7,7 +7,8 @@ import {
   redeemOrganizerRecoveryLinkWithKeys,
 } from '../api/auth';
 import { getOrganizerKeys, regenerateOrganizerRecoveryCodeWithKey } from '../api/initiatives';
-import { deriveFromSecret, lockPrivateKey, unlockPrivateKey } from '../crypto/e2ee';
+import { deriveFromSecret, lockPrivateKey, publicKeyOf, unlockPrivateKey } from '../crypto/e2ee';
+import { carrySecondHalf } from '../crypto/secondHalf';
 import { newOrganizerKeys } from '../crypto/organizerCredential';
 import { newRecoveryCode, parseRecoveryCode } from '../crypto/recoveryCode';
 import { sendTwiceIfLost, withFreshSelector } from './memberRecovery';
@@ -51,12 +52,13 @@ export async function recoverOrganizerWithCode(code: string): Promise<OrganizerR
   if (kept && kept.signIn === fromCode.signIn) return sendKept(parsed.selector, kept);
   const begun = await beginOrganizerRecovery({ selector: parsed.selector, signIn: fromCode.signIn });
   const privateKey = await unlockPrivateKey(begun.privateKeyByRecovery, fromCode.lockKey, 'recovery-code', true);
+  const second = await carrySecondHalf(begun.second, fromCode.secondLock, 'recovery-code', await publicKeyOf(privateKey));
   return withFreshSelector(async () => {
-    const fresh = await newOrganizerKeys({ carry: { privateKey, publicKey: begun.publicKey } });
+    const fresh = await newOrganizerKeys({ carry: { privateKey, publicKey: begun.publicKey, second } });
     const body = {
       selector: parsed.selector,
       signIn: fromCode.signIn,
-      newKey: { signIn: fresh.body.signIn, privateKeyByKey: fresh.body.privateKeyByKey },
+      newKey: { signIn: fresh.body.signIn, privateKeyByKey: fresh.body.privateKeyByKey, ...(fresh.body.secondByKey ? { secondByKey: fresh.body.secondByKey } : {}) },
       newRecovery: fresh.body.recovery,
     };
     const pending = { signIn: fromCode.signIn, body, organizerKey: fresh.organizerKey, recoveryCode: fresh.recoveryCode };
@@ -96,8 +98,10 @@ export async function newOrganizerCodeFromSettings(fetcher: Fetcher, initiativeI
   const keys = await getOrganizerKeys(fetcher, initiativeId);
   const fromKey = await deriveFromSecret(organizerKey, 'organizer-key');
   let privateKey: CryptoKey;
+  let second: Awaited<ReturnType<typeof carrySecondHalf>>;
   try {
     privateKey = await unlockPrivateKey(keys.privateKeyByKey, fromKey.lockKey, 'organizer-key', true);
+    second = await carrySecondHalf(keys.second, fromKey.secondLock, 'organizer-key', await publicKeyOf(privateKey));
   } catch {
     throw new ApiError(403, ORGANIZER_KEY_INCORRECT);
   }
@@ -110,6 +114,7 @@ export async function newOrganizerCodeFromSettings(fetcher: Fetcher, initiativeI
         selector: next.selector,
         signIn: fromNext.signIn,
         privateKeyByRecovery: await lockPrivateKey(privateKey, fromNext.lockKey, 'recovery-code'),
+        ...(second ? { secondByRecovery: await second.under(fromNext.secondLock, 'recovery-code') } : {}),
       },
     });
     return next.code;

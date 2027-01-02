@@ -32,9 +32,8 @@ import {
   storeOwnCopies,
   waitingRequests,
 } from './repository.js';
+import { GRANT_BODY_LIMIT, hasSecondHalf, HANDED_OVER_MAX, nameSecondHalves, HANDED_OVER_PATTERN, OWN_COPY_PATTERN, RENEWAL_BODY_LIMIT } from '../secondKeys/repository.js';
 
-const HANDED_OVER = '^v2\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{43}$';
-const OWN = '^s1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$';
 const LOCKED = '^v1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$';
 const PROOF = '^[A-Za-z0-9_-]{43}$';
 
@@ -92,6 +91,7 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
         advanceRequest: await hasAdvanceRequest(app.db, me),
         renewalCopies: await myRenewalCopies(app.db, request.params.id, me),
         newestEpoch: newest,
+        ...((await hasSecondHalf(app.db, me)) ? { secondHalf: true } : {}),
       };
     },
   );
@@ -141,10 +141,10 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
       reply.code(409);
       return { error: 'renewal_not_due' };
     }
-    return { requests: await advanceRequestsForRenewal(app.db, initiativeId, me) };
+    return { requests: await nameSecondHalves(app.db, initiativeId, await advanceRequestsForRenewal(app.db, initiativeId, me), (r) => r.publicKey) };
   });
 
-  // A member's app stores its own copies, each in the own-copy form only that member's private key opens.
+  // A member's app stores its own copies, each in an own-copy form that only that member can open.
   app.put<{ Params: { id: string }; Body: { copies: Array<{ epoch: number; sealedKey: string }> } }>(
     '/initiatives/:id/group-keys/mine',
     {
@@ -162,7 +162,7 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
                 type: 'object',
                 required: ['epoch', 'sealedKey'],
                 additionalProperties: false,
-                properties: { epoch: { type: 'integer', minimum: 1 }, sealedKey: { type: 'string', pattern: OWN, maxLength: 512 } },
+                properties: { epoch: { type: 'integer', minimum: 1 }, sealedKey: { type: 'string', pattern: OWN_COPY_PATTERN, maxLength: 512 } },
               },
             },
           },
@@ -197,7 +197,7 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
           additionalProperties: false,
           properties: {
             inviteSecretLocked: { type: 'string', pattern: LOCKED, maxLength: 512 },
-            sealedKey: { type: 'string', pattern: OWN, maxLength: 512 },
+            sealedKey: { type: 'string', pattern: OWN_COPY_PATTERN, maxLength: 512 },
           },
         },
       },
@@ -231,7 +231,7 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
   }>(
     '/initiatives/:id/group-keys/epochs',
     {
-      bodyLimit: 2 * 1024 * 1024,
+      bodyLimit: RENEWAL_BODY_LIMIT,
       schema: {
         body: {
           type: 'object',
@@ -240,7 +240,7 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
           properties: {
             epoch: { type: 'integer', minimum: 2 },
             inviteSecretLocked: { type: 'string', pattern: LOCKED, maxLength: 512 },
-            sealedKey: { type: 'string', pattern: OWN, maxLength: 512 },
+            sealedKey: { type: 'string', pattern: OWN_COPY_PATTERN, maxLength: 512 },
             copies: {
               type: 'array',
               maxItems: 5000,
@@ -248,7 +248,7 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
                 type: 'object',
                 required: ['handle', 'sealedKey'],
                 additionalProperties: false,
-                properties: { handle: { type: 'string', minLength: 1, maxLength: 32 }, sealedKey: { type: 'string', pattern: HANDED_OVER, maxLength: 600 } },
+                properties: { handle: { type: 'string', minLength: 1, maxLength: 32 }, sealedKey: { type: 'string', pattern: HANDED_OVER_PATTERN, maxLength: HANDED_OVER_MAX } },
               },
             },
           },
@@ -291,7 +291,7 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
           properties: {
             epoch: { type: 'integer', minimum: 2 },
             inviteSecretLocked: { type: 'string', pattern: LOCKED, maxLength: 512 },
-            sealedKey: { type: 'string', pattern: OWN, maxLength: 512 },
+            sealedKey: { type: 'string', pattern: OWN_COPY_PATTERN, maxLength: 512 },
           },
         },
       },
@@ -344,7 +344,7 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
           type: 'object',
           required: ['proof', 'wordsLocked'],
           additionalProperties: false,
-          properties: { proof: { type: 'string', pattern: PROOF }, wordsLocked: { type: 'string', pattern: OWN, maxLength: 512 } },
+          properties: { proof: { type: 'string', pattern: PROOF }, wordsLocked: { type: 'string', pattern: OWN_COPY_PATTERN, maxLength: 512 } },
         },
       },
       preHandler: [requireAuth(config), writeRateLimit],
@@ -388,7 +388,8 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
     }
     const nextMarkInMs = msUntilNextRosterMark(keyRequestWindowMs(config));
     if (!(await hasStanding(app.db, initiativeId, me))) return { requests: [], nextMarkInMs };
-    return { requests: await waitingRequests(app.db, initiativeId, rosterVisibleAsOf(keyRequestWindowMs(config)), me), nextMarkInMs };
+    const waiting = await waitingRequests(app.db, initiativeId, rosterVisibleAsOf(keyRequestWindowMs(config)), me);
+    return { requests: await nameSecondHalves(app.db, initiativeId, waiting, (r) => r.publicKey), nextMarkInMs };
   });
 
   // A member's app holding an epoch grants a request, with copies in the tagged hand-over form, or refuses
@@ -399,6 +400,7 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
   }>(
     '/initiatives/:id/group-keys/requests/:rid',
     {
+      bodyLimit: GRANT_BODY_LIMIT,
       schema: {
         params: {
           type: 'object',
@@ -422,7 +424,7 @@ export async function registerGroupKeyRoutes(app: FastifyInstance, config: Confi
                 type: 'object',
                 required: ['epoch', 'sealedKey'],
                 additionalProperties: false,
-                properties: { epoch: { type: 'integer', minimum: 1 }, sealedKey: { type: 'string', pattern: HANDED_OVER, maxLength: 600 } },
+                properties: { epoch: { type: 'integer', minimum: 1 }, sealedKey: { type: 'string', pattern: HANDED_OVER_PATTERN, maxLength: HANDED_OVER_MAX } },
               },
             },
             more: { type: 'boolean' },

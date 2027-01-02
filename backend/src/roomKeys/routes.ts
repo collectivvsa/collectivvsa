@@ -32,9 +32,7 @@ import {
   storeOwnRoomCopies,
   waitingRoomRequests,
 } from './repository.js';
-
-const HANDED_OVER = '^v2\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{43}$';
-const OWN = '^s1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$';
+import { GRANT_BODY_LIMIT, HANDED_OVER_MAX, HANDED_OVER_PATTERN, nameSecondHalves, OWN_COPY_PATTERN } from '../secondKeys/repository.js';
 
 const copiesSchema = (pattern: string) => ({
   type: 'array',
@@ -44,7 +42,7 @@ const copiesSchema = (pattern: string) => ({
     type: 'object',
     required: ['epoch', 'sealedKey'],
     additionalProperties: false,
-    properties: { epoch: { type: 'integer', minimum: 1 }, sealedKey: { type: 'string', pattern, maxLength: 600 } },
+    properties: { epoch: { type: 'integer', minimum: 1 }, sealedKey: { type: 'string', pattern, maxLength: HANDED_OVER_MAX } },
   },
 });
 
@@ -140,7 +138,7 @@ export async function registerRoomKeyRoutes(app: FastifyInstance, config: Config
       reply.code(409);
       return { error: 'renewal_not_due' };
     }
-    return { requests: await roomAdvanceRequestsForRenewal(app.db, request.params.id, me) };
+    return { requests: await nameSecondHalves(app.db, request.params.id, await roomAdvanceRequestsForRenewal(app.db, request.params.id, me), (r) => r.publicKey) };
   });
 
   // The next room key, once due, with the maker's own copy and copies for the organizers who asked in
@@ -155,7 +153,7 @@ export async function registerRoomKeyRoutes(app: FastifyInstance, config: Config
           additionalProperties: false,
           properties: {
             epoch: { type: 'integer', minimum: 2 },
-            sealedKey: { type: 'string', pattern: OWN, maxLength: 512 },
+            sealedKey: { type: 'string', pattern: OWN_COPY_PATTERN, maxLength: 512 },
             copies: {
               type: 'array',
               maxItems: 1000,
@@ -163,7 +161,7 @@ export async function registerRoomKeyRoutes(app: FastifyInstance, config: Config
                 type: 'object',
                 required: ['handle', 'sealedKey'],
                 additionalProperties: false,
-                properties: { handle: { type: 'string', minLength: 1, maxLength: 32 }, sealedKey: { type: 'string', pattern: HANDED_OVER, maxLength: 600 } },
+                properties: { handle: { type: 'string', minLength: 1, maxLength: 32 }, sealedKey: { type: 'string', pattern: HANDED_OVER_PATTERN, maxLength: HANDED_OVER_MAX } },
               },
             },
           },
@@ -201,7 +199,7 @@ export async function registerRoomKeyRoutes(app: FastifyInstance, config: Config
           type: 'object',
           required: ['epoch', 'sealedKey'],
           additionalProperties: false,
-          properties: { epoch: { type: 'integer', minimum: 2 }, sealedKey: { type: 'string', pattern: OWN, maxLength: 512 } },
+          properties: { epoch: { type: 'integer', minimum: 2 }, sealedKey: { type: 'string', pattern: OWN_COPY_PATTERN, maxLength: 512 } },
         },
       },
       preHandler: [requireAuth(config), writeRateLimit],
@@ -259,7 +257,8 @@ export async function registerRoomKeyRoutes(app: FastifyInstance, config: Config
     const me = await leadOr403(request.auth, request.params.id, reply);
     if (!me) return { error: 'not_a_lead' };
     if (!(await holdsNewestLiveRoomEpoch(app.db, request.params.id, me))) return { requests: [] };
-    return { requests: await waitingRoomRequests(app.db, request.params.id, rosterVisibleAsOf(config.rosterVisibilityWindowMs), me) };
+    const waiting = await waitingRoomRequests(app.db, request.params.id, rosterVisibleAsOf(config.rosterVisibilityWindowMs), me);
+    return { requests: await nameSecondHalves(app.db, request.params.id, waiting, (r) => r.publicKey) };
   });
 
   // The room's first key, with the maker's own copy.
@@ -267,7 +266,7 @@ export async function registerRoomKeyRoutes(app: FastifyInstance, config: Config
     '/initiatives/:id/room-keys',
     {
       schema: {
-        body: { type: 'object', required: ['sealedKey'], additionalProperties: false, properties: { sealedKey: { type: 'string', pattern: OWN, maxLength: 512 } } },
+        body: { type: 'object', required: ['sealedKey'], additionalProperties: false, properties: { sealedKey: { type: 'string', pattern: OWN_COPY_PATTERN, maxLength: 512 } } },
       },
       preHandler: [requireAuth(config), writeRateLimit],
     },
@@ -307,7 +306,7 @@ export async function registerRoomKeyRoutes(app: FastifyInstance, config: Config
         reply.code(404);
         return { error: 'participant_not_found' };
       }
-      return { publicKey: target.publicKey };
+      return (await nameSecondHalves(app.db, request.params.id, [{ publicKey: target.publicKey }], (r) => r.publicKey))[0];
     },
   );
 
@@ -316,12 +315,13 @@ export async function registerRoomKeyRoutes(app: FastifyInstance, config: Config
   app.post<{ Params: { id: string }; Body: { handle: string; copies: Array<{ epoch: number; sealedKey: string }> } }>(
     '/initiatives/:id/room-keys/hand-overs',
     {
+      bodyLimit: GRANT_BODY_LIMIT,
       schema: {
         body: {
           type: 'object',
           required: ['handle', 'copies'],
           additionalProperties: false,
-          properties: { handle: { type: 'string', minLength: 1, maxLength: 32 }, copies: copiesSchema(HANDED_OVER) },
+          properties: { handle: { type: 'string', minLength: 1, maxLength: 32 }, copies: copiesSchema(HANDED_OVER_PATTERN) },
         },
       },
       preHandler: [requireAuth(config), writeRateLimit],
@@ -355,7 +355,7 @@ export async function registerRoomKeyRoutes(app: FastifyInstance, config: Config
     '/initiatives/:id/room-keys/mine',
     {
       schema: {
-        body: { type: 'object', required: ['copies'], additionalProperties: false, properties: { copies: copiesSchema(OWN) } },
+        body: { type: 'object', required: ['copies'], additionalProperties: false, properties: { copies: copiesSchema(OWN_COPY_PATTERN) } },
       },
       preHandler: [requireAuth(config), writeRateLimit],
     },

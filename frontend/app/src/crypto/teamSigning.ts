@@ -1,8 +1,9 @@
 // The signing key each person on the organizing team uses to sign the team keys they make: ECDSA P-256.
-// Its private half is locked in the browser under a key only that person's own key pair can compute.
+// Its private half is locked in the browser under a key only that person's own keys can compute.
 import { b64urlDecode, b64urlEncode, randomBytes, utf8 } from './bytes';
 import { exportPublicKey } from './e2ee';
 import { ownSealingKey } from './knownKeys';
+import { ownCopyKey, ownCopyKeyFor } from './secondHalf';
 
 const ECDSA = { name: 'ECDSA', namedCurve: 'P-256' } as const;
 const SIGN = { name: 'ECDSA', hash: 'SHA-256' } as const;
@@ -30,12 +31,12 @@ export async function lockSigningKey(
   initiativeId: string,
 ): Promise<string> {
   const what = lockLabel(initiativeId, ownPublicKey, signPublicKey);
-  const key = await ownSealingKey(ownPrivateKey, ownPublicKey, what);
+  const { form, key } = await ownCopyKey(ownPrivateKey, ownPublicKey, what, () => ownSealingKey(ownPrivateKey, ownPublicKey, what));
   const raw = new Uint8Array(await crypto.subtle.exportKey('pkcs8', signPrivate));
   try {
     const iv = randomBytes(12);
     const locked = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: what }, key, raw));
-    return `k1.${b64urlEncode(iv)}.${b64urlEncode(locked)}`;
+    return `k${form}.${b64urlEncode(iv)}.${b64urlEncode(locked)}`;
   } finally {
     raw.fill(0);
   }
@@ -49,9 +50,9 @@ export async function unlockSigningKey(
   initiativeId: string,
 ): Promise<SigningKey> {
   const [version, iv, body, extra] = locked.split('.');
-  if (version !== 'k1' || !iv || !body || extra !== undefined) throw new Error('not a signing key of your own');
+  if (!/^k[12]$/.test(version!) || !iv || !body || extra !== undefined) throw new Error('not a signing key of your own');
   const what = lockLabel(initiativeId, ownPublicKey, signPublicKey);
-  const key = await ownSealingKey(ownPrivateKey, ownPublicKey, what);
+  const key = await ownCopyKeyFor(version![1]!, ownPrivateKey, ownPublicKey, what, () => ownSealingKey(ownPrivateKey, ownPublicKey, what));
   const raw = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64urlDecode(iv), additionalData: what }, key, b64urlDecode(body)));
   try {
     return { publicKey: signPublicKey, privateKey: await crypto.subtle.importKey('pkcs8', raw, ECDSA, false, ['sign']) };

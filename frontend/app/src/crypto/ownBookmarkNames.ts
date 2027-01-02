@@ -5,10 +5,11 @@ import { b64urlDecode, b64urlEncode, randomBytes, utf8 } from './bytes';
 import { padded, unpadded } from './padding';
 import { heldSession, subscribeGroupKeys } from './groupKeyStore';
 import { ownSealingKey } from './knownKeys';
+import { ownCopyKey, ownCopyKeyFor } from './secondHalf';
 import { heldPrivateKey, heldPublicKey } from './memberKeys';
 import type { TextChannel } from './postText';
 
-export const OWN_SEALED_BOOKMARK_NAME = /^s1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22,343}$/;
+export const OWN_SEALED_BOOKMARK_NAME = /^s[12]\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22,343}$/;
 const NAME_MAX_BYTES = 80 * 3;
 
 export interface OwnPair {
@@ -20,14 +21,14 @@ export interface OwnPair {
 const label = (initiativeId: string, ownPublicKey: string, postId: string, channel: TextChannel, history = false) =>
   utf8(`cva own bookmark name v1${history ? ' history' : ''}|${initiativeId}|${ownPublicKey}|${channel}|${postId}`);
 
-// AES-256-GCM under a key only the maker's private key can compute, with the name padded to the longest a
-// name can be.
+// AES-256-GCM under a key only the maker can compute, from their private key or their second half, with
+// the name padded to the longest a name can be.
 export async function sealOwnBookmarkName(name: string, own: OwnPair, initiativeId: string, postId: string, channel: TextChannel, opts: { history?: true } = {}): Promise<string> {
   const what = label(initiativeId, own.publicKey, postId, channel, opts.history === true);
-  const key = await ownSealingKey(own.privateKey, own.publicKey, what);
+  const { form, key } = await ownCopyKey(own.privateKey, own.publicKey, what, () => ownSealingKey(own.privateKey, own.publicKey, what));
   const iv = randomBytes(12);
   const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: what }, key, padded(utf8(name), NAME_MAX_BYTES)));
-  return `s1.${b64urlEncode(iv)}.${b64urlEncode(sealed)}`;
+  return `s${form}.${b64urlEncode(iv)}.${b64urlEncode(sealed)}`;
 }
 
 export async function openOwnBookmarkName(sealed: string, own: OwnPair, initiativeId: string, postId: string, channel: TextChannel, opts: { history?: true } = {}): Promise<string | null> {
@@ -35,7 +36,7 @@ export async function openOwnBookmarkName(sealed: string, own: OwnPair, initiati
   const [, iv, body] = sealed.split('.');
   try {
     const what = label(initiativeId, own.publicKey, postId, channel, opts.history === true);
-    const key = await ownSealingKey(own.privateKey, own.publicKey, what);
+    const key = await ownCopyKeyFor(sealed[1]!, own.privateKey, own.publicKey, what, () => ownSealingKey(own.privateKey, own.publicKey, what));
     const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64urlDecode(iv!), additionalData: what }, key, b64urlDecode(body!));
     const name = unpadded(new Uint8Array(plain));
     return name ? new TextDecoder('utf-8', { fatal: true }).decode(name) : null;

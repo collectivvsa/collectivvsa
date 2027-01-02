@@ -69,6 +69,7 @@ import { configureIpHashKey } from './lib/hashClientIp.js';
 import { registerGroupKeyRoutes } from './groupKeys/routes.js';
 import { registerRoomKeyRoutes } from './roomKeys/routes.js';
 import { registerKnownKeyRoutes } from './knownKeys/routes.js';
+import { registerSecondKeyRoutes } from './secondKeys/routes.js';
 import { registerVerifiedKeyRoutes } from './verifiedKeys/routes.js';
 import { registerTeamKeyRoutes } from './teamKeys/routes.js';
 import { registerHistoryRoutes } from './history/routes.js';
@@ -81,6 +82,7 @@ import { registerHistoryDoneRoutes } from './history/doneRoutes.js';
 import { registerOwnBookmarkHistoryRoutes } from './history/ownBookmarkRoutes.js';
 import { registerOwnLabelHistoryRoutes } from './history/ownLabelRoutes.js';
 import { registerBlocklistLabelHistoryRoutes } from './history/blocklistLabelRoutes.js';
+import { KEY_FORM_SQLSTATES, KeyFormRefused } from './secondKeys/repository.js';
 
 export const INPUT_REFUSED_BY_DATABASE = new Set(['22P02', '22021', '22003', '22007', '22008', '22001']);
 
@@ -128,6 +130,12 @@ export async function buildApp(config: Config, options: BuildAppOptions = {}): P
     if (typeof pgCode === 'string' && INPUT_REFUSED_BY_DATABASE.has(pgCode)) {
       request.log.warn({ err: error, pgCode }, 'malformed_input_reached_database');
       reply.code(400).send({ error: 'invalid_input' });
+      return;
+    }
+    // A key copy in a form this member has moved on from, or a second half left behind: refused whole, with its code.
+    const keyForm = error instanceof KeyFormRefused ? error.code : typeof pgCode === 'string' ? KEY_FORM_SQLSTATES.get(pgCode) : undefined;
+    if (keyForm) {
+      reply.code(409).send({ error: keyForm });
       return;
     }
     const statusCode =
@@ -266,6 +274,7 @@ export async function buildApp(config: Config, options: BuildAppOptions = {}): P
   await registerGroupKeyRoutes(app, config);
   await registerRoomKeyRoutes(app, config);
   await registerKnownKeyRoutes(app, config);
+  await registerSecondKeyRoutes(app, config);
   await registerVerifiedKeyRoutes(app, config);
   await registerTeamKeyRoutes(app, config);
   registerSealedSinceCheck(app, config);

@@ -8,9 +8,10 @@ import { memberParticipantId } from '../auth/memberSeat.js';
 import { rateLimit } from '../lib/rateLimitHook.js';
 import { WRITE_LIMITS } from '../lib/rateLimits.js';
 import { isLeadRow, liveRoomEpochs } from '../roomKeys/repository.js';
-import { confirmMemberKey, keyConfirmations, makeTeamEpoch, ownSigningKey, setSigningKey, teamEpochs, teamKeyDue, teamKeyUnopenable, teamSigners, type KeyConfirmation, type NewTeamEpoch } from './repository.js';
+import { addTeamSecondHalf, confirmMemberKey, everyLeadHasSecondHalf, keyConfirmations, makeTeamEpoch, ownSigningKey, setSigningKey, teamEpochs, teamKeyDue, teamKeyUnopenable, teamSigners, type KeyConfirmation, type NewTeamEpoch } from './repository.js';
 import { keyFingerprint } from '../posts/sealedText.js';
 import { setTeamCanWrite } from './canWrite.js';
+import { secondHalfSchema } from '../secondKeys/repository.js';
 
 const writeStateSchema = {
   body: {
@@ -49,7 +50,7 @@ const signingKeySchema = {
     properties: {
       publicKey: { type: 'string', pattern: B64 },
       replaces: { type: ['string', 'null'], pattern: B64 },
-      privateLocked: { type: 'string', pattern: '^k1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$', maxLength: 1000 },
+      privateLocked: { type: 'string', pattern: '^k[12]\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$', maxLength: 1000 },
     },
   },
 };
@@ -87,7 +88,9 @@ export async function registerTeamKeyRoutes(app: FastifyInstance, config: Config
       epochs: all.map((e) => ({
         epoch: e.epoch, publicKey: e.publicKey, verifyKey: e.verifyKey, roomEpoch: e.roomEpoch, groupEpoch: e.groupEpoch,
         groupTag: e.groupTag, signature: e.signature, makerSignature: e.makerSignature, ...(lead ? { sealedPrivate: e.sealedPrivate } : {}),
+        ...(e.second ? { second: { kemPublicKey: e.second.kemPublicKey, signature: e.second.signature, ...(lead ? { sealed: e.second.sealed } : {}) } } : {}),
       })),
+      ...((await everyLeadHasSecondHalf(app.db, initiativeId)) ? { readsBoth: true } : {}),
       signers: await teamSigners(app.db, initiativeId),
       ...(lead ? { mySigningKey: await ownSigningKey(app.db, me) } : {}),
       confirmations: await keyConfirmations(app.db, initiativeId, app.keyManager),
@@ -117,6 +120,33 @@ export async function registerTeamKeyRoutes(app: FastifyInstance, config: Config
       }
       reply.code(201);
       return { epoch: request.body.epoch };
+    },
+  );
+
+  // An app on the organizing team adds the ML-KEM half to an epoch that has none.
+  app.post<{ Params: { id: string; epoch: number }; Body: { kemPublicKey: string; signature: string; sealed: string } }>(
+    '/initiatives/:id/team-keys/:epoch/second-half',
+    {
+      schema: {
+        params: { type: 'object', required: ['id', 'epoch'], properties: { id: { type: 'string' }, epoch: { type: 'integer', minimum: 1, maximum: 1_000_000_000 } } },
+        body: {
+          type: 'object',
+          required: ['kemPublicKey', 'signature', 'sealed'],
+          additionalProperties: false,
+          properties: { ...secondHalfSchema.properties, sealed: { type: 'string', pattern: '^r2\\.[A-Za-z0-9_-]{16}\\.[A-Za-z0-9_-]{150}$' } },
+        },
+      },
+      preHandler: [requireAuth(config), writeRateLimit],
+    },
+    async (request, reply) => {
+      const me = await memberParticipantId(app.db, request.auth, request.params.id);
+      const outcome = me ? await addTeamSecondHalf(app.db, request.params.id, me, request.params.epoch, request.body) : 'not_a_lead';
+      if (outcome !== 'added') {
+        reply.code(outcome === 'not_a_lead' ? 403 : outcome === 'no_epoch' ? 404 : 409);
+        return { error: outcome === 'exists' ? 'second_half_exists' : outcome === 'not_signed' ? 'second_half_not_signed' : outcome };
+      }
+      reply.code(201);
+      return { epoch: request.params.epoch };
     },
   );
 

@@ -35,9 +35,8 @@ import {
   waitingVerifiedRequests,
 } from './repository.js';
 import { ownRoomEpochs } from '../roomKeys/repository.js';
+import { GRANT_BODY_LIMIT, HANDED_OVER_MAX, HANDED_OVER_PATTERN, nameSecondHalves, OWN_COPY_PATTERN, RENEWAL_BODY_LIMIT } from '../secondKeys/repository.js';
 
-const HANDED_OVER = '^v2\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{43}$';
-const OWN = '^s1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$';
 const copiesSchema = (pattern: string) => ({
   type: 'array',
   minItems: 1,
@@ -46,7 +45,7 @@ const copiesSchema = (pattern: string) => ({
     type: 'object',
     required: ['epoch', 'sealedKey'],
     additionalProperties: false,
-    properties: { epoch: { type: 'integer', minimum: 1 }, sealedKey: { type: 'string', pattern, maxLength: 600 } },
+    properties: { epoch: { type: 'integer', minimum: 1 }, sealedKey: { type: 'string', pattern, maxLength: HANDED_OVER_MAX } },
   },
 });
 const nextSchema = {
@@ -54,7 +53,7 @@ const nextSchema = {
     type: 'object',
     required: ['epoch', 'sealedKey'],
     additionalProperties: false,
-    properties: { epoch: { type: 'integer', minimum: 2 }, sealedKey: { type: 'string', pattern: OWN, maxLength: 512 } },
+    properties: { epoch: { type: 'integer', minimum: 2 }, sealedKey: { type: 'string', pattern: OWN_COPY_PATTERN, maxLength: 512 } },
   },
 };
 
@@ -196,8 +195,8 @@ export async function registerVerifiedKeyRoutes(app: FastifyInstance, config: Co
     }
     const dekRef = await contentDekRef(app.db, initiativeId);
     return {
-      leadRequests: await leadVerifiedAdvanceRequestsForRenewal(app.db, initiativeId, who.me),
-      requests: dekRef ? await memberVerifiedAdvanceRequests(app.db, km, initiativeId, dekRef) : [],
+      leadRequests: await nameSecondHalves(app.db, initiativeId, await leadVerifiedAdvanceRequestsForRenewal(app.db, initiativeId, who.me), (r) => r.publicKey),
+      requests: await nameSecondHalves(app.db, initiativeId, dekRef ? await memberVerifiedAdvanceRequests(app.db, km, initiativeId, dekRef) : [], (r) => r.publicKey),
     };
   });
 
@@ -205,7 +204,7 @@ export async function registerVerifiedKeyRoutes(app: FastifyInstance, config: Co
   app.post<{ Params: { id: string }; Body: { sealedKey: string } }>(
     '/initiatives/:id/verified-keys',
     {
-      schema: { body: { type: 'object', required: ['sealedKey'], additionalProperties: false, properties: { sealedKey: { type: 'string', pattern: OWN, maxLength: 512 } } } },
+      schema: { body: { type: 'object', required: ['sealedKey'], additionalProperties: false, properties: { sealedKey: { type: 'string', pattern: OWN_COPY_PATTERN, maxLength: 512 } } } },
       preHandler: [requireAuth(config), writeRateLimit],
     },
     async (request, reply) => {
@@ -241,13 +240,13 @@ export async function registerVerifiedKeyRoutes(app: FastifyInstance, config: Co
                 type: 'object',
                 required: ['handle', 'sealedKey'],
                 additionalProperties: false,
-                properties: { handle: { type: 'string', minLength: 1, maxLength: 32 }, sealedKey: { type: 'string', pattern: HANDED_OVER, maxLength: 600 } },
+                properties: { handle: { type: 'string', minLength: 1, maxLength: 32 }, sealedKey: { type: 'string', pattern: HANDED_OVER_PATTERN, maxLength: HANDED_OVER_MAX } },
               },
             },
           },
         },
       },
-      bodyLimit: 2 * 1024 * 1024,
+      bodyLimit: RENEWAL_BODY_LIMIT,
       preHandler: [requireAuth(config), writeRateLimit],
     },
     async (request, reply) => {
@@ -350,12 +349,13 @@ export async function registerVerifiedKeyRoutes(app: FastifyInstance, config: Co
   app.post<{ Params: { id: string }; Body: { handle: string; copies: Copy[] } }>(
     '/initiatives/:id/verified-keys/hand-overs',
     {
+      bodyLimit: GRANT_BODY_LIMIT,
       schema: {
         body: {
           type: 'object',
           required: ['handle', 'copies'],
           additionalProperties: false,
-          properties: { handle: { type: 'string', minLength: 1, maxLength: 32 }, copies: copiesSchema(HANDED_OVER) },
+          properties: { handle: { type: 'string', minLength: 1, maxLength: 32 }, copies: copiesSchema(HANDED_OVER_PATTERN) },
         },
       },
       preHandler: [requireAuth(config), writeRateLimit],
@@ -446,7 +446,7 @@ export async function registerVerifiedKeyRoutes(app: FastifyInstance, config: Co
   app.put<{ Params: { id: string }; Body: { copies: Copy[] } }>(
     '/initiatives/:id/verified-keys/mine',
     {
-      schema: { body: { type: 'object', required: ['copies'], additionalProperties: false, properties: { copies: copiesSchema(OWN) } } },
+      schema: { body: { type: 'object', required: ['copies'], additionalProperties: false, properties: { copies: copiesSchema(OWN_COPY_PATTERN) } } },
       preHandler: [requireAuth(config), writeRateLimit],
     },
     async (request, reply) => {
@@ -572,8 +572,8 @@ export async function registerVerifiedKeyRoutes(app: FastifyInstance, config: Co
     const live = await liveVerifiedEpochs(app.db, initiativeId);
     const newest = live.at(-1)!;
     return {
-      requests: await waitingVerifiedRequests(app.db, km, initiativeId, dekRef, asOf, live),
-      leadRequests: await waitingLeadRequests(app.db, initiativeId, newest, asOf),
+      requests: await nameSecondHalves(app.db, initiativeId, await waitingVerifiedRequests(app.db, km, initiativeId, dekRef, asOf, live), (r) => r.publicKey),
+      leadRequests: await nameSecondHalves(app.db, initiativeId, await waitingLeadRequests(app.db, initiativeId, newest, asOf), (r) => r.publicKey),
     };
   });
 }

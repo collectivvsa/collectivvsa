@@ -28,6 +28,7 @@ import {
   openOwnGroupKey,
   openOwnWords,
 } from './groupKeys';
+import { secondHalfHeld, SecondHalfMissingError } from './secondHalf';
 import { checkInviteProof, inviteLockText, inviteProof, inviteProofKey, inviteSecretFromText, inviteSecretText, lockTextSaysCreatedSealed, newInviteSecret } from './inviteWords';
 
 interface Held {
@@ -142,11 +143,12 @@ export async function loadGroupKeys(
   const mine = epoch;
   const already = held && held.initiativeId === params.initiativeId && held.subjectId === params.subjectId ? held.heldThrough : null;
   const state = await getGroupKeys(fetcher, params.initiativeId, already);
+  if (state.secondHalf && !secondHalfHeld(params.privateKey)) throw new SecondHalfMissingError();
   const before = held && held.initiativeId === params.initiativeId && held.subjectId === params.subjectId ? held : null;
   const keys = new Map<number, CryptoKey>(before?.keys ?? []);
   for (const grant of state.grants) {
     try {
-      if (grant.sealedKey.startsWith('s1.') && !keys.has(grant.epoch)) {
+      if (/^s[12]\./.test(grant.sealedKey) && !keys.has(grant.epoch)) {
         keys.set(grant.epoch, await openOwnGroupKey(grant.sealedKey, params.privateKey, params.publicKey, params.initiativeId, grant.epoch));
       }
     } catch {

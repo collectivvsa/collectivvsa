@@ -19,11 +19,11 @@ export async function reopenMemberKey(
   const startedIn = memberKeysEpoch();
   if (params.role === 'organizer') {
     const keys = await getOrganizerKeys(fetcher, params.initiativeId);
-    const { lockKey } = await deriveFromSecret(params.secret, 'organizer-key');
+    const { lockKey, secondLock } = await deriveFromSecret(params.secret, 'organizer-key');
     try {
       await holdAfterSignIn({
-        initiativeId: params.initiativeId, subjectId: params.subjectId, lockKey, purpose: 'organizer-key',
-        keys: { publicKey: keys.publicKey, privateKey: keys.privateKeyByKey }, startedIn,
+        initiativeId: params.initiativeId, subjectId: params.subjectId, lockKey, secondLock, purpose: 'organizer-key',
+        keys: { publicKey: keys.publicKey, privateKey: keys.privateKeyByKey, second: keys.second }, startedIn,
       });
     } catch {
       throw new ApiError(403, 'organizer_key_incorrect');
@@ -31,11 +31,11 @@ export async function reopenMemberKey(
     return;
   }
   const keys = await getMyKeys(fetcher, params.initiativeId);
-  const { lockKey } = await deriveFromPassword(params.secret, keys.passwordSalt);
+  const { lockKey, secondLock } = await deriveFromPassword(params.secret, keys.passwordSalt);
   try {
     await holdAfterSignIn({
-      initiativeId: params.initiativeId, subjectId: params.subjectId, lockKey, purpose: 'password',
-      keys: { publicKey: keys.publicKey, privateKey: keys.privateKeyByPassword }, startedIn,
+      initiativeId: params.initiativeId, subjectId: params.subjectId, lockKey, secondLock, purpose: 'password',
+      keys: { publicKey: keys.publicKey, privateKey: keys.privateKeyByPassword, second: keys.second }, startedIn,
     });
   } catch {
     throw new ApiError(403, PASSWORD_INCORRECT);

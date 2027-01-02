@@ -84,8 +84,8 @@ export interface CreatedInitiativeResult {
 export interface AccessTokenResult {
   accessToken: string;
   unlockSecret?: string;
-  keys?: { publicKey: string; privateKeyByPassword: string };
-  organizerKeys?: { publicKey: string; privateKeyByKey: string };
+  keys?: { publicKey: string; privateKeyByPassword: string; second?: NamedSecondHalf };
+  organizerKeys?: { publicKey: string; privateKeyByKey: string; second?: NamedSecondHalf };
 }
 
 // What a member's browser sends to set up its credential: a sign-in value, the salt, the public key, and
@@ -95,14 +95,24 @@ export interface MemberKeysBody {
   salt: string;
   publicKey: string;
   privateKeyByPassword: string;
-  recovery: { selector: string; signIn: string; privateKeyByRecovery: string };
+  recovery: RecoveryKeysBody;
+  second?: SecondHalfPublic;
+  secondByPassword?: string;
+}
+export interface RecoveryKeysBody {
+  selector: string;
+  signIn: string;
+  privateKeyByRecovery: string;
+  secondByRecovery?: string;
 }
 
 export interface OrganizerKeysBody {
   signIn: string;
   publicKey: string;
   privateKeyByKey: string;
-  recovery: { selector: string; signIn: string; privateKeyByRecovery: string };
+  recovery: RecoveryKeysBody;
+  second?: SecondHalfPublic;
+  secondByKey?: string;
 }
 
 export interface EmailStartResult {
@@ -145,6 +155,7 @@ export interface NotifyChannels {
 }
 
 import type { Copy } from '../i18n/copyTypes';
+import type { NamedSecondHalf, SecondHalfPublic } from '../crypto/secondHalf';
 
 // The Data tab: each value is a display string the server prepared, the real value only where the viewer
 // may read it. A sealed value opens only in the viewer's browser.

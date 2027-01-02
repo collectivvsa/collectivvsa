@@ -1,6 +1,12 @@
 // The group key's calls. Every key sent is sealed or locked in a member's browser so the server cannot
 // open it, and an ask for the key carries a proof made from the invite words.
 import type { Fetcher } from './client';
+import { noteSecondHalves, type SecondHalfPublic } from '../crypto/secondHalf';
+
+export function noteRequests<T extends { requests?: Array<{ publicKey: string; second?: SecondHalfPublic }> | null; leadRequests?: Array<{ publicKey: string; second?: SecondHalfPublic }> | null }>(answer: T): T {
+  noteSecondHalves([...(answer?.requests ?? []), ...(answer?.leadRequests ?? [])]);
+  return answer;
+}
 
 export interface GroupKeyAnswer {
   decision: 'grant' | 'refuse';
@@ -8,6 +14,7 @@ export interface GroupKeyAnswer {
 }
 
 export interface GroupKeyState {
+  secondHalf?: true;
   epochs: Array<{ epoch: number; inviteSecretLocked: string }>;
   grants: Array<{ epoch: number; sealedKey: string }>;
   request: {
@@ -41,7 +48,7 @@ export function askForNextGroupKeyInAdvance(fetcher: Fetcher, initiativeId: stri
 }
 
 export function getGroupKeyAdvanceRequests(fetcher: Fetcher, initiativeId: string) {
-  return fetcher<{ requests: Array<{ handle: string; publicKey: string; proof: string }> }>(`/initiatives/${initiativeId}/group-keys/advance-requests`);
+  return fetcher<{ requests: Array<{ handle: string; publicKey: string; proof: string; second?: SecondHalfPublic }> }>(`/initiatives/${initiativeId}/group-keys/advance-requests`).then(noteRequests);
 }
 
 export function getGroupKeys(fetcher: Fetcher, initiativeId: string, since?: number | null) {
@@ -71,7 +78,7 @@ export async function storeOwnGroupKeyCopies(fetcher: Fetcher, initiativeId: str
 }
 
 export function getGroupKeyRequests(fetcher: Fetcher, initiativeId: string) {
-  return fetcher<{ requests: Array<{ id: string; publicKey: string; proof: string; lacks?: number[] }>; nextMarkInMs?: number | null }>(`/initiatives/${initiativeId}/group-keys/requests`);
+  return fetcher<{ requests: Array<{ id: string; publicKey: string; proof: string; lacks?: number[]; second?: SecondHalfPublic }>; nextMarkInMs?: number | null }>(`/initiatives/${initiativeId}/group-keys/requests`).then(noteRequests);
 }
 
 // A member's app answers an ask by handing over the keys sealed to the asker's public key, or refuses it.

@@ -6,6 +6,7 @@ import argon2 from 'argon2';
 import type { Config } from '../config.js';
 import { RECOVERY_ALPHABET } from './recoveryCode.js';
 import { usernameHashOf } from '../participants/username.js';
+import { sealedSecondSchema, secondHalfSchema, type SecondHalfGiven } from '../secondKeys/repository.js';
 
 const B64URL = '[A-Za-z0-9_-]';
 
@@ -20,7 +21,15 @@ export interface MemberKeys {
   salt: string;
   publicKey: string;
   privateKeyByPassword: string;
-  recovery: { selector: string; signIn: string; privateKeyByRecovery: string };
+  recovery: RecoveryKeys;
+  second?: SecondHalfGiven;
+  secondByPassword?: string;
+}
+export interface RecoveryKeys {
+  selector: string;
+  signIn: string;
+  privateKeyByRecovery: string;
+  secondByRecovery?: string;
 }
 
 export const memberKeysSchema = {
@@ -40,8 +49,11 @@ export const memberKeysSchema = {
         selector: { type: 'string', pattern: RECOVERY_SELECTOR_PATTERN },
         signIn: { type: 'string', pattern: SIGN_IN_PATTERN },
         privateKeyByRecovery: { type: 'string', pattern: LOCKED_KEY_PATTERN },
+        secondByRecovery: sealedSecondSchema,
       },
     },
+    second: secondHalfSchema,
+    secondByPassword: sealedSecondSchema,
   },
 } as const;
 
@@ -51,7 +63,9 @@ export interface OrganizerKeys {
   signIn: string;
   publicKey: string;
   privateKeyByKey: string;
-  recovery: { selector: string; signIn: string; privateKeyByRecovery: string };
+  recovery: RecoveryKeys;
+  second?: SecondHalfGiven;
+  secondByKey?: string;
 }
 
 export const organizerKeysSchema = {
@@ -63,6 +77,8 @@ export const organizerKeysSchema = {
     publicKey: { type: 'string', pattern: PUBLIC_KEY_PATTERN },
     privateKeyByKey: { type: 'string', pattern: LOCKED_KEY_PATTERN },
     recovery: memberKeysSchema.properties.recovery,
+    second: secondHalfSchema,
+    secondByKey: sealedSecondSchema,
   },
 } as const;
 

@@ -17,6 +17,7 @@ import { newestTeamEpoch } from '../teamKeys/repository.js';
 import { MAX_TEAM_MESSAGE, MEETING_WHERE_MAX } from '../noShortcuts/routes.js';
 import { sealedLengthFor } from './routes.js';
 import { answerLink, answerLinkKey } from '../participants/answerLink.js';
+import { nameSecondHalves } from '../secondKeys/repository.js';
 
 type Queryable = Pool | PoolClient;
 interface Keys {
@@ -49,7 +50,7 @@ const keyedThread = (links: number) => `m.member_link = any($${links}::text[])`;
 const TEAM_PAGE = 200;
 const BATCH = 25;
 const INNER_MAX = sealedLengthFor(MAX_TEAM_MESSAGE);
-const ENVELOPE_MAX = 4 * INNER_MAX;
+const ENVELOPE_MAX = 4 * INNER_MAX + 3000;
 
 type Cursor = { createdAt: string; id: string };
 
@@ -124,7 +125,7 @@ export async function plainTeamMessagesForHistory(
     });
   }
   const last = page.at(-1);
-  return { items, next: last && page.length === TEAM_PAGE ? { createdAt: last.created_at_us, id: last.id } : null };
+  return { items: await nameSecondHalves(db, initiativeId, items, (r) => r.memberPublicKey ?? ''), next: last && page.length === TEAM_PAGE ? { createdAt: last.created_at_us, id: last.id } : null };
 }
 
 async function sealableTeamMessages(db: Queryable, initiativeId: string, km: Keys, before: string | null): Promise<number> {

@@ -166,7 +166,7 @@ export function bookmarkRecord(b: Json, participant: boolean): DataRecord {
   const name = String(b.name ?? '');
   const global = b.scope === 'global';
   const nameField = b.nameSealed === true
-    ? !global && name.startsWith('s1.')
+    ? !global && /^s[12]\./.test(name)
       ? openable(enc(hiddenFromYou('data.inv.field.name', 'data.inv.fieldNote.sealed-on-your-device-to-your-own-key-so'), 1), { form: 'own-bookmark', sealed: name, postId: b.postId, channel })
       : openable(enc(hiddenFromYou('data.inv.field.name', sealedNote(audience)), 1), { form: 'text', sealed: name, purpose: 'bookmark-name', channel, binding: { author: '', parent: '', place: b.postId } })
     : enc(visible('data.inv.field.name', name), 1);

@@ -2,6 +2,7 @@
 // and team messages written before sealed messages went on, and sends each back sealed with the digest of
 // what it read.
 import type { Fetcher } from './client';
+import { noteSecondHalves, type SecondHalfPublic } from '../crypto/secondHalf';
 
 export type HistoryPostKind = 'message' | 'poll' | 'closed-poll' | 'room-meeting';
 export interface HistoryItem {
@@ -94,6 +95,7 @@ export interface HistoryTeamMessage {
   thread: string;
   author: string;
   memberPublicKey: string;
+  second?: SecondHalfPublic;
   text: string;
   where: string | null;
   createdAt: string;
@@ -108,7 +110,10 @@ export function getHistoryTeam(fetcher: Fetcher, initiativeId: string, before: s
     query.set('afterAt', after.createdAt);
     query.set('afterId', after.id);
   }
-  return fetcher<{ items: HistoryTeamMessage[]; next: HistoryTeamCursor | null; remaining?: number }>(`/initiatives/${initiativeId}/history/team?${query.toString()}`);
+  return fetcher<{ items: HistoryTeamMessage[]; next: HistoryTeamCursor | null; remaining?: number }>(`/initiatives/${initiativeId}/history/team?${query.toString()}`).then((page) => {
+    noteSecondHalves((page?.items ?? []).map((m) => ({ publicKey: m.memberPublicKey, second: m.second })));
+    return page;
+  });
 }
 
 export function sealHistoryTeam(fetcher: Fetcher, initiativeId: string, items: SealedTeamItem[]) {
@@ -122,6 +127,7 @@ export interface HistorySuggestion {
   documentTitleSealed: string;
   writerHandle: string;
   writerPublicKey: string;
+  second?: SecondHalfPublic;
   proposed: string;
   base: string | null;
   note: string | null;
@@ -132,7 +138,10 @@ export type FrankedPart = { inner: string; frankingTag: string; frankingKey: str
 export interface SealedSuggestionItem { id: string; digest: string; suggestionSealed: string; proposal: FrankedPart; base: FrankedPart; note?: FrankedPart }
 
 export function getHistorySuggestions(fetcher: Fetcher, initiativeId: string, before: string) {
-  return fetcher<{ items: HistorySuggestion[] }>(`/initiatives/${initiativeId}/history/suggestions?before=${encodeURIComponent(before)}`);
+  return fetcher<{ items: HistorySuggestion[] }>(`/initiatives/${initiativeId}/history/suggestions?before=${encodeURIComponent(before)}`).then((page) => {
+    noteSecondHalves((page?.items ?? []).map((s) => ({ publicKey: s.writerPublicKey, second: s.second })));
+    return page;
+  });
 }
 
 // Marks the history as sealed. The server checks that nothing plain is left first, and afterwards accepts

@@ -6,6 +6,8 @@ import { apiFetch, type Fetcher } from './client';
 import { keepMovedWindow, type MovedWindowMark } from './windowedPages';
 import { usernameHash } from '../crypto/usernameHash';
 import { sealedNameBody } from './sealedNameBody';
+import type { NamedSecondHalf } from '../crypto/secondHalf';
+import type { RecoveryKeysBody } from './types';
 import type {
   MembersWallPage,
   MembersWallResult,
@@ -162,14 +164,14 @@ export async function requestRecoveryLink(params: { initiativeId: string; userna
 // the browser.
 
 export function beginRecoveryWithKey(params: { selector: string; signIn: string }) {
-  return apiFetch<{ salt: string; privateKeyByRecovery: string }>('/auth/participant/recover/begin', { body: params });
+  return apiFetch<{ salt: string; privateKeyByRecovery: string; second?: NamedSecondHalf }>('/auth/participant/recover/begin', { body: params });
 }
 
 export function redeemRecoveryCodeKeepingKey(params: {
   selector: string;
   signIn: string;
-  newPassword: { signIn: string; privateKeyByPassword: string };
-  newRecovery: { selector: string; signIn: string; privateKeyByRecovery: string };
+  newPassword: { signIn: string; privateKeyByPassword: string; secondByPassword?: string };
+  newRecovery: RecoveryKeysBody;
 }) {
   return apiFetch<{ initiativeId: string; username: string | null }>('/auth/participant/recover', { body: params });
 }
@@ -184,13 +186,13 @@ export function redeemRecoveryLinkWithKeys(params: { token: string; credential: 
 
 // The member's own locked private key, public key and password salt, opened only in their browser.
 export function getMyKeys(fetcher: Fetcher, initiativeId: string) {
-  return fetcher<{ passwordSalt: string; publicKey: string; privateKeyByPassword: string }>(`/initiatives/${initiativeId}/me/keys`);
+  return fetcher<{ passwordSalt: string; publicKey: string; privateKeyByPassword: string; second?: NamedSecondHalf }>(`/initiatives/${initiativeId}/me/keys`);
 }
 
 export function regenerateRecoveryCodeWithKey(
   fetcher: Fetcher,
   initiativeId: string,
-  body: { signIn: string; recovery: { selector: string; signIn: string; privateKeyByRecovery: string } },
+  body: { signIn: string; recovery: RecoveryKeysBody },
 ) {
   return fetcher<{ ok: true }>(`/initiatives/${initiativeId}/recovery-code`, { body });
 }

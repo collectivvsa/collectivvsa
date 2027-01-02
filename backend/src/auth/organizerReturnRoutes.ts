@@ -36,6 +36,7 @@ import {
   LOGIN_LIMITS,
   WRITE_LIMITS,
 } from '../lib/rateLimits.js';
+import { ownSecondHalfOfCredential, sealedSecondSchema } from '../secondKeys/repository.js';
 
 const keySchema = {
   initiativeId: { type: 'string', minLength: 1, maxLength: 32 },
@@ -66,6 +67,7 @@ const createSchema = {
           signIn: { type: 'string', pattern: SIGN_IN_PATTERN },
           salt: { type: 'string', pattern: SALT_PATTERN },
           privateKeyByPassword: { type: 'string', pattern: LOCKED_KEY_PATTERN },
+          secondByPassword: sealedSecondSchema,
         },
       },
       method: { type: 'string', enum: ['work', 'contact', 'key'] },
@@ -149,7 +151,8 @@ export async function registerOrganizerReturnRoutes(app: FastifyInstance, config
       }
       const status = await readReturnStatus(app.db, match, app.keyManager);
       const keys = !match.hasMemberLogin ? await findRetiredOrganizerKeys(app.db, match.credentialId) : null;
-      return { ...status, ...(keys ? { keys } : {}) };
+      const second = keys ? await ownSecondHalfOfCredential(app.db, match.credentialId, 'key') : null;
+      return { ...status, ...(keys ? { keys: { ...keys, ...(second ? { second } : {}) } } : {}) };
     },
   );
 
@@ -163,7 +166,7 @@ export async function registerOrganizerReturnRoutes(app: FastifyInstance, config
       username?: string;
       usernameHash?: string;
       usernameSelf?: string;
-      pending?: { signIn: string; salt: string; privateKeyByPassword?: string };
+      pending?: { signIn: string; salt: string; privateKeyByPassword?: string; secondByPassword?: string };
     };
   }>(
     '/auth/organizer/return',
@@ -204,7 +207,7 @@ export async function registerOrganizerReturnRoutes(app: FastifyInstance, config
         username,
         usernameSelf: request.body.usernameSelf ?? null,
         passwordHash,
-        pendingKey: { salt: pending.salt, privateKeyByPassword: pending.privateKeyByPassword ?? null },
+        pendingKey: { salt: pending.salt, privateKeyByPassword: pending.privateKeyByPassword ?? null, secondByPassword: pending.secondByPassword },
         expectedSalt: (hash) => passwordSaltFor(config, initiativeId, hash),
       });
       if (!outcome.ok) {

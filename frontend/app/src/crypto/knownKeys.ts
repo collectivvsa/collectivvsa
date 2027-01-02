@@ -6,6 +6,7 @@ import { ApiError, type Fetcher } from '../api/client';
 import { getKnownKeys, putKnownKeys } from '../api/knownKeys';
 import { b64urlDecode, b64urlEncode, randomBytes, utf8 } from './bytes';
 import { bucketFor } from './padding';
+import { ownCopyKey, ownCopyKeyFor, SecondHalfMissingError } from './secondHalf';
 
 const MEMORY_SMALLEST = 1024;
 const MEMORY_MOST = Math.floor(((400_000 - 's1.'.length - 16 - 1) * 3) / 4) - 16;
@@ -79,7 +80,7 @@ export async function ownSealingKey(privateKey: CryptoKey, ownPublicKey: string,
 // shows only a size range, not how many handles it holds.
 export async function lockKnownKeys(memory: Readonly<KnownMemory>, privateKey: CryptoKey, ownPublicKey: string, initiativeId: string): Promise<string> {
   const what = label(initiativeId, ownPublicKey);
-  const key = await ownSealingKey(privateKey, ownPublicKey, what);
+  const { form, key } = await ownCopyKey(privateKey, ownPublicKey, what, () => ownSealingKey(privateKey, ownPublicKey, what));
   const iv = randomBytes(12);
   const body = utf8(JSON.stringify({
     v: 1,
@@ -91,14 +92,14 @@ export async function lockKnownKeys(memory: Readonly<KnownMemory>, privateKey: C
   const filled = new Uint8Array(size).fill(0x20);
   filled.set(body, 0);
   const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: what }, key, filled));
-  return `s1.${b64urlEncode(iv)}.${b64urlEncode(sealed)}`;
+  return `s${form}.${b64urlEncode(iv)}.${b64urlEncode(sealed)}`;
 }
 
 export async function openKnownKeys(locked: string, privateKey: CryptoKey, ownPublicKey: string, initiativeId: string): Promise<KnownMemory> {
   const [version, iv, body, extra] = locked.split('.');
-  if (version !== 's1' || !iv || !body || extra !== undefined) throw new Error('not a memory of your own');
+  if (!/^s[12]$/.test(version!) || !iv || !body || extra !== undefined) throw new Error('not a memory of your own');
   const what = label(initiativeId, ownPublicKey);
-  const key = await ownSealingKey(privateKey, ownPublicKey, what);
+  const key = await ownCopyKeyFor(version![1]!, privateKey, ownPublicKey, what, () => ownSealingKey(privateKey, ownPublicKey, what));
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64urlDecode(iv), additionalData: what }, key, b64urlDecode(body));
   const parsed = JSON.parse(new TextDecoder().decode(plain)) as { v: number; h: Array<[string, string, string[], number?]>; s?: Array<[string, string]>; d?: number };
   if (parsed.v !== 1 || !Array.isArray(parsed.h)) throw new Error('unknown memory');
@@ -122,7 +123,8 @@ export interface MemberKeys {
   publicKey: string;
 }
 
-// Fetches and opens the memory. When there is none, or it does not open, an empty one is started.
+// Fetches and opens the memory. When there is none, or it does not open, an empty one is started. An app
+// that lacks the member's second half starts none: it asks for the password first.
 export async function loadKnownKeys(fetcher: Fetcher, params: MemberKeys): Promise<void> {
   fetcher = boundToSession(fetcher);
   const mine = generation;
@@ -131,7 +133,8 @@ export async function loadKnownKeys(fetcher: Fetcher, params: MemberKeys): Promi
   if (locked) {
     try {
       memory = await openKnownKeys(locked, params.privateKey, params.publicKey, params.initiativeId);
-    } catch {
+    } catch (err) {
+      if (err instanceof SecondHalfMissingError) throw err;
     }
   }
   if (mine !== generation) return;

@@ -12,7 +12,8 @@ import { useAuth } from '../../auth/AuthContext';
 import { decodeTokenClaims } from '../../api/accessTokenClaims';
 import { ApiError, describeError } from '../../api/client';
 import { accountHasKey, reopenMemberKey, reopenSecretFrom } from '../../auth/reopenKey';
-import { heldPrivateKey, heldPublicKey } from '../../crypto/memberKeys';
+import { dropKeyWithoutSecondHalf, heldPrivateKey, heldPublicKey } from '../../crypto/memberKeys';
+import { SecondHalfMissingError } from '../../crypto/secondHalf';
 import {
   askWithHeldWords,
   askWithWords,
@@ -156,7 +157,12 @@ export function GroupKeySync({ initiativeId, onOpenSettings }: { initiativeId: s
         if (carried) dropPendingInviteWords(initiativeId);
         setExpectedAt(loaded.request === 'waiting' ? expectedArrival(loaded.visibleInMs, Date.now()) : null);
         setView(loaded.request === 'waiting' ? 'waiting' : loaded.request === 'refused' ? 'refused' : 'words');
-      } catch {
+      } catch (err) {
+        if (err instanceof SecondHalfMissingError && !cancelled) {
+          await dropKeyWithoutSecondHalf(privateKey);
+          if (!cancelled) setView('password');
+          return;
+        }
       }
     };
     void attempt();

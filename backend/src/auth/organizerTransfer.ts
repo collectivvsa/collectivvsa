@@ -4,9 +4,10 @@
 import type { Pool, PoolClient } from 'pg';
 import { hashSignIn, type OrganizerKeys } from './e2eeCredential.js';
 import { claimReissue, RECLAIM_WINDOW_MS, type ClaimOutcome } from './organizerKeyReissue.js';
-import { REFRESH_ROTATION_LOCK_NS, revokeAllForSubject } from './session.js';
+import { REFRESH_ROTATION_LOCK_NS, revokeAllForSubject, takeSubjectLock } from './session.js';
 import { forgetRecoveryRequestsForSubject } from './recoveryRequests.js';
 import { answerSeat, seatLink, type AnswerKeyManager } from '../participants/answerLink.js';
+import { keepSecondHalf, promotePendingSecondHalf, type SecondHalfGiven } from '../secondKeys/repository.js';
 
 export const RECLAIM_COOLDOWN_MS = 60 * 1000;
 
@@ -38,13 +39,25 @@ export async function lockInitiativeForTransfer(client: PoolClient, initiativeId
   return rows[0] !== undefined && !rows[0].closing;
 }
 
+export async function lockSittingOrganizer(client: PoolClient, initiativeId: string): Promise<void> {
+  const { rows } = await client.query<{ id: string }>('select id from organizer_credentials where initiative_id = $1 and revoked_at is null', [initiativeId]);
+  if (rows[0]) await takeSubjectLock(client, 'organizer', rows[0].id);
+}
+
 export interface MintedOrganizerSecrets {
   organizerKey: string | null;
   keyHash: string;
   recoveryCode: string | null;
   recoverySelector: string;
   recoveryVerifierHash: string;
-  browserMade?: { publicKey: string; privateKeyByKey: string; privateKeyByRecovery: string } | null;
+  browserMade?: {
+    publicKey: string;
+    privateKeyByKey: string;
+    privateKeyByRecovery: string;
+    second: SecondHalfGiven | null;
+    secondByKey: string | undefined;
+    secondByRecovery: string | undefined;
+  } | null;
 }
 
 export async function organizerSecretsFromBrowser(credential: OrganizerKeys): Promise<MintedOrganizerSecrets> {
@@ -58,6 +71,9 @@ export async function organizerSecretsFromBrowser(credential: OrganizerKeys): Pr
       publicKey: credential.publicKey,
       privateKeyByKey: credential.privateKeyByKey,
       privateKeyByRecovery: credential.recovery.privateKeyByRecovery,
+      second: credential.second ?? null,
+      secondByKey: credential.secondByKey,
+      secondByRecovery: credential.recovery.secondByRecovery,
     },
   };
 }
@@ -122,6 +138,7 @@ export async function demoteSittingOrganizer(
   const formerOrganizerId = formerRows[0]?.id ?? null;
 
   if (formerOrganizerId && memberPasswordHash !== null) {
+    await promotePendingSecondHalf(client, formerOrganizerId);
     await revokeAllForSubject(client, 'participant', formerOrganizerId);
   }
 
@@ -328,6 +345,9 @@ export async function promoteAndReissueCredential(
       secrets.browserMade?.privateKeyByRecovery ?? null,
     ],
   );
+  await keepSecondHalf(client, { participantId: incomingParticipantId, initiativeId }, secrets.browserMade?.second ?? null, {
+    key: secrets.browserMade?.secondByKey, keyRecovery: secrets.browserMade?.secondByRecovery,
+  });
 
   await revokeAllForSubject(client, 'organizer', retired[0].id);
 
@@ -355,6 +375,7 @@ export async function transferOrganizerToClaimant(
       await client.query('rollback');
       return { ok: false, reason: 'closing' };
     }
+    await lockSittingOrganizer(client, initiativeId);
 
     const claimed = await claimReissue(client, initiativeId, claimantParticipantId);
     if (!claimed.ok) {
@@ -424,6 +445,7 @@ export async function remintOrganizerKeyForClaimant(
       [initiativeId],
     );
     const held = holdRows[0]?.held ?? false;
+    await lockSittingOrganizer(client, initiativeId);
 
     const { rows: claimRows } = await client.query<{
       id: string;
@@ -546,6 +568,9 @@ export async function remintOrganizerKeyForClaimant(
       await client.query('rollback');
       return { ok: false, reason: 'no_live_credential' };
     }
+    await keepSecondHalf(client, { participantId: claimantParticipantId, initiativeId }, secrets.browserMade?.second ?? null, {
+      key: secrets.browserMade?.secondByKey, keyRecovery: secrets.browserMade?.secondByRecovery,
+    });
 
     await revokeAllForSubject(client, 'organizer', swapped[0].id);
 

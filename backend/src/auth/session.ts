@@ -351,9 +351,7 @@ export async function withSubjectRevocationLock<T>(
   const client = await pool.connect();
   try {
     await client.query('begin');
-    await client.query(`select pg_advisory_xact_lock(${REFRESH_ROTATION_LOCK_NS}, hashtext($1))`, [
-      `${role}:${subjectId}`,
-    ]);
+    await takeSubjectLock(client, role, subjectId);
     const result = await work(client);
     await client.query('commit');
     return result;
@@ -363,6 +361,11 @@ export async function withSubjectRevocationLock<T>(
   } finally {
     client.release();
   }
+}
+
+// The one lock every sign-in, refresh, recovery and change of keys of one person takes, held until the transaction ends.
+export async function takeSubjectLock(client: PoolClient, role: SubjectRole, subjectId: string): Promise<void> {
+  await client.query(`select pg_advisory_xact_lock(${REFRESH_ROTATION_LOCK_NS}, hashtext($1))`, [`${role}:${subjectId}`]);
 }
 
 export function unlockOf(session: Pick<IssuedSession, 'unlockSecret'>): { unlockSecret?: string } {

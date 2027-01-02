@@ -353,6 +353,9 @@ frontend build also writes the licence texts of everything it bundles next to th
 | @fontsource/ibm-plex-sans | 5.3.0 | OFL-1.1 |
 | @fontsource/kalam | 5.3.0 | OFL-1.1 |
 | @fontsource/space-grotesk | 5.3.0 | OFL-1.1 |
+| @noble/curves | 2.5.0 | MIT |
+| @noble/hashes | 2.5.0 | MIT |
+| @noble/post-quantum | 0.8.0 | MIT |
 | @tanstack/query-core | 5.101.2 | MIT |
 | @tanstack/react-query | 5.101.2 | MIT |
 | @types/emscripten | 1.41.5 | MIT |

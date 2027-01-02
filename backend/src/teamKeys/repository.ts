@@ -4,6 +4,7 @@
 import { createPublicKey, verify } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { liveRoomEpochs, ownRoomEpochs } from '../roomKeys/repository.js';
+import { secondHalfSignatureChecks } from '../secondKeys/repository.js';
 
 type Queryable = Pool | PoolClient;
 const LEAD = `(p.is_organizer or p.co_organizer_state = 'accepted')`;
@@ -19,17 +20,56 @@ export interface TeamEpochRow {
   signature: string | null;
   makerSignature: string | null;
   renewDueAt: Date | null;
+  second: { kemPublicKey: string; signature: string; sealed: string } | null;
 }
 
 export async function teamEpochs(db: Queryable, initiativeId: string): Promise<TeamEpochRow[]> {
   const { rows } = await db.query<{
     epoch: number; public_key: string; verify_key: string; sealed_private: string; room_epoch: number; group_epoch: number; group_tag: string;
     signature: string | null; maker_signature: string | null; renew_due_at: Date | null;
+    kem_public_key: string | null; kem_signature: string | null; kem_sealed_private: string | null;
   }>('select * from team_key_epochs where initiative_id = $1 order by epoch', [initiativeId]);
   return rows.map((r) => ({
     epoch: r.epoch, publicKey: r.public_key, verifyKey: r.verify_key, sealedPrivate: r.sealed_private, roomEpoch: r.room_epoch,
     groupEpoch: r.group_epoch, groupTag: r.group_tag, signature: r.signature, makerSignature: r.maker_signature, renewDueAt: r.renew_due_at,
+    second: r.kem_public_key && r.kem_signature && r.kem_sealed_private
+      ? { kemPublicKey: r.kem_public_key, signature: r.kem_signature, sealed: r.kem_sealed_private }
+      : null,
   }));
+}
+
+// Members' apps lock a message to the team with both kinds of key once everyone on the team has moved, so nobody on it is
+// sent something their app cannot open.
+export async function everyLeadHasSecondHalf(db: Queryable, initiativeId: string): Promise<boolean> {
+  const { rows } = await db.query<{ left: number }>(
+    `select count(*)::int as left from participants p
+      where p.initiative_id = $1 and (p.is_organizer or p.co_organizer_state = 'accepted')
+        and not exists (select 1 from member_second_keys s where s.participant_id = p.id and s.public_key = p.public_key)`,
+    [initiativeId],
+  );
+  return rows[0]?.left === 0;
+}
+
+// Added once to an epoch that has none, by an app on the organizing team, signed by that epoch's own key.
+export async function addTeamSecondHalf(
+  pool: Pool, initiativeId: string, participantId: string, epoch: number, second: { kemPublicKey: string; signature: string; sealed: string },
+): Promise<'added' | 'not_a_lead' | 'no_epoch' | 'exists' | 'not_signed'> {
+  const { rows } = await pool.query<{ public_key: string | null }>(
+    `select (select t.public_key from team_key_epochs t where t.initiative_id = $1 and t.epoch = $2) as public_key
+       from participants p where p.id = $3 and p.initiative_id = $1 and (p.is_organizer or p.co_organizer_state = 'accepted')`,
+    [initiativeId, epoch, participantId],
+  );
+  const row = rows[0];
+  if (!row) return 'not_a_lead';
+  if (!row.public_key) return 'no_epoch';
+  if (!secondHalfSignatureChecks(row.public_key, second)) return 'not_signed';
+  const { rowCount } = await pool.query(
+    `update team_key_epochs t set kem_public_key = $3, kem_signature = $4, kem_sealed_private = $5
+      where t.initiative_id = $1 and t.epoch = $2 and t.kem_public_key is null and t.public_key = $6
+        and exists (select 1 from participants p where p.id = $7 and p.initiative_id = $1 and (p.is_organizer or p.co_organizer_state = 'accepted'))`,
+    [initiativeId, epoch, second.kemPublicKey, second.signature, second.sealed, row.public_key, participantId],
+  );
+  return rowCount ? 'added' : 'exists';
 }
 
 // The people a member's app may take a team key from: the organizer and accepted co-organizers who have a

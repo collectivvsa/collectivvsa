@@ -222,13 +222,15 @@ function othersMarkerField(label: Copy, note: Copy): DataField {
 }
 interface GroupSealed {
   passwords: boolean;
+  secondHalves: boolean;
 }
 async function groupSealed(db: Pool, initiativeId: string): Promise<GroupSealed> {
-  const { rows } = await db.query<{ passwords: boolean }>(
-    `select not exists (select 1 from participants where initiative_id = $1 and ${PLAIN_PASSWORD_HASH('password_hash')}) as passwords`,
+  const { rows } = await db.query<{ passwords: boolean; second_halves: boolean }>(
+    `select not exists (select 1 from participants where initiative_id = $1 and ${PLAIN_PASSWORD_HASH('password_hash')}) as passwords,
+            exists (select 1 from member_second_keys where initiative_id = $1) as second_halves`,
     [initiativeId],
   );
-  return { passwords: rows[0]?.passwords ?? false };
+  return { passwords: rows[0]?.passwords ?? false, secondHalves: rows[0]?.second_halves ?? false };
 }
 function passwordField(label: Copy, note: Copy, sealed: boolean): DataField {
   const field = oneWay(label, note);
@@ -1111,13 +1113,14 @@ async function pageParticipants(
     });
   }
   const offset = decOffset(opts.cursor);
-  const { rows } = await db.query<{ handle: string; username_enc: Buffer | null; avatar_enc: Buffer | null; emblem_enc: Buffer | null; can_post: boolean; operator_muted: boolean; operator_mute_ref: string | null; co_organizer_revoked_unseen: boolean; identity_notice_dismissed_at: Date | null; recovery_selector: string | null; recovery_code_acknowledged: boolean; bucket: string; is_organizer: boolean; co_organizer_state: string; has_identity_digest: boolean; former_organizer_at: Date | null; confirmed: boolean; organizing_meta_enc: Buffer | null; display_settings_enc: Buffer | null; public_key: string | null; password_salt: string | null; locked_by_password: boolean; locked_by_recovery: boolean; locked_by_organizer_key: boolean; has_username_sealed: boolean; has_username_self: boolean; has_username_hash: boolean; has_username_digest: boolean; username_sealed: Buffer | null; username_hash_enc: Buffer | null; sign_public_key: string | null; has_sign_locked: boolean; has_key_confirmed: boolean; team_can_write_enc: Buffer | null; }>(
+  const { rows } = await db.query<{ handle: string; username_enc: Buffer | null; avatar_enc: Buffer | null; emblem_enc: Buffer | null; can_post: boolean; operator_muted: boolean; operator_mute_ref: string | null; co_organizer_revoked_unseen: boolean; identity_notice_dismissed_at: Date | null; recovery_selector: string | null; recovery_code_acknowledged: boolean; bucket: string; is_organizer: boolean; co_organizer_state: string; has_identity_digest: boolean; former_organizer_at: Date | null; confirmed: boolean; organizing_meta_enc: Buffer | null; display_settings_enc: Buffer | null; public_key: string | null; password_salt: string | null; locked_by_password: boolean; locked_by_recovery: boolean; locked_by_organizer_key: boolean; has_second_half: boolean; has_username_sealed: boolean; has_username_self: boolean; has_username_hash: boolean; has_username_digest: boolean; username_sealed: Buffer | null; username_hash_enc: Buffer | null; sign_public_key: string | null; has_sign_locked: boolean; has_key_confirmed: boolean; team_can_write_enc: Buffer | null; }>(
     `select handle, username_enc, avatar_enc, emblem_enc, can_post, operator_muted, operator_mute_ref, is_organizer, co_organizer_state, co_organizer_revoked_unseen,
             identity_notice_dismissed_at, confirmed, organizing_meta_enc, display_settings_enc, public_key, password_salt,
             (private_key_by_password is not null) as locked_by_password,
             (private_key_by_recovery is not null) as locked_by_recovery,
             exists (select 1 from organizer_credentials oc
                      where oc.participant_id = participants.id and oc.revoked_at is null and oc.private_key_by_key is not null) as locked_by_organizer_key,
+            exists (select 1 from member_second_keys s where s.participant_id = participants.id and s.public_key = participants.public_key) as has_second_half,
             (username_sealed is not null) as has_username_sealed, (username_self is not null) as has_username_self,
             (username_hash_enc is not null) as has_username_hash, (username_digest is not null) as has_username_digest,
             username_sealed, username_hash_enc, sign_public_key, (sign_private_locked is not null) as has_sign_locked,
@@ -1154,7 +1157,7 @@ async function pageParticipants(
         displayFields: row.is_organizer ? ownDisplayFields(await decryptDisplaySettings(decryptContent, row.display_settings_enc)) : othersDisplayFields(),
         keyFields: row.is_organizer
           ? ownKeyFields(row, true, await ownNameOpening(row, decryptContent), await ownCanWrite(row, decryptContent))
-          : othersKeyFields(true, row.username_enc === null ? await ownNameOpening(row, decryptContent) : null),
+          : othersKeyFields(sealed.secondHalves, true, row.username_enc === null ? await ownNameOpening(row, decryptContent) : null),
         handle: row.handle,
         is_organizer: row.is_organizer,
         co_organizer_state: row.co_organizer_state,
@@ -1242,7 +1245,7 @@ async function buildParticipantsCategory(
     display_settings_enc: Buffer | null;
     public_key: string | null;
     password_salt: string | null;
-    locked_by_password: boolean; locked_by_recovery: boolean; locked_by_organizer_key: boolean;
+    locked_by_password: boolean; locked_by_recovery: boolean; locked_by_organizer_key: boolean; has_second_half: boolean;
     has_username_sealed: boolean; has_username_self: boolean; has_username_hash: boolean; has_username_digest: boolean;
     username_sealed: Buffer | null; username_hash_enc: Buffer | null;
     sign_public_key: string | null; has_sign_locked: boolean; has_key_confirmed: boolean; team_can_write_enc: Buffer | null;
@@ -1256,6 +1259,7 @@ async function buildParticipantsCategory(
             (private_key_by_recovery is not null) as locked_by_recovery,
             exists (select 1 from organizer_credentials oc
                      where oc.participant_id = participants.id and oc.revoked_at is null and oc.private_key_by_key is not null) as locked_by_organizer_key,
+            exists (select 1 from member_second_keys s where s.participant_id = participants.id and s.public_key = participants.public_key) as has_second_half,
             public_key, password_salt,
             (username_sealed is not null) as has_username_sealed, (username_self is not null) as has_username_self,
             (username_hash_enc is not null) as has_username_hash, (username_digest is not null) as has_username_digest,
@@ -1715,12 +1719,14 @@ function othersDisplayFields(): DataField[] {
   return DISPLAY_LABELS.map((label) => enc(hiddenFromYou(label, 'data.inv.fieldNote.their-own-choice-stored-and-shown-only-to'), 1));
 }
 
-// A member's end-to-end keys: their public key, which members' apps are served, and their private key,
-// which reaches the server only after their device locks it with their password, recovery code or
+// A member's end-to-end keys: their public keys, which members' apps are served, and their private keys,
+// which reach the server only after their device locks them with their password, recovery code or
 // organizer key. Other members' records show the same generic rows for everyone.
 const KEYS_LABEL = 'data.inv.field.end-to-end-keys';
 const PUBLIC_KEY_LABEL = 'data.inv.field.public-key';
 const SALT_LABEL = 'data.inv.field.random-value-used-with-the-password';
+const SECOND_PUBLIC_LABEL = 'data.inv.field.second-public-key';
+const SECOND_LOCKED_LABEL = 'data.inv.field.second-private-key-locked';
 const SESSION_UNLOCK_LABEL = 'data.inv.field.session-unlock-values';
 // A display name can be held sealed with the group key, sealed to the member's own key, and as a one-way
 // hash that members' apps check a sealed name against. All three are kept under the content key as well.
@@ -1751,6 +1757,7 @@ type OwnKeyRow = {
   locked_by_password: boolean;
   locked_by_recovery: boolean;
   locked_by_organizer_key: boolean;
+  has_second_half: boolean;
   has_username_sealed: boolean;
   has_username_self: boolean;
   has_username_hash: boolean;
@@ -1846,6 +1853,12 @@ function ownKeyPairFields(row: OwnKeyRow, isOrganizer: boolean): DataField[] {
         ? leaves(oneWay(KEYS_LABEL, privateNote))
         : notStored(KEYS_LABEL, 'data.inv.fieldNote.no-locked-copy-of-your-private-key-is-stored')
       : notStored(KEYS_LABEL, 'data.inv.fieldNote.none-is-stored-with-your-account-key'),
+    ...(row.has_second_half
+      ? [
+          leaves(hiddenFromYou(SECOND_PUBLIC_LABEL, 'data.inv.fieldNote.it-works-beside-your-first-one-what-members-apps-seal')),
+          leaves(oneWay(SECOND_LOCKED_LABEL, 'data.inv.fieldNote.locked-on-your-device-in-the-same-ways-as-your-private-key')),
+        ]
+      : []),
     row.password_salt
       ? { ...hiddenFromYou(SALT_LABEL, 'data.inv.fieldNote.your-device-uses-it-with-your-password-to'), deletedOnLeave: true }
       : isOrganizer
@@ -1854,10 +1867,16 @@ function ownKeyPairFields(row: OwnKeyRow, isOrganizer: boolean): DataField[] {
   ];
 }
 
-function othersKeyFields(teamView = false, nameOpening: SealedOpening | null = null): DataField[] {
+function othersKeyFields(secondHalves: boolean, teamView = false, nameOpening: SealedOpening | null = null): DataField[] {
   return [
     hiddenFromYou(PUBLIC_KEY_LABEL, 'data.inv.fieldNote.each-members-public-key-members-apps-use-it'),
     oneWay(KEYS_LABEL, 'data.inv.fieldNote.every-members-keys-are-stored-locked-only-that'),
+    ...(secondHalves
+      ? [
+          hiddenFromYou(SECOND_PUBLIC_LABEL, 'data.inv.fieldNote.each-members-second-public-key-members-apps-use-it'),
+          oneWay(SECOND_LOCKED_LABEL, 'data.inv.fieldNote.every-members-keys-are-stored-locked-only-that'),
+        ]
+      : []),
     hiddenFromYou(SALT_LABEL, 'data.inv.fieldNote.each-members-device-uses-its-own-with-their'),
     nameOpening
       ? openable(enc(hiddenFromYou(SEALED_NAME_LABEL, 'data.inv.fieldNote.kept-only-sealed-their-app-seals-their-display-name'), 1), nameOpening)
@@ -2370,7 +2389,7 @@ function withheldParticipantRecord(sealed: GroupSealed): DataRecord {
     fields: [
       ...othersOrganizingFields(null),
       ...othersDisplayFields(),
-      ...othersKeyFields(),
+      ...othersKeyFields(sealed.secondHalves),
       enc(hiddenFromYou('data.inv.field.username', 'data.inv.fieldNote.shown-to-you-on-the-participants-wall-once'), 1),
       hiddenFromYou('data.inv.field.member-id', 'data.inv.fieldNote.each-member-has-a-short-random-tag-for-this'),
       visible('data.inv.field.role','data.inv.fieldValue.organizer-co-organizer-shown','data.inv.fieldNote.whether-someone-helps-run-this-initiative-is',
@@ -3966,8 +3985,9 @@ async function buildVerifiedKeyCategory(
 // halves, sealed under the room key. No maker or time is kept, and when the next is due is withheld from
 // everyone.
 async function buildTeamKeyCategory(db: Pool, initiativeId: string): Promise<DataCategory | null> {
-  const { rows } = await db.query<{ epochs: number; due: boolean | null }>(
+  const { rows } = await db.query<{ epochs: number; second: number; due: boolean | null }>(
     `select (select count(*) from team_key_epochs where initiative_id = $1)::int as epochs,
+            (select count(kem_public_key) from team_key_epochs where initiative_id = $1)::int as second,
             (select renew_due_at is not null from team_key_epochs where initiative_id = $1 order by epoch desc limit 1) as due`,
     [initiativeId],
   );
@@ -3985,6 +4005,12 @@ async function buildTeamKeyCategory(db: Pool, initiativeId: string): Promise<Dat
           c.epochs > 0
             ? oneWay('data.inv.field.the-organizing-teams-private-keys', 'data.inv.fieldNote.sealed-under-the-rooms-key-only-the-team')
             : notStored('data.inv.field.the-organizing-teams-private-keys'),
+          ...(c.second > 0
+            ? [
+                visible('data.inv.field.the-organizing-teams-second-public-keys', String(c.second), 'data.inv.fieldNote.members-apps-seal-to-both-kinds-of-key'),
+                oneWay('data.inv.field.the-organizing-teams-second-private-keys', 'data.inv.fieldNote.sealed-under-the-rooms-key-only-the-team'),
+              ]
+            : []),
           ...(c.due ? [hiddenFromYou('data.inv.field.when-the-teams-next-key-is-due', 'data.inv.fieldNote.set-when-someone-stops-being-on-the-organizing')] : []),
         ],
       },
@@ -4346,7 +4372,7 @@ async function pageBookmarks(
   const records: DataRecord[] = (hasMore ? bookmarks.slice(0, opts.limit) : bookmarks).map((b) => ({
     fields: [
       b.nameSealed
-        ? b.scope === 'private' && b.name.startsWith('s1.')
+        ? b.scope === 'private' && /^s[12]\./.test(b.name)
           ? openable(enc(hiddenFromYou('data.inv.field.name', 'data.inv.fieldNote.sealed-on-your-device-to-your-own-key-so'), 1), { form: 'own-bookmark', sealed: b.name, postId: b.postId, channel: channelOf(b.audience) })
           : openable(enc(hiddenFromYou('data.inv.field.name', sealedNote(b.audience)), 1), {
               form: 'text', sealed: b.name, purpose: 'bookmark-name', channel: channelOf(b.audience), binding: { author: '', parent: '', place: b.postId },

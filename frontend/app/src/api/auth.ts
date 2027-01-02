@@ -24,13 +24,18 @@ export function getWorkplaceProviders(domain: string): Promise<WorkplaceProvider
 }
 import { withRefreshLock } from './refreshLock';
 import { usernameHash } from '../crypto/usernameHash';
-import type { AccessTokenResult, EmailConfirmResult, EmailStartResult, SsoCallbackResult, SubjectRole, OrganizerKeysBody } from './types';
+import type { AccessTokenResult, EmailConfirmResult, EmailStartResult, SsoCallbackResult, SubjectRole, OrganizerKeysBody, RecoveryKeysBody } from './types';
+import type { NamedSecondHalf } from '../crypto/secondHalf';
 
 // Calls that set a refresh cookie run under the same lock as refresh, so only one changes the cookie at a
 // time.
 
+// Each sign-in and refresh says this app reads what is locked with both kinds of key. The server asks an app that does not
+// to update, if the member has a second key.
+const READS_NEWER_FORMS = '?forms=2';
+
 export function organizerLogin(params: { initiativeId: string; signIn: string }) {
-  return withRefreshLock(() => apiFetch<AccessTokenResult>('/auth/organizer/login', { body: params }));
+  return withRefreshLock(() => apiFetch<AccessTokenResult>(`/auth/organizer/login${READS_NEWER_FORMS}`, { body: params }));
 }
 
 // An organizer's recovery: the first step returns their private key locked by the recovery code. The
@@ -38,14 +43,14 @@ export function organizerLogin(params: { initiativeId: string; signIn: string })
 // under a new code.
 
 export function beginOrganizerRecovery(params: { selector: string; signIn: string }) {
-  return apiFetch<{ initiativeId: string; publicKey: string; privateKeyByRecovery: string }>('/auth/organizer/recover/begin', { body: params });
+  return apiFetch<{ initiativeId: string; publicKey: string; privateKeyByRecovery: string; second?: NamedSecondHalf }>('/auth/organizer/recover/begin', { body: params });
 }
 
 export function organizerRecoverKeepingKey(params: {
   selector: string;
   signIn: string;
-  newKey: { signIn: string; privateKeyByKey: string };
-  newRecovery: { selector: string; signIn: string; privateKeyByRecovery: string };
+  newKey: { signIn: string; privateKeyByKey: string; secondByKey?: string };
+  newRecovery: RecoveryKeysBody;
 }) {
   return apiFetch<{ initiativeId: string }>('/auth/organizer/recover', { body: params });
 }
@@ -88,11 +93,11 @@ export interface ReturnProved {
 export type RetiredKeyProof = { signIn: string };
 
 export function organizerReturnStatus(params: { initiativeId: string } & RetiredKeyProof) {
-  return apiFetch<ReturnStatus & { keys?: { publicKey: string; privateKeyByKey: string } }>('/auth/organizer/return/status', { body: params });
+  return apiFetch<ReturnStatus & { keys?: { publicKey: string; privateKeyByKey: string; second?: NamedSecondHalf } }>('/auth/organizer/return/status', { body: params });
 }
 
 export function openOrganizerReturn(params: { initiativeId: string; method: ReturnMethod; usernameHash?: string; usernameSelf?: string } & RetiredKeyProof & {
-  pending: { signIn: string; salt: string; privateKeyByPassword?: string };
+  pending: { signIn: string; salt: string; privateKeyByPassword?: string; secondByPassword?: string };
 }) {
   return apiFetch<{
     returnRef: string;
@@ -117,7 +122,7 @@ export function redeemReturnLink(params: { token: string }) {
 
 // Refresh and sign-out send no body: the browser sends that role's refresh cookie.
 export function organizerRefresh() {
-  return apiFetch<AccessTokenResult>('/auth/organizer/refresh', { method: 'POST' });
+  return apiFetch<AccessTokenResult>(`/auth/organizer/refresh${READS_NEWER_FORMS}`, { method: 'POST' });
 }
 
 export function organizerLogout() {
@@ -133,7 +138,7 @@ export async function participantLogin(params: {
 }) {
   const { username, ...rest } = params;
   const body = { ...rest, usernameHash: await usernameHash(params.initiativeId, username) };
-  return withRefreshLock(() => apiFetch<AccessTokenResult>('/auth/participant/login', { body }));
+  return withRefreshLock(() => apiFetch<AccessTokenResult>(`/auth/participant/login${READS_NEWER_FORMS}`, { body }));
 }
 
 // The password's salt is asked for by the username's hash.
@@ -143,7 +148,7 @@ export async function participantPrelogin(params: { initiativeId: string; userna
 }
 
 export function participantRefresh() {
-  return apiFetch<AccessTokenResult>('/auth/participant/refresh', { method: 'POST' });
+  return apiFetch<AccessTokenResult>(`/auth/participant/refresh${READS_NEWER_FORMS}`, { method: 'POST' });
 }
 
 export function participantLogout() {

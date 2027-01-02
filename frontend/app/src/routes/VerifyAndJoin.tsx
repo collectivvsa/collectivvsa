@@ -569,8 +569,12 @@ function SignupForm({
               initiativeId,
               subjectId: result.participantId,
               lockKey: derived.lockKey,
+              secondLock: derived.secondLock,
               purpose: 'password',
-              keys: { publicKey: fresh.body.publicKey, privateKey: fresh.body.privateKeyByPassword },
+              keys: {
+                publicKey: fresh.body.publicKey, privateKey: fresh.body.privateKeyByPassword,
+                ...(fresh.body.second ? { second: { ...fresh.body.second, sealed: fresh.body.secondByPassword ?? null } } : {}),
+              },
               unlockSecret: result.unlockSecret,
             });
           };

@@ -23,6 +23,10 @@ export interface DemoSimulation {
 const LOGIN = /^\/auth\/(participant|organizer)\/login$/;
 const REFRESH = /^\/auth\/(participant|organizer)\/refresh$/;
 const LOGOUT = /^\/auth\/(participant|organizer)\/logout$/;
+const asked = (path: string): string => {
+  const bare = path.split('?')[0]!;
+  return LOGIN.test(bare) || REFRESH.test(bare) ? bare : path;
+};
 const ISO_IN_QUERY = /(=)\d{4}-\d{2}-\d{2}T[0-9:.]+Z?/g;
 
 export function maskTimes(path: string): string {
@@ -47,9 +51,10 @@ export function createDemoServer(recording: DemoRecording, simulation: DemoSimul
   const byMasked = new Map<string, RecordedExchange>();
   const tokens = new Map<string, DemoSession>();
   for (const x of recording.exchanges) {
-    exact.set(`${x.session} ${x.method} ${x.path} ${x.body ?? ''}`, x);
-    byPath.set(`${x.session} ${x.method} ${x.path}`, x);
-    byMasked.set(`${x.session} ${x.method} ${maskTimes(x.path)}`, x);
+    const path = asked(x.path);
+    exact.set(`${x.session} ${x.method} ${path} ${x.body ?? ''}`, x);
+    byPath.set(`${x.session} ${x.method} ${path}`, x);
+    byMasked.set(`${x.session} ${x.method} ${maskTimes(path)}`, x);
     const token = accessTokenIn(x.response);
     if (token && x.session !== 'anonymous') tokens.set(token, x.session);
   }
@@ -58,11 +63,12 @@ export function createDemoServer(recording: DemoRecording, simulation: DemoSimul
   const misses: DemoRequest[] = [];
 
   function find(sessions: DemoSession[], request: DemoRequest): RecordedExchange | undefined {
+    const path = asked(request.path);
     for (const s of sessions) {
       const hit =
-        exact.get(`${s} ${request.method} ${request.path} ${request.body ?? ''}`) ??
-        byPath.get(`${s} ${request.method} ${request.path}`) ??
-        byMasked.get(`${s} ${request.method} ${maskTimes(request.path)}`);
+        exact.get(`${s} ${request.method} ${path} ${request.body ?? ''}`) ??
+        byPath.get(`${s} ${request.method} ${path}`) ??
+        byMasked.get(`${s} ${request.method} ${maskTimes(path)}`);
       if (hit) return hit;
     }
     return undefined;

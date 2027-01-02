@@ -5,6 +5,8 @@ import { API_BASE_URL, apiFetch, type Fetcher } from './client';
 import { withRefreshLock } from './refreshLock';
 import type { WordKind } from './auth';
 import { sealedNameBody } from './sealedNameBody';
+import type { NamedSecondHalf } from '../crypto/secondHalf';
+import type { RecoveryKeysBody } from './types';
 import { noteTakenBack, withOwnCount, withOwnCounts } from './ownCounts';
 import type {
   ParticipationEntry,
@@ -397,7 +399,7 @@ export function offerOrganizerHandover(
   params: {
     toHandle: string;
     stayCoOrganizer: boolean;
-    outgoing: { signIn: string; salt: string; privateKeyByPassword: string; keySignIn: string };
+    outgoing: { signIn: string; salt: string; privateKeyByPassword: string; secondByPassword?: string; keySignIn: string };
   },
 ) {
   return fetcher<{ expiresAt: string }>(`/initiatives/${initiativeId}/organizer-handover`, { body: params });
@@ -451,13 +453,13 @@ export function acknowledgeOrganizerRecoveryCode(fetcher: Fetcher, initiativeId:
 
 // The organizer's own private key, locked by the organizer key, for their browser to open.
 export function getOrganizerKeys(fetcher: Fetcher, initiativeId: string) {
-  return fetcher<{ publicKey: string; privateKeyByKey: string }>(`/initiatives/${initiativeId}/organizer/keys`);
+  return fetcher<{ publicKey: string; privateKeyByKey: string; second?: NamedSecondHalf }>(`/initiatives/${initiativeId}/organizer/keys`);
 }
 
 export function regenerateOrganizerRecoveryCodeWithKey(
   fetcher: Fetcher,
   initiativeId: string,
-  body: { signIn: string; recovery: { selector: string; signIn: string; privateKeyByRecovery: string } },
+  body: { signIn: string; recovery: RecoveryKeysBody },
 ) {
   return fetcher<{ ok: true }>(`/initiatives/${initiativeId}/organizer-recovery-code`, { body });
 }

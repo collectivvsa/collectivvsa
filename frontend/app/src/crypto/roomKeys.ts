@@ -2,6 +2,7 @@
 // browser. Every seal and tag is bound to the group, the epoch and which of the two keys it is.
 import { b64urlDecode, b64urlEncode, randomBytes, utf8 } from './bytes';
 import { exportPublicKey, importPublicKey } from './e2ee';
+import { openWithBoth, ownCopyKey, ownCopyKeyFor, sealToBoth, secondHalfFor, secondHalfHeld } from './secondHalf';
 import { INVITE_WORDS_EN, INVITE_WORDS_ES } from './inviteWordLists';
 import type { InviteLanguage } from './inviteWords';
 
@@ -11,6 +12,9 @@ export type ChannelKeyKind = 'room' | 'verified';
 const label = (initiativeId: string, epoch: number, kind: ChannelKeyKind) => utf8(`cva ${kind} key v1|${initiativeId}|${epoch}`);
 const tagData = (initiativeId: string, epoch: number, recipientPublicKey: string, body: string, kind: ChannelKeyKind) =>
   utf8(`cva ${kind} key hand-over v2|${initiativeId}|${epoch}|${recipientPublicKey}|${body}`);
+const bothLabel = (initiativeId: string, epoch: number, kind: ChannelKeyKind) => utf8(`cva ${kind} key v3|${initiativeId}|${epoch}`);
+const bothTagData = (initiativeId: string, epoch: number, recipientPublicKey: string, kemPublicKey: string, body: string, kind: ChannelKeyKind) =>
+  utf8(`cva ${kind} key hand-over v3|${initiativeId}|${epoch}|${recipientPublicKey}|${kemPublicKey}|${body}`);
 const ownLabel = (initiativeId: string, epoch: number, ownPublicKey: string, kind: ChannelKeyKind) =>
   utf8(`cva ${kind} key own v1|${initiativeId}|${epoch}|${ownPublicKey}`);
 
@@ -102,8 +106,8 @@ export async function checkRoomRequestProof(
   }
 }
 
-// A copy for another person: ephemeral P-256 ECDH with their public key, HKDF-SHA-256 to an AES-256-GCM
-// key that seals the key, and an HMAC tag under the tag key given.
+// A copy for another person: ephemeral P-256 ECDH with their public key, and ML-KEM if they have a second
+// half, HKDF-SHA-256 to an AES-256-GCM key that seals the key, and an HMAC tag under the tag key given.
 export async function handOverRoomKey(
   roomKey: CryptoKey,
   recipientPublicKey: string,
@@ -112,6 +116,13 @@ export async function handOverRoomKey(
   tagKey: CryptoKey,
   kind: ChannelKeyKind = 'room',
 ): Promise<string> {
+  const second = await secondHalfFor(recipientPublicKey);
+  if (second) {
+    const sent = await withRaw(roomKey, (raw) => sealToBoth(raw, recipientPublicKey, second, bothLabel(initiativeId, epoch, kind)));
+    const body = `${sent.ephemeral}.${sent.ciphertext}.${sent.iv}.${sent.sealed}`;
+    const tag = await crypto.subtle.sign('HMAC', tagKey, bothTagData(initiativeId, epoch, recipientPublicKey, second.kemPublicKey, body, kind));
+    return `v3.${body}.${b64urlEncode(new Uint8Array(tag))}`;
+  }
   const ephemeral = await crypto.subtle.generateKey(ECDH, true, ['deriveBits']);
   const ephemeralPublic = await exportPublicKey(ephemeral.publicKey);
   const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: await importPublicKey(recipientPublicKey) }, ephemeral.privateKey, 256);
@@ -135,24 +146,27 @@ export async function openRoomHandOver(
   tagKeys: readonly CryptoKey[],
   kind: ChannelKeyKind = 'room',
 ): Promise<CryptoKey> {
+  const taggedBy = async (data: Uint8Array<ArrayBuffer>, tag: string) => {
+    for (const tagKey of tagKeys) if (await crypto.subtle.verify('HMAC', tagKey, b64urlDecode(tag), data)) return;
+    throw new Error('not left by a member of this group');
+  };
+  if (sealed.startsWith('v3.')) {
+    const [, ephemeral, ciphertext, iv3, body3, tag3, extra3] = sealed.split('.');
+    if (!ephemeral || !ciphertext || !iv3 || !body3 || !tag3 || extra3 !== undefined) throw new Error('not a copy left for you');
+    const half = secondHalfHeld(privateKey);
+    if (half) await taggedBy(bothTagData(initiativeId, epoch, ownPublicKey, half.kemPublicKey, `${ephemeral}.${ciphertext}.${iv3}.${body3}`, kind), tag3);
+    return rawRoomKey(await openWithBoth({ ephemeral, ciphertext, iv: iv3, sealed: body3 }, privateKey, bothLabel(initiativeId, epoch, kind)));
+  }
   const [version, ephemeralPublic, iv, body, tag, extra] = sealed.split('.');
   if (version !== 'v2' || !ephemeralPublic || !iv || !body || !tag || extra !== undefined) throw new Error('not a copy left for you');
-  const data = tagData(initiativeId, epoch, ownPublicKey, `${ephemeralPublic}.${iv}.${body}`, kind);
-  let made = false;
-  for (const tagKey of tagKeys) {
-    if (await crypto.subtle.verify('HMAC', tagKey, b64urlDecode(tag), data)) {
-      made = true;
-      break;
-    }
-  }
-  if (!made) throw new Error('not left by a member of this group');
+  await taggedBy(tagData(initiativeId, epoch, ownPublicKey, `${ephemeralPublic}.${iv}.${body}`, kind), tag);
   const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: await importPublicKey(ephemeralPublic) }, privateKey, 256);
   const key = await stretch(shared, b64urlDecode(ephemeralPublic), label(initiativeId, epoch, kind), 'AES-GCM');
   return rawRoomKey(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64urlDecode(iv), additionalData: label(initiativeId, epoch, kind) }, key, b64urlDecode(body)));
 }
 
-// A person's own copy: AES-256-GCM under a key from ECDH of their private key with their own public key,
-// which only their private key can compute.
+// A person's own copy, for one with no second half: AES-256-GCM under a key from ECDH of their private
+// key with their own public key, which only their private key can compute.
 async function ownKey(privateKey: CryptoKey, ownPublicKey: string, info: Uint8Array<ArrayBuffer>): Promise<CryptoKey> {
   const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: await importPublicKey(ownPublicKey) }, privateKey, 256);
   return stretch(shared, b64urlDecode(ownPublicKey), info, 'AES-GCM');
@@ -167,10 +181,10 @@ export async function lockOwnRoomKey(
   kind: ChannelKeyKind = 'room',
 ): Promise<string> {
   const what = ownLabel(initiativeId, epoch, ownPublicKey, kind);
-  const key = await ownKey(privateKey, ownPublicKey, what);
+  const { form, key } = await ownCopyKey(privateKey, ownPublicKey, what, () => ownKey(privateKey, ownPublicKey, what));
   const iv = randomBytes(12);
   const locked = await withRaw(roomKey, async (raw) => new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: what }, key, raw)));
-  return `s1.${b64urlEncode(iv)}.${b64urlEncode(locked)}`;
+  return `s${form}.${b64urlEncode(iv)}.${b64urlEncode(locked)}`;
 }
 
 export async function openOwnRoomKey(
@@ -182,9 +196,9 @@ export async function openOwnRoomKey(
   kind: ChannelKeyKind = 'room',
 ): Promise<CryptoKey> {
   const [version, iv, body, extra] = locked.split('.');
-  if (version !== 's1' || !iv || !body || extra !== undefined) throw new Error('not a copy of your own');
+  if (!/^s[12]$/.test(version!) || !iv || !body || extra !== undefined) throw new Error('not a copy of your own');
   const what = ownLabel(initiativeId, epoch, ownPublicKey, kind);
-  const key = await ownKey(privateKey, ownPublicKey, what);
+  const key = await ownCopyKeyFor(version![1]!, privateKey, ownPublicKey, what, () => ownKey(privateKey, ownPublicKey, what));
   return rawRoomKey(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64urlDecode(iv), additionalData: what }, key, b64urlDecode(body)));
 }
 

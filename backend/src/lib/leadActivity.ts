@@ -21,6 +21,7 @@ const APP_UPKEEP: Readonly<Record<string, string>> = {
   'POST /initiatives/:id/verified-keys/lead-request': 'asking the team for the verified key as a lead',
   'POST /initiatives/:id/verified-keys/request': 'asking for a newer verified key this app does not hold',
   'POST /initiatives/:id/team-keys': 'keeping the team key current',
+  'POST /initiatives/:id/team-keys/:epoch/second-half': 'the team key\'s second kind of key, added by the app to one that has none',
   'PUT /initiatives/:id/team-signing-key': "the app's signing key, made the first time it is needed",
   'PUT /initiatives/:id/team-write-state': "whether this app can write to the team yet (a member's app only, never a lead's)",
   'PUT /initiatives/:id/known-keys': "the app's memory of the keys handles write with",

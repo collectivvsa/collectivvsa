@@ -6,8 +6,7 @@ import { requireAuth } from '../auth/authenticate.js';
 import { memberParticipantId } from '../auth/memberSeat.js';
 import { rateLimit } from '../lib/rateLimitHook.js';
 import { WRITE_LIMITS } from '../lib/rateLimits.js';
-
-const LOCKED = '^s1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$';
+import { nameSecondHalves, OWN_COPY_PATTERN } from '../secondKeys/repository.js';
 
 export async function registerKnownKeyRoutes(app: FastifyInstance, config: Config): Promise<void> {
   const writeRateLimit = rateLimit(app.redis, [
@@ -34,7 +33,7 @@ export async function registerKnownKeyRoutes(app: FastifyInstance, config: Confi
     '/initiatives/:id/known-keys',
     {
       schema: {
-        body: { type: 'object', required: ['locked'], additionalProperties: false, properties: { locked: { type: 'string', pattern: LOCKED, maxLength: 400_000 } } },
+        body: { type: 'object', required: ['locked'], additionalProperties: false, properties: { locked: { type: 'string', pattern: OWN_COPY_PATTERN, maxLength: 400_000 } } },
       },
       preHandler: [requireAuth(config), writeRateLimit],
     },
@@ -77,7 +76,7 @@ export async function registerKnownKeyRoutes(app: FastifyInstance, config: Confi
         reply.code(404);
         return { error: 'participant_not_found' };
       }
-      return { publicKey: rows[0].public_key };
+      return (await nameSecondHalves(app.db, request.params.id, [{ publicKey: rows[0].public_key }], (r) => r.publicKey))[0];
     },
   );
 }

@@ -1,5 +1,5 @@
 // Makes, locks and opens a member's own key pair in the browser with Web Crypto. Each password or secret
-// gives two separate values: a sign-in value that is sent to the server, and a lock key that stays here.
+// gives a sign-in value, which is sent to the server, and separate lock keys, which stay here.
 import { ApiError } from '../api/client';
 import { b64urlDecode, b64urlEncode, randomBytes, utf8 } from './bytes';
 
@@ -11,10 +11,11 @@ export const SALT_BYTES = 16;
 export interface DerivedSecrets {
   readonly signIn: string;
   readonly lockKey: CryptoKey;
+  readonly secondLock: CryptoKey;
 }
 
-// The split: one HKDF-SHA-256 base gives, under two different labels, the 32-byte sign-in value and an
-// AES-256-GCM lock key that the browser will not export.
+// The split: one HKDF-SHA-256 base gives, under three different labels, the 32-byte sign-in value and two
+// AES-256-GCM lock keys that the browser will not export, one for the private key and one for its second half.
 async function split(base: CryptoKey, salt: Uint8Array<ArrayBuffer>): Promise<DerivedSecrets> {
   const signIn = await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info: utf8(`${V} sign-in`) }, base, 256);
   const lockKey = await crypto.subtle.deriveKey(
@@ -24,7 +25,14 @@ async function split(base: CryptoKey, salt: Uint8Array<ArrayBuffer>): Promise<De
     false,
     ['wrapKey', 'unwrapKey'],
   );
-  return { signIn: b64urlEncode(new Uint8Array(signIn)), lockKey };
+  const secondLock = await crypto.subtle.deriveKey(
+    { name: 'HKDF', hash: 'SHA-256', salt, info: utf8(`${V} lock second half`) },
+    base,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt'],
+  );
+  return { signIn: b64urlEncode(new Uint8Array(signIn)), lockKey, secondLock };
 }
 
 export function newSalt(): string {
@@ -118,16 +126,17 @@ export async function usable(privateKey: CryptoKey): Promise<CryptoKey> {
 
 // The lock for the copy of the private key kept on this device: HKDF-SHA-256 from a random 32-byte unlock
 // value the server makes for the session, bound to the group and the member.
-export async function deviceLockKey(unlockSecret: string, owner?: { initiativeId: string; subjectId: string }): Promise<CryptoKey> {
+export async function deviceLockKey(unlockSecret: string, owner?: { initiativeId: string; subjectId: string }, half: 'first' | 'second' = 'first'): Promise<CryptoKey> {
   const secret = b64urlDecode(unlockSecret);
   if (secret.length !== 32) throw new Error('unlock secret must be 32 bytes');
   const base = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey']);
-  const info = owner ? `${V} device lock|${owner.initiativeId}|${owner.subjectId}` : `${V} device lock`;
+  const kind = half === 'first' ? 'device lock' : 'device lock second half';
+  const info = owner ? `${V} ${kind}|${owner.initiativeId}|${owner.subjectId}` : `${V} ${kind}`;
   return crypto.subtle.deriveKey(
     { name: 'HKDF', hash: 'SHA-256', salt: utf8(`${V} device`), info: utf8(info) },
     base,
     { name: 'AES-GCM', length: 256 },
     false,
-    ['wrapKey', 'unwrapKey'],
+    half === 'first' ? ['wrapKey', 'unwrapKey'] : ['encrypt', 'decrypt'],
   );
 }

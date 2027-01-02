@@ -6,8 +6,9 @@ import { getMyKeys } from '../api/participants';
 import { openOrganizerReturn, organizerReturnStatus, participantPrelogin, type RetiredKeyProof, type ReturnMethod } from '../api/auth';
 import { getOrganizerKeys } from '../api/initiatives';
 import type { OrganizerKeysBody } from '../api/types';
-import { checkedPublicKey, deriveFromPassword, deriveFromSecret, lockPrivateKey, unlockPrivateKey } from '../crypto/e2ee';
+import { checkedPublicKey, deriveFromPassword, deriveFromSecret, lockPrivateKey, publicKeyOf, unlockPrivateKey } from '../crypto/e2ee';
 import { newOrganizerKeys } from '../crypto/organizerCredential';
+import { carrySecondHalf, holdSecondHalf, type NamedSecondHalf } from '../crypto/secondHalf';
 import { ServerMadeOrganizerSecretError } from './organizerCreate';
 import { PASSWORD_INCORRECT, withFreshSelector } from './memberRecovery';
 import { ORGANIZER_KEY_INCORRECT } from './organizerRecovery';
@@ -21,12 +22,14 @@ export async function outgoingMemberKey(
   fetcher: Fetcher,
   initiativeId: string,
   params: { organizerKey: string; password: string; salt: string },
-): Promise<{ signIn: string; salt: string; privateKeyByPassword: string; keySignIn: string }> {
+): Promise<{ signIn: string; salt: string; privateKeyByPassword: string; secondByPassword?: string; keySignIn: string }> {
   const keys = await getOrganizerKeys(fetcher, initiativeId);
   const fromKey = await deriveFromSecret(params.organizerKey, 'organizer-key');
   let privateKey: CryptoKey;
+  let second: Awaited<ReturnType<typeof carrySecondHalf>>;
   try {
     privateKey = await unlockPrivateKey(keys.privateKeyByKey, fromKey.lockKey, 'organizer-key', true);
+    second = await carrySecondHalf(keys.second, fromKey.secondLock, 'organizer-key', await publicKeyOf(privateKey));
   } catch {
     throw new ApiError(403, ORGANIZER_KEY_INCORRECT);
   }
@@ -36,6 +39,7 @@ export async function outgoingMemberKey(
     signIn: password.signIn,
     salt: params.salt,
     privateKeyByPassword: await lockPrivateKey(privateKey, password.lockKey, 'password'),
+    ...(second ? { secondByPassword: await second.under(password.secondLock, 'password') } : {}),
     keySignIn: fromKey.signIn,
   };
 }
@@ -63,12 +67,13 @@ export async function takeSeat(
     return { organizerKey: fresh.organizerKey, recoveryCode: fresh.recoveryCode };
   };
 
-  let carry: { privateKey: CryptoKey; publicKey: string } | undefined;
+  let carry: NonNullable<Parameters<typeof newOrganizerKeys>[0]>['carry'];
   if (password !== undefined) {
     const keys = await getMyKeys(fetcher, initiativeId);
     const derived = await deriveFromPassword(password, keys.passwordSalt);
     try {
-      carry = { privateKey: await unlockPrivateKey(keys.privateKeyByPassword, derived.lockKey, 'password', true), publicKey: keys.publicKey };
+      const privateKey = await unlockPrivateKey(keys.privateKeyByPassword, derived.lockKey, 'password', true);
+      carry = { privateKey, publicKey: keys.publicKey, second: await carrySecondHalf(keys.second, derived.secondLock, 'password', await publicKeyOf(privateKey)) };
     } catch {
       throw new ApiError(403, PASSWORD_INCORRECT);
     }
@@ -88,6 +93,8 @@ export async function returnStatus(initiativeId: string, organizerKey: string) {
   if (status.username === null && status.nameSelf && status.keys && status.nameHash) {
     const key = await unlockPrivateKey(status.keys.privateKeyByKey, derived.lockKey, 'organizer-key', true).catch(() => null);
     const own = key ? await checkedPublicKey(key, status.keys.publicKey).catch(() => null) : null;
+    const second = key && own ? await carrySecondHalf(status.keys.second, derived.secondLock, 'organizer-key', own).catch(() => null) : null;
+    if (key && second) holdSecondHalf(key, second.half);
     const opened = key && own ? await openNameForSelf(status.nameSelf, key, own, initiativeId) : null;
     if (opened && NAME_RULE.test(opened) && (await usernameHash(initiativeId, opened)) === status.nameHash) status.username = opened;
   }
@@ -100,17 +107,18 @@ export async function openReturn(params: {
   initiativeId: string;
   organizerKey: string;
   proof: RetiredKeyProof;
-  keys?: { publicKey: string; privateKeyByKey: string };
+  keys?: { publicKey: string; privateKeyByKey: string; second?: NamedSecondHalf };
   method: ReturnMethod;
   password: string;
   username?: string;
   loginName: string | null;
 }) {
   const { initiativeId, proof, method } = params;
-  const ownKey = params.keys
-    ? await unlockPrivateKey(params.keys.privateKeyByKey, (await deriveFromSecret(params.organizerKey, 'organizer-key')).lockKey, 'organizer-key', true)
-    : null;
+  const fromKey = params.keys ? await deriveFromSecret(params.organizerKey, 'organizer-key') : null;
+  const ownKey = params.keys && fromKey ? await unlockPrivateKey(params.keys.privateKeyByKey, fromKey.lockKey, 'organizer-key', true) : null;
   const ownPublic = ownKey && params.keys ? await checkedPublicKey(ownKey, params.keys.publicKey) : null;
+  const second = fromKey && ownPublic ? await carrySecondHalf(params.keys?.second, fromKey.secondLock, 'organizer-key', ownPublic) : null;
+  if (ownKey && second) holdSecondHalf(ownKey, second.half);
   const named = params.username === undefined
     ? {}
     : {
@@ -123,11 +131,12 @@ export async function openReturn(params: {
   const { salt } = await participantPrelogin({ initiativeId, username: name });
   const password = await deriveFromPassword(params.password, salt);
   const privateKeyByPassword = ownKey ? await lockPrivateKey(ownKey, password.lockKey, 'password') : undefined;
+  const secondByPassword = second ? await second.under(password.secondLock, 'password') : undefined;
   return openOrganizerReturn({
     initiativeId,
     ...proof,
     method,
     ...named,
-    pending: { signIn: password.signIn, salt, ...(privateKeyByPassword ? { privateKeyByPassword } : {}) },
+    pending: { signIn: password.signIn, salt, ...(privateKeyByPassword ? { privateKeyByPassword } : {}), ...(secondByPassword ? { secondByPassword } : {}) },
   });
 }

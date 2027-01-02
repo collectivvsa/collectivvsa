@@ -1,6 +1,8 @@
 // The organizers' room key's calls, for the organizers only. Every key is sent sealed so the server cannot
 // open it.
 import type { Fetcher } from './client';
+import { noteRequests } from './groupKeys';
+import { noteSecondHalves, type SecondHalfPublic } from '../crypto/secondHalf';
 import type { SealedName } from './types';
 
 export interface RoomKeyState {
@@ -25,7 +27,10 @@ export function createFirstRoomKey(fetcher: Fetcher, initiativeId: string, seale
 }
 
 export function getRoomKeyPublicKey(fetcher: Fetcher, initiativeId: string, handle: string) {
-  return fetcher<{ publicKey: string }>(`/initiatives/${initiativeId}/room-keys/public-key/${encodeURIComponent(handle)}`);
+  return fetcher<{ publicKey: string; second?: SecondHalfPublic }>(`/initiatives/${initiativeId}/room-keys/public-key/${encodeURIComponent(handle)}`).then((named) => {
+    noteSecondHalves([named]);
+    return named;
+  });
 }
 
 // Copies left for another lead or an invitee, one per epoch, each sealed to their public key.
@@ -50,7 +55,7 @@ export function askForNextRoomKeyInAdvance(fetcher: Fetcher, initiativeId: strin
 }
 
 export function getRoomKeyAdvanceRequests(fetcher: Fetcher, initiativeId: string) {
-  return fetcher<{ requests: Array<{ handle: string; publicKey: string; proofEpoch: number; proof: string }> }>(`/initiatives/${initiativeId}/room-keys/advance-requests`);
+  return fetcher<{ requests: Array<{ handle: string; publicKey: string; proofEpoch: number; proof: string; second?: SecondHalfPublic }> }>(`/initiatives/${initiativeId}/room-keys/advance-requests`).then(noteRequests);
 }
 
 export function restartRoomKeyRequest(fetcher: Fetcher, initiativeId: string, body: { epoch: number; sealedKey: string }) {
@@ -62,5 +67,5 @@ export function askForRoomKeys(fetcher: Fetcher, initiativeId: string, body: { p
 }
 
 export function getRoomKeyRequests(fetcher: Fetcher, initiativeId: string) {
-  return fetcher<{ requests: Array<{ handle: string; publicKey: string; proofEpoch: number; proof: string }> }>(`/initiatives/${initiativeId}/room-keys/requests`);
+  return fetcher<{ requests: Array<{ handle: string; publicKey: string; proofEpoch: number; proof: string; second?: SecondHalfPublic }> }>(`/initiatives/${initiativeId}/room-keys/requests`).then(noteRequests);
 }

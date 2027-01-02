@@ -15,6 +15,7 @@ import { TEAM_SEALED_TEXT, teamSealedEpoch } from '../teamKeys/sealed.js';
 import { newestTeamEpoch } from '../teamKeys/repository.js';
 import { BODY_MAX, NOTE_MAX } from '../documents/routes.js';
 import { sealedLengthFor } from './routes.js';
+import { nameSecondHalves } from '../secondKeys/repository.js';
 
 type Queryable = Pool | PoolClient;
 interface Keys {
@@ -24,7 +25,7 @@ interface Keys {
 
 const PROPOSAL_MAX = sealedLengthFor(BODY_MAX);
 const NOTE_SEALED_MAX = sealedLengthFor(NOTE_MAX);
-const ENVELOPE_MAX = Math.ceil(((2 * PROPOSAL_MAX + NOTE_SEALED_MAX + 64) * 4) / 3) + 2048;
+const ENVELOPE_MAX = Math.ceil(((2 * PROPOSAL_MAX + NOTE_SEALED_MAX + 64) * 4) / 3) + 5120;
 
 export interface PlainSuggestionForHistory {
   id: string;
@@ -115,7 +116,8 @@ export async function registerHistorySuggestionRoutes(app: FastifyInstance, conf
         reply.code(refused.status);
         return { error: refused.error };
       }
-      return { items: await plainSuggestionsForHistory(app.db, request.params.id, km, { before: request.query.before ?? null }) };
+      const items = await plainSuggestionsForHistory(app.db, request.params.id, km, { before: request.query.before ?? null });
+      return { items: await nameSecondHalves(app.db, request.params.id, items, (r) => r.writerPublicKey) };
     },
   );
 

@@ -42,8 +42,12 @@ export async function withBrowserOrganizerKey<T>(
         initiativeId: result.initiativeId,
         subjectId,
         lockKey: fresh.lockKey,
+        secondLock: fresh.secondLock,
         purpose: 'organizer-key',
-        keys: { publicKey: fresh.body.publicKey, privateKey: fresh.body.privateKeyByKey },
+        keys: {
+          publicKey: fresh.body.publicKey, privateKey: fresh.body.privateKeyByKey,
+          ...(fresh.body.second ? { second: { ...fresh.body.second, sealed: fresh.body.secondByKey ?? null } } : {}),
+        },
         unlockSecret: result.unlockSecret,
       });
     };

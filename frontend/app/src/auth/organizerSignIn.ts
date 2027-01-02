@@ -24,8 +24,9 @@ export async function signInOrganizer(params: { initiativeId: string; organizerK
       initiativeId,
       subjectId,
       lockKey: fromKey.lockKey,
+      secondLock: fromKey.secondLock,
       purpose: 'organizer-key',
-      keys: { publicKey: keys.publicKey, privateKey: keys.privateKeyByKey },
+      keys: { publicKey: keys.publicKey, privateKey: keys.privateKeyByKey, second: keys.second },
       unlockSecret: result.unlockSecret,
     });
   };

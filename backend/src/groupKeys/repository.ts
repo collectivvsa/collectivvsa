@@ -45,7 +45,7 @@ export async function myGrants(
 const OWN_COPIES = `
   select g.participant_id, g.epoch
     from group_key_grants g join participants p on p.id = g.participant_id
-   where g.initiative_id = $1 and g.public_key = p.public_key and g.sealed_key like 's1.%'
+   where g.initiative_id = $1 and g.public_key = p.public_key and g.sealed_key like any (array['s1.%', 's2.%'])
      and (p.password_hash is not null
           or exists (select 1 from organizer_credentials oc where oc.participant_id = p.id and oc.revoked_at is null))`;
 

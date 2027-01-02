@@ -11,6 +11,7 @@ import { ORGANIZER_REFRESH_COOKIE, setOrganizerRefreshCookie } from '../auth/coo
 import { insertInitiative, type CreateInitiativeParams } from './repository.js';
 import { claimDeks } from '../secrets/unclaimedDeks.js';
 import { insertCodeIsEnoughOnNotice } from '../vouch/joiningNotices.js';
+import { keepSecondHalf } from '../secondKeys/repository.js';
 
 export interface CreatedInitiativeResult {
   initiativeId: string;
@@ -90,6 +91,9 @@ export async function createInitiativeWithOrganizer(
       },
       app.keyManager,
     );
+    await keepSecondHalf(client, { participantId: organizerMember.id, initiativeId: initiative.id }, browserMade.second ?? null, {
+      key: browserMade.secondByKey, keyRecovery: browserMade.recovery.secondByRecovery,
+    });
     const session = await issueSession(client, config, {
       initiativeId: initiative.id,
       role: 'organizer',

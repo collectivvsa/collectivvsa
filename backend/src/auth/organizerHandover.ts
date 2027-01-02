@@ -7,9 +7,11 @@ import type { AnswerKeyManager } from '../participants/answerLink.js';
 import {
   demoteSittingOrganizer,
   lockInitiativeForTransfer,
+  lockSittingOrganizer,
   organizerSecretsFromBrowser,
   promoteAndReissueCredential,
 } from './organizerTransfer.js';
+import { keepPendingSecondHalf } from '../secondKeys/repository.js';
 
 type Queryable = Pool | PoolClient;
 
@@ -107,7 +109,7 @@ export async function createHandoverOffer(
     toHandle: string;
     stayCoOrganizer: boolean;
     outgoingPasswordHash: string;
-    outgoingKey?: { salt: string; privateKeyByPassword: string } | null;
+    outgoingKey?: { salt: string; privateKeyByPassword: string; secondByPassword?: string } | null;
   },
 ): Promise<CreateOfferOutcome> {
   await settleDeadHandoverOffers(client, params.initiativeId);
@@ -154,6 +156,7 @@ export async function createHandoverOffer(
       ],
     );
     const row = rows[0]!;
+    await keepPendingSecondHalf(client, fromParticipantId, params.outgoingKey?.secondByPassword);
     return {
       ok: true,
       offer: {
@@ -241,6 +244,7 @@ export async function acceptHandoverOffer(
       await client.query('rollback');
       return { ok: false, reason: 'closing' };
     }
+    await lockSittingOrganizer(client, initiativeId);
 
     const { rows: consumed } = await client.query<{
       id: string;

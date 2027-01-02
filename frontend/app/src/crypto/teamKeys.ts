@@ -5,12 +5,13 @@ import { b64urlDecode, b64urlEncode, randomBytes, utf8 } from './bytes';
 import { exportPublicKey, importPublicKey } from './e2ee';
 import { openText, sealText, sealTextDisclosingKey, type TextContext } from './postText';
 import { meetingPlaceBinding } from './postBinding';
+import { holdSecondHalf, makeSecondHalf, openSecondHalf, openWithBoth, sealSecondHalf, sealToBoth, secondHalfFor, secondHalfVouched, type SecondHalfPublic } from './secondHalf';
 
 const ECDH = { name: 'ECDH', namedCurve: 'P-256' } as const;
 const ECDSA = { name: 'ECDSA', namedCurve: 'P-256' } as const;
 
 export const TEAM_SEALED_TEXT =
-  '^t1\\.[1-9][0-9]{0,8}\\.[A-Za-z0-9_-]{16}\\.[A-Za-z0-9_-]{22,}\\.[A-Za-z0-9_-]{80,200}\\.[A-Za-z0-9_-]{40,120}\\.[A-Za-z0-9_-]{80,200}\\.[A-Za-z0-9_-]{40,120}$';
+  '^(t1\\.[1-9][0-9]{0,8}\\.[A-Za-z0-9_-]{16}\\.[A-Za-z0-9_-]{22,}(\\.[A-Za-z0-9_-]{80,200}\\.[A-Za-z0-9_-]{40,120}){2}|t2\\.[1-9][0-9]{0,8}\\.[A-Za-z0-9_-]{16}\\.[A-Za-z0-9_-]{22,}(\\.[A-Za-z0-9_-]{80,200}\\.[A-Za-z0-9_-]{1451}\\.[A-Za-z0-9_-]{40,120}){2})$';
 
 export interface TeamKeyPair {
   ecdh: CryptoKeyPair;
@@ -78,6 +79,7 @@ export async function openTeamPrivate(
   epoch: number,
   roomEpoch: number,
   halves: { publicKey: string; verifyKey: string },
+  extractable = false,
 ): Promise<TeamPrivate> {
   const [version, iv, body, extra] = sealed.split('.');
   if (version !== 'r1' || !iv || !body || extra !== undefined) throw new Error('not a sealed team key');
@@ -87,9 +89,40 @@ export async function openTeamPrivate(
   const parsed = JSON.parse(new TextDecoder().decode(plain)) as { e: string; s: string };
   plain.fill(0);
   return {
-    ecdhPrivate: await crypto.subtle.importKey('pkcs8', b64urlDecode(parsed.e), ECDH, false, ['deriveBits']),
+    ecdhPrivate: await crypto.subtle.importKey('pkcs8', b64urlDecode(parsed.e), ECDH, extractable, ['deriveBits']),
     signPrivate: await crypto.subtle.importKey('pkcs8', b64urlDecode(parsed.s), ECDSA, false, ['sign']),
   };
+}
+
+// The team key's second half: made from the opened private half, signed by it, and its bytes sealed with AES-256-GCM
+// under a key from the same room key.
+const secondHalfLabel = (initiativeId: string, epoch: number, roomEpoch: number) => utf8(`cva team key second half r2|${initiativeId}|${epoch}|${roomEpoch}`);
+const secondHalfLock = (roomKey: CryptoKey, initiativeId: string, epoch: number, roomEpoch: number) =>
+  withRaw(roomKey, (raw) => stretch(raw, new Uint8Array(0), secondHalfLabel(initiativeId, epoch, roomEpoch), 'AES-GCM'));
+
+export interface TeamSecondHalf extends SecondHalfPublic {
+  sealed: string;
+}
+
+export async function makeTeamSecondHalf(
+  sealedPrivate: string, roomKey: CryptoKey, initiativeId: string, epoch: number, roomEpoch: number, halves: { publicKey: string; verifyKey: string },
+): Promise<TeamSecondHalf> {
+  const { ecdhPrivate } = await openTeamPrivate(sealedPrivate, roomKey, initiativeId, epoch, roomEpoch, halves, true);
+  const { half, bytes } = await makeSecondHalf(ecdhPrivate, halves.publicKey);
+  try {
+    const sealed = await sealSecondHalf(bytes, await secondHalfLock(roomKey, initiativeId, epoch, roomEpoch), 'organizer-key', halves.publicKey, half.kemPublicKey);
+    return { kemPublicKey: half.kemPublicKey, signature: half.signature, sealed: sealed.replace(/^w1/, 'r2') };
+  } finally {
+    bytes.fill(0);
+  }
+}
+
+export async function holdTeamSecondHalf(
+  second: TeamSecondHalf, ecdhPrivate: CryptoKey, roomKey: CryptoKey, initiativeId: string, epoch: number, roomEpoch: number, publicKey: string,
+): Promise<void> {
+  if (!second.sealed.startsWith('r2.') || !(await secondHalfVouched(publicKey, second))) throw new Error('not this team key\u2019s second half');
+  const named = { ...second, sealed: second.sealed.replace(/^r2/, 'w1') };
+  holdSecondHalf(ecdhPrivate, await openSecondHalf(named, await secondHalfLock(roomKey, initiativeId, epoch, roomEpoch), 'organizer-key', publicKey));
 }
 
 // An epoch's public halves carry an HMAC tag under a key from the group key, so the server alone cannot
@@ -179,6 +212,22 @@ export interface TeamBinding {
 const messageData = (b: TeamBinding, epoch: number) => utf8(JSON.stringify(['cva team message v1', b.initiativeId, b.thread, b.author, epoch]));
 const wrapInfo = (who: 'team' | 'member', b: TeamBinding, epoch: number) => utf8(JSON.stringify(['cva team message wrap v1', who, b.initiativeId, b.thread, epoch]));
 
+const bothInfo = (info: Uint8Array<ArrayBuffer>) => utf8(`both|${new TextDecoder().decode(info)}`);
+async function wrapToBoth(publicKey: string, second: SecondHalfPublic, raw: Uint8Array<ArrayBuffer>, info: Uint8Array<ArrayBuffer>): Promise<[string, string, string]> {
+  const sent = await sealToBoth(raw, publicKey, second, bothInfo(info));
+  const iv = b64urlDecode(sent.iv);
+  const sealed = b64urlDecode(sent.sealed);
+  const both = new Uint8Array(iv.length + sealed.length);
+  both.set(iv, 0);
+  both.set(sealed, iv.length);
+  return [sent.ephemeral, sent.ciphertext, b64urlEncode(both)];
+}
+async function unwrapWithBoth(privateKey: CryptoKey, ephemeral: string, ciphertext: string, wrapped: string, info: Uint8Array<ArrayBuffer>): Promise<CryptoKey> {
+  const both = b64urlDecode(wrapped);
+  const raw = await openWithBoth({ ephemeral, ciphertext, iv: b64urlEncode(both.slice(0, 12)), sealed: b64urlEncode(both.slice(12)) }, privateKey, bothInfo(info));
+  return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+}
+
 async function wrapTo(recipientPublicKey: string, raw: Uint8Array<ArrayBuffer>, info: Uint8Array<ArrayBuffer>): Promise<[string, string]> {
   const ephemeral = await crypto.subtle.generateKey(ECDH, true, ['deriveBits']);
   const ephemeralPublic = await exportPublicKey(ephemeral.publicKey);
@@ -201,7 +250,7 @@ async function unwrapWith(privateKey: CryptoKey, ephemeralPublic: string, wrappe
 }
 
 // The envelope: the text under a random AES-256-GCM key, which is wrapped by ephemeral ECDH to the team's
-// public half and to the member's own public key.
+// public half and to the member's own public key, each with an ML-KEM exchange as well when both have a second half.
 async function sealForTeamAndMember(
   text: string,
   data: (epoch: number) => Uint8Array<ArrayBuffer>,
@@ -212,6 +261,14 @@ async function sealForTeamAndMember(
   const content = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt']);
   const iv = randomBytes(12);
   const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: data(team.epoch) }, content, utf8(text)));
+  const [teamSecond, memberSecond] = await Promise.all([secondHalfFor(team.publicKey), secondHalfFor(memberPublicKey)]);
+  if (teamSecond && memberSecond) {
+    const wraps = await withRaw(content, async (raw) => [
+      ...(await wrapToBoth(team.publicKey, teamSecond, raw, info('team', team.epoch))),
+      ...(await wrapToBoth(memberPublicKey, memberSecond, raw, info('member', team.epoch))),
+    ]);
+    return `t2.${team.epoch}.${b64urlEncode(iv)}.${b64urlEncode(sealed)}.${wraps.join('.')}`;
+  }
   const [toTeam, toMember] = await withRaw(content, async (raw) => [
     await wrapTo(team.publicKey, raw, info('team', team.epoch)),
     await wrapTo(memberPublicKey, raw, info('member', team.epoch)),
@@ -227,11 +284,12 @@ async function openFromTeamOrMember(
   as: 'team' | 'member',
 ): Promise<string> {
   if (!new RegExp(TEAM_SEALED_TEXT).test(sealed)) throw new Error('not in the team form');
-  const [, epochText, iv, body, ephTeam, wrapTeam, ephMember, wrapMember] = sealed.split('.');
+  const [form, epochText, iv, body, ...wraps] = sealed.split('.');
   const epoch = Number(epochText);
-  const content = as === 'team'
-    ? await unwrapWith(privateKey, ephTeam!, wrapTeam!, info('team', epoch))
-    : await unwrapWith(privateKey, ephMember!, wrapMember!, info('member', epoch));
+  const mine = form === 't2' ? wraps.slice(as === 'team' ? 0 : 3) : wraps.slice(as === 'team' ? 0 : 2);
+  const content = form === 't2'
+    ? await unwrapWithBoth(privateKey, mine[0]!, mine[1]!, mine[2]!, info(as, epoch))
+    : await unwrapWith(privateKey, mine[0]!, mine[1]!, info(as, epoch));
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64urlDecode(iv!), additionalData: data(epoch) }, content, b64urlDecode(body!));
   return new TextDecoder().decode(plain);
 }

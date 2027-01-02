@@ -24,6 +24,7 @@ import {
   RECOVERY_SELECTOR_PATTERN,
   SIGN_IN_PATTERN,
   type OrganizerKeys,
+  type RecoveryKeys,
 } from './e2eeCredential.js';
 import { verifyPasswordOrDummy } from './passwordVerify.js';
 import {
@@ -55,6 +56,7 @@ import { clearOrganizerRefreshCookie, ORGANIZER_REFRESH_COOKIE, setOrganizerRefr
 import { byIp, rateLimit } from '../lib/rateLimitHook.js';
 import { consumeToken } from '../lib/rateLimiter.js';
 import { LOGIN_LIMITS, RECOVERY_LINK_SUBJECT_LIMITS, WRITE_LIMITS } from '../lib/rateLimits.js';
+import { holdRowsOfCredential, keepSecondHalfOfCredential, ownSecondHalfOfCredential, readsNewerForms, SEALED_SECOND_PATTERN, sealedSecondSchema } from '../secondKeys/repository.js';
 
 const loginSchema = {
   body: {
@@ -116,6 +118,10 @@ export async function registerOrganizerAuthRoutes(app: FastifyInstance, config: 
         return { error: 'invalid_credentials' };
       }
       const organizerCredentialId = proved.credentialId;
+      if (!readsNewerForms(request) && (await ownSecondHalfOfCredential(app.db, organizerCredentialId, 'key'))) {
+        reply.code(409);
+        return { error: 'update_required' };
+      }
 
       let session;
       try {
@@ -143,7 +149,8 @@ export async function registerOrganizerAuthRoutes(app: FastifyInstance, config: 
       setOrganizerRefreshCookie(reply, config, session.refreshToken, session.refreshExpiresAt);
 
       const organizerKeys = await findOrganizerKeys(app.db, organizerCredentialId);
-      return { accessToken: session.accessToken, ...unlockOf(session), ...(organizerKeys ? { organizerKeys } : {}) };
+      const second = organizerKeys ? await ownSecondHalfOfCredential(app.db, organizerCredentialId, 'key') : null;
+      return { accessToken: session.accessToken, ...unlockOf(session), ...(organizerKeys ? { organizerKeys: { ...organizerKeys, ...(second ? { second } : {}) } } : {}) };
     },
   );
 
@@ -157,6 +164,12 @@ export async function registerOrganizerAuthRoutes(app: FastifyInstance, config: 
     try {
       const rotated = await rotateRefreshToken(app.db, config, presented, 'organizer');
       if (rotated.role !== 'organizer') {
+        clearOrganizerRefreshCookie(reply, config);
+        reply.code(401);
+        return { error: 'invalid_refresh_token' };
+      }
+      if (!readsNewerForms(request) && (await ownSecondHalfOfCredential(app.db, rotated.subjectId, 'key'))) {
+        await revokeRefreshToken(app.db, rotated.refreshToken);
         clearOrganizerRefreshCookie(reply, config);
         reply.code(401);
         return { error: 'invalid_refresh_token' };
@@ -214,7 +227,8 @@ export async function registerOrganizerAuthRoutes(app: FastifyInstance, config: 
         reply.code(401);
         return { error: 'invalid_code' };
       }
-      return { initiativeId: live.initiativeId, publicKey: live.publicKey, privateKeyByRecovery: live.privateKeyByRecovery };
+      const second = await ownSecondHalfOfCredential(app.db, live.credentialId, 'keyRecovery');
+      return { initiativeId: live.initiativeId, publicKey: live.publicKey, privateKeyByRecovery: live.privateKeyByRecovery, ...(second ? { second } : {}) };
     },
   );
 
@@ -225,8 +239,8 @@ export async function registerOrganizerAuthRoutes(app: FastifyInstance, config: 
     Body: {
       selector?: string;
       signIn?: string;
-      newKey?: { signIn: string; privateKeyByKey: string };
-      newRecovery?: { selector: string; signIn: string; privateKeyByRecovery: string };
+      newKey?: { signIn: string; privateKeyByKey: string; secondByKey?: string };
+      newRecovery?: RecoveryKeys;
     };
   }>(
     '/auth/organizer/recover',
@@ -246,6 +260,7 @@ export async function registerOrganizerAuthRoutes(app: FastifyInstance, config: 
               properties: {
                 signIn: { type: 'string', pattern: SIGN_IN_PATTERN },
                 privateKeyByKey: { type: 'string', pattern: LOCKED_KEY_PATTERN },
+                secondByKey: sealedSecondSchema,
               },
             },
             newRecovery: organizerKeysSchema.properties.recovery,
@@ -278,6 +293,7 @@ export async function registerOrganizerAuthRoutes(app: FastifyInstance, config: 
       const keyHash = await hashSignIn(newKey.signIn);
       const recoveryVerifierHash = await hashSignIn(newRecovery.signIn);
       const redeemed = await withSubjectRevocationLock(app.db, 'organizer', live.credentialId, async (client) => {
+        await holdRowsOfCredential(client, live.credentialId);
         const wrote = await redeemOrganizerCodeKeepingKey(client, live.credentialId, {
           presentedSelector: selector,
           keyHash,
@@ -287,6 +303,7 @@ export async function registerOrganizerAuthRoutes(app: FastifyInstance, config: 
           privateKeyByRecovery: newRecovery.privateKeyByRecovery,
         });
         if (!wrote) return null;
+        await keepSecondHalfOfCredential(client, live.credentialId, live.initiativeId, null, { key: newKey.secondByKey, keyRecovery: newRecovery.secondByRecovery });
         await forgetRecoveryRequestsForSubject(client, { organizerCredentialId: live.credentialId });
         await revokeAllForSubject(client, 'organizer', live.credentialId);
         return wrote;
@@ -317,7 +334,8 @@ export async function registerOrganizerAuthRoutes(app: FastifyInstance, config: 
         reply.code(404);
         return { error: 'no_keys' };
       }
-      return keys;
+      const second = await ownSecondHalfOfCredential(app.db, auth.subjectId!, 'key');
+      return { ...keys, ...(second ? { second } : {}) };
     },
   );
 
@@ -334,11 +352,12 @@ export async function registerOrganizerAuthRoutes(app: FastifyInstance, config: 
       const scheme = await liveCredentialScheme(app.db, auth.subjectId!);
       const body = request.body;
       if (body && (body.signIn !== undefined || body.recovery !== undefined)) {
-        const recovery = body.recovery as { selector?: unknown; signIn?: unknown; privateKeyByRecovery?: unknown } | undefined;
+        const recovery = body.recovery as { selector?: unknown; signIn?: unknown; privateKeyByRecovery?: unknown; secondByRecovery?: unknown } | undefined;
         const valid = typeof body.signIn === 'string' && new RegExp(SIGN_IN_PATTERN).test(body.signIn)
           && typeof recovery?.selector === 'string' && new RegExp(RECOVERY_SELECTOR_PATTERN).test(recovery.selector)
           && typeof recovery.signIn === 'string' && new RegExp(SIGN_IN_PATTERN).test(recovery.signIn)
-          && typeof recovery.privateKeyByRecovery === 'string' && new RegExp(LOCKED_KEY_PATTERN).test(recovery.privateKeyByRecovery);
+          && typeof recovery.privateKeyByRecovery === 'string' && new RegExp(LOCKED_KEY_PATTERN).test(recovery.privateKeyByRecovery)
+          && (recovery.secondByRecovery === undefined || (typeof recovery.secondByRecovery === 'string' && new RegExp(SEALED_SECOND_PATTERN).test(recovery.secondByRecovery)));
         if (!valid) {
           reply.code(400);
           return { error: 'invalid_request' };
@@ -352,19 +371,23 @@ export async function registerOrganizerAuthRoutes(app: FastifyInstance, config: 
           reply.code(403);
           return { error: 'organizer_key_incorrect' };
         }
-        const code = recovery as { selector: string; signIn: string; privateKeyByRecovery: string };
+        const code = recovery as unknown as RecoveryKeys;
         if (await organizerRecoverySelectorTaken(app.db, code.selector)) {
           reply.code(409);
           return { error: 'recovery_selector_taken' };
         }
         const verifierHash = await hashSignIn(code.signIn);
-        const wrote = await withSubjectRevocationLock(app.db, 'organizer', auth.subjectId!, (client) =>
-          setOrganizerRecoveryCodeWithKey(
+        const wrote = await withSubjectRevocationLock(app.db, 'organizer', auth.subjectId!, async (client) => {
+          await holdRowsOfCredential(client, auth.subjectId!);
+          const set = await setOrganizerRecoveryCodeWithKey(
             client,
             auth.subjectId!,
             { selector: code.selector, verifierHash, privateKeyByRecovery: code.privateKeyByRecovery },
             auth.gen,
-          ));
+          );
+          if (set) await keepSecondHalfOfCredential(client, auth.subjectId!, auth.initiativeId!, null, { keyRecovery: code.secondByRecovery });
+          return set;
+        });
         if (!wrote) {
           reply.code(401);
           return { error: 'invalid_access_token' };
@@ -471,6 +494,7 @@ export async function registerOrganizerAuthRoutes(app: FastifyInstance, config: 
         if (!(await consumeRecoveryRequest(client, parsed.selector, provedGeneration))) return null;
         const done = await resetOrganizerWithNewKeys(client, evicting, keys, provedGeneration);
         if (!done) return null;
+        await keepSecondHalfOfCredential(client, evicting, done.initiativeId, credential.second ?? null, { key: credential.secondByKey, keyRecovery: credential.recovery.secondByRecovery });
         await forgetRecoveryRequestsForSubject(client, { organizerCredentialId: evicting });
         await revokeAllForSubject(client, 'organizer', evicting);
         await revokeAllForSubject(client, 'participant', done.participantId);

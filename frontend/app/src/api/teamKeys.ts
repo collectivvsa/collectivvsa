@@ -1,6 +1,7 @@
 // The team key: every member reads its public halves, and the organizing team also gets its private halves
 // sealed under the room key. Also the team's signing keys and its confirmations of members' new keys.
 import type { Fetcher } from './client';
+import type { SecondHalfPublic } from '../crypto/secondHalf';
 
 export interface TeamKeyEpoch {
   epoch: number;
@@ -12,6 +13,7 @@ export interface TeamKeyEpoch {
   signature: string | null;
   makerSignature: string | null;
   sealedPrivate?: string;
+  second?: SecondHalfPublic & { sealed?: string };
 }
 
 export interface TeamSigner {
@@ -24,6 +26,7 @@ export interface TeamKeyState {
   signers: TeamSigner[];
   mySigningKey?: { publicKey: string; privateLocked: string } | null;
   lead: boolean;
+  readsBoth?: true;
   renewDue: boolean;
   canRestart: boolean;
   confirmations?: KeyConfirmation[];
@@ -46,6 +49,11 @@ export function putTeamWriteState(fetcher: Fetcher, initiativeId: string, canWri
 
 export function getTeamKeys(fetcher: Fetcher, initiativeId: string) {
   return fetcher<TeamKeyState>(`/initiatives/${initiativeId}/team-keys`);
+}
+
+// A lead's app adds the ML-KEM half to a team key that has none, sealed under the room key.
+export function addTeamKeySecondHalf(fetcher: Fetcher, initiativeId: string, epoch: number, body: SecondHalfPublic & { sealed: string }) {
+  return fetcher<{ epoch: number }>(`/initiatives/${initiativeId}/team-keys/${epoch}/second-half`, { body });
 }
 
 export function createTeamKey(

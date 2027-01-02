@@ -27,6 +27,7 @@ import { hashClientIp, hashRateLimitUsername } from '../lib/hashClientIp.js';
 import { LOGIN_ACCOUNT_LIMITS, LOGIN_IP_VOLUME_LIMITS } from '../lib/rateLimits.js';
 import { passwordSaltFor, SIGN_IN_PATTERN } from './e2eeCredential.js';
 import { nameKeyFrom, nameKeyText, USERNAME_HASH_PATTERN } from '../participants/username.js';
+import { hasSecondHalf, ownSecondHalf, readsNewerForms } from '../secondKeys/repository.js';
 
 const loginSchema = {
   body: {
@@ -167,6 +168,11 @@ export async function registerParticipantAuthRoutes(app: FastifyInstance, config
         ? { id: credential.id, generation: credential.authGeneration }
         : { id: returningId!, generation: returning!.authGeneration };
 
+      if (!readsNewerForms(request) && (await hasSecondHalf(app.db, subject.id))) {
+        reply.code(409);
+        return { error: 'update_required' };
+      }
+
       let session;
       try {
         session = await issueProvedSession(
@@ -198,7 +204,8 @@ export async function registerParticipantAuthRoutes(app: FastifyInstance, config
         : returning?.publicKey && returning.pendingKey
           ? { publicKey: returning.publicKey, privateKeyByPassword: returning.pendingKey }
           : null;
-      return { accessToken: session.accessToken, ...unlockOf(session), ...(keys ? { keys } : {}) };
+      const second = keys ? await ownSecondHalf(app.db, subject.id, 'password') : null;
+      return { accessToken: session.accessToken, ...unlockOf(session), ...(keys ? { keys: { ...keys, ...(second ? { second } : {}) } } : {}) };
     },
   );
 
@@ -212,6 +219,12 @@ export async function registerParticipantAuthRoutes(app: FastifyInstance, config
     try {
       const rotated = await rotateRefreshToken(app.db, config, presented, 'participant');
       if (rotated.role !== 'participant') {
+        clearParticipantRefreshCookie(reply, config);
+        reply.code(401);
+        return { error: 'invalid_refresh_token' };
+      }
+      if (!readsNewerForms(request) && (await hasSecondHalf(app.db, rotated.subjectId))) {
+        await revokeRefreshToken(app.db, rotated.refreshToken);
         clearParticipantRefreshCookie(reply, config);
         reply.code(401);
         return { error: 'invalid_refresh_token' };

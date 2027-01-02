@@ -26,8 +26,9 @@ export async function signInMember(params: { initiativeId: string; username: str
       initiativeId,
       subjectId,
       lockKey: derived.lockKey,
+      secondLock: derived.secondLock,
       purpose: 'password',
-      keys: { publicKey: keys.publicKey, privateKey: keys.privateKeyByPassword },
+      keys: { publicKey: keys.publicKey, privateKey: keys.privateKeyByPassword, second: keys.second },
       unlockSecret: result.unlockSecret,
     });
   };

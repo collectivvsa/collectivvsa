@@ -78,6 +78,7 @@ import {
 } from '../auth/organizerKeyReissue.js';
 import { remintOrganizerKeyForClaimant, transferOrganizerToClaimant } from '../auth/organizerTransfer.js';
 import { organizerRecoverySelectorTaken } from '../auth/organizerCredentials.js';
+import { keepSecondHalf, ownSecondHalf, SEALED_SECOND_PATTERN, sealedSecondSchema } from '../secondKeys/repository.js';
 import {
   countParticipants,
   DuplicateIdentityError,
@@ -130,6 +131,7 @@ import {
   RECOVERY_SELECTOR_PATTERN,
   SIGN_IN_PATTERN,
   type MemberKeys,
+  type RecoveryKeys,
 } from '../auth/e2eeCredential.js';
 import { clearEndorsementsByAuthor } from '../posts/repository.js';
 import { isValidEmblem } from '../initiatives/emblems.js';
@@ -457,6 +459,9 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
         if (!(await storeMemberKeys(client, inserted.id, keys, 0, app.keyManager))) {
           throw new Error('a member row inserted in this transaction did not take its keys');
         }
+        await keepSecondHalf(client, { participantId: inserted.id, initiativeId: payload.initiativeId }, credential.second ?? null, {
+          password: credential.secondByPassword, recovery: credential.recovery.secondByRecovery,
+        });
         if ((await writeSealedUsername(client, inserted.id, { self: usernameSelf }, nameKey.usernameHash, app.keyManager)) !== 'written') {
           throw new Error('a member row inserted in this transaction did not take the copy of its own name');
         }
@@ -538,7 +543,8 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
         reply.code(401);
         return { error: 'invalid_code' };
       }
-      return { salt: usable.passwordSalt, privateKeyByRecovery: usable.privateKeyByRecovery };
+      const second = await ownSecondHalf(app.db, usable.participantId, 'recovery');
+      return { salt: usable.passwordSalt, privateKeyByRecovery: usable.privateKeyByRecovery, ...(second ? { second } : {}) };
     },
   );
 
@@ -549,8 +555,8 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
     Body: {
       selector?: string;
       signIn?: string;
-      newPassword?: { signIn: string; privateKeyByPassword: string };
-      newRecovery?: { selector: string; signIn: string; privateKeyByRecovery: string };
+      newPassword?: { signIn: string; privateKeyByPassword: string; secondByPassword?: string };
+      newRecovery?: RecoveryKeys;
     };
   }>(
     '/auth/participant/recover',
@@ -570,6 +576,7 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
               properties: {
                 signIn: { type: 'string', pattern: SIGN_IN_PATTERN },
                 privateKeyByPassword: { type: 'string', pattern: LOCKED_KEY_PATTERN },
+                secondByPassword: sealedSecondSchema,
               },
             },
             newRecovery: memberKeysSchema.properties.recovery,
@@ -613,6 +620,7 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
           privateKeyByRecovery: newRecovery.privateKeyByRecovery,
         }, app.keyManager);
         if (!wrote) return false;
+        await keepSecondHalf(client, live, null, { password: newPassword.secondByPassword, recovery: newRecovery.secondByRecovery });
         await forgetRecoveryRequestsForSubject(client, { participantId: live.participantId });
         await revokeAllForSubject(client, 'participant', live.participantId);
         return true;
@@ -768,6 +776,9 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
       const done = await withSubjectRevocationLock(app.db, 'participant', participantId, async (client) => {
         if (!(await consumeRecoveryRequest(client, parsed.selector, provedGeneration))) return false;
         if (!(await resetPasswordWithNewKeys(client, participantId, keys, provedGeneration, app.keyManager))) return false;
+        await keepSecondHalf(client, { participantId, initiativeId: found.initiativeId }, credential.second ?? null, {
+          password: credential.secondByPassword, recovery: credential.recovery.secondByRecovery,
+        });
         await forgetRecoveryRequestsForSubject(client, { participantId });
         await revokeAllForSubject(client, 'participant', participantId);
         return true;
@@ -798,7 +809,8 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
         reply.code(404);
         return { error: 'no_keys' };
       }
-      return keys;
+      const second = await ownSecondHalf(app.db, participantId, 'password');
+      return { ...keys, ...(second ? { second } : {}) };
     },
   );
 
@@ -815,11 +827,12 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
       }
       const body = request.body;
       if (body && (body.signIn !== undefined || body.recovery !== undefined)) {
-        const recovery = body.recovery as { selector?: unknown; signIn?: unknown; privateKeyByRecovery?: unknown } | undefined;
+        const recovery = body.recovery as { selector?: unknown; signIn?: unknown; privateKeyByRecovery?: unknown; secondByRecovery?: unknown } | undefined;
         const valid = typeof body.signIn === 'string' && new RegExp(SIGN_IN_PATTERN).test(body.signIn)
           && typeof recovery?.selector === 'string' && new RegExp(RECOVERY_SELECTOR_PATTERN).test(recovery.selector)
           && typeof recovery.signIn === 'string' && new RegExp(SIGN_IN_PATTERN).test(recovery.signIn)
-          && typeof recovery.privateKeyByRecovery === 'string' && new RegExp(LOCKED_KEY_PATTERN).test(recovery.privateKeyByRecovery);
+          && typeof recovery.privateKeyByRecovery === 'string' && new RegExp(LOCKED_KEY_PATTERN).test(recovery.privateKeyByRecovery)
+          && (recovery.secondByRecovery === undefined || (typeof recovery.secondByRecovery === 'string' && new RegExp(SEALED_SECOND_PATTERN).test(recovery.secondByRecovery)));
         if (!valid) {
           reply.code(400);
           return { error: 'invalid_request' };
@@ -838,7 +851,7 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
           reply.code(403);
           return { error: 'password_incorrect' };
         }
-        const code = recovery as { selector: string; signIn: string; privateKeyByRecovery: string };
+        const code = recovery as unknown as RecoveryKeys;
         if (await recoverySelectorTaken(app.db, code.selector)) {
           reply.code(409);
           return { error: 'recovery_selector_taken' };
@@ -847,7 +860,9 @@ export async function registerParticipantRoutes(app: FastifyInstance, config: Co
         const subjectId = request.auth!.subjectId!;
         const wrote = await withSubjectRevocationLock(app.db, 'participant', subjectId, async (client) => {
           if (!(await sessionStillCurrent(client, 'participant', subjectId, request.auth!.gen))) return false;
-          return setRecoveryCodeWithKey(client, participantId, { selector: code.selector, verifierHash, privateKeyByRecovery: code.privateKeyByRecovery }, request.auth!.gen);
+          if (!(await setRecoveryCodeWithKey(client, participantId, { selector: code.selector, verifierHash, privateKeyByRecovery: code.privateKeyByRecovery }, request.auth!.gen))) return false;
+          await keepSecondHalf(client, { participantId, initiativeId: request.params.id }, null, { recovery: code.secondByRecovery });
+          return true;
         });
         if (!wrote) {
           reply.code(401);

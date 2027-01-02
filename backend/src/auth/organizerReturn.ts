@@ -11,6 +11,7 @@ import type { ParticipantKeyManager } from '../participants/repository.js';
 import { findInitiativeById, type InitiativeKeyManager } from '../initiatives/repository.js';
 
 import { openPasswordHash, sealPasswordHash } from './passwordAtRest.js';
+import { keepPendingSecondHalf, promotePendingSecondHalf } from '../secondKeys/repository.js';
 type Queryable = Pool | PoolClient;
 
 // A proof must arrive within an hour. A request never completed lapses 30 days after its wait ends, and
@@ -249,7 +250,7 @@ export async function createReturnRequest(
     username: string | NameKey | null;
     usernameSelf?: string | null;
     passwordHash: string;
-    pendingKey?: { salt: string; privateKeyByPassword: string | null } | null;
+    pendingKey?: { salt: string; privateKeyByPassword: string | null; secondByPassword?: string } | null;
     expectedSalt?: (usernameHash: string) => string | Promise<string>;
   },
 ): Promise<CreateReturnOutcome> {
@@ -370,6 +371,7 @@ export async function createReturnRequest(
         params.pendingKey?.privateKeyByPassword ?? null,
       ],
     );
+    await keepPendingSecondHalf(client, match.participantId, params.pendingKey?.secondByPassword);
     await client.query('commit');
     const created = inserted[0]!;
     return {
@@ -749,6 +751,7 @@ export async function completeReturnInside(
     [participantId, returnId, provedGeneration],
   );
   if (!moved) throw new ReturnNoLongerValidError();
+  await promotePendingSecondHalf(client, participantId);
   const { rowCount: closed } = await client.query(
     `update organizer_returns r
         set status = 'completed', pending_password_hash = null, pending_password_salt = null, pending_private_key_by_password = null, decided_at = now()

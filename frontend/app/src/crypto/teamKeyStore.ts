@@ -4,13 +4,14 @@
 import { boundToSession, onSessionEnd } from './sessionEnd';
 import { useSyncExternalStore } from 'react';
 import { ApiError, type Fetcher } from '../api/client';
-import { createTeamKey, getTeamKeys, postKeyConfirmation, putTeamSigningKey, type TeamKeyEpoch, type TeamKeyState, type TeamSigner } from '../api/teamKeys';
+import { addTeamKeySecondHalf, createTeamKey, getTeamKeys, postKeyConfirmation, putTeamSigningKey, type TeamKeyEpoch, type TeamKeyState, type TeamSigner } from '../api/teamKeys';
 import { heldGroupKeys, heldSession, subscribeGroupKeys } from './groupKeyStore';
 import { isHandle } from './handles';
 import { confirmKey, forgetSignerChecksBut, knownKeysMark, knownSignersMark, rememberSignerCheck, signerChecked, subscribeKnownKeys, wouldBeChanged } from './knownKeys';
 import { keyFingerprint } from './postBinding';
 import { checkMakerSignature, lockSigningKey, newSigningKey, signAsMaker, unlockSigningKey, type SigningKey } from './teamSigning';
 import { heldRoomKeys, subscribeRoomKeys } from './roomKeyStore';
+import { forgetSecondHalves, noteSecondHalves, secondHalfHeld, SecondHalfMissingError } from './secondHalf';
 import {
   TEAM_WORDS_LOCKED,
   type TeamBinding,
@@ -20,6 +21,8 @@ import {
   checkTeamGroupTag,
   checkTeamSignature,
   newTeamKeyPair,
+  holdTeamSecondHalf,
+  makeTeamSecondHalf,
   openTeamPrivate,
   openTeamTextWithKey,
   sealTeamPrivate,
@@ -196,6 +199,17 @@ export async function loadTeamKeys(fetcher: Fetcher, params: OwnKeys): Promise<R
     } catch {
     }
   }
+  for (const e of epochs) {
+    const roomKey = room?.get(e.roomEpoch);
+    const half = (privates.get(e.epoch) ?? openedBefore?.get(e.epoch))?.ecdhPrivate;
+    if (e.second?.sealed && roomKey && half && !secondHalfHeld(half)) {
+      await holdTeamSecondHalf({ ...e.second, sealed: e.second.sealed }, half, roomKey, params.initiativeId, e.epoch, e.roomEpoch, e.publicKey).catch(() => undefined);
+    }
+  }
+  if (mine === generation) {
+    if (state.readsBoth) noteSecondHalves(epochs);
+    else forgetSecondHalves([...epochs, ...(taken?.values() ?? [])].map((e) => e.publicKey));
+  }
   if (state.lead) {
     for (const e of epochs) if (privates.has(e.epoch)) accepted.set(e.epoch, e);
   } else {
@@ -343,7 +357,8 @@ async function openOrMakeSigningKey(fetcher: Fetcher, params: OwnKeys): Promise<
   if (kept) {
     try {
       signing = await unlockSigningKey(kept.privateLocked, kept.publicKey, params.privateKey, params.publicKey, params.initiativeId);
-    } catch {
+    } catch (err) {
+      if (err instanceof SecondHalfMissingError) return null;
       signing = null;
     }
   }
@@ -396,6 +411,16 @@ export async function keepTeamKeyCurrent(fetcher: Fetcher, params: OwnKeys): Pro
   const newest = now.state.epochs.at(-1);
   const takenNewest = Math.max(0, ...now.accepted.keys());
   if (takenNewest > (newest?.epoch ?? 0)) return false;
+  const newestRoomKey = newest ? room?.get(newest.roomEpoch) : undefined;
+  if (newest?.sealedPrivate && !newest.second && newestRoomKey && now.accepted.has(newest.epoch) && secondHalfHeld(params.privateKey)) {
+    const second = await makeTeamSecondHalf(newest.sealedPrivate, newestRoomKey, params.initiativeId, newest.epoch, newest.roomEpoch, newest);
+    try {
+      await addTeamKeySecondHalf(fetcher, params.initiativeId, newest.epoch, second);
+      return true;
+    } catch (err) {
+      if (!(err instanceof ApiError && err.status === 409)) throw err;
+    }
+  }
   let signWith: TeamPrivate | undefined;
   if (newest) {
     if (now.state.canRestart) signWith = undefined;

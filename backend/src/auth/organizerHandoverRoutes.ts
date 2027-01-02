@@ -33,6 +33,7 @@ import { rateLimit } from '../lib/rateLimitHook.js';
 import { WRITE_LIMITS } from '../lib/rateLimits.js';
 
 import { sealPasswordHash } from './passwordAtRest.js';
+import { sealedSecondSchema } from '../secondKeys/repository.js';
 const offerSchema = {
   body: {
     type: 'object',
@@ -49,6 +50,7 @@ const offerSchema = {
           signIn: { type: 'string', pattern: SIGN_IN_PATTERN },
           salt: { type: 'string', pattern: SALT_PATTERN },
           privateKeyByPassword: { type: 'string', pattern: LOCKED_KEY_PATTERN },
+          secondByPassword: sealedSecondSchema,
           keySignIn: { type: 'string', pattern: SIGN_IN_PATTERN },
         },
       },
@@ -129,7 +131,7 @@ export async function registerOrganizerHandoverRoutes(app: FastifyInstance, conf
     Body: {
       toHandle: string;
       stayCoOrganizer?: boolean;
-      outgoing?: { signIn: string; salt: string; privateKeyByPassword: string; keySignIn: string };
+      outgoing?: { signIn: string; salt: string; privateKeyByPassword: string; secondByPassword?: string; keySignIn: string };
     };
   }>(
     '/initiatives/:id/organizer-handover',
@@ -185,7 +187,7 @@ export async function registerOrganizerHandoverRoutes(app: FastifyInstance, conf
           toHandle: request.body.toHandle,
           stayCoOrganizer: request.body.stayCoOrganizer === true,
           outgoingPasswordHash,
-          outgoingKey: { salt: outgoing.salt, privateKeyByPassword: outgoing.privateKeyByPassword },
+          outgoingKey: { salt: outgoing.salt, privateKeyByPassword: outgoing.privateKeyByPassword, secondByPassword: outgoing.secondByPassword },
         });
       });
       if (outcome === 'frozen') {

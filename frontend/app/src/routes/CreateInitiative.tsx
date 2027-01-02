@@ -154,7 +154,8 @@ export default function CreateInitiative() {
   };
   const lookupDomain = isDomain(normalizeDomain(domain)) ? normalizeDomain(domain) : null;
   // Once the domain field holds a domain, the server is asked whether that employer appears to use
-  // Microsoft. The answer only adds a hint and never removes a method.
+  // Microsoft. The answer adds a hint, and selects Microsoft for somebody who chose the company sign-in
+  // without picking a provider. It never removes a method.
   const providersQuery = useQuery({
     queryKey: ['workplace-providers', lookupDomain],
     queryFn: () => getWorkplaceProviders(lookupDomain!),
@@ -164,9 +165,11 @@ export default function CreateInitiative() {
   });
   const detectedMicrosoft = providersQuery.data?.microsoft === true;
 
-  const [methodChoice, setMethodChoice] = useState<CreateMethod | null>((resumed?.method as CreateMethod) ?? null);
+  const [methodChoice, setMethodChoice] = useState<CreateMethod | 'sso' | null>((resumed?.method as CreateMethod) ?? null);
   const setMethod = setMethodChoice;
-  const method: CreateMethod = methodChoice ?? METHODS.find(available) ?? 'email_code';
+  const providerFound: CreateMethod =
+    (detectedMicrosoft && available('sso_microsoft')) || !available('sso_google') ? 'sso_microsoft' : 'sso_google';
+  const method: CreateMethod = methodChoice === 'sso' ? providerFound : methodChoice ?? METHODS.find(available) ?? 'email_code';
   const [email, setEmail] = useState('');
   const [emailAgain, setEmailAgain] = useState('');
   const [attest, setAttest] = useState<AttestationState>(
@@ -180,6 +183,20 @@ export default function CreateInitiative() {
   const [pendingSent, setPendingSent] = useState<PendingSent | null>(null);
   const [way, setWay] = useState<EmailWay>('outbound');
   const sendingWords = method === 'email_code' && way === 'outbound';
+  const domainField = (
+    <Field label={t('createInitiative.domainLabel')} htmlFor="create-domain">
+      <TextInput
+        id="create-domain"
+        className="font-mono"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        placeholder={t('createInitiative.domainPlaceholder')}
+        value={domain}
+        onChange={(e) => setDomain(e.target.value)}
+      />
+    </Field>
+  );
   const emailField = (
     <div>
       <Field label={t('createInitiative.emailLabel')} htmlFor="create-email">
@@ -517,21 +534,7 @@ export default function CreateInitiative() {
               onChange={(e) => setTitle(e.target.value)}
             />
           </Field>
-          {inPerson && <p className="text-muted text-[12px] leading-snug -mt-2 mb-3">{t('createInitiative.inPersonTitleHint')}</p>}
-          {!inPerson && (
-          <Field label={t('createInitiative.domainLabel')} htmlFor="create-domain">
-            <TextInput
-              id="create-domain"
-              className="font-mono"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              placeholder={t('createInitiative.domainPlaceholder')}
-              value={domain}
-              onChange={(e) => setDomain(e.target.value)}
-            />
-          </Field>
-          )}
+          <p className="text-muted text-[12px] leading-snug -mt-2 mb-3">{t('createInitiative.titleHint')}</p>
         </Step>
 
         <Step
@@ -616,6 +619,7 @@ export default function CreateInitiative() {
               available={available}
               detectedMicrosoft={detectedMicrosoft}
               lookupDomain={lookupDomain}
+              domainField={domainField}
               emailWays={
                 <>
                   <WaysChoice
@@ -696,26 +700,24 @@ function GroupedMethods({
   available,
   detectedMicrosoft,
   lookupDomain,
+  domainField,
   emailWays,
 }: {
   method: CreateMethod;
-  setMethod: (m: CreateMethod) => void;
+  setMethod: (m: CreateMethod | 'sso') => void;
   available: (m: CreateMethod) => boolean;
   detectedMicrosoft: boolean;
   lookupDomain: string | null;
+  domainField: ReactNode;
   emailWays: ReactNode;
 }) {
   const { t } = useTranslation();
   const [ssoPick, setSsoPick] = useState<CreateMethod | null>(null);
   const ssoAvailable = available('sso_google') || available('sso_microsoft');
-  const ssoDefault: CreateMethod =
-    ssoPick && available(ssoPick)
-      ? ssoPick
-      : detectedMicrosoft && available('sso_microsoft')
-        ? 'sso_microsoft'
-        : available('sso_google')
-          ? 'sso_google'
-          : 'sso_microsoft';
+  const pickProvider = (m: CreateMethod) => {
+    setSsoPick(m);
+    setMethod(m);
+  };
   const optionClass = (chosen: boolean) =>
     `flex items-start gap-3 rounded-md cursor-pointer border-2 transition-transform ${
       chosen
@@ -772,14 +774,14 @@ function GroupedMethods({
             <NoteMark name="letter" size={40} className="shrink-0 -my-1" fill="var(--mark-solo)" />
           ),
         })}
-        {method === 'email_code' && <div className={nested}>{emailWays}</div>}
+        {method === 'email_code' && <div className={nested}>{domainField}{emailWays}</div>}
       </div>
 
       <div>
         {top('sso_google', 'method-sso', t('createInitiative.methodSsoLabel'), t('createInitiative.methodSsoHint'), {
           chosen: isSso(method),
           disabled: !ssoAvailable,
-          onPick: () => setMethod(ssoDefault),
+          onPick: () => setMethod(ssoPick && available(ssoPick) ? ssoPick : 'sso'),
           warn: <WarningTip tone="employer" heading={t('createInitiative.warnEmployerHeading')} line={t('createInitiative.warnSsoLine')} />,
           extra: (
             <>
@@ -791,7 +793,9 @@ function GroupedMethods({
           ),
         })}
         {isSso(method) && (
-          <fieldset className={`${nested} flex flex-col gap-2.5 sm:grid sm:grid-cols-2`}>
+          <div className={nested}>
+          {domainField}
+          <fieldset className="flex flex-col gap-2.5 sm:grid sm:grid-cols-2">
             <legend className="sr-only">{t('createInitiative.methodSsoLabel')}</legend>
             {(['sso_google', 'sso_microsoft'] as const).map((m) => (
               <label key={m} htmlFor={`method-${m}`} className={`${optionClass(method === m)} p-3`}>
@@ -801,10 +805,8 @@ function GroupedMethods({
                   name="sso-provider"
                   checked={method === m}
                   disabled={!available(m)}
-                  onChange={() => {
-                    setSsoPick(m);
-                    setMethod(m);
-                  }}
+                  onChange={() => pickProvider(m)}
+                  onClick={() => pickProvider(m)}
                   className="mt-1 accent-gold"
                 />
                 <div className="min-w-0">
@@ -814,6 +816,7 @@ function GroupedMethods({
               </label>
             ))}
           </fieldset>
+          </div>
         )}
       </div>
 

@@ -2,12 +2,16 @@
 // to a newcomer's public key, or as a member's own copy. Each seal is bound to the group and the epoch.
 import { b64urlDecode, b64urlEncode, randomBytes, utf8 } from './bytes';
 import { exportPublicKey, importPublicKey } from './e2ee';
+import { openWithBoth, ownCopyKey, ownCopyKeyFor, sealToBoth, secondHalfFor, secondHalfHeld } from './secondHalf';
 import { onSessionEnd } from './sessionEnd';
 
 const ECDH = { name: 'ECDH', namedCurve: 'P-256' } as const;
 const label = (initiativeId: string, epoch: number) => utf8(`cva group key v1|${initiativeId}|${epoch}`);
 const tagData = (initiativeId: string, epoch: number, recipientPublicKey: string, body: string) =>
   utf8(`cva group key hand-over v2|${initiativeId}|${epoch}|${recipientPublicKey}|${body}`);
+const bothLabel = (initiativeId: string, epoch: number) => utf8(`cva group key v3|${initiativeId}|${epoch}`);
+const bothTagData = (initiativeId: string, epoch: number, recipientPublicKey: string, kemPublicKey: string, body: string) =>
+  utf8(`cva group key hand-over v3|${initiativeId}|${epoch}|${recipientPublicKey}|${kemPublicKey}|${body}`);
 
 export function newGroupKey(): Promise<CryptoKey> {
   return crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
@@ -26,9 +30,9 @@ async function sealingKey(shared: ArrayBuffer, ephemeralPublic: string, initiati
 
 const rawGroupKey = (raw: ArrayBuffer) => crypto.subtle.importKey('raw', raw, { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
 
-// A hand-over to a newcomer: ephemeral P-256 ECDH with their public key, HKDF-SHA-256 to an AES-256-GCM
-// key that seals the group key, and an HMAC-SHA-256 tag under the invite words' key over the group, the
-// epoch, the newcomer's public key and the sealed bytes.
+// A hand-over to a newcomer: ephemeral P-256 ECDH with their public key, and ML-KEM if they have a second
+// half, HKDF-SHA-256 to an AES-256-GCM key that seals the group key, and an HMAC-SHA-256 tag under the
+// invite words' key over the group, the epoch, the newcomer's public key and everything sent.
 export async function handOverGroupKey(
   groupKey: CryptoKey,
   recipientPublicKey: string,
@@ -36,6 +40,14 @@ export async function handOverGroupKey(
   epoch: number,
   wordsKey: CryptoKey,
 ): Promise<string> {
+  const second = await secondHalfFor(recipientPublicKey);
+  if (second) {
+    const raw = new Uint8Array(await crypto.subtle.exportKey('raw', groupKey));
+    const sent = await sealToBoth(raw, recipientPublicKey, second, bothLabel(initiativeId, epoch)).finally(() => raw.fill(0));
+    const body = `${sent.ephemeral}.${sent.ciphertext}.${sent.iv}.${sent.sealed}`;
+    const tag = await crypto.subtle.sign('HMAC', wordsKey, bothTagData(initiativeId, epoch, recipientPublicKey, second.kemPublicKey, body));
+    return `v3.${body}.${b64urlEncode(new Uint8Array(tag))}`;
+  }
   const ephemeral = await crypto.subtle.generateKey(ECDH, true, ['deriveBits']);
   const ephemeralPublic = await exportPublicKey(ephemeral.publicKey);
   const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: await importPublicKey(recipientPublicKey) }, ephemeral.privateKey, 256);
@@ -59,6 +71,7 @@ export async function openHandedOver(
   epoch: number,
   wordsKey: CryptoKey,
 ): Promise<CryptoKey> {
+  if (sealed.startsWith('v3.')) return openHandedOverBoth(sealed, privateKey, ownPublicKey, initiativeId, epoch, wordsKey);
   const [version, ephemeralPublic, iv, body, tag, extra] = sealed.split('.');
   if (version !== 'v2' || !ephemeralPublic || !iv || !body || !tag || extra !== undefined) throw new Error('not a hand-over');
   const made = await crypto.subtle.verify('HMAC', wordsKey, b64urlDecode(tag), tagData(initiativeId, epoch, ownPublicKey, `${ephemeralPublic}.${iv}.${body}`));
@@ -70,8 +83,20 @@ export async function openHandedOver(
   );
 }
 
+async function openHandedOverBoth(sealed: string, privateKey: CryptoKey, ownPublicKey: string, initiativeId: string, epoch: number, wordsKey: CryptoKey): Promise<CryptoKey> {
+  const [, ephemeral, ciphertext, iv, body, tag, extra] = sealed.split('.');
+  if (!ephemeral || !ciphertext || !iv || !body || !tag || extra !== undefined) throw new Error('not a hand-over');
+  const half = secondHalfHeld(privateKey);
+  if (half) {
+    const data = bothTagData(initiativeId, epoch, ownPublicKey, half.kemPublicKey, `${ephemeral}.${ciphertext}.${iv}.${body}`);
+    if (!(await crypto.subtle.verify('HMAC', wordsKey, b64urlDecode(tag), data))) throw new Error('not handed over by someone with the invite words');
+  }
+  return rawGroupKey(await openWithBoth({ ephemeral, ciphertext, iv, sealed: body }, privateKey, bothLabel(initiativeId, epoch)));
+}
+
 // A member's own copy: AES-256-GCM under a key from ECDH of their private key with their own public key,
-// which only their private key can compute. The app keeps the group keys it trusts this way.
+// which only their private key can compute, or, once they have a second half, from random bytes only they have. The
+// app keeps the group keys it trusts this way.
 let ownSecrets = new WeakMap<CryptoKey, Map<string, Promise<CryptoKey>>>();
 onSessionEnd(() => {
   ownSecrets = new WeakMap();
@@ -105,16 +130,16 @@ async function ownKey(privateKey: CryptoKey, ownPublicKey: string, info: Uint8Ar
 }
 
 async function lockOwn(plain: Uint8Array<ArrayBuffer>, privateKey: CryptoKey, ownPublicKey: string, what: Uint8Array<ArrayBuffer>): Promise<string> {
-  const key = await ownKey(privateKey, ownPublicKey, what);
+  const { form, key } = await ownCopyKey(privateKey, ownPublicKey, what, () => ownKey(privateKey, ownPublicKey, what));
   const iv = randomBytes(12);
   const locked = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: what }, key, plain));
-  return `s1.${b64urlEncode(iv)}.${b64urlEncode(locked)}`;
+  return `s${form}.${b64urlEncode(iv)}.${b64urlEncode(locked)}`;
 }
 
 async function openOwn(locked: string, privateKey: CryptoKey, ownPublicKey: string, what: Uint8Array<ArrayBuffer>): Promise<ArrayBuffer> {
   const [version, iv, body, extra] = locked.split('.');
-  if (version !== 's1' || !iv || !body || extra !== undefined) throw new Error('not a copy of your own');
-  const key = await ownKey(privateKey, ownPublicKey, what);
+  if (!/^s[12]$/.test(version!) || !iv || !body || extra !== undefined) throw new Error('not a copy of your own');
+  const key = await ownCopyKeyFor(version![1]!, privateKey, ownPublicKey, what, () => ownKey(privateKey, ownPublicKey, what));
   return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64urlDecode(iv), additionalData: what }, key, b64urlDecode(body));
 }
 
